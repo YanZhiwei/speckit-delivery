@@ -8,6 +8,33 @@ The rule is simple: every standard needs **pre-edit guidance, post-edit
 verification, and task-closure blocking**. `.specify/` may be Git-ignored;
 ADRs, native tool configuration, and CI remain tracked by the project.
 
+## Guided bootstrap
+
+New projects can install Spec Kit and SD with the guided bootstrap. It checks
+`uv` and `specify`; when either is missing or too old, it prints the install
+command and runs it only after an explicit `y`. It then initializes the project
+from the existing integration or an explicit argument, adds the version-pinned
+catalogs, and installs or updates the Bundle. Declining any step skips that
+command and stops the remaining work. Fetch the script from the repository tag
+matching the target release; the script installs the SD release matching its own
+version.
+
+Windows:
+
+```powershell
+pwsh -NoProfile -File scripts/bootstrap-sd.ps1 -Integration opencode
+```
+
+Linux/macOS:
+
+```bash
+bash scripts/bootstrap-sd.sh --integration opencode
+```
+
+Use PowerShell `-DryRun` or bash `--dry-run` to print commands without changing
+anything; `-Yes` / `--yes` is for an explicitly authorized automation run. The
+bootstrap never passes `--force` or overwrites an existing project configuration.
+
 ## 0. Establish project facts
 
 Do not make SD infer these facts:

@@ -46,6 +46,7 @@ def _stamp_yaml(path: Path, version: str) -> str:
 
 
 README_TAG = re.compile(r"(speckit-delivery/)v\d+\.\d+\.\d+/")
+BOOTSTRAP_VERSION = re.compile(r'^DEFAULT_VERSION = "\d+\.\d+\.\d+"$', re.MULTILINE)
 # Docs that carry a copy-pasteable, version-pinned install URL.
 PINNED_URL_DOCS = (
     "README.md",
@@ -166,6 +167,14 @@ def plan(root: Path, version: str, tag: str) -> dict[Path, str]:
         path = root / name
         if path.is_file():
             updates[path] = _stamp_readme(path, tag)
+    bootstrap = root / "scripts" / "bootstrap_sd.py"
+    if bootstrap.is_file():
+        text = bootstrap.read_text(encoding="utf-8")
+        if not BOOTSTRAP_VERSION.search(text):
+            raise ValueError(f"{bootstrap}: no DEFAULT_VERSION field found")
+        updates[bootstrap] = BOOTSTRAP_VERSION.sub(
+            f'DEFAULT_VERSION = "{version}"', text
+        )
     return updates
 
 

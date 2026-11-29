@@ -64,6 +64,7 @@ uv run --with pyyaml python scripts/validate_distribution.py
 uv run --with pyyaml python scripts/test_validate_distribution.py
 uv run --with pyyaml python scripts/test_stamp_release.py
 python scripts/test_docs_readme_structure.py
+python scripts/test_bootstrap_sd.py
 python scripts/test_delivery_runtime.py
 python scripts/test_task_closure.py
 python scripts/test_delivery_outcome.py
