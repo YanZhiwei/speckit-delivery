@@ -79,7 +79,8 @@ dispatching the native owner command:
   operation; runtime stage tickets, attempt budgets, and closure audits belong
   to the workflow/coordinator.
 - The only approval an adapter may record is **scope**, through
-  `present --name scope` followed by `decide --name scope --choice <actual>`
+  `present --name scope` followed by `decide --name scope --choice <actual>
+  --source user-reply --quote "<the user's actual words>"`
   after the user explicitly approves the exact presented packet. A portable
   workflow records scope before Specify, so its `before_specify` hook always
   takes the reuse path. Design, assessment, execution/slice, simplify, and

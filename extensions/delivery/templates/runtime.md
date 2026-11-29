@@ -3,7 +3,9 @@
 This is the single owner of the portable coordinator checkpoint and conditional
 workflow transport. It supplements the native Quality, Standards, Reviewer,
 Slice, and Core contracts; their semantic judgments remain authoritative.
-`tasks.md` remains Feature's only execution queue.
+`tasks.md` remains Feature's only execution queue. Reader-facing prose and gate
+presentations follow `.specify/extensions/delivery/templates/language.md`;
+runtime transport never decides the artifact language.
 
 ## Locations and execution
 
@@ -83,9 +85,15 @@ For Core Tasks/Analyze/Converge, also read the installed
 
 Before a human gate, `present --run <id> --name <gate> --input <path> ...` stores
 exact hashes of the files being shown. After the gate, `decide --run <id>
---name <gate> --choice approve|reject` verifies those same bytes and records the
-actual supplied choice. A changed file requires a fresh presentation; do not
-replace the pre-gate fingerprint to make an old choice fit.
+--name <gate> --choice approve|reject --source workflow-gate|user-reply|imported`
+verifies those same bytes and records the actual supplied choice plus its source.
+A portable Workflow uses `workflow-gate`; a shared-session reply uses
+`user-reply` and must include `--quote "<the user's exact words>"`. `imported`
+is for an explicitly migrated historical decision; `unspecified` is legacy and
+is reported as missing provenance. `workflow-gate` requires the actual
+`--workflow-run` engine identity; do not use it for an inline self-approval. A
+changed file requires a fresh presentation;
+do not replace the pre-gate fingerprint to make an old choice fit.
 
 The native scope/design/Slice writer still records its required receipt and
 semantic input manifest. Runtime decision receipts record what was presented and
@@ -341,6 +349,11 @@ reorder, or close them. No candidates/appended tasks means downstream model
 processes can be skipped. Project-required approvals remain mandatory.
 
 ## Handoff and outcome
+
+Before Evidence/Handoff, `require --kind approval-provenance` rejects any recorded
+`approve` whose source is not `workflow-gate`, `user-reply`, or `imported`.
+Legacy `unspecified` receipts must be re-presented and re-recorded; a visible
+approval is not treated as proof of an actual user decision.
 
 After native Evidence/Handoff succeed, `require --kind evidence` verifies and
 persists the same-run evidence identity; `phase --name handoff` reports

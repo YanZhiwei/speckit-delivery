@@ -1465,6 +1465,104 @@ class DeliveryRuntimeTest(unittest.TestCase):
         )
         self.assertEqual(decided["choice"], "reject")
 
+    def test_decide_records_approval_provenance_and_requires_user_quote(self) -> None:
+        runtime = self.new_runtime("provenance-run")
+        self.cli(
+            "present",
+            "provenance-run",
+            name="plan-gate",
+            input=["src/app.py"],
+        )
+        fake_workflow = self.cli(
+            "decide",
+            "provenance-run",
+            name="plan-gate",
+            choice="approve",
+            source="workflow-gate",
+            expected=1,
+        )
+        self.assertIn("requires --workflow-run", fake_workflow.stderr)
+        blocked = self.cli(
+            "decide",
+            "provenance-run",
+            name="plan-gate",
+            choice="approve",
+            source="user-reply",
+            expected=1,
+        )
+        self.assertIn("requires --quote", blocked.stderr)
+        self.assertEqual(
+            runtime.load()["approvals"]["plan-gate"]["choice"], "pending"
+        )
+        decided = json.loads(
+            self.cli(
+                "decide",
+                "provenance-run",
+                name="plan-gate",
+                choice="approve",
+                source="user-reply",
+                quote="继续，按这个方案做",
+            ).stdout
+        )
+        self.assertEqual(decided["source"], "user-reply")
+        self.assertEqual(decided["quote"], "继续，按这个方案做")
+        self.assertTrue(decided["decided_at"])
+        status = json.loads(
+            self.cli("status", "provenance-run").stdout
+        )
+        self.assertEqual(
+            status["approval_provenance"]["plan-gate"]["source"], "user-reply"
+        )
+        self.assertEqual(
+            status["approval_provenance"]["plan-gate"]["quote"],
+            "继续，按这个方案做",
+        )
+
+    def test_approval_provenance_require_blocks_unspecified_source(self) -> None:
+        runtime = self.new_runtime("provenance-require")
+        self.cli(
+            "present",
+            "provenance-require",
+            name="plan-gate",
+            input=["src/app.py"],
+        )
+        self.cli(
+            "decide",
+            "provenance-require",
+            name="plan-gate",
+            choice="approve",
+        )
+        blocked = self.cli(
+            "require",
+            "provenance-require",
+            kind="approval-provenance",
+            expected=1,
+        )
+        self.assertIn("no actual user/workflow provenance", blocked.stderr)
+        self.cli(
+            "present",
+            "provenance-require",
+            name="plan-gate",
+            input=["src/app.py"],
+        )
+        self.cli(
+            "decide",
+            "provenance-require",
+            name="plan-gate",
+            choice="approve",
+            source="user-reply",
+            quote="可以继续",
+        )
+        ready = json.loads(
+            self.cli(
+                "require",
+                "provenance-require",
+                kind="approval-provenance",
+                expected=0,
+            ).stdout
+        )
+        self.assertTrue(ready["ready"])
+
     def test_operational_run_records_do_not_block_entry_but_source_does(self) -> None:
         runtime, _ = self.feature_runtime("operational-dirt")
         self.write(

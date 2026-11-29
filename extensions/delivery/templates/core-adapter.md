@@ -6,6 +6,16 @@ Read this file in full when an SD Feature run crosses a Core planning stage into
 Ralph execution, or when the caller supplies a Core-stage result. It adapts the
 installed prompts; it does not replace or edit them.
 
+## Artifact language
+
+Core planning artifacts written inside an SD run use the language resolved by
+`.specify/extensions/delivery/templates/language.md` and recorded as
+`Artifact language` in the canonical exploration packet. The installed Core prompt, spec/plan template, and this
+adapter do not decide the artifact language. Keep code,
+identifiers, paths, commands, machine fields, and quoted source literal. A
+language change after a gate changes presented bytes; return to that gate and
+renew its approval instead of reusing the old choice.
+
 The active host may render the upstream generated commands in a host-specific
 command directory such as `.opencode/commands/speckit.tasks.md`,
 `.opencode/commands/speckit.analyze.md`, and `.opencode/commands/speckit.converge.md`.

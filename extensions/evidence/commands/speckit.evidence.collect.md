@@ -126,6 +126,13 @@ check or reporting the concrete gap. Never stamp current hashes onto an old hook
 result, relabel an old hook as this run, or silently dismiss an environment
 failure.
 
+Repository check status: before Handoff, record the actual provider check runs for
+`reviewed_head` (provider, run/job name, conclusion, and URL or ID), or explicitly
+record `not-run`/`unavailable` with the reason. A failing or pending required check
+blocks Handoff; local Quality receipts, a green local test suite, or a command
+exit code does not substitute for repository CI. If the provider is unavailable,
+the limitation must be accepted at the existing Handoff gate, not omitted.
+
 Evidence does not own Quality, Standards, Review, task closure, repair routing, or
 PR publication. It consumes their current, scope-bound records and reports gaps;
 it does not edit `tasks.md`, review findings, official Bugfix reports, or old
@@ -161,11 +168,17 @@ lane-specific fields that do not apply):
 - **content_fingerprint**: <method and digest>
 - **requirements_fingerprint**: <method and digest>
 - **method_identity**: <selected builtin or external config/resource receipt, or not-applicable>
+- **repository_checks**: <provider, run/job names, conclusions and URL/ID, or not-run/unavailable with the accepted limitation>
 - **bug_slug**: <safe slug for Bugfix, or not-applicable>
 - **assessment_path**: .specify/bugs/<slug>/assessment.md # Bugfix
 - **assessment_hash**: <hash and method> # Bugfix
 - **pull_request**: <number or URL, or explicit pending value>
 ```
+
+Every applicable field above is mandatory; omitting one is an invalid record, not
+an acceptable local shorthand. A green local suite or Quality receipt cannot
+replace `repository_checks`. A failing/pending required repository check blocks
+Handoff even when all local checks pass.
 
 For an existing file, validate these fields before writing. A missing or
 malformed same-run identity is a blocking ambiguity, not permission to infer or

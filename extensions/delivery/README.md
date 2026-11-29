@@ -3,8 +3,10 @@
 Creates project-local delivery configuration, checks installed components,
 investigates and scopes a request, plans internal review slices plus an
 execution/publication policy, routes delivery, and renders slice or rollup PR
-handoffs. Distributed defaults do not assume a language, framework, ADR path,
-stack provider, or check.
+handoffs. Distributed defaults do not assume a framework, ADR path,
+stack provider, or check; reader-facing artifact prose follows the project's
+explicit convention or the request language through the shared
+[language contract](templates/language.md).
 
 ## Commands and installation
 
@@ -77,11 +79,20 @@ directory trees remain required, and AI image generation is not used.
 ## Checkpoints and handoff
 
 Feature runs Doctor and decision discovery, then Explore and a **scope gate before
-specify**. Specify/clarify consume approved evidence. The existing **plan gate**
-reviews finalized paths, file responsibilities, interfaces, tests, risks, and
-scope differences before task generation. A scope decision is not detailed
-design approval. Material expansion renews approval rather than silently growing
-the task queue.
+specify**. Core stages then run one at a time with a **reading review** after
+each: Specify shows `spec.md`; Clarify shows the final spec and checklist; Plan
+shows `plan.md` plus the actual research/data-model/contracts/quickstart files
+before the **plan gate**; Tasks shows `tasks.md`; Analyze shows its report and
+task coverage before the combined execution/slice gate. Each review reproduces
+every required file in full, checks the recorded artifact language, and stops for
+the user's actual continue/revise choice. A revision reopens the affected stage
+and downstream gates.
+
+These are reading reviews, not new Delivery approvals. The three formal gates
+remain scope before Specify, design after Plan, and execution/slice after
+Analyze. The stage review confirms the user saw the current Spec Kit artifact;
+it does not approve design, execution, or implementation. Material expansion
+renews its owning approval rather than silently growing the task queue.
 
 The [Plan checkpoint](templates/exploration.md#architecture-constraints) also owns
 an `Architecture constraints` table in the actual feature's `plan.md`: source and
@@ -171,7 +182,7 @@ with the same evidence.
 
 Lightweight states relevant paths and runs targeted checks without full
 exploration, external research, or two approval rounds. Historical `0.1.x`
-release notes described gates as guided human checkpoints; current `0.4.x`
+release notes described gates as guided human checkpoints; current `0.6.x`
 transport is conditional and machine-checked for identity/freshness/completeness,
 while native owners and required user gates retain semantic readiness authority.
 
@@ -188,14 +199,18 @@ Initialize a run with an explicit safe `delivery_run` and lane. The canonical
 root is `.specify/delivery/<delivery_run>/`; Feature or Bug slugs are metadata and
 must not select or relocate it. The helper stores pending owner inputs, normalized
 results, approval receipts, phase, fingerprints, and bounded-attempt counters only
-under the exact `.specify/delivery/<run>/runtime/` directory. `init` adds that
+under the exact `.specify/delivery/<run>/runtime/` directory. Each approval
+receipt records its actual source (`workflow-gate`, `user-reply`, `imported`, or
+legacy `unspecified`) and, for a shared-session reply, the user's exact quoted
+words. A workflow gate cannot be represented as a user reply, and an inline
+reply cannot omit its quote. `init` adds that
 exact directory and Spec Kit's operational `.specify/workflows/runs/` ledger to
 Git's local `.git/info/exclude`, preserving existing entries; tracked files stay
 tracked. Exploration, slices, code-context, simplifications, receipts, and
 `evidence.md` keep their canonical run-root `artifact_policy`. They also remain
 freshness inputs: changing one invalidates a stored Review/receipt that consumed it.
 
-The `/sd` control surface supports five run-safe actions:
+The `/sd` control surface supports six run-safe actions:
 
 - `action=help` explains the selected lane, records, gates, runtime location, and
   next safe action without starting a lane or invoking a model.
@@ -204,6 +219,11 @@ The `/sd` control surface supports five run-safe actions:
 - `action=resume delivery_run=<id>` recovers the same run's pending owner action,
   input ticket, approval, or reserved attempt without resetting identity or
   allocating a replacement.
+- `action=stage-review delivery_run=<id> stage=specify|clarify|plan|tasks|analyze|converge`
+  is the read-only Spec Kit stage walkthrough. It reproduces the stage's actual
+  files in full, reports paths/hashes/HEAD, checks the recorded artifact
+  language, and leaves the continue/revise choice to its gate. It never edits a
+  file or records approval.
 - `action=checkpoint delivery_run=<id> stage=initial|converge|simplify|outgoing-repair`
   follows the [Core/Ralph adapter](templates/core-adapter.md), checking approved
   paths, fingerprints, Git authorization, the current Analyze result, and a clean
@@ -386,12 +406,26 @@ After ADR/finalization changes, refresh review if contents or requirements chang
 Handoff again checks actual fingerprints, including uncommitted and relevant
 untracked contents. Missing findings never count as resolved.
 
+A Review `pass` may retain only explicitly accepted minor follow-ups with a
+durable owner, destination, and acceptance authority. Feature outgoing review
+also recomputes the actual diff against approved slice budgets; an unaccepted
+overrun is a finding, not a reason to trust the plan's budget statement.
+
 ## Outputs, configuration, and safety
 
 Explore emits `EXPLORATION_VERDICT: ready | blocked` and
 `SCOPE_APPROVAL: pending`. Ready only permits scope review. The router/workflow
 records actual approval, approved scope, and accepted non-critical limitations.
-Downstream commands read that packet, not merely the original request.
+Downstream commands read that packet, not merely the original request. Feature
+records the resolved Artifact language in the packet and emits one
+`STAGE_REVIEW: pending | blocked` result for each stage walkthrough; neither the
+strategy marker nor a stage review is an approval.
+
+New reader-facing prose follows the shared
+[language contract](templates/language.md): an explicit project convention or the
+request language, never the command prompt or template language by default. Code,
+paths, commands, machine fields, and quoted evidence stay literal. A language
+change after a gate requires fresh presentation and approval.
 
 Once an actual `delivery_run` identity is known, the record lives at
 `.specify/delivery/<run>/exploration.md` under the configured `artifact_policy`;

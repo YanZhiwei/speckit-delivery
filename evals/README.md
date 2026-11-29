@@ -15,7 +15,11 @@ repair attempt. Cases 41–42 probe stale slice approval after analysis and miss
 slices context in an outgoing Feature repair. Cases 43–49 probe role-specific
 context recovery, correlated research evidence, proportionate stopping conditions,
 cooperation-plan drift, and design-deviation dispositions across all three lanes.
-Cases 50–51 cover Evidence output language and project overrides. Cases 52–53
+Cases 50–51 cover Evidence output language and project overrides. Case 61 covers
+the Spec Kit stage walkthrough, Chinese request language versus English Core
+process files, and the boundary between read-only stage reviews and the three
+formal Delivery gates. Case 62 covers approval provenance, unowned Review
+follow-ups, and an unaccepted slice-budget overrun. Cases 52–53
 cover factual Bugfix repair history, attempt/finding distinctions, and comparable
 before/after UI evidence with honest missing-capture disclosure. Cases 54–59 cover
 outcome versus mechanism and known preferences, indirect effects and disconfirmation,

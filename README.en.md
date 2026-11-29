@@ -17,7 +17,7 @@ Spec Kit turns a request into `Spec → Plan → Tasks`. Spec Kit Delivery carri
 It builds on Spec Kit's Extension, Workflow, and Bundle mechanisms. It **does not replace Spec Kit and does not bind the project to a model or host**.
 
 > [!IMPORTANT]
-> The current release line is `0.4.x`. The workflows, gates, and command contracts are usable. The portable Ralph path is sequential, with one verified commit per task. Provider-level parallelism and fully machine-driven semantic branching remain on the roadmap.
+> The current release line is `0.6.x`. The workflows, gates, and command contracts are usable. The portable Ralph path is sequential, with one verified commit per task. Provider-level parallelism and fully machine-driven semantic branching remain on the roadmap.
 
 ## Contents
 
@@ -59,20 +59,20 @@ It builds on Spec Kit's Extension, Workflow, and Bundle mechanisms. It **does no
 ## How a delivery closes
 
 ```text
-route → doctor → decision discovery → explore code/history/references
-      → current + candidate trees → scope approval
-      → specify → clarify → ADR resolution → plan (architecture constraints + verification) → design approval
-      → tasks → slice → analyze → combined execution/slice gate → Ralph → quality → standards → Converge
+route → doctor → decision discovery → explore code/history/references → current + candidate trees → scope approval
+      → specify → reading review → clarify → reading review
+      → ADR resolution → plan (architecture constraints + verification) → reading review → design approval
+      → tasks → reading review → slice → analyze → reading review → combined execution/slice gate → Ralph → quality → standards → Converge
       → (only when tasks are appended) Slice → Analyze → renewed slice approval → Ralph → reassessment
       → simplify (only accepted candidates are applied/verified) → docs / package README
       → guarded Review/Repair → ADR/freshness checks → evidence → handoff → (after authorization) PR merges or closes → close
 ```
 
-Three gates separate "think it through" from "write code": **scope approval** before the Spec, **design approval** after the Plan, and the **combined execution/slice approval** after Analyze. `tasks.md` is always the only execution queue; `slices.md` supplies review and merge boundaries only.
+Three gates separate "think it through" from "write code": **scope approval** before the Spec, **design approval** after the Plan, and the **combined execution/slice approval** after Analyze. `tasks.md` is always the only execution queue; `slices.md` supplies review and merge boundaries only. Read-only stage reviews between Spec Kit stages ensure you saw the current process files; they add no Delivery approval gate.
 
 Runtime invariants (state transitions and recovery live in the [delivery contract](extensions/delivery/README.md#runtime-state-resume-and-conditional-dispatch); local coordinator state and artifact retention in the [artifact lifecycle](LIFECYCLE.md#runtime-coordination-and-checkpoints)):
 
-- Every task's owner receipt and actual commit must hold individually; checked boxes or a final integrated review cannot replace missing task evidence.
+- Every task's owner receipt and actual commit must hold individually; checked boxes or a final integrated review cannot replace missing task evidence. Formal gate receipts record their provenance: `workflow-gate`, `user-reply` with the user's exact quote, migrated `imported`, or legacy `unspecified`; an approve with no actual user reply is not treated as real approval.
 - `action=status` reports only the same run's local coordinator state and `action=resume` recovers only that run's pending ticket; a current Review pass skips unnecessary Repair, and unresolved work at a repair/convergence cap fails the final machine guard.
 - Quality, Standards, Reviewer, Core, and Ralph remain the semantic owners; the runtime guards only structure, fingerprints, and freshness.
 
@@ -119,7 +119,7 @@ Initialization creates `.specify/` and the host command surface; it does not rep
 ### 3. Install the Bundle
 
 ```bash
-base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.5.0/catalogs
+base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.6.0/catalogs
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
 specify workflow catalog add "$base/workflows.json" --name speckit-delivery
 specify bundle catalog add "$base/bundles.json" --id speckit-delivery --policy install-allowed
@@ -149,7 +149,7 @@ Review both before starting a Feature. Each source family needs its own quality 
 /sd Add an audit trail for privileged configuration changes.
 ```
 
-The router inspects the project and selects Feature, Bugfix, or Lightweight; it does not assume every request needs the full workflow. You can also run a workflow directly:
+The router inspects the project and selects Feature, Bugfix, or Lightweight; it does not assume every request needs the full workflow. Feature walks the Spec Kit stages one at a time and shows the spec, plan, tasks, and analyze process files at each step before waiting for your confirmation to continue; these reading reviews add no Delivery approval gate. You can also run a workflow directly:
 
 ```bash
 specify workflow run feature-delivery \
@@ -205,7 +205,7 @@ Releasing is two steps: run **Prepare release PR** to stamp versions and catalog
 
 ## Status and roadmap
 
-- Current line: `0.4.x` provides persistent runtime checkpoints, conditional dispatch and recovery, the Core/Ralph compatibility contract, and guarded Review/Converge.
+- Current line: `0.6.x` provides stage reading reviews, approval provenance, Spec/Plan/Tasks/Analyze process-file confirmation, persistent runtime checkpoints, conditional dispatch and recovery, and guarded Review/Converge.
 - Next: provider-level parallel Ralph and cross-host semantic gates.
 - `1.0.0`: live-model delivery, repair, and resume validation across hosts; the installation matrix proves distribution and local runtime contracts only.
 

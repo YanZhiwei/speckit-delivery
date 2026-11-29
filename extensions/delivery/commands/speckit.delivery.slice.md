@@ -241,7 +241,10 @@ rename may be one slice; a small concurrency change may need its own slice.
 
 Use `.specify/extensions/delivery/templates/slices.md` from the installed
 extension (or `templates/slices.md` under its resolved root). Write the complete
-plan to `.specify/delivery/<run>/slices.md`, honoring `artifact_policy`. Compute
+plan to `.specify/delivery/<run>/slices.md`, honoring `artifact_policy`, in the
+artifact language recorded by the exploration packet per
+`.specify/extensions/delivery/templates/language.md`; keep task IDs, paths,
+flags, and machine fields literal. Compute
 `SLICE_PLAN_FINGERPRINT` over the presented plan content (including task mapping,
 classification and required probes, execution/publication modes, publication
 groups, merge policy, and required evidence) with a recorded method/manifest

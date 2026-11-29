@@ -3,6 +3,40 @@
 所有重要变更遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)
 和语义化版本规范。
 
+## [0.6.0] - 2026-11-29
+
+### 新增
+
+- Feature 交付现在按 Spec Kit 阶段逐步推进，每个阶段后都有只读阅读复核：Specify 展示
+  `spec.md`；Clarify 展示最终 spec／checklist；Plan 展示 `plan.md` 以及实际生成的
+  research／data-model／contracts／quickstart；Tasks 展示 `tasks.md`；Analyze 在合并
+  Slice Gate 之前展示报告与覆盖情况。每次复核完整展示必需文件，并停下来等待用户实际的
+  继续／修改选择。
+- `action=stage-review stage=specify|clarify|plan|tasks|analyze|converge` 提供这些复核使用的
+  只读 Spec Kit 过程文件展示。可移植 Feature Workflow 会在 Decision resolve、Plan、Slice
+  和执行之前逐阶段停下；这些阅读复核不新增 Delivery 审批。
+- `templates/language.md` 统一负责工件与 Gate 展示语言。新的面向读者文字遵循项目显式约定
+  或本次请求语言；代码、路径、命令和机器字段保持原样。
+
+### 变更
+
+- Scope、设计和执行／Slice 仍是三道正式 Delivery Gate，不允许自我批准：Route 必须展示当前
+  确切输入、停下来等待用户实际回复，并且只记录该选择。展示内容变化后旧选择失效。Spec Kit
+  阶段复核是阅读停顿，不是第四道审批。
+- 审批回执现在记录 `source`、`decided_at`，共享会话回复还要求保存用户原话。可移植 Workflow
+  使用 `workflow-gate`；inline `/sd` 必须使用 `user-reply --quote ...`。旧回执会显示
+  `unspecified` 来源，审计时可以区分它们与真实用户决定。Workflow 在 Evidence/Handoff
+  前运行 `require --kind approval-provenance`，未说明来源的正式审批会阻断而不是放行。
+- Evidence 必须记录 `reviewed_head` 的实际仓库检查状态；失败或进行中的必需检查会阻断
+  Handoff。本地测试全绿、Quality 回执或命令退出码都不能替代仓库 CI。
+- Review 的 `pass` 现在要求每条非阻塞 follow-up 都有明确 owner、durable destination 和
+  接受人；Feature outgoing review 还会按批准切片的预算重算实际 diff，未接受的超限是 finding，
+  不能沿用计划里的“未超预算”声明。
+- Core 规划、Explore、Slice、Context、Workflow 和 Handoff 提示都会记录并应用工件语言。
+  语言不匹配会阻塞对应复核或 Gate，而不是等到审批后再补翻译。
+- 分发校验会检查语言契约、三道正式 Gate、Feature 阶段复核接线，以及必需的 stage-review
+  Route 动作。
+
 ## [0.5.0] - 2026-11-26
 
 ### 新增

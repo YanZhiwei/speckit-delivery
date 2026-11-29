@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: "feature-delivery"
   name: "Spec Kit Feature Delivery"
-  version: "0.5.0"
+  version: "0.6.0"
   author: "Yan Zhiwei"
   description: "Evidence-first Feature delivery with bounded research, role-aware context and cooperation planning, approved slices, guarded execution, review, and handoff."
 
@@ -53,7 +53,7 @@ steps:
   - id: explore
     command: speckit.delivery.explore
     integration: "{{ inputs.integration }}"
-    input: { args: "lane=feature delivery_run={{ inputs.delivery_run }} {{ inputs.spec }} Persist .specify/delivery/{{ inputs.delivery_run }}/exploration.md before returning. Do not invent a Feature directory before Core Specify creates one. No context-only workflow handoff." }
+    input: { args: "lane=feature delivery_run={{ inputs.delivery_run }} {{ inputs.spec }} Resolve and record Artifact language from the request or project convention per .specify/extensions/delivery/templates/language.md; write the packet and presentation in it. Persist .specify/delivery/{{ inputs.delivery_run }}/exploration.md before returning. Do not invent a Feature directory before Core Specify creates one. No context-only workflow handoff." }
 
   - id: runtime-phase-exploration
     type: shell
@@ -80,7 +80,7 @@ steps:
     run: >-
       {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} decide
       --run {{ inputs.delivery_run }} --name scope
-      --choice {{ steps.scope-gate.output.choice }}
+      --choice {{ steps.scope-gate.output.choice }} --source workflow-gate
 
   - id: specify
     command: speckit.specify
@@ -97,9 +97,13 @@ steps:
         progression. Consume its source/history/reference evidence, boundaries,
         and unknowns. Keep this canonical run path when the Feature location
         becomes known and emit exactly one `FEATURE_DIR: <project-relative-directory>`
-        line in the packet. Honor artifact_policy. Specify behavior and acceptance,
-        not locked file design; stop and renew scope approval for material expansion
-        or a lane change.
+        line in the packet. Honor artifact_policy. Write the spec's reader-facing
+        prose in the packet's recorded Artifact language per
+        .specify/extensions/delivery/templates/language.md; the Core prompt and
+        template do not decide the artifact language. Keep
+        code, paths, identifiers, and machine fields literal. Specify behavior and
+        acceptance, not locked file design; stop and renew scope approval for
+        material expansion or a lane change.
 
   - id: runtime-bind-feature
     type: shell
@@ -107,6 +111,25 @@ steps:
       {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} bind
       --run {{ inputs.delivery_run }}
       --feature-from-packet .specify/delivery/{{ inputs.delivery_run }}/exploration.md
+
+  - id: specify-review
+    command: speckit.delivery.route
+    integration: "{{ inputs.integration }}"
+    input:
+      args: >-
+        action=stage-review stage=specify lane=feature delivery_run={{ inputs.delivery_run }}
+        exploration=.specify/delivery/{{ inputs.delivery_run }}/exploration.md
+        {{ inputs.spec }} Reproduce the complete bound spec.md in the
+        conversation with its path, HEAD, and hash. Follow
+        .specify/extensions/delivery/templates/language.md and report a
+        reader-facing prose language mismatch or missing file as a blocker. Do
+        not edit or record approval.
+
+  - id: specify-review-gate
+    type: gate
+    message: "Review the complete spec.md shown above before Clarify. Continue only when its problem framing, requirements, acceptance criteria, scope, and reader-facing prose language match the approved scope and resolved artifact language. This is a Spec Kit reading review, not a Delivery approval or design approval; reject for a revision or renewed scope approval."
+    options: [approve, reject]
+    on_reject: abort
 
   - id: clarify-runtime-begin
     type: shell
@@ -125,7 +148,10 @@ steps:
         exploration=.specify/delivery/{{ inputs.delivery_run }}/exploration.md
         {{ inputs.spec }} Use the approved exploration and spec; preserve
         evidence-backed scope and surface material changes for renewed approval.
-        Read .specify/extensions/delivery/templates/runtime.md and
+        Write clarified requirements and reader-facing prose in the packet's
+        recorded Artifact language per
+        .specify/extensions/delivery/templates/language.md. Read
+        .specify/extensions/delivery/templates/runtime.md and
         .specify/extensions/delivery/templates/core-adapter.md in full. Read the
         pending runtime input and write the native report, machine native receipt, and normalized envelope defined by runtime.md
         only at the supplied runtime result path.
@@ -162,7 +188,26 @@ steps:
         run: >-
           {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} decide
           --run {{ inputs.delivery_run }} --name clarification
-          --choice {{ steps.clarify-gate.output.choice }}
+          --choice {{ steps.clarify-gate.output.choice }} --source workflow-gate
+
+  - id: clarify-review
+    command: speckit.delivery.route
+    integration: "{{ inputs.integration }}"
+    input:
+      args: >-
+        action=stage-review stage=clarify lane=feature delivery_run={{ inputs.delivery_run }}
+        exploration=.specify/delivery/{{ inputs.delivery_run }}/exploration.md
+        {{ inputs.spec }} Reproduce the complete final spec.md and the bound
+        clarification checklist in the conversation. Follow
+        .specify/extensions/delivery/templates/language.md and report a
+        reader-facing prose language mismatch or missing required file as a
+        blocker. Do not edit or record approval.
+
+  - id: clarify-review-gate
+    type: gate
+    message: "Review the complete final spec.md and checklist shown above. Continue only when clarified behavior, acceptance criteria, scope, and reader-facing prose language match the approved scope and resolved artifact language, and the route did not report STAGE_REVIEW: blocked. This is a Spec Kit reading review, not a Delivery approval or design approval; a language mismatch or material scope change returns to its owner."
+    options: [approve, reject]
+    on_reject: abort
 
   - id: runtime-phase-planning
     type: shell
@@ -179,7 +224,9 @@ steps:
         clarification_choice={{ steps.clarify-gate.output.choice | default('not-required') }}
         exploration=.specify/delivery/{{ inputs.delivery_run }}/exploration.md
         {{ inputs.spec }} Read the approved exploration and clarified runtime
-        result; surface any scope-changing ADR conflict before planning.
+        result; surface any scope-changing ADR conflict before planning. Write
+        decision-context.md prose in the packet's recorded Artifact language per
+        .specify/extensions/delivery/templates/language.md.
 
   - id: code-context
     command: speckit.delivery.context
@@ -195,7 +242,11 @@ steps:
         delivery_run={{ inputs.delivery_run }}
         exploration=.specify/delivery/{{ inputs.delivery_run }}/exploration.md
         Consume this exact approved exploration packet, clarified spec, and
-        resolved decision context. Follow the Plan checkpoint format in the
+        resolved decision context. Write the plan's reader-facing prose in the
+        packet's recorded Artifact language per
+        .specify/extensions/delivery/templates/language.md; keep code, paths,
+        identifiers, and machine fields literal. Follow the Plan checkpoint
+        format in the
         installed delivery/templates/exploration.md, including Architecture
         constraints, cooperation/context planning, and optional skill methods,
         before choosing the design. Use its Phase handoff contract for focused
@@ -227,6 +278,19 @@ steps:
         Never infer approval; changes after
         this presentation require a new checkpoint.
 
+  - id: plan-review
+    command: speckit.delivery.route
+    integration: "{{ inputs.integration }}"
+    input:
+      args: >-
+        action=stage-review stage=plan lane=feature delivery_run={{ inputs.delivery_run }}
+        exploration=.specify/delivery/{{ inputs.delivery_run }}/exploration.md
+        {{ inputs.spec }} Reproduce the complete plan.md and every actual
+        research.md, data-model.md, quickstart.md, and contracts/*.md that Core
+        wrote. Follow .specify/extensions/delivery/templates/language.md and
+        report a reader-facing prose language mismatch or missing required file
+        as a blocker. Do not edit or record approval.
+
   - id: design-present
     type: shell
     run: >-
@@ -236,7 +300,7 @@ steps:
 
   - id: plan-gate
     type: gate
-    message: "Approve the shown finalized directory tree, file responsibilities, interfaces, tests/commands, risks, Proposed ADR baseline, Architecture constraints table, and cooperation/context plan before task generation. Review role inputs, research versus implementation concurrency, shared-path dependencies, integration verification, and reviewer independence under the installed Plan checkpoint. Each binding constraint needs a design response, verification owner and credible mechanism; planned checks and semantic-only or unsupported coverage remain explicit. Decision-critical gaps block approval. Record design approval against this plan; material scope changes require renewed scope approval."
+    message: "Approve the complete plan and supporting files shown above: finalized directory tree, file responsibilities, interfaces, tests/commands, risks, Proposed ADR baseline, Architecture constraints table, and cooperation/context plan before task generation. Review role inputs, research versus implementation concurrency, shared-path dependencies, integration verification, and reviewer independence under the installed Plan checkpoint. Each binding constraint needs a design response, verification owner and credible mechanism; planned checks and semantic-only or unsupported coverage remain explicit. Decision-critical gaps block approval. Record design approval against this plan; material scope changes require renewed scope approval."
     options: [approve, reject]
     on_reject: abort
 
@@ -244,7 +308,7 @@ steps:
     type: shell
     run: >-
       {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} decide
-      --run {{ inputs.delivery_run }} --name design --choice {{ steps.plan-gate.output.choice }}
+      --run {{ inputs.delivery_run }} --name design --choice {{ steps.plan-gate.output.choice }} --source workflow-gate
 
   - id: tasks
     command: speckit.tasks
@@ -257,7 +321,10 @@ steps:
         Read .specify/extensions/delivery/templates/core-adapter.md in full before
         generating Tasks; it defines one independently verifiable green vertical
         Task rather than separate TDD-step items. Read the approved exploration,
-        spec, exact plan path recorded in that packet, and ADR baseline. Recompute the presented plan/requirements/policy
+        spec, exact plan path recorded in that packet, and ADR baseline. Write the
+        task descriptions and reader-facing prose in the packet's recorded Artifact
+        language per .specify/extensions/delivery/templates/language.md; keep task
+        IDs, paths, commands, and machine fields literal. Recompute the presented plan/requirements/policy
         identity using the stored method and input manifest; only after a match
         record the supplied plan-gate choice. Derive independently verifiable
         vertical green tasks with exact change/test paths, applicable constraint IDs,
@@ -265,6 +332,25 @@ steps:
         verification work. Keep semantic checks assigned to their named
         reviewer; do not invent executable coverage. Material expansion returns to
         scope/design approval.
+
+  - id: tasks-review
+    command: speckit.delivery.route
+    integration: "{{ inputs.integration }}"
+    input:
+      args: >-
+        action=stage-review stage=tasks lane=feature delivery_run={{ inputs.delivery_run }}
+        exploration=.specify/delivery/{{ inputs.delivery_run }}/exploration.md
+        {{ inputs.spec }} Reproduce the complete tasks.md in the conversation
+        with its path, HEAD, and hash. Follow
+        .specify/extensions/delivery/templates/language.md and report a
+        reader-facing prose language mismatch or missing file as a blocker. Do
+        not edit or record approval.
+
+  - id: tasks-review-gate
+    type: gate
+    message: "Review the complete tasks.md shown above before Slice/Analyze. Continue only when the dependency-ready queue, exact change/test paths, verification work, and reader-facing prose language match the approved plan and resolved artifact language. This is a Spec Kit reading review, not the execution/slice approval; reject for a revised task queue."
+    options: [approve, reject]
+    on_reject: abort
 
   - id: slice
     command: speckit.delivery.slice
@@ -280,7 +366,9 @@ steps:
         unchanged approved plan/tasks and maps every Task ID exactly once,
         verify and reuse it instead of replanning. Otherwise map every task exactly once,
         classify trunk safety with executable evidence, derive the merge mode, and
-        write the slice plan. Do not edit tasks.md or implement. Return
+        write the slice plan in the packet's recorded Artifact language per
+        .specify/extensions/delivery/templates/language.md; keep task IDs, paths,
+        flags, and machine fields literal. Do not edit tasks.md or implement. Return
         needs_decision instead of forcing a mode when evidence or policy is missing.
 
   - id: analyze-runtime-begin
@@ -300,7 +388,9 @@ steps:
         exploration=.specify/delivery/{{ inputs.delivery_run }}/exploration.md
         slices=.specify/delivery/{{ inputs.delivery_run }}/slices.md {{ inputs.spec }}
         Read .specify/extensions/delivery/templates/runtime.md and
-        .specify/extensions/delivery/templates/core-adapter.md in full. Analyze
+        .specify/extensions/delivery/templates/core-adapter.md in full. Write the
+        report's reader-facing prose in the packet's recorded Artifact language
+        per .specify/extensions/delivery/templates/language.md. Analyze
         the planned slices against the exact approved plan before the
         combined execution/slice gate. Verify every task is mapped to exactly one
         planned slice, every acceptance requirement and binding Architecture
@@ -322,6 +412,20 @@ steps:
       {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} require
       --run {{ inputs.delivery_run }} --kind analyze
 
+  - id: analyze-review
+    command: speckit.delivery.route
+    integration: "{{ inputs.integration }}"
+    input:
+      args: >-
+        action=stage-review stage=analyze lane=feature delivery_run={{ inputs.delivery_run }}
+        exploration=.specify/delivery/{{ inputs.delivery_run }}/exploration.md
+        slices=.specify/delivery/{{ inputs.delivery_run }}/slices.md
+        {{ inputs.spec }} Reproduce the current Analyze report and its
+        task/coverage findings, plus tasks.md coverage and the checklist when
+        present. Follow .specify/extensions/delivery/templates/language.md and
+        report a reader-facing prose language mismatch or missing required file
+        as a blocker. Do not edit or record approval.
+
   - id: execution-present
     type: shell
     run: >-
@@ -332,7 +436,7 @@ steps:
   - id: slice-gate
     show_file: ".specify/delivery/{{ inputs.delivery_run }}/slices.md"
     type: gate
-    message: "Confirm every blocking Spec/Plan/Tasks/analyze finding is resolved and execution is ready. Review the slice table, task coverage, trunk-safety evidence, merge mode, diff budgets, flags, verification, rollback, and merge policy. A failed or incomplete Analyze result, context-only choice, or unknown slice is not approval. This is the single combined execution/slice gate; record its actual choice through the Delivery-owned writer."
+    message: "Confirm every blocking Spec/Plan/Tasks/analyze finding is resolved and execution is ready, using the Analyze report and files shown above. Review the slice table, task coverage, trunk-safety evidence, merge mode, diff budgets, flags, verification, rollback, and merge policy. A failed or incomplete Analyze result, context-only choice, or unknown slice is not approval. This is the single combined execution/slice gate; record its actual choice through the Delivery-owned writer."
     options: [approve, reject]
     on_reject: abort
 
@@ -340,7 +444,7 @@ steps:
     type: shell
     run: >-
       {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} decide
-      --run {{ inputs.delivery_run }} --name execution --choice {{ steps.slice-gate.output.choice }}
+      --run {{ inputs.delivery_run }} --name execution --choice {{ steps.slice-gate.output.choice }} --source workflow-gate
 
   - id: slice-approval
     command: speckit.delivery.slice
@@ -529,6 +633,25 @@ steps:
               --run {{ inputs.delivery_run }} --kind convergence
               --scope outgoing-diff --plain
 
+          - id: converge-review
+            command: speckit.delivery.route
+            integration: "{{ inputs.integration }}"
+            input:
+              args: >-
+                action=stage-review stage=converge lane=feature delivery_run={{ inputs.delivery_run }}
+                exploration=.specify/delivery/{{ inputs.delivery_run }}/exploration.md
+                {{ inputs.spec }} Reproduce the complete appended tasks.md and
+                the current Analyze report before renewed slicing. Follow
+                .specify/extensions/delivery/templates/language.md and report a
+                reader-facing prose language mismatch or missing required file
+                as a blocker. Do not edit or record approval.
+
+          - id: converge-review-gate
+            type: gate
+            message: "Review the appended tasks.md and current Analyze report shown above before renewed slicing. Continue only when the appended queue, coverage, and reader-facing prose language match the approved design and resolved artifact language. This is a Spec Kit reading review, not the renewed execution/slice approval."
+            options: [approve, reject]
+            on_reject: abort
+
           - id: convergence-slice
             command: speckit.delivery.slice
             integration: "{{ inputs.integration }}"
@@ -595,7 +718,7 @@ steps:
             type: shell
             run: >-
               {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} decide
-              --run {{ inputs.delivery_run }} --name execution --choice {{ steps.convergence-slice-gate.output.choice }}
+              --run {{ inputs.delivery_run }} --name execution --choice {{ steps.convergence-slice-gate.output.choice }} --source workflow-gate
 
           - id: convergence-slice-approval
             command: speckit.delivery.slice
@@ -797,7 +920,7 @@ steps:
         run: >-
           {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} decide
           --run {{ inputs.delivery_run }} --name simplify
-          --choice {{ steps.simplify-gate.output.choice }}
+          --choice {{ steps.simplify-gate.output.choice }} --source workflow-gate
       - id: simplify-accepted
         type: shell
         run: >-
@@ -1189,6 +1312,12 @@ steps:
     run: >-
       {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} require
       --run {{ inputs.delivery_run }} --kind review
+
+  - id: approval-provenance
+    type: shell
+    run: >-
+      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} require
+      --run {{ inputs.delivery_run }} --kind approval-provenance
 
   - id: task-closure-before-evidence
     type: shell

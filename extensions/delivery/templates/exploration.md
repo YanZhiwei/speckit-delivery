@@ -6,6 +6,7 @@ evidence; remove example paths rather than presenting them as repository facts.
 ## Request and investigation
 
 - Request and desired outcome: <summary>
+- Artifact language: <resolved project convention or request language; one language for new prose>
 - Delivery run / canonical packet path: <actual assigned identity and path>
 - Feature location / Bug slug: <when known; not inferred from delivery run id>
 - Investigation: existing capability | new capability | defect
@@ -185,6 +186,8 @@ For each actual phase handoff, identify:
   paths, and conditions that require returning to the coordinator.
 - Exact approved scope/design references and actual decisions, or pending status;
   known conflicts, rejected approaches, and remaining evidence gaps.
+- Artifact language and terminology: the recorded language from this packet, the
+  exact terms to keep literal, and any project convention that overrides it.
 - Required reading: path plus section/symbol, why it matters to this decision,
   and its authority (binding rule, approved design, observation, or recommendation).
   Separate conditional reading with an explicit trigger from the required minimum.

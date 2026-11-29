@@ -809,10 +809,135 @@ class DistributionContractTest(unittest.TestCase):
         errors = validator.validate(root)
         self.assertTrue(any("exploration/approval order" in error for error in errors), errors)
 
+    def test_feature_clarify_review_is_a_reading_stop_not_an_approval(self) -> None:
+        for mutation in ("remove-gate", "remove-review", "wrong-stage", "drop-language"):
+            with self.subTest(mutation=mutation):
+                root = self.fixture()
+                path = root / "workflows/feature-delivery/workflow.yml"
+                workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+                steps = {step["id"]: step for step in workflow["steps"]}
+                if mutation == "remove-gate":
+                    workflow["steps"].remove(steps["clarify-review-gate"])
+                elif mutation == "remove-review":
+                    workflow["steps"].remove(steps["clarify-review"])
+                elif mutation == "wrong-stage":
+                    steps["clarify-review"]["input"]["args"] = steps["clarify-review"]["input"]["args"].replace(
+                        "stage=clarify", "stage=plan"
+                    )
+                else:
+                    steps["specify"]["input"]["args"] = steps["specify"]["input"]["args"].replace(
+                        ".specify/extensions/delivery/templates/language.md", "missing"
+                    )
+                path.write_text(yaml.safe_dump(workflow), encoding="utf-8")
+                errors = validator.validate(root)
+                self.assertTrue(any("review" in error or "language" in error for error in errors), errors)
+        original = yaml.safe_load(
+            (ROOT / "workflows/feature-delivery/workflow.yml").read_text(encoding="utf-8")
+        )
+        original_ids = {step["id"] for step in original["steps"]}
+        for step_id in ("runtime-present-spec", "runtime-decide-spec"):
+            self.assertNotIn(step_id, original_ids)
+
+    def test_feature_stage_reviews_cover_each_spec_kit_stage(self) -> None:
+        workflow = yaml.safe_load(
+            (ROOT / "workflows/feature-delivery/workflow.yml").read_text(encoding="utf-8")
+        )
+        steps = {step["id"]: step for step in workflow["steps"]}
+        for step_id, stage in (
+            ("specify-review", "specify"),
+            ("clarify-review", "clarify"),
+            ("plan-review", "plan"),
+            ("tasks-review", "tasks"),
+            ("analyze-review", "analyze"),
+        ):
+            with self.subTest(step=step_id):
+                args = steps[step_id]["input"]["args"]
+                self.assertIn("action=stage-review", args)
+                self.assertIn(f"stage={stage}", args)
+        for mutation in ("remove-specify-review", "remove-tasks-review", "wrong-stage"):
+            with self.subTest(mutation=mutation):
+                root = self.fixture()
+                path = root / "workflows/feature-delivery/workflow.yml"
+                workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+                steps = {step["id"]: step for step in workflow["steps"]}
+                if mutation == "remove-specify-review":
+                    workflow["steps"].remove(steps["specify-review"])
+                elif mutation == "remove-tasks-review":
+                    workflow["steps"].remove(steps["tasks-review"])
+                else:
+                    steps["plan-review"]["input"]["args"] = steps["plan-review"]["input"]["args"].replace(
+                        "stage=plan", "stage=tasks"
+                    )
+                path.write_text(yaml.safe_dump(workflow), encoding="utf-8")
+                errors = validator.validate(root)
+                self.assertTrue(any("review" in error or "stage" in error for error in errors), errors)
+
+    def test_artifact_language_contract_must_ship(self) -> None:
+        root = self.fixture()
+        (root / "extensions/delivery/templates/language.md").unlink()
+        self.assertTrue(
+            any("templates/language.md" in error for error in validator.validate(root))
+        )
+
+    def test_workflow_decisions_record_workflow_gate_provenance(self) -> None:
+        for workflow_id in ("feature-delivery", "bugfix-delivery", "lightweight-delivery"):
+            workflow = yaml.safe_load(
+                (ROOT / "workflows" / workflow_id / "workflow.yml").read_text(encoding="utf-8")
+            )
+            for step in validator._walk_steps(workflow["steps"]):
+                run = str(step.get("run", ""))
+                if "delivery_runtime.py" in run and " decide" in run:
+                    self.assertIn("--source workflow-gate", run, step.get("id"))
+        root = self.fixture()
+        path = root / "workflows/feature-delivery/workflow.yml"
+        workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+        decide = next(
+            step for step in validator._walk_steps(workflow["steps"])
+            if "delivery_runtime.py" in str(step.get("run", "")) and " decide" in str(step.get("run", ""))
+        )
+        decide["run"] = decide["run"].replace(" --source workflow-gate", "")
+        path.write_text(yaml.safe_dump(workflow), encoding="utf-8")
+        errors = validator.validate(root)
+        self.assertTrue(any("provenance" in error for error in errors), errors)
+
+    def test_route_owns_stage_review_and_gate_authenticity(self) -> None:
+        text = (ROOT / "extensions/delivery/commands/speckit.delivery.route.md").read_text(encoding="utf-8")
+        for rule in (
+            "action=stage-review",
+            "templates/language.md",
+            "Gate authenticity",
+            "Never run `present` and `decide --choice approve`",
+            "Spec Kit stage walkthrough",
+            "not new Delivery approvals",
+            "formal gates remain",
+        ):
+            self.assertIn(rule, text)
+
+    def test_evidence_and_handoff_require_repository_checks(self) -> None:
+        evidence = (ROOT / "extensions/evidence/commands/speckit.evidence.collect.md").read_text(encoding="utf-8")
+        handoff = (ROOT / "extensions/delivery/commands/speckit.delivery.handoff.md").read_text(encoding="utf-8")
+        for rule in (
+            "Repository check status",
+            "failing or pending required check",
+            "does not substitute for repository CI",
+            "repository_checks",
+            "omitting one is an invalid record",
+        ):
+            self.assertIn(rule, evidence)
+        for rule in (
+            "actual repository check",
+            "failing `Governance`",
+            "not a\nsubstitute",
+        ):
+            self.assertIn(rule, handoff)
+
     def test_required_scope_and_plan_gates_cannot_be_removed_or_bypassed(self) -> None:
         for workflow_id, gate_id in (
             ("feature-delivery", "scope-gate"),
+            ("feature-delivery", "specify-review-gate"),
+            ("feature-delivery", "clarify-review-gate"),
             ("feature-delivery", "plan-gate"),
+            ("feature-delivery", "tasks-review-gate"),
             ("bugfix-delivery", "assessment-gate"),
         ):
             for mutation in ("remove", "continue"):
@@ -1183,6 +1308,13 @@ class DistributionContractTest(unittest.TestCase):
         self.assertIn("requirements_fingerprint", report["snapshot"])
         self.assertEqual(set(report["coverage"]), {"reviewed", "partial", "unreviewed", "excluded"})
         self.assertIn("prior_findings_accounted_for", report)
+        self.assertIn("Non-blocking follow-up disposition", text)
+        self.assertIn("Slice budget check", text)
+        self.assertIn("recompute", text.lower())
+        for field in ("follow_up_owner", "follow_up_destination", "accepted_by"):
+            self.assertIn(field, text)
+        handoff = (ROOT / "extensions/delivery/commands/speckit.delivery.handoff.md").read_text(encoding="utf-8")
+        self.assertIn("durable owner, destination, and actual acceptance", handoff)
 
     def test_phase_handoff_and_role_contracts_keep_their_native_owners(self) -> None:
         packet = (ROOT / "extensions/delivery/templates/exploration.md").read_text(encoding="utf-8")

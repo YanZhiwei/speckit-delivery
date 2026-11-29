@@ -13,7 +13,8 @@ $ARGUMENTS
 ## Operational actions
 
 The router also owns the small `/sd` control surface. An empty `/sd` or
-`/sd help` maps to `action=help`; `/sd status [run]`, `/sd resume <run>`, and
+`/sd help` maps to `action=help`; `/sd status [run]`, `/sd resume <run>`,
+`/sd stage-review <run> stage=specify|clarify|plan|tasks|analyze|converge`, and
 `/sd checkpoint <run> stage=initial|converge|simplify|outgoing-repair` map to the
 corresponding actions below. Use an explicit
 `delivery_run=<id>` to disambiguate a request containing those ordinary words.
@@ -74,6 +75,29 @@ new delivery routing. They must not start a lane implicitly:
   citation. The helper verifies the manifest, commit range, and unchanged Analyze
   content, then associates it with the resulting HEAD. It never commits or grants
   permission itself.
+- `action=stage-review delivery_run=<id> stage=specify|clarify|plan|tasks|analyze|converge`
+  is the read-only Spec Kit stage walkthrough. Resolve the exact bindings with
+  `status --run <id> --json`; never guess a Feature path or scan `specs/` by
+  recency. Derive sibling stage files from the bound `spec.md`/`plan.md`
+  directory. Present every existing
+  stage file in full in the conversation with its path/hash and the current HEAD,
+  using this map:
+  - `specify`: `spec.md`.
+  - `clarify`: `spec.md` and the bound clarification checklist when present.
+  - `plan`: `plan.md`; also present `research.md`, `data-model.md`,
+    `quickstart.md`, and every `contracts/*.md` that Core actually wrote.
+  - `tasks`: `tasks.md`.
+  - `analyze`: the current Analyze report and its task/coverage findings, plus
+    the checklist when present; read `tasks.md` for the actual queue mapping and
+    reject a report whose recorded inputs no longer match the current files.
+  - `converge`: `tasks.md` and the current Analyze report after appended tasks.
+  Do not substitute a link, summary, or excerpt for a required file; split a
+  long presentation across messages rather than omit content. Resolve the
+  artifact language with `templates/language.md` and report the exact resolved
+  language. Report `STAGE_REVIEW: pending` with one continue/revise question
+  only when every required file is present and its reader-facing prose uses that
+  language; otherwise report `STAGE_REVIEW: blocked` with the missing file or
+  language mismatch and its owner. It never edits, records, or infers approval.
 - `action=bind-assessment lane=bugfix delivery_run=<id> bug_slug=<slug>` is the
   Delivery-owned post-gate writer. Verify the exact bound official assessment,
   actual `assessment_approval` choice, and runtime presentation bytes; append its
@@ -120,6 +144,32 @@ provisional, proportional lane; confirm or change it after investigation:
 Before mutation, announce the lane, durable records, Spec artifact policy,
 integration capability, and verification entry points.
 
+## Artifact language
+
+Read `.specify/extensions/delivery/templates/language.md` in full. Resolve and
+record one artifact language before the first user-facing artifact: the
+project's explicit output-language convention or this request's language. Write
+new reader-facing prose in that language; keep code, identifiers, paths,
+commands, machine fields, hashes, and quoted source unchanged. The command
+prompt and installed Core templates do not decide the artifact language. A formal
+gate or stage review must not accept a spec, plan, task list, or slice plan whose
+prose is in another language; return it to its owner and present it again.
+
+## Gate authenticity
+
+Every approval is the user's actual reply, not the assistant's judgment. At each
+formal Delivery gate (scope, design, execution/slice, simplify, review) and each
+Spec Kit stage review, present the exact current inputs and one explicit
+question, stop, and wait for the answer. Record a formal gate only with
+`decide --name <gate> --choice <actual> --source user-reply --quote "<the user's
+exact words>"`; a portable Workflow passes `--source workflow-gate` because the
+engine gate supplied the choice. A stage review continues without creating a
+Delivery approval. Never run `present` and `decide --choice approve` in
+the same turn; never infer approval from a ready verdict, passing checks, a
+recommendation, elapsed time, or an earlier conversation. A presentation whose
+inputs changed cannot reuse the old choice. If no actual reply exists, stop with
+the pending question.
+
 ## Runtime admission for new work
 
 For every new delivery run, including inline `/sd` orchestration, verify the
@@ -158,13 +208,53 @@ For Feature and Bugfix, invoke `speckit.delivery.explore` after Doctor and
 research and the scope packet format; do not duplicate its investigation or
 make GitHub/CodeGraph availability an unconditional installation requirement.
 
-Before Feature specification, show the exploration packet's current directory
+Before Feature specification, resolve and record the artifact language using
+`templates/language.md`, then show the exploration packet's current directory
 tree and candidate change tree in the conversation, with evidence, alternatives,
 excluded scope, risks, and open questions. Obtain explicit user scope approval;
 `EXPLORATION_VERDICT: ready` is not approval. Stop on decision-critical evidence
 gaps or rejection. Record the approved scope, actual user decision, and explicitly
 accepted non-critical research limitations in the packet or preserved context.
 If the capability already exists, narrow the request instead of rebuilding it.
+
+### Spec Kit stage walkthrough
+
+Delivery does not replace Spec Kit's staged process. Run Core stages one at a
+time; never batch Specify, Clarify, Plan, Tasks, and Analyze in a single turn.
+When the host can run the installed Feature Workflow, use it so the stage reviews
+are actual workflow stops; inline `/sd` orchestration must reproduce the same
+stops and may not replace them with one batch. After each stage, use
+`action=stage-review` for that stage, reproduce every required file in full,
+verify its reader-facing language and that it still matches the approved
+scope/design, and ask one explicit continue/revise question. Stop and wait for
+the actual reply before starting the next stage. A revision reopens that stage
+and every downstream gate whose inputs changed.
+
+These are mandatory **reading reviews**, not new Delivery approvals. The three
+formal gates remain scope (before Specify), design (after Plan), and
+execution/slice (after Analyze). A stage review confirms that the user has seen
+the current Spec Kit artifact and wants to continue; it does not create a fourth
+approval, authorize implementation, or replace an owning gate.
+
+The stage reviews are:
+
+- **Specify:** `spec.md`; confirm the problem framing, requirements, and
+  acceptance criteria before Clarify.
+- **Clarify:** final `spec.md` plus the checklist when present; this is the
+  requirements reading review, not a Delivery approval. Do not record a spec
+  approval; the next formal gate is design after Plan.
+- **Plan:** `plan.md` and the actual research/data-model/contracts/quickstart
+  files; the existing plan gate then approves the design, not this presentation
+  alone.
+- **Tasks:** `tasks.md`; confirm the queue and test/verification coverage before
+  Slice.
+- **Analyze:** the current Analyze report and queue coverage; the existing
+  combined execution/slice gate then records its actual choice.
+- **Converge:** appended `tasks.md` and the renewed Analyze report before the
+  next Ralph pass.
+
+A material scope change returns to scope approval; a content or language change
+returns to its stage review. Never claim the user saw a file that was not shown.
 
 For Bugfix, pass exploration to `speckit.bug.assess`, which retains ownership of
 reproduction and root-cause diagnosis. At its assessment gate, show both trees,
@@ -216,7 +306,7 @@ reopens scope/design approval; ordinary in-scope test additions do not.
 Run the installed Spec Kit commands in this sequence, honoring the scope,
 clarification, plan, and analysis gates just as the Feature YAML workflow does:
 
-`runtime init → doctor → decision.context (discover) → explore → scope approval → specify/bind → clarify → clarification approval (only for a real decision) → decision.context (resolve) → plan → decision.propose → plan approval → tasks → delivery.slice → analyze → combined execution/slice approval → slice approval writer → planning checkpoint → ralph.run (task-scoped quality.brief inside each iteration) → quality.check → review.standards → converge (execute/reassess only if tasks appended) → simplify.scan (approve/apply/verify only if candidates accepted) → docs-sync.run (when configured) → docs-sync.package-readme → current Quality/Standards → guarded Review/repair → final review gate → decision.finalize → decision.check → freshness checks → evidence.collect → delivery.handoff → (after the authorized PR outcome) delivery.close`.
+`runtime init → doctor → decision.context (discover) → explore → scope approval → specify/bind → specify review → clarify → clarification approval (only for a real decision) → clarify review → decision.context (resolve) → plan → decision.propose → plan review → plan approval → tasks → tasks review → delivery.slice → analyze → analyze review → combined execution/slice approval → slice approval writer → planning checkpoint → ralph.run (task-scoped quality.brief inside each iteration) → quality.check → review.standards → converge (execute/reassess only if tasks appended) → simplify.scan (approve/apply/verify only if candidates accepted) → docs-sync.run (when configured) → docs-sync.package-readme → current Quality/Standards → guarded Review/repair → final review gate → decision.finalize → decision.check → freshness checks → evidence.collect → delivery.handoff → (after the authorized PR outcome) delivery.close`.
 
 Slice planning runs after task generation so it binds real task IDs. It does not
 rewrite or replace `tasks.md`; `tasks.md` remains the only execution queue and
