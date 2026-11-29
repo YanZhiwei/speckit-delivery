@@ -44,7 +44,7 @@ steps:
   - id: quality-brief-before-implement
     command: speckit.quality.brief
     integration: "{{ inputs.integration }}"
-    input: { args: "lane=lightweight delivery_run={{ inputs.delivery_run }} scope=lightweight {{ inputs.change }} Use this request and applicable project policy; do not infer a Feature plan from another run." }
+    input: { args: "lane=lightweight delivery_run={{ inputs.delivery_run }} scope=lightweight {{ inputs.change }} Use this request and applicable project policy; do not infer a Feature plan from another run. Resolve the artifact language per .specify/extensions/delivery/templates/language.md from the request or project convention; write new reader-facing prose in it." }
 
   - id: runtime-phase-execution
     type: shell
@@ -55,7 +55,7 @@ steps:
   - id: implement
     command: speckit.delivery.lightweight
     integration: "{{ inputs.integration }}"
-    input: { args: "lane=lightweight delivery_run={{ inputs.delivery_run }} {{ inputs.change }} Keep the bounded request; do not create Feature artifacts or a second queue." }
+    input: { args: "lane=lightweight delivery_run={{ inputs.delivery_run }} {{ inputs.change }} Keep the bounded request; do not create Feature artifacts or a second queue. Resolve the artifact language per .specify/extensions/delivery/templates/language.md and write new reader-facing prose in it; keep code, paths, and machine fields literal." }
 
   - id: simplify-runtime-begin
     type: shell
@@ -105,7 +105,7 @@ steps:
         run: >-
           {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} decide
           --run {{ inputs.delivery_run }} --name simplify
-          --choice {{ steps.simplify-gate.output.choice }}
+          --choice {{ steps.simplify-gate.output.choice }} --source workflow-gate
       - id: simplify-accepted
         type: shell
         run: >-
@@ -311,6 +311,12 @@ steps:
     run: >-
       {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} require
       --run {{ inputs.delivery_run }} --kind review
+
+  - id: approval-provenance
+    type: shell
+    run: >-
+      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} require
+      --run {{ inputs.delivery_run }} --kind approval-provenance
 
   - id: evidence
     command: speckit.evidence.collect

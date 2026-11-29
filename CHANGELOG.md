@@ -2,6 +2,51 @@
 
 All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [Unreleased]
+
+### Added
+
+- Feature delivery now walks the Core Spec Kit stages one at a time with a
+  read-only reading review after each: Specify shows `spec.md`; Clarify shows the
+  final spec/checklist; Plan shows `plan.md` and the actual
+  research/data-model/contracts/quickstart files; Tasks shows `tasks.md`; Analyze
+  shows its report and coverage before the combined slice gate. Each review
+  reproduces the required files in full and stops for the user's actual
+  continue/revise choice.
+- `action=stage-review stage=specify|clarify|plan|tasks|analyze|converge` provides
+  the read-only Spec Kit process-file presentation used by those reviews. The
+  portable Feature workflow stops after each stage before Decision resolve, Plan,
+  Slice, and execution; these reading reviews add no Delivery approval.
+- `templates/language.md` owns artifact and gate-presentation language. New
+  reader-facing prose follows an explicit project convention or the current
+  request language; code, paths, commands, and machine fields stay literal.
+
+### Changed
+
+- Scope, design, and execution/slice remain the three formal Delivery gates and
+  cannot be self-approved: the route must present the exact current inputs, stop
+  for the user's actual reply, and record only that choice. A changed presentation
+  invalidates the old choice. Spec Kit stage reviews are reading stops, not a
+  fourth approval.
+- Approval receipts now record `source`, `decided_at`, and, for a shared-session
+  reply, the user's exact quote. Portable workflows pass `workflow-gate`; inline
+  `/sd` must pass `user-reply --quote ...`. Legacy receipts report
+  `unspecified` provenance so audits can distinguish them from actual user
+  decisions. Workflows now run `require --kind approval-provenance` before
+  Evidence/Handoff; an unspecified formal approval blocks instead of passing.
+- Evidence requires the actual repository check status for `reviewed_head`, and
+  Handoff blocks on a failing or pending required check. A green local suite,
+  Quality receipt, or command exit does not substitute for repository CI.
+- Review `pass` now requires every non-blocking follow-up to name a durable
+  owner, destination, and acceptance authority. Feature outgoing review also
+  recomputes the actual diff against approved slice budgets; an unaccepted
+  overrun is a finding, not a plan claim.
+- Core planning, Explore, Slice, Context, Workflow, and Handoff prompts record and
+  apply the resolved artifact language. A language mismatch blocks its review or
+  gate instead of being deferred until after approval.
+- Distribution validation checks the language contract, the three formal gates,
+  the Feature stage-review wiring, and the required stage-review route action.
+
 ## [0.5.0] - 2026-11-26
 
 ### Added

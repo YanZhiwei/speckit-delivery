@@ -209,15 +209,23 @@ def _check_exploration_workflow(
             ("explore", "speckit.delivery.explore"),
             ("scope-gate", "gate"),
             ("specify", "speckit.specify"),
+            ("specify-review", "speckit.delivery.route"),
+            ("specify-review-gate", "gate"),
             ("clarify", "speckit.clarify"),
             ("clarification-approval", "if"),
+            ("clarify-review", "speckit.delivery.route"),
+            ("clarify-review-gate", "gate"),
             ("decision-resolve", "speckit.decision.context"),
             ("plan", "speckit.plan"),
             ("decision-propose", "speckit.decision.propose"),
+            ("plan-review", "speckit.delivery.route"),
             ("plan-gate", "gate"),
             ("tasks", "speckit.tasks"),
+            ("tasks-review", "speckit.delivery.route"),
+            ("tasks-review-gate", "gate"),
             ("slice", "speckit.delivery.slice"),
             ("analyze", "speckit.analyze"),
+            ("analyze-review", "speckit.delivery.route"),
             ("slice-gate", "gate"),
         ],
         "bugfix-delivery": [
@@ -269,6 +277,61 @@ def _check_exploration_workflow(
         if step.get("continue_on_error"):
             errors.append(f"{label}: {step_id} cannot continue on error")
 
+    if workflow_id == "feature-delivery":
+        nodes = {
+            step_id: all_by_id.get(step_id, [])
+            for step_id in ("clarify-review", "clarify-review-gate")
+        }
+        for step_id, matches in nodes.items():
+            if len(matches) != 1:
+                errors.append(f"{label}: expected exactly one {step_id} clarify review step")
+        if all(len(matches) == 1 for matches in nodes.values()):
+            review = nodes["clarify-review"][0]
+            gate = nodes["clarify-review-gate"][0]
+            review_args = str(review.get("input", {}).get("args", ""))
+            for needle in (
+                "action=stage-review",
+                "stage=clarify",
+                "delivery_run={{ inputs.delivery_run }}",
+            ):
+                if needle not in review_args:
+                    errors.append(f"{label}: clarify-review must pass {needle}")
+            _check_gate(label, "clarify-review-gate", gate, errors)
+            positions = [
+                top_by_id.get(step_id, (0, {}))[0]
+                for step_id in ("clarify-review", "clarify-review-gate")
+            ]
+            if positions != sorted(positions):
+                errors.append(f"{label}: clarify review/gate order is invalid")
+        for step_id, stage in (
+            ("specify-review", "specify"),
+            ("plan-review", "plan"),
+            ("tasks-review", "tasks"),
+            ("analyze-review", "analyze"),
+            ("converge-review", "converge"),
+        ):
+            matches = all_by_id.get(step_id, [])
+            if len(matches) != 1:
+                errors.append(f"{label}: expected exactly one {step_id} stage review")
+                continue
+            args = str(matches[0].get("input", {}).get("args", ""))
+            for needle in (
+                "action=stage-review",
+                f"stage={stage}",
+                "delivery_run={{ inputs.delivery_run }}",
+            ):
+                if needle not in args:
+                    errors.append(f"{label}: {step_id} must pass {needle}")
+        converge_gates = all_by_id.get("converge-review-gate", [])
+        if len(converge_gates) != 1:
+            errors.append(f"{label}: expected exactly one converge-review-gate")
+        else:
+            _check_gate(label, "converge-review-gate", converge_gates[0], errors)
+        if "templates/language.md" not in str(
+            all_by_id.get("specify", [{}])[0].get("input", {}).get("args", "")
+        ):
+            errors.append(f"{label}: specify must apply the shared artifact-language contract")
+
 
 def _check_review_workflow(
     workflow_id: str, workflow: dict[str, Any], errors: list[str]
@@ -281,6 +344,12 @@ def _check_review_workflow(
     if run_input.get("type") != "string" or run_input.get("required") is not True:
         errors.append(f"{label}: delivery_run must be an explicit required string input")
     steps = _list(workflow.get("steps"), f"{label}:steps", errors)
+    for step in _walk_steps(steps):
+        run = str(step.get("run", ""))
+        if "delivery_runtime.py" in run and " decide" in run and "--source workflow-gate" not in run:
+            errors.append(
+                f"{label}: {step.get('id')} decide must record workflow-gate provenance"
+            )
     top_by_id = {step.get("id"): (index, step) for index, step in enumerate(steps) if isinstance(step, dict)}
     all_steps = _walk_steps(steps)
     by_id: dict[str, list[dict[str, Any]]] = {}
@@ -295,7 +364,7 @@ def _check_review_workflow(
     required = ["review-repair-if-needed", "review-final", "review-gate"]
     if workflow_id != "lightweight-delivery":
         required.append("review-close-if-stale")
-    required.extend(["evidence", "handoff"])
+    required.extend(["approval-provenance", "evidence", "handoff"])
     previous = -1
     for step_id in required:
         matches = [top_by_id[step_id]] if step_id in top_by_id else []
@@ -308,6 +377,10 @@ def _check_review_workflow(
         previous = index
         if step.get("continue_on_error"):
             errors.append(f"{label}: {step_id} cannot bypass review closure on error")
+        if step_id == "approval-provenance":
+            run = str(step.get("run", ""))
+            if step.get("type") != "shell" or "--kind approval-provenance" not in run:
+                errors.append(f"{label}: approval-provenance must block unspecified formal approvals")
 
     repair_guards = top_by_id.get("review-repair-if-needed")
     if repair_guards:
@@ -874,6 +947,7 @@ def validate(root: Path, expected_version: str | None = None) -> list[str]:
             for required_runtime_resource in (
                 "templates/runtime.md",
                 "templates/core-adapter.md",
+                "templates/language.md",
                 "scripts/delivery_runtime.py",
                 "scripts/delivery_tasks.py",
                 "scripts/delivery_outcome.py",
@@ -892,6 +966,33 @@ def validate(root: Path, expected_version: str | None = None) -> list[str]:
             core_adapter = manifest_path.parent / "templates" / "core-adapter.md"
             if core_adapter.is_file() and "SD_CORE_HANDOFF: PASS" not in core_adapter.read_text(encoding="utf-8"):
                 errors.append(f"{core_adapter}: missing planning checkpoint handoff marker")
+            language_template = manifest_path.parent / "templates" / "language.md"
+            if language_template.is_file():
+                language_text = language_template.read_text(encoding="utf-8")
+                for needle in (
+                    "current user request",
+                    "Artifact language",
+                    "code and symbols, file paths",
+                ):
+                    if needle not in language_text:
+                        errors.append(
+                            f"{language_template}: missing {needle!r} language contract"
+                        )
+            route_command = manifest_path.parent / "commands" / "speckit.delivery.route.md"
+            if route_command.is_file():
+                route_text = route_command.read_text(encoding="utf-8")
+                for needle in (
+                    "templates/language.md",
+                    "action=stage-review",
+                    "Spec Kit stage walkthrough",
+                    "not new Delivery approvals",
+                    "Gate authenticity",
+                ):
+                    if needle not in route_text:
+                        errors.append(f"{route_command}: missing {needle!r} route contract")
+            exploration_template = manifest_path.parent / "templates" / "exploration.md"
+            if exploration_template.is_file() and "Artifact language:" not in exploration_template.read_text(encoding="utf-8"):
+                errors.append(f"{exploration_template}: missing artifact language record")
             slice_command = manifest_path.parent / "commands" / "speckit.delivery.slice.md"
             if slice_command.is_file():
                 slice_text = slice_command.read_text(encoding="utf-8")

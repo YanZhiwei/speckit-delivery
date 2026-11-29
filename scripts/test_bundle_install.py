@@ -98,6 +98,7 @@ def check_delivery_install(
             "templates/pull-request.md",
             "templates/runtime.md",
             "templates/core-adapter.md",
+            "templates/language.md",
             "scripts/delivery_runtime.py",
             "scripts/delivery_tasks.py",
             "scripts/delivery_outcome.py",

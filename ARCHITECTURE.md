@@ -39,7 +39,7 @@ native owners retain semantic verdict authority.
 
 ```text
 discover decisions → explore code/history/references → scope approval
-→ specify/clarify → resolve ADRs → plan → Proposed ADR → design approval
+→ specify → clarify → spec approval → resolve ADRs → plan → Proposed ADR → design approval
 → implement → review → reconcile HEAD → Accepted ADR
 ```
 
@@ -50,11 +50,25 @@ files, task identifiers, review rounds, or conversation history.
 Delivery Explore owns the evidence and candidate scope packet; it does not own
 ADR policy, Bug root-cause diagnosis, or exact implementation design. The router
 and workflow own scope approval and lane changes; the existing plan gate owns
-design approval. Core Spec Kit retains spec/plan/tasks ownership. Current and
+design approval. Feature runs Core Spec Kit stages one at a time with a reading
+review after each: Specify shows the spec, Clarify shows the final spec and
+checklist, Plan shows the plan and supporting process files, Tasks shows the task
+queue, and Analyze shows its report before the combined execution gate. Each
+review reproduces the actual files, checks the recorded artifact language, and
+stops for the user's actual continue/revise choice. These are not new Delivery
+approvals: the three formal gates remain scope, design, and execution/slice.
+Core Spec Kit retains spec/plan/tasks ownership. Current and
 candidate directory trees are shown before specification; finalized paths,
 responsibilities, interfaces, and tests are reviewed before tasks. See the
 [Delivery contract](extensions/delivery/README.md). Lightweight changes do not
 inherit the full exploration ceremony.
+
+Artifact language is owned by the shared
+[language contract](extensions/delivery/templates/language.md). New reader-facing
+prose follows an explicit project convention or the request language, not the
+language of the command prompt or installed template; code, paths, command lines,
+and machine fields stay literal. A language change after a gate renews that
+gate's presentation and approval.
 
 The plan-checkpoint section of Delivery's exploration template owns the Feature
 architecture-constraint format and optional external skill-method contract.

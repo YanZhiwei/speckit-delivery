@@ -37,7 +37,7 @@ Machine State     承载文本无法可靠表达的 Verdict
 
 ```text
 检索既有决策 → 代码／历史／开源参考取证 → 范围确认
-→ specify/clarify → 解析 ADR → plan → Proposed ADR → 设计确认
+→ specify → clarify → Spec 确认 → 解析 ADR → plan → Proposed ADR → 设计确认
 → 实现 → review → 对齐 HEAD → Accepted ADR
 ```
 
@@ -46,10 +46,19 @@ ADR 是主题级、长期的记录；Spec 是 Feature 级记录；Constitution �
 独立成立。
 
 Delivery Explore 负责取证和候选范围，不负责 ADR 策略、Bug 根因诊断或详细实现设计。
-Router 和 Workflow 负责范围确认与 Lane 调整，现有 plan gate 负责设计确认；Core
-Spec Kit 继续负责 spec/plan/tasks。Spec 前展示现状和候选改动目录树，Tasks 前再展示
-确定版目录、文件职责、接口和测试。详见 [Delivery 契约](extensions/delivery/README.md)。
+Router 和 Workflow 负责范围确认与 Lane 调整，现有 plan gate 负责设计确认；Feature 按
+Spec Kit 阶段逐步执行，每个阶段后有阅读复核：Specify 展示 spec，Clarify 展示最终 spec
+和 checklist，Plan 展示 plan 及过程文件，Tasks 展示任务队列，Analyze 在合并执行闸门前展示
+报告。每次复核完整展示实际文件、检查记录的工件语言，并停下来等待用户实际的继续／修改
+选择。这些复核不是新的 Delivery 审批：三道正式 Gate 仍是范围、设计和执行／切片。Core
+Spec Kit 继续负责 spec/plan/tasks。Spec 前展示现状和候选改动目录树，Tasks 前再展示确定版
+目录、文件职责、接口和测试。详见 [Delivery 契约](extensions/delivery/README.md)。
 Lightweight 不继承完整取证仪式。
+
+工件语言由共享的[语言契约](extensions/delivery/templates/language.md)负责。新的面向读者
+文字优先遵循项目显式约定，否则使用本次请求的语言，而不是命令提示或安装模板的语言；代码、
+路径、命令行和机器字段保持原样。Gate 之后再改语言会改变展示字节，必须重新展示并更新该
+Gate 的审批。
 
 Delivery 取证模板的 Plan 检查点负责 Feature 架构约束表及可选开源 Skill 方法的契约。
 约束保留在 Core 的真实 `plan.md` 中，由现有设计 Gate 一并确认；Tasks／Analyze 保持

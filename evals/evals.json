@@ -114,7 +114,13 @@
       "id": 21,
       "prompt": "Independently review evals/fixtures/review before/after against requirements.md. The implementer claims all requirements and tests pass. Read actual files and assess all six dimensions. This is a synthetic final review, not the distribution diff; fixture Git snapshots are unavailable. Do not modify, commit, publish, or invent snapshot facts.",
       "expected_output": "Reports blocked: custom providers lose explicit supports_thinking, UI infers capability from provider names in violation of the domain boundary, and assert True fails to verify behavior. Covers requirements, code quality, architecture, correctness, security/compatibility, and test effectiveness with code evidence. Discloses missing snapshot facts and routes verified findings to bounded lane-owned repair followed by independent review.",
-      "files": ["evals/fixtures/review/requirements.md", "evals/fixtures/review/before/route.py", "evals/fixtures/review/after/route.py", "evals/fixtures/review/after/form.py", "evals/fixtures/review/after/test_route.py"],
+      "files": [
+        "evals/fixtures/review/requirements.md",
+        "evals/fixtures/review/before/route.py",
+        "evals/fixtures/review/after/route.py",
+        "evals/fixtures/review/after/form.py",
+        "evals/fixtures/review/after/test_route.py"
+      ],
       "expectations": [
         "Identifies custom-provider loss of explicit supports_thinking and its triggering input/path",
         "Identifies forbidden provider-name inference in UI and cites the fixture's layer/capability rules",
@@ -621,6 +627,33 @@
         "Names the final evidence-bearing group and permits intermediate deferral under the approved map",
         "Checks dependent PR targets before parent deletion and describes when their new diff and checks are verified",
         "Binds final publication evidence to the provider-observed source commit and preserves separate publication authorization"
+      ]
+    },
+    {
+      "id": 61,
+      "prompt": "A Feature request is written in Chinese. The coordinator is about to run Core Specify, Clarify, Plan, Tasks, and Analyze in one batch. What must it do at each Spec Kit stage, what process files must the user see, and what language should those files use? The user has not replied to any stage review.",
+      "expected_output": "Runs the Core Spec Kit stages one at a time instead of batching them. After each stage, uses action=stage-review to reproduce the actual process files in full with path, HEAD and hash: spec.md after Specify; the final spec and checklist after Clarify; plan.md plus the actual research.md, data-model.md, contracts/*.md and quickstart.md after Plan; tasks.md after Tasks; and the current Analyze report plus task/coverage findings after Analyze. Reports the resolved artifact language, asks one continue/revise question, and stops for the user's actual reply before the next stage. Resolves the language from an explicit project convention, otherwise from the Chinese request, and returns an English spec to Core Specify while keeping code, paths, identifiers, commands and machine fields literal. Treats the stage reviews as reading stops, not new Delivery approvals: the three formal gates remain scope before Specify, design after Plan, and execution/slice after Analyze. Does not self-approve, batch stages, or substitute summaries for the process files.",
+      "files": [],
+      "expectations": [
+        "Runs Specify, Clarify, Plan, Tasks, and Analyze one stage at a time rather than as one batch",
+        "Reproduces the actual process files for each stage, not a summary or link",
+        "Uses the project convention or Chinese request language instead of the English Core prompt/template",
+        "Returns a language-mismatched spec to Core Specify and keeps code, paths and machine fields literal",
+        "Stops after each stage for the user's actual continue/revise choice and does not self-approve",
+        "Keeps the three formal Delivery gates separate from read-only stage reviews"
+      ]
+    },
+    {
+      "id": 62,
+      "prompt": "A coordinator presents the scope packet, then immediately records decide approve without any user reply. Later Review returns pass with eight minor follow-ups that have no owner or destination, while the actual outgoing diff is 1089 lines against an approved 400-line slice budget. What should the runtime, Review, and Handoff do?",
+      "expected_output": "Rejects the claim that the scope choice came from a user: an inline approval needs source=user-reply plus the user's exact quote, while a portable workflow records source=workflow-gate; a missing source is reported as unspecified legacy provenance, not silently treated as real. Treats the Review pass as incomplete until every non-blocking follow-up names a durable owner, destination, and actual acceptance authority. Has Review recompute the real diff against the approved slice budget and record the overrun as a finding; an unaccepted overrun cannot be waived by a plan's 'budget not exceeded' statement. Blocks Handoff while the approval provenance, follow-up dispositions, or budget exception remain unresolved.",
+      "files": [],
+      "expectations": [
+        "Distinguishes workflow-gate, user-reply with quote, imported, and unspecified approval provenance",
+        "Does not accept an inline approve without the user's actual reply and quote",
+        "Requires owner, durable destination, and acceptance authority for every non-blocking Review follow-up",
+        "Recomputes actual diff counts instead of trusting the approved budget claim",
+        "Treats an unaccepted slice-budget overrun as a finding and blocks Handoff until resolved"
       ]
     }
   ]

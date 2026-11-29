@@ -53,7 +53,7 @@ steps:
   - id: explore
     command: speckit.delivery.explore
     integration: "{{ inputs.integration }}"
-    input: { args: "lane=bugfix delivery_run={{ inputs.delivery_run }} bug_slug={{ inputs.bug_slug }} {{ inputs.report }} Persist .specify/delivery/{{ inputs.delivery_run }}/exploration.md before returning; record the explicit expected Bug slug and assessment path as unverified until assessment exists. No context-only workflow handoff." }
+    input: { args: "lane=bugfix delivery_run={{ inputs.delivery_run }} bug_slug={{ inputs.bug_slug }} {{ inputs.report }} Resolve and record Artifact language from the request or project convention per .specify/extensions/delivery/templates/language.md; write the packet and presentation in it. Persist .specify/delivery/{{ inputs.delivery_run }}/exploration.md before returning; record the explicit expected Bug slug and assessment path as unverified until assessment exists. No context-only workflow handoff." }
 
   - id: runtime-phase-exploration
     type: shell
@@ -81,8 +81,11 @@ steps:
         red evidence, proposed bounded repair, tests, exclusions, risks, and
         unknowns before the assessment gate. Use the explicit normalized slug, not
         the delivery run id. Write only the official assessment in its permitted
-        Bug output root. Do not edit the external Delivery packet. No confirmed
-        root cause or permission to fix without reproduction.
+        Bug output root, with reader-facing prose in the packet's recorded
+        Artifact language per
+        .specify/extensions/delivery/templates/language.md. Do not edit the
+        external Delivery packet. No confirmed root cause or permission to fix
+        without reproduction.
 
   - id: runtime-bind-assessment
     type: shell
@@ -111,7 +114,7 @@ steps:
     run: >-
       {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} decide
       --run {{ inputs.delivery_run }} --name assessment
-      --choice {{ steps.assessment-gate.output.choice }}
+      --choice {{ steps.assessment-gate.output.choice }} --source workflow-gate
 
   - id: runtime-phase-planning
     type: shell
@@ -135,7 +138,7 @@ steps:
   - id: decision-context
     command: speckit.decision.context
     integration: "{{ inputs.integration }}"
-    input: { args: "mode=resolve lane=bugfix delivery_run={{ inputs.delivery_run }} bug_slug={{ inputs.bug_slug }} assessment=.specify/bugs/{{ inputs.bug_slug }}/assessment.md exploration=.specify/delivery/{{ inputs.delivery_run }}/exploration.md assessment_approval={{ steps.assessment-gate.output.choice }} {{ inputs.report }} Consume the coordinator-verified exact assessment reference and approved scope; write only decision-context.md. Resolve ADRs without silently changing scope." }
+    input: { args: "mode=resolve lane=bugfix delivery_run={{ inputs.delivery_run }} bug_slug={{ inputs.bug_slug }} assessment=.specify/bugs/{{ inputs.bug_slug }}/assessment.md exploration=.specify/delivery/{{ inputs.delivery_run }}/exploration.md assessment_approval={{ steps.assessment-gate.output.choice }} {{ inputs.report }} Consume the coordinator-verified exact assessment reference and approved scope; write only decision-context.md in the packet's recorded Artifact language per .specify/extensions/delivery/templates/language.md. Resolve ADRs without silently changing scope." }
 
   - id: quality-brief-before-fix
     command: speckit.quality.brief
@@ -213,7 +216,7 @@ steps:
         run: >-
           {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} decide
           --run {{ inputs.delivery_run }} --name simplify
-          --choice {{ steps.simplify-gate.output.choice }}
+          --choice {{ steps.simplify-gate.output.choice }} --source workflow-gate
       - id: simplify-accepted
         type: shell
         run: >-
@@ -491,6 +494,12 @@ steps:
     run: >-
       {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} require
       --run {{ inputs.delivery_run }} --kind review
+
+  - id: approval-provenance
+    type: shell
+    run: >-
+      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} require
+      --run {{ inputs.delivery_run }} --kind approval-provenance
 
   - id: evidence
     command: speckit.evidence.collect

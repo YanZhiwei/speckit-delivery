@@ -59,20 +59,20 @@ Spec Kit 负责把需求变成 `Spec → Plan → Tasks`。Spec Kit Delivery 负
 ## 交付如何闭环
 
 ```text
-route → doctor → 决策发现 → explore 代码/历史/参考
-      → 现状 + 候选目录树 → 范围确认
-      → specify → clarify → ADR 解析 → plan（架构约束 + 验证映射）→ 设计确认
-      → tasks → slice → analyze → 执行／切片确认 → Ralph → quality → standards → Converge
+route → doctor → 决策发现 → explore 代码/历史/参考 → 现状 + 候选目录树 → 范围确认
+      → specify → 阅读复核 → clarify → 阅读复核
+      → ADR 解析 → plan（架构约束 + 验证映射）→ 阅读复核 → 设计确认
+      → tasks → 阅读复核 → slice → analyze → 阅读复核 → 执行／切片确认 → Ralph → quality → standards → Converge
       → (有追加任务时) Slice → Analyze → 切片再确认 → Ralph → 再评估
       → simplify（只处理已接受的候选）→ docs / package README
       → guarded Review／Repair → ADR 定稿／新鲜度检查 → evidence → handoff → （授权后）PR 合并/关闭 → close
 ```
 
-三道 Gate 把“想清楚”和“写代码”分开：**范围确认**在 Spec 之前，**设计确认**在 Plan 之后，**执行／切片确认**在 Analyze 之后。`tasks.md` 始终是唯一执行队列，`slices.md` 只提供评审与合并边界。
+三道 Gate 把“想清楚”和“写代码”分开：**范围确认**在 Spec 之前，**设计确认**在 Plan 之后，**执行／切片确认**在 Analyze 之后。`tasks.md` 始终是唯一执行队列，`slices.md` 只提供评审与合并边界。Spec Kit 各阶段之间的只读阅读复核只确保你看到了当前过程文件，不新增 Delivery 审批 Gate。
 
 运行时不变量（状态机与恢复细节见[交付契约](extensions/delivery/README.md#runtime-state-resume-and-conditional-dispatch)，本地协调状态与产物留存见[产物生命周期](LIFECYCLE.zh-CN.md#runtime-coordination-and-checkpoints)）：
 
-- 逐 Task 的任务凭证与真实提交必须逐项成立；已勾选的队列或最终总评审不能替代缺失的逐任务证据。
+- 逐 Task 的任务凭证与真实提交必须逐项成立；已勾选的队列或最终总评审不能替代缺失的逐任务证据。正式 Gate 的审批回执记录来源：`workflow-gate`、带用户原话的 `user-reply`、迁移的 `imported` 或旧回执的 `unspecified`；没有真实用户回复的 approve 不应被当作已批准。
 - `action=status` 只反映同一 Run 的本地协调状态，`action=resume` 只恢复该 Run 的 pending ticket；Review 已通过时不重复调用 Repair，达到修复／收敛上限而仍有阻塞时最终机器守门失败。
 - 语义判断由 Quality、Standards、Reviewer、Core 和 Ralph 负责，runtime 只守结构、指纹和新鲜度。
 
@@ -149,7 +149,7 @@ Bundle 会安装 Delivery、Decision、Ralph、Review、Simplify、Evidence、Qu
 /sd 为特权配置变更增加审计轨迹。
 ```
 
-路由器会检查项目并选择 Feature、Bugfix 或 Lightweight，不会默认所有需求都走完整流程。也可以直接运行 Workflow：
+路由器会检查项目并选择 Feature、Bugfix 或 Lightweight，不会默认所有需求都走完整流程。Feature 会按 Spec Kit 阶段逐步展示 spec、plan、tasks、analyze 等过程文件，并在每一步等待你确认继续；这些阅读复核不新增 Delivery 审批 Gate。也可以直接运行 Workflow：
 
 ```bash
 specify workflow run feature-delivery \

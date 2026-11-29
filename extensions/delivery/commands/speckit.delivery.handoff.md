@@ -64,6 +64,12 @@ Use the first applicable source, and never mix sections from two:
 A configured path that does not exist is a reported gap, not a reason to
 invent a template.
 
+The selected template controls structure and its fixed headings. New body prose
+follows the artifact language resolved by
+`.specify/extensions/delivery/templates/language.md` unless the project has an
+explicit convention for PR prose; keep paths, commands, identifiers, machine
+fields, and quoted evidence literal. Do not mix languages for style.
+
 The selected template is a formatting contract for the body rendered here. It
 does not install a GitHub pull-request template: GitHub UI and `gh pr create`
 without `--body-file` read the target repository's `.github` template. Only
@@ -275,6 +281,20 @@ at the 2026-11-05 snapshot for reviewed_head=<sha>" rather than an unscoped
 current claim that can contradict a later merge. Preserve the historical wording
 in `evidence.md`; Close's unique current outcome block is the only place that
 states the current terminal result.
+
+A current Review pass that carries non-blocking follow-ups is handoff-ready only
+when every follow-up names a durable owner, destination, and actual acceptance
+authority. Missing disposition is unresolved work, not a passing limitation; block
+handoff and return it to the Review owner. Follow-ups never waive a blocker or
+substitute for current coverage.
+
+Before reporting `HANDOFF_READY: ready`, require the actual repository check
+status for `reviewed_head`: every required check is successful and none is
+pending/failing. Local Quality receipts or a green local test suite are not a
+substitute. If provider checks are unavailable, record the exact limitation and
+obtain its acceptance at the existing Handoff gate; do not silently omit it.
+A failing `Governance`, `Quality Gate`, or equivalent repository check blocks
+Handoff until fixed or explicitly accepted by its owner.
 
 Print:
 

@@ -68,7 +68,12 @@ different generated slug, collision, or missing output stops progression; never
 guess the latest Bug or require the assessor to edit Delivery-owned records.
 
 Record the repository HEAD, relevant working-tree changes, investigation scope,
-and evidence limitations. Do not overwrite unrelated work. Keep facts,
+and evidence limitations. Resolve the artifact language from the current user
+request or the project's explicit convention using
+`.specify/extensions/delivery/templates/language.md`, record it as
+`Artifact language` in the packet, and write the packet and its presentation in
+that language. The command prompt and template being English does not make
+English the artifact language. Do not overwrite unrelated work. Keep facts,
 hypotheses, recommendations, and unresolved questions visibly separate.
 
 Read the installed `.specify/extensions/delivery/templates/exploration.md` before
@@ -141,8 +146,9 @@ install skills/dependencies, or create Issues/PRs as part of exploration.
 
 Use `.specify/extensions/delivery/templates/exploration.md` from the installed
 extension (or `templates/exploration.md` under its resolved root). Present both
-the **current directory tree** and **candidate change tree in the conversation**,
-not just a link to a report. Use repository-relative paths and expand to relevant
+the **current directory tree** and **candidate change tree in the conversation**
+in the recorded `Artifact language`, not just a link to a report. Use
+repository-relative paths and expand to relevant
 key files, including tests. Distinguish proposed new paths from verified existing
 paths, and mark reuse, no-change, and uncertain areas. Explain responsibilities,
 the smallest viable option, alternatives, excluded scope, risks, and open questions.
@@ -177,9 +183,9 @@ run path stable and keep operational checkpoint/results separate under
 ## Completion
 
 Return `EXPLORATION_VERDICT: ready | blocked`, the exact evidence location (or
-`inline`), `DELIVERY_RUN`/lane, the runtime checkpoint/result location when a run
-exists, recommended lane, research limitations, unresolved blockers, and
-`SCOPE_APPROVAL: pending`. Identify the remaining research questions and show how
+`inline`), `DELIVERY_RUN`/lane, the resolved `ARTIFACT_LANGUAGE`, the runtime
+checkpoint/result location when a run exists, recommended lane, research
+limitations, unresolved blockers, and `SCOPE_APPROVAL: pending`. Identify the remaining research questions and show how
 the template's stopping conditions and next-owner handoff are met, or what is
 blocked. Ready means the evidence supports a scope discussion,
 not user approval, confirmed Bug root cause, permission to implement, or final

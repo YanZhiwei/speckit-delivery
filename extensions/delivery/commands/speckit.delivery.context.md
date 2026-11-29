@@ -82,7 +82,10 @@ not a side effect of delivery.
 
 7. When a run is supplied, write or update only
    `.specify/delivery/<delivery_run>/code-context.md`; do not write a Feature- or
-   Bug-named alternative. With no run, return the brief inline and do not create
+   Bug-named alternative. Write its reader-facing prose in the artifact language
+   recorded by the exploration packet per
+   `.specify/extensions/delivery/templates/language.md`; keep paths, symbols, and
+   command lines literal. With no run, return the brief inline and do not create
    any directory. Record runtime operational results only through the central
    runtime contract.
 

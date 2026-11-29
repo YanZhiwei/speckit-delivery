@@ -19,6 +19,7 @@ import subprocess
 import sys
 import tempfile
 import uuid
+from datetime import datetime, timezone
 from typing import Any
 
 
@@ -26,6 +27,7 @@ SCHEMA = 1
 NATIVE_RECEIPT_SCHEMA = 1
 TASK_CLOSURE_SCHEMA = 1
 LANES = {"feature", "bugfix", "lightweight"}
+APPROVAL_SOURCES = {"workflow-gate", "user-reply", "imported", "unspecified"}
 PHASES = {"intake", "exploration", "planning", "tasks", "execution", "verification", "handoff"}
 DIMENSIONS = {
     "requirements", "code_quality", "architecture", "correctness",
@@ -370,6 +372,16 @@ class Runtime:
                 candidates = approval["candidate_ids"]
                 if not isinstance(candidates, list) or not candidates or any(not isinstance(item, str) or not item.strip() for item in candidates) or len(set(candidates)) != len(candidates):
                     raise ProtocolError("Checkpoint candidate approval is malformed; present the native proposal again.")
+            if "source" in approval:
+                if approval["source"] not in APPROVAL_SOURCES:
+                    raise ProtocolError("Checkpoint approval source is unknown; record the actual decision source.")
+                quote = approval.get("quote")
+                if approval["source"] == "user-reply" and (not isinstance(quote, str) or not quote.strip()):
+                    raise ProtocolError("A user-reply approval requires the actual user quote.")
+                if quote is not None and not isinstance(quote, str):
+                    raise ProtocolError("Checkpoint approval quote is malformed.")
+            if "decided_at" in approval and not isinstance(approval["decided_at"], str):
+                raise ProtocolError("Checkpoint approval decision time is malformed.")
             if "operation_id" in approval:
                 self._operation_id(approval["operation_id"])
 
@@ -2179,6 +2191,18 @@ class Runtime:
                 self.audit_task_closure(state)
             state["evidence_observation"] = self._observe_evidence(state)
             self.save(state)
+        elif kind == "approval-provenance":
+            missing = [
+                name for name, receipt in state["approvals"].items()
+                if receipt.get("choice") == "approve"
+                and receipt.get("source", "unspecified") not in {"workflow-gate", "user-reply", "imported"}
+            ]
+            if missing:
+                raise ProtocolError(
+                    "Formal approvals have no actual user/workflow provenance: "
+                    + ", ".join(sorted(missing))
+                    + ". Re-present each gate and record workflow-gate or user-reply with the user's quote."
+                )
         else:
             raise ProtocolError("Unknown required transition.")
         return {"required": kind, "ready": True}
@@ -2227,9 +2251,18 @@ class Runtime:
         self.save(state)
         return receipt
 
-    def decide(self, name: str, choice: str, operation_id: str | None = None) -> dict[str, Any]:
+    def decide(self, name: str, choice: str, source: str = "unspecified", quote: str | None = None, operation_id: str | None = None) -> dict[str, Any]:
         state = self.load()
-        request = self._operation_request("decide", {"name": name, "choice": choice})
+        if source not in APPROVAL_SOURCES:
+            raise ProtocolError("Unknown approval source; use workflow-gate, user-reply, imported, or unspecified.")
+        if source == "user-reply" and (not isinstance(quote, str) or not quote.strip()):
+            raise ProtocolError("A user-reply approval requires --quote with the user's actual words.")
+        request_payload: dict[str, Any] = {"name": name, "choice": choice}
+        if source != "unspecified":
+            request_payload["source"] = source
+        if quote is not None:
+            request_payload["quote"] = quote
+        request = self._operation_request("decide", request_payload)
         replay = self._operation_replay(state, operation_id, "decide", request)
         if replay is not None:
             return replay
@@ -2243,6 +2276,10 @@ class Runtime:
             if not path.is_file() or path.is_symlink() or digest(path.read_bytes()) != expected:
                 raise ProtocolError("Presented inputs changed while the gate was paused; present again before accepting a choice.")
         receipt["choice"] = choice
+        receipt["source"] = source
+        receipt["decided_at"] = datetime.now(timezone.utc).isoformat()
+        if quote is not None:
+            receipt["quote"] = quote
         if operation_id is not None:
             receipt["operation_id"] = self._operation_id(operation_id)
         self._operation_store(state, operation_id, "decide", request, receipt)
@@ -2390,6 +2427,14 @@ class Runtime:
             "schema_version": SCHEMA, "delivery_run": self.run, "lane": state["lane"],
             "phase": phase, "status": status, "bindings": state["bindings"],
             "approvals": {key: value["choice"] for key, value in state["approvals"].items()},
+            "approval_provenance": {
+                key: {
+                    "source": value.get("source", "unspecified"),
+                    "quote": value.get("quote"),
+                    "decided_at": value.get("decided_at"),
+                }
+                for key, value in state["approvals"].items()
+            },
             "attempts": state["attempts"], "pending_stages": pending,
             "pending_tasks": pending_tasks,
             "blockers": blockers, "next_action": next_action,
@@ -2427,6 +2472,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--scope", default="outgoing-diff")
     parser.add_argument("--name")
     parser.add_argument("--choice", choices=("approve", "reject"))
+    parser.add_argument("--source", choices=sorted(APPROVAL_SOURCES), default="unspecified", help="actual origin of the recorded gate choice")
+    parser.add_argument("--quote", help="exact user reply for --source user-reply")
     parser.add_argument("--attempt", type=int)
     parser.add_argument("--resume", nargs="?", const=True, type=int)
     parser.add_argument("--outcome", choices=("merged", "closed", "superseded", "unverified"))
@@ -2532,7 +2579,9 @@ def main(argv: list[str] | None = None) -> int:
             elif operation == "present":
                 result = runtime.present(args.name, args.input, args.binding, operation_id)
             elif operation == "decide":
-                result = runtime.decide(args.name, args.choice, operation_id)
+                if args.source == "workflow-gate" and not args.workflow_run:
+                    raise ProtocolError("workflow-gate approval requires --workflow-run from the actual workflow gate.")
+                result = runtime.decide(args.name, args.choice, args.source, args.quote, operation_id)
             elif operation == "outcome":
                 result = runtime.outcome(args.outcome, args.verified, args.pr)
             elif operation == "verify-publication":
