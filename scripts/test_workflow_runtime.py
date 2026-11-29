@@ -916,6 +916,8 @@ class FullWorkflowConsumers(FakeConsumers):
                 )
             elif action == "apply-simplification":
                 self._apply_simplification(args)
+            elif action == "stage-review":
+                self._expect(self.token(args, "stage") in {"specify", "clarify", "plan", "tasks", "analyze", "converge"}, "stage review lost its stage")
             else:
                 raise AssertionError(f"unexpected route action: {args}")
         elif command == "speckit.ralph.run":
