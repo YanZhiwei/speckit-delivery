@@ -126,7 +126,7 @@ specify bundle catalog add "$base/bundles.json" --id speckit-delivery --policy i
 specify bundle install speckit-delivery
 ```
 
-Bundle 会安装 Delivery、Decision、Ralph、Review、Simplify、Evidence、Quality、Docs Sync、Diagram 扩展，以及 Spec Kit 官方的 Bug 扩展和 Feature、Bugfix、Lightweight 三条 Workflow。不要混用不同 Tag 的组件。
+Bundle 会安装 Delivery、Decision、Ralph、Review、Simplify、Evidence、Quality、Docs Sync、Diagram 扩展，以及 Spec Kit 官方的 Bug 扩展和 Feature、Bugfix、Lightweight 三条 Workflow。不要混用不同 Tag 的组件。新项目也可使用 `scripts/bootstrap-sd.ps1` / `scripts/bootstrap-sd.sh` 的引导安装；每条安装命令都会先提示，拒绝则不执行。见[快速配置](快速配置.md#引导安装)。
 
 #### 升级已有 Bundle
 

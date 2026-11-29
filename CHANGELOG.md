@@ -2,6 +2,17 @@
 
 All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [Unreleased]
+
+### Added
+
+- Added a guided `scripts/bootstrap-sd.ps1` / `scripts/bootstrap-sd.sh`
+  installer. It checks `uv` and the Spec Kit CLI, prompts before each install
+  command, initializes a new project with an explicit integration, adds the
+  version-pinned Delivery catalogs, and installs or updates the Bundle. Declining
+  a step skips that command instead of continuing; `--dry-run` and `--yes` are
+  available for inspection and explicitly authorized automation.
+
 ## [0.6.0] - 2026-11-29
 
 ### Added

@@ -45,6 +45,11 @@ class ReleaseStampTest(unittest.TestCase):
         root = Path(temporary.name)
         for relative in ("bundle", "extensions", "workflows", "catalogs"):
             shutil.copytree(ROOT / relative, root / relative)
+        (root / "scripts").mkdir()
+        shutil.copy2(
+            ROOT / "scripts" / "bootstrap_sd.py",
+            root / "scripts" / "bootstrap_sd.py",
+        )
         for name in ("README.md", "README.en.md"):
             shutil.copy2(ROOT / name, root / name)
         for changelog in ("CHANGELOG.md", "CHANGELOG.zh-CN.md"):
@@ -114,6 +119,11 @@ class ReleaseStampTest(unittest.TestCase):
         self.assertEqual(entry["version"], self.target)
         self.assertIn(f"/v{self.target}/", entry["download_url"])
         self.assertTrue(entry["download_url"].endswith(f"-{self.target}.zip"))
+
+        bootstrap_text = (root / "scripts" / "bootstrap_sd.py").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn(f'DEFAULT_VERSION = "{self.target}"', bootstrap_text)
 
         self.assertEqual(validator.validate(root, self.target), [])
 

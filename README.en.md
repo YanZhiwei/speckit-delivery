@@ -126,7 +126,7 @@ specify bundle catalog add "$base/bundles.json" --id speckit-delivery --policy i
 specify bundle install speckit-delivery
 ```
 
-The Bundle installs Delivery, Decision, Ralph, Review, Simplify, Evidence, Quality, Docs Sync, and Diagram, plus Spec Kit's official Bug extension and the Feature, Bugfix, and Lightweight workflows. Do not mix component versions from different tags.
+The Bundle installs Delivery, Decision, Ralph, Review, Simplify, Evidence, Quality, Docs Sync, and Diagram, plus Spec Kit's official Bug extension and the Feature, Bugfix, and Lightweight workflows. Do not mix component versions from different tags. New projects can use the guided `scripts/bootstrap-sd.ps1` / `scripts/bootstrap-sd.sh`; every install command is shown first and skipped if declined. See [quick configuration](QUICK-CONFIGURATION.md#guided-bootstrap).
 
 #### Upgrade an existing Bundle
 

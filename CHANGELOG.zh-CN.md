@@ -3,6 +3,15 @@
 所有重要变更遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)
 和语义化版本规范。
 
+## [Unreleased]
+
+### 新增
+
+- 新增引导安装脚本 `scripts/bootstrap-sd.ps1` / `scripts/bootstrap-sd.sh`：检查
+  `uv` 与 Spec Kit CLI，每条安装命令先提示；用显式 integration 初始化新项目，
+  添加版本固定的 Delivery Catalog，并安装或更新 Bundle。拒绝某一步时跳过该命令，
+  不继续执行；支持 `--dry-run` 和用于明确授权自动化的 `--yes`。
+
 ## [0.6.0] - 2026-11-29
 
 ### 新增
