@@ -182,7 +182,7 @@ with the same evidence.
 
 Lightweight states relevant paths and runs targeted checks without full
 exploration, external research, or two approval rounds. Historical `0.1.x`
-release notes described gates as guided human checkpoints; current `0.4.x`
+release notes described gates as guided human checkpoints; current `0.6.x`
 transport is conditional and machine-checked for identity/freshness/completeness,
 while native owners and required user gates retain semantic readiness authority.
 

@@ -3,7 +3,7 @@
 所有重要变更遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)
 和语义化版本规范。
 
-## [Unreleased]
+## [0.6.0] - 2026-11-29
 
 ### 新增
 

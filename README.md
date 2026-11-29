@@ -17,7 +17,7 @@ Spec Kit 负责把需求变成 `Spec → Plan → Tasks`。Spec Kit Delivery 负
 它建立在 Spec Kit 的 Extension、Workflow 和 Bundle 机制上，**不替换 Spec Kit，也不绑定模型或宿主**。
 
 > [!IMPORTANT]
-> 当前发布线是 `0.4.x`。Workflow、Gate 和命令契约可直接使用；可移植的 Ralph 路径按 Task 串行，每个 Task 一个已验证提交。Provider 级并行和完全机器化的语义分支仍在路线图中。
+> 当前发布线是 `0.6.x`。Workflow、Gate 和命令契约可直接使用；可移植的 Ralph 路径按 Task 串行，每个 Task 一个已验证提交。Provider 级并行和完全机器化的语义分支仍在路线图中。
 
 ## 目录
 
@@ -119,7 +119,7 @@ specify init . --integration opencode --script sh
 ### 3. 安装 Bundle
 
 ```bash
-base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.5.0/catalogs
+base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.6.0/catalogs
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
 specify workflow catalog add "$base/workflows.json" --name speckit-delivery
 specify bundle catalog add "$base/bundles.json" --id speckit-delivery --policy install-allowed
@@ -205,7 +205,7 @@ specify bundle build --path ./bundle --output ./dist   # 分发仓库 checkout
 
 ## 状态与路线图
 
-- 当前线：`0.4.x` 提供持久运行时检查点、条件调度与恢复、Core/Ralph 兼容契约，以及 guarded Review／Converge。
+- 当前线：`0.6.x` 提供阶段阅读复核、审批来源、Spec/Plan/Tasks/Analyze 过程文件确认、持久运行时检查点、条件调度与恢复，以及 guarded Review／Converge。
 - 下一步：Provider 级并行 Ralph、跨宿主语义 Gate。
 - `1.0.0`：完成多宿主真实模型交付、修复与恢复验证；安装矩阵只证明分发与本地运行时契约。
 
