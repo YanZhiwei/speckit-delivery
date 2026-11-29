@@ -17,7 +17,7 @@ Spec Kit turns a request into `Spec → Plan → Tasks`. Spec Kit Delivery carri
 It builds on Spec Kit's Extension, Workflow, and Bundle mechanisms. It **does not replace Spec Kit and does not bind the project to a model or host**.
 
 > [!IMPORTANT]
-> The current release line is `0.6.x`. The workflows, gates, and command contracts are usable. The portable Ralph path is sequential, with one verified commit per task. Provider-level parallelism and fully machine-driven semantic branching remain on the roadmap.
+> The current release line is `0.7.x`. The workflows, gates, and command contracts are usable. The portable Ralph path is sequential, with one verified commit per task. Provider-level parallelism and fully machine-driven semantic branching remain on the roadmap.
 
 ## Contents
 
@@ -119,7 +119,7 @@ Initialization creates `.specify/` and the host command surface; it does not rep
 ### 3. Install the Bundle
 
 ```bash
-base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.6.0/catalogs
+base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.7.0/catalogs
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
 specify workflow catalog add "$base/workflows.json" --name speckit-delivery
 specify bundle catalog add "$base/bundles.json" --id speckit-delivery --policy install-allowed
@@ -205,7 +205,7 @@ Releasing is two steps: run **Prepare release PR** to stamp versions and catalog
 
 ## Status and roadmap
 
-- Current line: `0.6.x` provides stage reading reviews, approval provenance, Spec/Plan/Tasks/Analyze process-file confirmation, persistent runtime checkpoints, conditional dispatch and recovery, and guarded Review/Converge.
+- Current line: `0.7.x` provides the guided bootstrap, stage reading reviews, approval provenance, Spec/Plan/Tasks/Analyze process-file confirmation, persistent runtime checkpoints, conditional dispatch and recovery, and guarded Review/Converge.
 - Next: provider-level parallel Ralph and cross-host semantic gates.
 - `1.0.0`: live-model delivery, repair, and resume validation across hosts; the installation matrix proves distribution and local runtime contracts only.
 
