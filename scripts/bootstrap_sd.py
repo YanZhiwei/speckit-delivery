@@ -58,17 +58,21 @@ def catalog_urls(version: str) -> dict[str, str]:
     }
 
 
-def ask(command: list[str], purpose: str, *, yes: bool, dry_run: bool) -> bool:
-    print(f"\n{purpose}\n  {' '.join(command)}", flush=True)
+def confirm(purpose: str, detail: str, *, yes: bool, dry_run: bool) -> bool:
+    print(f"\n{purpose}\n{detail}", flush=True)
     if dry_run:
         return True
     if yes:
         return True
     try:
-        answer = input("Run this command? [y/N] ").strip().lower()
+        answer = input("Continue? [y/N] ").strip().lower()
     except EOFError:
         answer = ""
     return answer in {"y", "yes"}
+
+
+def ask(command: list[str], purpose: str, *, yes: bool, dry_run: bool) -> bool:
+    return confirm(purpose, f"  {' '.join(command)}", yes=yes, dry_run=dry_run)
 
 
 def run(
@@ -282,7 +286,10 @@ def ensure_project(
 
 def catalog_present(path: Path, url: str) -> bool:
     try:
-        return url in path.read_text(encoding="utf-8")
+        return any(
+            re.search(rf"{re.escape(url)}(?=$|[\s\"'])", line.partition("#")[0])
+            for line in path.read_text(encoding="utf-8").splitlines()
+        )
     except OSError:
         return False
 
@@ -318,7 +325,31 @@ def ensure_catalogs(
             "--id", "speckit-delivery", "--policy", "install-allowed",
         ],
     }
-    for _, _, kind in missing:
+    for path, url, kind in missing:
+        # Change only this distribution's pinned URL, preserving unrelated
+        # catalogs, source ids, permissions, ordering, comments, and newlines.
+        original = path.read_bytes() if path.is_file() else b""
+        text = original.decode("utf-8")
+        old_url = re.compile(
+            rf"https://raw\.githubusercontent\.com/{re.escape(REPOSITORY)}/"
+            rf"v\d+\.\d+\.\d+/catalogs/{kind}s\.json(?=$|[\s\"'])"
+        )
+        updated = "".join(
+            old_url.sub(url, body) + marker + comment
+            for body, marker, comment in (
+                line.partition("#") for line in text.splitlines(keepends=True)
+            )
+        )
+        if updated != text:
+            if not confirm(
+                f"Update the {kind} catalog URL to speckit-delivery {version}?",
+                f"  {path}\n  -> {url}", yes=args.yes, dry_run=args.dry_run,
+            ):
+                print("Stopped at the catalog step; no bundle installation was attempted.")
+                return False
+            if not args.dry_run:
+                path.write_bytes(updated.encode("utf-8"))
+            continue
         command = commands[kind]
         if not ask(command, f"Add the {kind} catalog for speckit-delivery {version}?", yes=args.yes, dry_run=args.dry_run):
             print("Stopped at the catalog step; no bundle installation was attempted.")
@@ -334,16 +365,22 @@ def installed_bundle_version(specify: str, root: Path, env: dict[str, str]) -> s
             cwd=root,
             env=env,
             text=True,
+            encoding="utf-8",
             capture_output=True,
             check=True,
         )
-    except (OSError, subprocess.CalledProcessError):
-        return None
+    except (OSError, subprocess.CalledProcessError) as exc:
+        raise SystemExit(
+            "Stopped: could not inspect installed Bundles. Run "
+            f"{specify} bundle list --json and resolve the error before retrying."
+        ) from exc
     try:
         data = json.loads(result.stdout)
-    except json.JSONDecodeError:
-        return None
-    entries = data if isinstance(data, list) else data.get("bundles", [])
+        entries = data if isinstance(data, list) else data["bundles"]
+        if not isinstance(entries, list):
+            raise ValueError("Bundle list must be an array")
+    except (KeyError, TypeError, ValueError) as exc:
+        raise SystemExit("Stopped: specify bundle list --json returned an invalid Bundle list.") from exc
     for entry in entries:
         if isinstance(entry, dict) and entry.get("bundle_id") == "speckit-delivery":
             value = entry.get("version")
@@ -379,6 +416,16 @@ def install_bundle(
     return True
 
 
+def verify_bundle(specify: str, root: Path, env: dict[str, str], version: str) -> None:
+    installed = installed_bundle_version(specify, root, env)
+    if installed != version:
+        raise SystemExit(
+            f"Stopped: expected speckit-delivery {version}, but the installed Bundle "
+            f"version is {installed or 'missing'}. Spec Kit initialization alone "
+            "does not install SD. Inspect specify bundle list --json before retrying."
+        )
+
+
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--version", default=DEFAULT_VERSION, help="speckit-delivery release version")
@@ -396,6 +443,9 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     root = args.root.resolve()
+    if not root.is_dir():
+        print(f"Stopped: project root must be an existing directory: {root}", file=sys.stderr)
+        return 1
     version = args.version.removeprefix("v")
     if not re.fullmatch(r"\d+\.\d+\.\d+", version):
         print("version must be semantic X.Y.Z", file=sys.stderr)
@@ -405,13 +455,23 @@ def main(argv: list[str] | None = None) -> int:
         uv, env = ensure_uv(args, root, env)
         specify, env = ensure_specify(args, root, env, uv)
         integration, _ = ensure_project(args, root, env, specify)
+        print(
+            f"Spec Kit project ready ({integration}). "
+            "SD requires the speckit-delivery Bundle; checking catalogs and installation.",
+            flush=True,
+        )
         if not ensure_catalogs(args, root, env, specify, version):
             return 0
         if not install_bundle(args, root, env, specify, integration, version):
             return 0
+        if not args.dry_run:
+            verify_bundle(specify, root, env, version)
     except subprocess.CalledProcessError as exc:
         print(f"Command failed with exit code {exc.returncode}: {' '.join(exc.cmd)}", file=sys.stderr)
         return exc.returncode or 1
+    except OSError as exc:
+        print(f"Stopped: {exc}", file=sys.stderr)
+        return 1
     except SystemExit as exc:
         code = exc.code
         if isinstance(code, int):

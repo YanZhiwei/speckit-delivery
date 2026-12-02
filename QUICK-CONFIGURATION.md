@@ -10,7 +10,10 @@ ADRs, native tool configuration, and CI remain tracked by the project.
 
 ## Guided bootstrap
 
-New projects can install Spec Kit and SD with the guided bootstrap. It checks
+Both new and initialized Spec Kit projects can install SD with the guided
+bootstrap. `specify init` installs Core Spec Kit; the `speckit-delivery` Bundle
+is still required for the SD entry. The optional `$sd` facade skill does not
+install the Bundle. The bootstrap checks
 `uv` and `specify`; when either is missing or too old, it prints the install
 command and runs it only after an explicit `y`. It then initializes the project
 from the existing integration or an explicit argument, adds the version-pinned
@@ -22,18 +25,32 @@ version.
 Windows:
 
 ```powershell
-pwsh -NoProfile -File scripts/bootstrap-sd.ps1 -Integration opencode
+pwsh -NoProfile -File C:\src\speckit-delivery\scripts\bootstrap-sd.ps1 -Root C:\src\my-project -Integration codex
 ```
 
 Linux/macOS:
 
 ```bash
-bash scripts/bootstrap-sd.sh --integration opencode
+bash /path/to/speckit-delivery/scripts/bootstrap-sd.sh --root /path/to/my-project --integration codex
 ```
 
 Use PowerShell `-DryRun` or bash `--dry-run` to print commands without changing
 anything; `-Yes` / `--yes` is for an explicitly authorized automation run. The
-bootstrap never passes `--force` or overwrites an existing project configuration.
+`-Root` / `--root` selects the target project; omitting it uses the current
+directory. Existing integrations are reused without reinitializing the project,
+passing `--force`, or overwriting project configuration. The Windows launcher
+skips WindowsApps Python aliases and probes candidates for a working Python
+3.11+. It falls back to `uv` when none is available. In that case DryRun only
+prints the `uv` launch command and never downloads Python. After installation,
+the bootstrap verifies the recorded Bundle version; a missing or mismatched
+version cannot report success.
+On upgrade, only this distribution's pinned catalog URLs are replaced; other
+catalogs and existing source settings are preserved.
+
+Check `specify bundle list --json`, `specify extension list`, and
+`specify workflow list` after installation, then continue with project governance
+below. An existing `.specify/` directory does not establish that SD is installed;
+repeating `specify init` does not add the Bundle.
 
 ## 0. Establish project facts
 

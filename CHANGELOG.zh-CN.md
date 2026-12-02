@@ -3,6 +3,23 @@
 所有重要变更遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)
 和语义化版本规范。
 
+## [0.7.1] - 2026-12-02
+
+### 修复
+
+- 引导启动器验证 Python 可运行且至少为 3.11，跳过 WindowsApps 的 Python 占位符，
+  无可用解释器时回退到 uv。DryRun 不会通过 uv 下载 Python。
+  Shell 启动器在 Windows 检出时保持 LF 换行，支持直接从 WSL 使用。
+- 安装完成前核对实际 Bundle 版本，无法读取安装状态时停止。安装说明明确区分
+  Spec Kit 初始化与 SD 安装，并使用显式目标目录接入已有项目。
+- 升级时仅替换本分发的版本固定 Catalog URL，保留其他来源和现有 Catalog 设置，
+  避免旧来源名称冲突。目标目录不存在时，在安装前置工具之前停止。
+- 发布准备将安装器默认版本与 Catalog、Manifest 一起提交，避免安装器仍指向旧版本。
+
+### 变更
+
+- 新增 Windows CI 验证，覆盖启动器回退、参数与退出码传递、DryRun 和安装完成核验。
+
 ## [0.7.0] - 2026-11-29
 
 ### 新增

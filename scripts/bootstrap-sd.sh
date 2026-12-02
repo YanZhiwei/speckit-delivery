@@ -6,13 +6,21 @@ set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 script="$here/bootstrap_sd.py"
 
-if command -v python3 >/dev/null 2>&1; then
-  exec python3 "$script" "$@"
-fi
-if command -v python >/dev/null 2>&1; then
-  exec python "$script" "$@"
-fi
+for candidate in python3 python; do
+  if command -v "$candidate" >/dev/null 2>&1 &&
+    "$candidate" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' >/dev/null 2>&1; then
+    exec "$candidate" "$script" "$@"
+  fi
+done
 if command -v uv >/dev/null 2>&1; then
+  for argument in "$@"; do
+    if [[ "$argument" == --dry-run ]]; then
+      echo 'No usable Python 3.11+ found. Would run (may download Python):'
+      printf '  %q' uv run --python 3.11 python "$script" "$@"
+      printf '\n'
+      exit 0
+    fi
+  done
   exec uv run --python 3.11 python "$script" "$@"
 fi
 
