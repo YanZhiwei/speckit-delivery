@@ -7,6 +7,7 @@ import importlib.util
 import json
 from pathlib import Path
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -183,6 +184,25 @@ class ReleaseStampTest(unittest.TestCase):
             ValueError, f"must be 'v{self.target}'"
         ):
             stamp.plan(root, self.target, "v9.9.8")
+
+    def test_prepare_commit_includes_every_stamped_path(self) -> None:
+        root = self.fixture()
+        workflow = yaml.safe_load(
+            (ROOT / ".github/workflows/prepare-release.yml").read_text(encoding="utf-8")
+        )
+        step = next(
+            step for step in workflow["jobs"]["prepare"]["steps"]
+            if step.get("name") == "Commit release preparation"
+        )
+        command = re.search(r"^\s*git add -- (.*?)(?=\n\s*git )", step["run"], re.M | re.S)
+        self.assertIsNotNone(command)
+        staged = shlex.split(command.group(1).replace("\\\n", " "))
+        for path in stamp.plan(root, self.target, f"v{self.target}"):
+            relative = path.relative_to(root)
+            self.assertTrue(
+                any(relative == Path(item) or Path(item) in relative.parents for item in staged),
+                f"Release preparation does not stage stamped file {relative}",
+            )
 
 
 if __name__ == "__main__":

@@ -53,6 +53,9 @@ jobs:
         with:
           python-version: "3.13"
       - uses: astral-sh/setup-uv@v6
+      - name: Validate bootstrap launchers and installation guards
+        if: matrix.integration == 'codex'
+        run: python scripts/test_bootstrap_sd.py
       - name: Install the pinned validation CLI
         shell: bash
         run: |

@@ -114,7 +114,7 @@ cd /path/to/my-project
 specify init . --integration opencode --script sh
 ```
 
-初始化会创建 `.specify/` 和宿主命令面，不会替换项目现有治理。其他宿主命令见[兼容性与宿主](#兼容性与宿主)；不要随意使用 `--force`。
+初始化会创建 `.specify/` 和宿主命令面，SD 仍需下一步安装 Bundle。已有 Spec Kit 项目可直接运行[引导安装](快速配置.md#引导安装)补装；不要重复初始化或随意使用 `--force`。
 
 ### 3. 安装 Bundle
 

@@ -24,6 +24,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $false
 $core = Join-Path $PSScriptRoot 'bootstrap_sd.py'
 $forward = @()
 if ($Version) { $forward += @('--version', $Version) }
@@ -36,18 +37,35 @@ if ($Root) { $forward += @('--root', $Root) }
 if ($Specify) { $forward += @('--specify', $Specify) }
 if ($Uv) { $forward += @('--uv', $Uv) }
 
-$python = Get-Command python -ErrorAction SilentlyContinue
-if (-not $python) {
-    $python = Get-Command python3 -ErrorAction SilentlyContinue
-}
-if ($python) {
-    & $python.Source $core @forward
+$probe = 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)'
+$candidates = Get-Command python, python3 -All -CommandType Application -ErrorAction SilentlyContinue |
+    Select-Object -ExpandProperty Source -Unique
+foreach ($candidate in $candidates) {
+    # Windows App Execution Aliases can exist without a working Python install.
+    if ($candidate -match '[\\/]Microsoft[\\/]WindowsApps[\\/]') { continue }
+    try {
+        & $candidate -c $probe *> $null
+        if ($LASTEXITCODE -ne 0) { continue }
+    }
+    catch { continue }
+    & $candidate $core @forward
     exit $LASTEXITCODE
 }
 
-$uv = Get-Command uv -ErrorAction SilentlyContinue
-if ($uv) {
-    & $uv.Source run --python 3.11 python $core @forward
+$uvPath = $Uv
+if (-not $uvPath) {
+    $uvCommand = Get-Command uv -CommandType Application -ErrorAction SilentlyContinue
+    if ($uvCommand) { $uvPath = $uvCommand.Source }
+}
+if ($uvPath) {
+    # uv run may download Python. A dry run must not provision an interpreter.
+    if ($DryRun) {
+        $preview = @($uvPath, 'run', '--python', '3.11', 'python', $core) + $forward
+        Write-Host 'No usable Python 3.11+ found. Would run (may download Python):'
+        Write-Host ('  & ' + (($preview | ForEach-Object { "'" + $_.Replace("'", "''") + "'" }) -join ' '))
+        exit 0
+    }
+    & $uvPath run --python 3.11 python $core @forward
     exit $LASTEXITCODE
 }
 

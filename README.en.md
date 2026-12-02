@@ -114,7 +114,7 @@ cd /path/to/my-project
 specify init . --integration opencode --script sh
 ```
 
-Initialization creates `.specify/` and the host command surface; it does not replace existing project governance. Other hosts are listed under [compatibility and hosts](#compatibility-and-hosts). Use `--force` only when replacing an existing setup is intentional.
+Initialization creates `.specify/` and the host command surface; SD still needs the Bundle in the next step. Existing Spec Kit projects can use the [guided bootstrap](QUICK-CONFIGURATION.md#guided-bootstrap) directly. Do not repeat initialization or use `--force` to add SD.
 
 ### 3. Install the Bundle
 

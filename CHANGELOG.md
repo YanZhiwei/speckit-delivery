@@ -2,6 +2,27 @@
 
 All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [0.7.1] - 2026-12-02
+
+### Fixed
+
+- Bootstrap launchers check for a working Python 3.11+, skip WindowsApps Python
+  aliases, and fall back to uv. Dry runs never provision Python through uv.
+  Shell launchers keep LF line endings in Windows checkouts for WSL use.
+- Bootstrap verifies the installed Bundle version before reporting success and
+  stops on unreadable Bundle state. Installation guidance distinguishes Core
+  initialization from SD installation and supports an explicit target root.
+- Upgrading replaces only this distribution's version-pinned catalog URLs,
+  preserving unrelated sources and existing catalog settings. Invalid project
+  roots stop before installing prerequisites.
+- Release preparation commits the stamped bootstrap default version together
+  with the catalogs and manifests, preventing an installer/release mismatch.
+
+### Changed
+
+- Added Windows CI coverage for bootstrap fallback, argument/exit-code
+  forwarding, dry runs, and verified installation completion.
+
 ## [0.7.0] - 2026-11-29
 
 ### Added
