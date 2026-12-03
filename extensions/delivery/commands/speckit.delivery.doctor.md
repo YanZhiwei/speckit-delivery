@@ -193,6 +193,8 @@ delivery run.
 For projects using the SD-managed `.gitignore` block, run
 `.specify/extensions/delivery/scripts/delivery_git_policy.py check
 --artifact-policy <configured policy>` using the verified Python invocation.
+Pass the exact `--feature-dir` and `--delivery-run` when known. The helper
+checks the Core Feature binding when present and no override is supplied.
 Also inspect effective Git tracking and ignore status for applicable planning
 paths, workspace records, the configured ADR roots, and `evidence.md`. For
 existing projects accept compatible project-owned rules, including the

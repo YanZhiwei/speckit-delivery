@@ -33,6 +33,10 @@ class WorkflowHandoffTest(unittest.TestCase):
         args, kwargs = run.call_args
         self.assertEqual(args[0], ["specify", "workflow", "run", "feature-delivery", "--json"])
         self.assertEqual(kwargs["input"], b"")
+        options_first = ["run", "--input", "delivery_run=demo", "feature-delivery", "--json"]
+        with patch("subprocess.run", return_value=subprocess.CompletedProcess([], 0)) as run:
+            self.assertEqual(launcher["main"](options_first), 0)
+        self.assertEqual(run.call_args.args[0], ["specify", "workflow", *options_first])
 
         config = {"id": "scope-gate", "message": "Review scope.", "options": ["approve", "reject"], "on_reject": "abort"}
         context = StepContext(inputs={}, steps={}, project_root=str(ROOT), run_id="gate-probe")

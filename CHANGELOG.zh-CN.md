@@ -21,9 +21,10 @@
 
 ### 修复
 
-- Ralph 只提交任务获准的路径，将已忽略的任务队列和回执保留在本地。切片就绪前校验
-  已写入的 YAML 回执和原始边界检查。
-- Doctor 从已安装的 Docs Sync 扩展定位 Package README 模板。
+- Ralph 只提交任务获准的路径，将已忽略的任务队列和回执保留在本地。独立使用 Ralph 时
+  沿用队列的 Git 状态。切片回执核对获批任务的提交及原始边界检查，支持重试和旧 YAML 日期。
+- Doctor 从已安装的 Docs Sync 扩展定位 Package README 模板。首次配置和 Doctor 会按
+  项目 Git 规则检查已知的 Feature 和运行目录。
 - Handoff 按字面内容写入 UTF-8 Markdown，并在就绪前检查草稿字节，避免 PowerShell
   转义破坏交接稿。
 
