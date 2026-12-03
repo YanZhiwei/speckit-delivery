@@ -197,6 +197,12 @@ and pass it unchanged (including resume and lane changes). Their command steps
 are separate host processes: Explore must persist the canonical run packet before
 returning, and consumers receive its exact path plus the actual gate choice. Use
 the command/template's transport contract; context alone does not cross processes.
+From a host tool without a live operator terminal, invoke `specify workflow
+run` or `resume` through the installed
+`.specify/extensions/delivery/scripts/delivery_workflow.py` launcher. It gives
+Spec Kit non-interactive stdin so a pending gate pauses. Use a live operator
+terminal to answer that gate, or the shared-session route with a new actual
+reply and the valid existing SD checkpoint. Preserve any aborted engine ledger.
 In shared-session orchestration, explicitly preserved context remains allowed
 until a real run location is assigned. Never move an assigned canonical packet
 when the Feature/bug identity later becomes known.

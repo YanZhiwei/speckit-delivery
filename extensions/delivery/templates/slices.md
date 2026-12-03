@@ -43,6 +43,8 @@ snapshot and must not infer or repartition publication at the end.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | S1 | <one concern / acceptance outcome> | design/foundation/behavior/release | - | <task ids> | <paths> | standalone/flagged/integration-only/unknown | <flag or -> | 1 | P1 |
 
+List each Task ID in the cell, for example `T001, T002, T003`.
+
 ## Publication groups
 
 Map every internal slice to exactly one group before the slice gate. This is a

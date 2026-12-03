@@ -10,6 +10,8 @@ import json
 import os
 from pathlib import Path
 import re
+import runpy
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -24,6 +26,30 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class WorkflowHandoffTest(unittest.TestCase):
+    def test_disconnected_launch_pauses_without_recording_a_rejection(self) -> None:
+        launcher = runpy.run_path(str(ROOT / "extensions/delivery/scripts/delivery_workflow.py"))
+        with patch("subprocess.run", return_value=subprocess.CompletedProcess([], 0)) as run:
+            self.assertEqual(launcher["main"](["run", "feature-delivery", "--json"]), 0)
+        args, kwargs = run.call_args
+        self.assertEqual(args[0], ["specify", "workflow", "run", "feature-delivery", "--json"])
+        self.assertEqual(kwargs["input"], b"")
+        options_first = ["run", "--input", "delivery_run=demo", "feature-delivery", "--json"]
+        with patch("subprocess.run", return_value=subprocess.CompletedProcess([], 0)) as run:
+            self.assertEqual(launcher["main"](options_first), 0)
+        self.assertEqual(run.call_args.args[0], ["specify", "workflow", *options_first])
+
+        config = {"id": "scope-gate", "message": "Review scope.", "options": ["approve", "reject"], "on_reject": "abort"}
+        context = StepContext(inputs={}, steps={}, project_root=str(ROOT), run_id="gate-probe")
+        with patch("sys.stdin.isatty", return_value=False), patch.object(GateStep, "_prompt") as prompt:
+            result = GateStep().execute(config, context)
+        self.assertEqual(result.status, StepStatus.PAUSED)
+        self.assertIsNone(result.output["choice"])
+        prompt.assert_not_called()
+        with patch("sys.stdin.isatty", return_value=True), patch("builtins.input", return_value="2"):
+            rejected = GateStep().execute(config, context)
+        self.assertEqual(rejected.status, StepStatus.FAILED)
+        self.assertEqual(rejected.output["choice"], "reject")
+
     def probe(self, workflow_id: str, *, omit_packet: bool = False, wrong_bug_output: bool = False) -> None:
         workflow = yaml.safe_load((ROOT / "workflows" / workflow_id / "workflow.yml").read_text(encoding="utf-8"))
         steps = {step["id"]: step for step in workflow["steps"]}

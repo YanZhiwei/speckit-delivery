@@ -2,9 +2,9 @@ schema_version: "1.0"
 # Governs Spec artifacts and the delivery run workspace (exploration, slices,
 # receipts, verdicts, reviews, rendered PR body). `evidence.md` is always the
 # durable record and its outcome is governed by speckit.delivery.close.
-artifact_policy: tracked
+artifact_policy: ephemeral
 issue_tracker: github
-context_files: [AGENTS.md, CONTEXT.md]
+context_files: [AGENTS.md]
 adr_directories: [docs/architecture/decisions]
 # Both bounds must be integers from 1 through 3. Malformed/out-of-range values
 # block; guarded workflows also cap actual repair/reassessment loops at three.

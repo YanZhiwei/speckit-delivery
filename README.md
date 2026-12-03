@@ -134,14 +134,11 @@ Bundle 会安装 Delivery、Decision、Ralph、Review、Simplify、Evidence、Qu
 
 ### 4. 初始化项目治理
 
-通过当前宿主调用 `speckit.delivery.init`。它会发现项目已有的 Agent 指令、CI、Hooks、ADR 目录、文档投影和 Spec 文件策略，并生成：
+本节描述当前源码里的首次配置流程。安装已发布的 Bundle 时，请参照对应 tag 的说明。
 
-```text
-.specify/extensions/delivery/delivery-config.yml
-.specify/extensions/quality/quality-config.yml
-```
+在当前宿主运行 `speckit.delivery.init`，Codex Skills 模式使用 `$speckit-delivery-init`。首次配置会读取项目规则、CI 和开发命令，并一起提交供审核的 `AGENTS.md`、项目宪法、Git 忽略规则及 Delivery、Ralph 和 Quality 配置。
 
-审核配置后再开始 Feature。每种源码目录配置一个 Quality Profile，每条命令都必须能在项目根目录执行；分发包不会猜测 Python、Node.js、包管理器或测试框架。见[质量闸门](QUALITY-GATE.zh-CN.md)和[配置示例](examples/quality-gate/)。
+新项目默认使用 `ephemeral`，也可在首次配置时指定 `artifact_policy=tracked`。已有项目沿用原配置。通过 Doctor 后再开始 Feature。每种源码目录的 Quality Profile 使用项目根目录下已验证的命令。见[首次配置](快速配置.md#2-初始化项目治理)和[质量闸门](QUALITY-GATE.zh-CN.md)。
 
 ### 5. 开始第一次交付
 

@@ -3,6 +3,31 @@
 所有重要变更遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)
 和语义化版本规范。
 
+## [Unreleased]
+
+## [0.7.2]
+
+### 新增
+
+- 首次配置统一审核 `AGENTS.md`、Spec Kit 宪法、仓库共享 Git 忽略规则与项目
+  Quality Profile。
+- 引导器支持显式授权在非空项目中初始化 Core。
+- 直接 Workflow 提供非交互启动器，支持启动和恢复。无人回答时运行暂停，审批选项留空。
+
+### 变更
+
+- 新安装的 Delivery 和 Ralph 默认采用 `ephemeral`，项目可选择 `tracked`。
+  升级沿用项目已有配置。
+
+### 修复
+
+- Ralph 只提交任务获准的路径，将已忽略的任务队列和回执保留在本地。独立使用 Ralph 时
+  沿用队列的 Git 状态。切片回执核对获批任务的提交及原始边界检查，支持重试和旧 YAML 日期。
+- Doctor 从已安装的 Docs Sync 扩展定位 Package README 模板。首次配置和 Doctor 会按
+  项目 Git 规则检查已知的 Feature 和运行目录。
+- Handoff 按字面内容写入 UTF-8 Markdown，并在就绪前检查草稿字节，避免 PowerShell
+  转义破坏交接稿。
+
 ## [0.7.1] - 2026-12-02
 
 ### 修复

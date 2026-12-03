@@ -248,13 +248,27 @@ slice plan and approval before checking it; a changed plan or snapshot blocks.
 
 ### Receipt persistence and the next-slice transition
 
-Write or update only the exact run workspace receipt at
-`.specify/delivery/<delivery_run>/slice-verdicts.yml`, honoring the already
-approved `artifact_policy`; never write a Feature-derived slice path when
-`delivery_run` is supplied. Capture the task-commit `verified_head`, approved execution/publication modes,
-publication group, and the original check execution identity (commands, inputs,
-fingerprints, and evidence) before writing. A receipt write is
-coordinator-owned boundary bookkeeping, not a change to the task outcome.
+Write a strict JSON candidate under the current run's `runtime/` directory.
+Include `delivery_run`, `slice`, `status` (`pass` or `blocked`),
+`verified_head`, approved execution/publication modes and group, and original
+check execution identity. Each item in `checks` supplies `command`, integer
+`exit_code`, project-relative `evidence` path, and its `sha256`. Preserve
+additional class-specific evidence, base, and prefix commit identities. A
+passing receipt needs real zero-exit checks.
+Use distinct log paths for each slice and each attempt so a retry preserves
+the original boundary logs of other slices.
+
+Run the installed Delivery runtime `slice-record --run <delivery_run> --file
+<run>/runtime/<candidate>.json` from the project root. This validates the
+candidate and its evidence hashes, binds the current task HEAD, and atomically
+maintains the exact `.specify/delivery/<delivery_run>/slice-verdicts.yml` as
+JSON-compatible YAML with one entry per slice. Keep the candidate local and
+apply the approved `artifact_policy` to the canonical output. Do not write
+YAML directly or use a Feature-derived path. If existing block-style YAML
+needs to be read, use the verified Spec Kit Python environment with PyYAML.
+For a passing receipt, the runtime checks the task IDs in the canonical slice
+table and verifies that its recorded HEAD contains every committed task in the
+slice and is itself one of those task commits.
 
 For `artifact_policy: tracked`, use this authorization-aware transition after
 every boundary receipt, including a blocked receipt:
@@ -262,8 +276,8 @@ every boundary receipt, including a blocked receipt:
 1. Require pre-existing project Git authorization for a coordinator receipt
    commit. Ralph may not create that authorization, alter ignore rules, or turn
    a tracked receipt into an ignored/local file to silence the clean check.
-2. Write only the exact `.specify/delivery/<delivery_run>/slice-verdicts.yml`
-   path. After the last task commit, stage only that path, run the staged
+2. After the helper writes the exact `.specify/delivery/<delivery_run>/slice-verdicts.yml`
+   path, stage only that path, run the staged
    whitespace check, and create a separate coordinator commit containing only
    that exact run receipt. This is not the task-closure commit and must not
    include source, tests, `tasks.md`, planning artifacts, or runtime state.
@@ -285,9 +299,10 @@ policy may use its existing project-local receipt projection, but Ralph must
 not switch policies during the run and the native clean-worktree preflight still
 runs before the next slice.
 
-Only after the receipt persistence transition and clean verification may a
-successful boundary emit exactly `SLICE_READY: <slice-id>` and select a later
-slice after a fresh clean branch preflight. A failed, missing, stale, unknown,
+After the receipt persistence transition and clean verification, run
+`slice-check --run <delivery_run> --input <slice-id>` against the canonical
+receipt. Only a passing machine check permits `SLICE_READY: <slice-id>` and
+selection of a later slice after a clean branch preflight. A failed, missing, stale, unknown,
 unauthorized, or dirty boundary never permits the next slice, and
 `ALL_TASKS_DONE` is valid only when every task is closed and every slice receipt
 is ready. Coordinator/runtime bookkeeping remains in the local run runtime

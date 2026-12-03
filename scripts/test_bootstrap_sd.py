@@ -125,7 +125,26 @@ class BootstrapTest(unittest.TestCase):
         self.assertTrue(any(call[1:3] == ["bundle", "install"] for call in calls))
         self.assertEqual(sum("catalog" in call for call in calls), 3)
         self.assertIn("bootstrap complete", output)
+        self.assertIn("run speckit.delivery.init", output)
         self.assertEqual((root / ".specify/integration.json").read_bytes(), original)
+
+    def test_nonempty_project_initialization_requires_explicit_opt_in(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            existing = root / "AGENTS.md"
+            existing.write_bytes(b"# Existing project instructions\r\n")
+            for option in ([], ["--init-existing"]):
+                with self.subTest(option=option), mock.patch.object(bootstrap, "run") as launch:
+                    args = bootstrap.parse_args(["--integration", "codex", "--yes", *option])
+                    if option:
+                        with contextlib.redirect_stdout(io.StringIO()):
+                            bootstrap.ensure_project(args, root, {}, "specify")
+                        self.assertIn("--force", launch.call_args.args[0])
+                    else:
+                        with self.assertRaisesRegex(SystemExit, "rerun with --init-existing"):
+                            bootstrap.ensure_project(args, root, {}, "specify")
+                        launch.assert_not_called()
+                    self.assertEqual(existing.read_bytes(), b"# Existing project instructions\r\n")
 
     def test_zero_exit_without_installed_bundle_does_not_report_success(self) -> None:
         code, output, _ = self.execute(self.project(), persist=False)

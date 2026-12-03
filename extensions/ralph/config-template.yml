@@ -2,7 +2,7 @@ provider: auto
 max_parallel: 1
 max_retries: 2
 max_iterations: 100
-artifact_policy: tracked
+artifact_policy: ephemeral
 generic_fallback: sequential
 branch_policy: create_or_reuse
 branch_prefix: ralph/

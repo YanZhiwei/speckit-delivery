@@ -91,6 +91,9 @@ Where supported, it checks that the `sd` alias shares the router body/input and
 registry owner. All hosts check entry restoration/removal and configuration preservation.
 Its default host is OpenCode; `--integration all` checks all six native hosts,
 including Skills layouts and Gemini's parsed TOML prompt/native argument input.
+The probe checks that first-time setup and policy-aware Ralph staging render,
+that the installed Git policy helper handles both modes, and that upgrading
+preserves the project's tracked Delivery/Ralph settings and shared Git rules.
 Every variant executes the installed helper for identity/resume, hash-bound check
 reuse, planning handoff and checkbox-only closure rejection, then exercises an
 older forwarding-alias upgrade where aliases are rendered. Copilot's pinned
@@ -116,8 +119,9 @@ tree on Linux. See [host coverage](skills/README.md#installation-and-execution-c
 for the distinction between installation evidence and live-model execution.
 
 The packaged Delivery runtime helper requires Python 3.11 or later and Git when
-run from the target project root. It uses only the standard library and Git; its
-coordinator ignore rules cover the exact per-run
+run from the target project root. Fresh runs use the standard library and Git.
+Checking or migrating pre-existing block-style slice YAML uses a verified
+Python environment with PyYAML. Its coordinator ignore rules cover the exact per-run
 `.specify/delivery/<delivery_run>/runtime/` directory and Spec Kit's operational
 `.specify/workflows/runs/` ledger. Existing tracked files stay tracked. Canonical run-root
 planning artifacts and `evidence.md` keep the project's existing artifact policy.

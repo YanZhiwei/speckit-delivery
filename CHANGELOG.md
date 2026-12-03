@@ -2,6 +2,36 @@
 
 All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [Unreleased]
+
+## [0.7.2]
+
+### Added
+
+- Guide first-time setup through one review of `AGENTS.md`, the Spec Kit
+  Constitution, repository-wide Git ignore rules, and project Quality Profiles.
+- Allow explicit Core initialization in non-empty projects through bootstrap.
+- Add a non-interactive launcher for direct Workflow runs and resumes. An
+  unanswered approval pauses the run and leaves its choice unset.
+
+### Changed
+
+- Default new Delivery and Ralph installations to `ephemeral`. Projects can opt
+  into `tracked`. Upgrades preserve the project's existing configuration.
+
+### Fixed
+
+- Ralph commits only the task's authorized paths and keeps ignored task queues
+  and receipts local. Standalone Ralph preserves the queue's existing Git
+  state. Slice receipts match the approved tasks' commits and original
+  boundary checks, with support for retries and legacy YAML dates.
+- Doctor resolves the Package README template from the installed Docs Sync
+  extension. Setup and Doctor check the known Feature and run paths against
+  the project's Git rules.
+- Handoff writes literal UTF-8 Markdown and validates the draft bytes before
+  reporting readiness, preventing PowerShell escape sequences from corrupting
+  the draft.
+
 ## [0.7.1] - 2026-12-02
 
 ### Fixed

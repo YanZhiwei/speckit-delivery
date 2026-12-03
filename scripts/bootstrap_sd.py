@@ -266,6 +266,12 @@ def ensure_project(
         )
     if args.no_init:
         raise SystemExit("Stopped: the project is not initialized and --no-init was supplied.")
+    has_existing_files = any(root.iterdir())
+    if has_existing_files and not args.init_existing:
+        raise SystemExit(
+            "Stopped: this directory is non-empty and has no Spec Kit integration. "
+            "Review the existing files and rerun with --init-existing to merge Spec Kit into it."
+        )
     integration = args.integration or choose_integration(None, yes=args.yes)
     command = [
         specify,
@@ -278,6 +284,8 @@ def ensure_project(
         "--non-interactive",
         "--ignore-agent-tools",
     ]
+    if has_existing_files:
+        command.append("--force")
     if not ask(command, "Initialize this directory as a Spec Kit project?", yes=args.yes, dry_run=args.dry_run):
         raise SystemExit("Stopped: project initialization was declined.")
     run(command, root=root, env=env, dry_run=args.dry_run)
@@ -433,7 +441,12 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--script", choices=("sh", "ps"), help="Spec Kit script flavor for a new project")
     parser.add_argument("--yes", action="store_true", help="approve every displayed install command")
     parser.add_argument("--dry-run", action="store_true", help="print commands without running or changing anything")
-    parser.add_argument("--no-init", action="store_true", help="do not initialize an uninitialized project")
+    init = parser.add_mutually_exclusive_group()
+    init.add_argument("--no-init", action="store_true", help="do not initialize an uninitialized project")
+    init.add_argument(
+        "--init-existing", action="store_true",
+        help="allow Spec Kit to merge into a non-empty project without an existing integration",
+    )
     parser.add_argument("--specify", help="explicit specify executable (testing or custom install)")
     parser.add_argument("--uv", help="explicit uv executable")
     parser.add_argument("--root", type=Path, default=Path.cwd(), help="project root (default: current directory)")
@@ -484,6 +497,7 @@ def main(argv: list[str] | None = None) -> int:
         print("\nDry run complete; no commands were executed.")
     else:
         print(f"\nspeckit-delivery {version} bootstrap complete.")
+        print("For first-time project setup, open the active host and run speckit.delivery.init.")
     return 0
 
 

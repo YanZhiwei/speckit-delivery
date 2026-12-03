@@ -35,7 +35,8 @@ or an unrelated existing assessment. Verify the coordinator, not official Assess
 owns persistence of the external Delivery mapping and its approval receipt.
 
 Read `.specify/extensions.yml`, extension and workflow registries, installed
-component manifests, `delivery-config.yml`, `quality-config.yml`, and the
+component manifests, `delivery-config.yml`, `ralph-config.yml` when Ralph is
+applicable, `quality-config.yml`, and the
 active integration. Verify that Delivery, Decision, Ralph, Review, Simplify,
 Evidence, and Quality are installed when their selected lane needs them, and that
 Docs Sync is installed for every lane because each one runs the package README
@@ -58,7 +59,9 @@ installation missing these contracts as stale; do not modify it silently.
 Also verify Delivery ships `speckit.delivery.slice`, `templates/slices.md`, the
 central `templates/runtime.md`, `templates/core-adapter.md`, and
 `scripts/delivery_runtime.py`, `scripts/delivery_tasks.py`, and
-`scripts/delivery_outcome.py`. Verify inline `/sd` also initializes/consumes the
+`scripts/delivery_outcome.py`. Verify it also ships `scripts/delivery_git_policy.py`
+for first-time setup and `scripts/delivery_workflow.py` for non-interactive
+direct Workflow dispatch. Verify inline `/sd` also initializes/consumes the
 same-run guards and Feature completion has `require --kind task-closure` after
 Ralph and before Evidence. A checked queue without original task receipts is
 not complete. Confirm the guarded workflows use a verified
@@ -96,7 +99,8 @@ metadata, not as a second execution queue; `tasks.md` must remain the only
 source of task selection and ordering.
 
 Verify Docs Sync ships `speckit.docs-sync.run`,
-`speckit.docs-sync.package-readme`, and `templates/package-readme.md`, and that
+`speckit.docs-sync.package-readme`, and
+`.specify/extensions/docs-sync/templates/package-readme.md`, and that
 all three lane workflows place `package-readme` after the final code-affecting
 step and before `review-loop`. A workflow without it is stale for package
 changes. Check `package_readme` is `auto`, `required`, or `off`; a configured
@@ -174,6 +178,30 @@ owner and credible mechanism. Mechanical rules belong to Quality; semantic
 rules such as DRY, ownership, and architecture must name Standards Review,
 Simplify, or ADR as their owner. A rule with no mechanism is a governance gap,
 not a passing rule.
+
+For Feature readiness, verify the project has reachable agent instructions and
+a substantive Core Constitution at `.specify/memory/constitution.md`. A stock
+Constitution with unresolved governance placeholders is a setup blocker. Verify
+Delivery and Ralph agree on `ephemeral` or `tracked`. Verify the intended
+scope's Quality Profile coverage and report empty stock profiles for existing
+or intended code families as a setup gap.
+
+For standalone setup verification, check that `git rev-parse --verify HEAD`
+succeeds. Report a missing baseline commit as a setup blocker for starting a
+delivery run.
+
+For projects using the SD-managed `.gitignore` block, run
+`.specify/extensions/delivery/scripts/delivery_git_policy.py check
+--artifact-policy <configured policy>` using the verified Python invocation.
+Pass the exact `--feature-dir` and `--delivery-run` when known. The helper
+checks the Core Feature binding when present and no override is supplied.
+Also inspect effective Git tracking and ignore status for applicable planning
+paths, workspace records, the configured ADR roots, and `evidence.md`. For
+existing projects accept compatible project-owned rules, including the
+runtime's local fallback for coordinator bookkeeping. Report exact paths when
+the ignore rules conflict with the configured policy or hide a required shared
+artifact. Direct setup blockers to `speckit.delivery.init` and keep Doctor
+read-only.
 
 For the known target area, follow architecture-policy references from agent
 instructions, Constitution, active ADRs, Delivery context, Quality policy sources,

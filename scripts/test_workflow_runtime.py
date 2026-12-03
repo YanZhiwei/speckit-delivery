@@ -1082,7 +1082,9 @@ class WorkflowRuntimeTest(unittest.TestCase):
         def run(command, *args, **kwargs):
             if os.name == "nt" and kwargs.get("shell"):
                 command_text = str(command)
-                kwargs = {**kwargs, "shell": False, "encoding": "mbcs"}
+                kwargs["shell"] = False
+                if kwargs.get("text"):
+                    kwargs.setdefault("encoding", "mbcs")
                 command = ["cmd.exe", "/d", "/c", command_text]
             return real_subprocess.run(command, *args, **kwargs)
 

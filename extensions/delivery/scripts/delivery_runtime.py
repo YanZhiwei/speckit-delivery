@@ -2047,6 +2047,26 @@ class Runtime:
             raise ProtocolError("Multiple slice PR bodies exist without a canonical selected body; record PR_BODY_PATH in same-run Evidence.")
         return self.directory / "pull-request.md" if self.directory / "pull-request.md" in valid else valid[0]
 
+    def _handoff_bytes(self, path: Path) -> bytes:
+        if (path.parent != self.directory or path.is_symlink()
+                or not re.fullmatch(r"pull-request(?:-[A-Za-z0-9._-]+)?\.md", path.name)):
+            raise ProtocolError("Handoff requires a canonical same-run PR body path.")
+        content = path.read_bytes()
+        try:
+            text = content.decode("utf-8-sig")
+        except UnicodeDecodeError as exc:
+            raise ProtocolError(f"{path.name} must be UTF-8 Markdown.") from exc
+        if not text.strip():
+            raise ProtocolError(f"{path.name} must contain a PR body.")
+        control = re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]|\r(?!\n)", text)
+        if control:
+            line = text.count("\n", 0, control.start()) + 1
+            raise ProtocolError(
+                f"{path.name}:{line} contains control character U+{ord(control[0]):04X}. "
+                "Render the body again using literal UTF-8 Markdown."
+            )
+        return content
+
     def verify_publication(self, lane: str, base: str, head: str, reviewed_head: str) -> dict[str, Any]:
         """Verify a single/final publication from Git objects, including in a clean checkout."""
         if lane not in LANES:
@@ -2106,9 +2126,10 @@ class Runtime:
 
     def _require_handoff_native(self, state: dict[str, Any], persist: bool = True) -> dict[str, str]:
         body = self._find_handoff_body(state)
+        content = self._handoff_bytes(body)
         snapshot = self.snapshot(state)
         observation = {
-            "kind": "handoff", "path": self.relative(body), "sha256": digest(body.read_bytes()),
+            "kind": "handoff", "path": self.relative(body), "sha256": digest(content),
             "head": snapshot["head"], "input_fingerprint": snapshot["fingerprint"],
         }
         if persist:
@@ -2129,7 +2150,7 @@ class Runtime:
                 body = self.inside(observation["path"])
                 if body.parent != self.directory or not body.is_file() or body.is_symlink():
                     blockers.append("Previously observed native Handoff PR_BODY is missing; rerun Handoff.")
-                elif digest(body.read_bytes()) != observation["sha256"]:
+                elif digest(self._handoff_bytes(body)) != observation["sha256"]:
                     blockers.append("Previously observed native Handoff PR_BODY changed; rerun Handoff.")
                 else:
                     snapshot = self.snapshot(state)
@@ -2206,6 +2227,140 @@ class Runtime:
         else:
             raise ProtocolError("Unknown required transition.")
         return {"required": kind, "ready": True}
+
+    def handoff_check(self, file: str) -> dict[str, Any]:
+        self.load()
+        path = self.inside(file)
+        return {"path": self.relative(path), "sha256": digest(self._handoff_bytes(path))}
+
+    def _slice_receipts(self, path: Path) -> dict[str, Any]:
+        try:
+            text = path.read_text(encoding="utf-8")
+        except UnicodeDecodeError as exc:
+            raise ProtocolError("slice-verdicts.yml must be valid UTF-8.") from exc
+        try:
+            document = json.loads(text)
+        except json.JSONDecodeError:
+            # New receipts are JSON-compatible YAML. An existing block-style
+            # receipt can be recovered with the project's YAML-enabled Python.
+            try:
+                import yaml
+            except ImportError as exc:
+                raise ProtocolError(
+                    "Cannot parse the slice receipt as JSON-compatible YAML. For pre-existing block-style "
+                    "YAML, retry with the verified Spec Kit Python environment that includes PyYAML."
+                ) from exc
+            try:
+                class LegacySliceLoader(yaml.SafeLoader):
+                    pass
+
+                # Preserve the authored spelling of dates and times on migration.
+                LegacySliceLoader.add_constructor(
+                    "tag:yaml.org,2002:timestamp", lambda loader, node: loader.construct_scalar(node)
+                )
+                document = yaml.load(text, Loader=LegacySliceLoader)
+            except yaml.YAMLError as exc:
+                raise ProtocolError(f"Invalid slice-verdicts.yml: {exc}") from exc
+        if not isinstance(document, dict) or document.get("delivery_run") != self.run:
+            raise ProtocolError("slice-verdicts.yml must belong to the current Delivery run.")
+        if "slices" not in document and isinstance(document.get("slice"), str):
+            return {document["slice"]: document}
+        receipts = document.get("slices")
+        if document.get("schema_version") != 1 or not isinstance(receipts, dict) or not receipts:
+            raise ProtocolError("slice-verdicts.yml must contain a nonempty slice receipt mapping.")
+        return receipts
+
+    def _slice_task_ids(self, name: str) -> list[str]:
+        plan = self.inside(self.directory / "slices.md")
+        try:
+            text = plan.read_text(encoding="utf-8-sig")
+        except UnicodeDecodeError as exc:
+            raise ProtocolError("The canonical slices.md must be valid UTF-8.") from exc
+        rows = []
+        # The canonical slice table has ten columns, with Task IDs in the fifth.
+        for line in text.splitlines():
+            line = line.strip()
+            if line.startswith("|") and line.endswith("|"):
+                columns = re.split(r"(?<!\\)\|", line[1:-1])
+                if len(columns) == 10 and columns[0].strip().strip("`") == name:
+                    rows.append(columns[4])
+        cell = rows[0].replace("`", "").strip() if len(rows) == 1 else ""
+        if not re.fullmatch(r"T\d+(?:(?:\s*[,，、;；]\s*|\s+)T\d+)*", cell):
+            raise ProtocolError(f"Slice {name} must list each Task ID explicitly in one canonical plan row.")
+        tasks = re.findall(r"T\d+", cell)
+        if len(tasks) != len(set(tasks)):
+            raise ProtocolError(f"Slice {name} must list each Task ID only once.")
+        return tasks
+
+    def _validate_slice_receipt(self, name: str, receipt: Any) -> set[Path]:
+        safe_id(name)
+        if not isinstance(receipt, dict) or receipt.get("slice") != name or receipt.get("delivery_run") != self.run:
+            raise ProtocolError(f"Slice receipt {name} must bind its own slice and Delivery run.")
+        status = receipt.get("status")
+        if status not in ("pass", "blocked"):
+            raise ProtocolError(f"Slice receipt {name} needs status: pass or blocked.")
+        if receipt.get("SLICE_PREFIX_CHECK", status) != status:
+            raise ProtocolError(f"Slice receipt {name} has conflicting status and prefix check.")
+        head = receipt.get("verified_head")
+        if not isinstance(head, str) or not GIT_OBJECT.fullmatch(head):
+            raise ProtocolError(f"Slice receipt {name} must name its verified Git head.")
+        if status == "pass":
+            closures = self._component("tasks").TaskClosure(self, ProtocolError)
+            commits = {closures.committed_head(task) for task in self._slice_task_ids(name)}
+            if head not in commits:
+                raise ProtocolError(f"Slice receipt {name} must bind the final committed task in its approved slice.")
+            for commit in commits:
+                self.git("merge-base", "--is-ancestor", commit, head)
+        checks = receipt.get("checks")
+        if not isinstance(checks, list) or (status == "pass" and not checks):
+            raise ProtocolError(f"Slice receipt {name} lacks its original boundary checks.")
+        evidence = set()
+        for check in checks:
+            if not isinstance(check, dict) or not isinstance(check.get("command"), str) or not check["command"].strip():
+                raise ProtocolError(f"Slice receipt {name} has a check without a command.")
+            code = check.get("exit_code")
+            if type(code) is not int or (status == "pass" and code != 0):
+                raise ProtocolError(f"Slice receipt {name} has an invalid or failing check exit code.")
+            evidence.add(self.reference({"path": check.get("evidence"), "sha256": check.get("sha256")}))
+        return evidence
+
+    def slice_record(self, file: str) -> dict[str, Any]:
+        if self.load()["lane"] != "feature":
+            raise ProtocolError("Only Feature execution records slice boundary checks.")
+        candidate = self.inside(file)
+        if not candidate.is_relative_to(self.local):
+            raise ProtocolError("A slice receipt candidate must be a JSON file under this run's runtime directory.")
+        receipt = read_json(candidate)
+        name = receipt.get("slice")
+        evidence = self._validate_slice_receipt(name, receipt)
+        if receipt["verified_head"] != self.git("rev-parse", "HEAD").decode("ascii").strip():
+            raise ProtocolError("New slice receipt must bind the current verified task head before receipt staging.")
+        path = self.inside(self.directory / "slice-verdicts.yml")
+        receipts = self._slice_receipts(path) if path.exists() else {}
+        for prior_name, prior in receipts.items():
+            if prior_name != name and evidence & self._validate_slice_receipt(prior_name, prior):
+                raise ProtocolError(f"Slice {name} needs its own boundary logs, separate from slice {prior_name}.")
+        receipts[name] = receipt
+        document = {"schema_version": 1, "delivery_run": self.run, "slices": receipts}
+        try:
+            json.dumps(document, allow_nan=False)
+        except (TypeError, ValueError) as exc:
+            raise ProtocolError("Slice receipts must use JSON-compatible fields and values.") from exc
+        atomic_json(path, document)
+        return {"path": self.relative(path), "slice": name, "status": receipt["status"]}
+
+    def slice_check(self, names: list[str]) -> dict[str, Any]:
+        self.load()
+        if not names or len(names) != len(set(names)):
+            raise ProtocolError("Supply the exact approved slice IDs once each using --input.")
+        path = self.inside(self.directory / "slice-verdicts.yml")
+        receipts = self._slice_receipts(path)
+        for name, receipt in receipts.items():
+            self._validate_slice_receipt(name, receipt)
+        for name in names:
+            if name not in receipts or receipts[name]["status"] != "pass":
+                raise ProtocolError(f"Slice {name} requires a passing, parseable boundary receipt.")
+        return {"path": self.relative(path), "slices": names, "ready": True}
 
     def accepted_candidates(self, state: dict[str, Any]) -> list[str]:
         receipt = state["approvals"].get("simplify")
@@ -2447,6 +2602,7 @@ def main(argv: list[str] | None = None) -> int:
         "init", "bind", "phase", "begin", "record", "owner-result", "needs", "require",
         "reserve", "complete", "present", "decide", "status", "resume", "active", "outcome",
         "task-start", "task-gate", "task-record", "verify-publication", "close-record",
+        "slice-record", "slice-check", "handoff-check",
     ))
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--run")
@@ -2594,6 +2750,16 @@ def main(argv: list[str] | None = None) -> int:
                 result = runtime.task_gate(args.task, args.file)
             elif operation == "task-record":
                 result = runtime.task_record(args.task, args.commit)
+            elif operation == "slice-record":
+                if not args.file:
+                    raise ProtocolError("slice-record requires --file with the native JSON receipt candidate.")
+                result = runtime.slice_record(args.file)
+            elif operation == "slice-check":
+                result = runtime.slice_check(args.input)
+            elif operation == "handoff-check":
+                if not args.file:
+                    raise ProtocolError("handoff-check requires --file with the canonical Markdown draft.")
+                result = runtime.handoff_check(args.file)
             else:
                 result = runtime.status()
         print(json.dumps(result, indent=2, ensure_ascii=False))

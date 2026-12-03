@@ -120,6 +120,15 @@ brief, or editing any file.
    authorization, stop with the exact paths and the adapter's concrete recovery;
    do not relabel the dirty entry as execution-ready.
 4. Confirm that the project is a Git worktree and that `git` is available.
+   Classify the exact queue, task receipt, and declared progress
+   paths using `git --literal-pathspecs ls-files -- <path>` followed, for untracked paths, by
+   `git check-ignore -- <path>`. For SD, verify the active Ralph `artifact_policy`
+   agrees with Delivery and stop if the paths disagree with the approved policy
+   and no explicit project exception covers them. For standalone Ralph, follow
+   each path's existing Git state. A tracked queue or an unignored path stays
+   eligible for the approved task commit regardless of the shipped SD default.
+   Keep ignored paths local. Never change ignore rules or tracking to get
+   through preflight.
 5. Run `git status --short --untracked-files=all`. If the worktree is dirty,
    report the exact paths and stop. Ignore only declared run operational records
    under `.specify/delivery/<delivery_run>/` (`runtime/`, `reviews/`, `receipts/`,
@@ -334,28 +343,42 @@ the remaining dependency graph, or the configured iteration limit is reached:
    resulting commit/check details belong in local runtime association state.
    Do not stage coordinator/runtime bookkeeping; it remains local under the
    run's runtime area.
-10. Immediately stop task work and stage only the verified task paths plus the
-    declared task-state/progress files. Do not select the next task, dispatch
-    another worker, or make unrelated edits before committing. Never use
-    `git add -A`, `git add .`, or a broad wildcard. Execute the equivalent of:
+10. Immediately stop task work and build an exact staging list from the
+    verified task paths and the changed, authorized task-state/progress paths
+    classified as trackable in preflight. Recheck the same tracking/ignore
+    status before staging. Keep the checkbox and receipt writes on ignored
+    paths local, including an ignored `tasks.md` under `ephemeral`. An ignored
+    implementation path is a blocker, not an optional hunk. Do not select the
+    next task or dispatch another worker before committing. Never force-add an
+    ignored file, use `git add -A`, `git add .`, or use a broad wildcard. Inspect
+    the index for unexpected staged paths before changing it and stop if any
+    are present.
+    Execute the equivalent of:
 
    ```sh
-   git add -- <verified-task-path> <task-state-path> [<progress-path>]
+   git --literal-pathspecs add -- <exact-eligible-paths>
+   git diff --cached --name-status -z
    git diff --cached --check
    git commit -m "feat(ralph): <task-id> - <task-title>"
    ```
 
+   Verify the staged paths match the exact staging list before running the
+   commit command. If the index contains unrelated staged paths, stop and
+   report them without changing that index state.
+
 11. Verify that `HEAD` advanced from the task's pre-commit `HEAD`, the commit
-    contains the task result and `[X]`/receipt state, and the worktree is clean of
+     contains the reviewed task result and the authorized trackable state,
+     the exact local queue and receipt retain the `[X]`/receipt state, and the worktree is clean of
     execution-relevant paths using the equivalent of `git show --stat HEAD` and
     `git status --short --untracked-files=all`; only the declared run operational
     records from the preflight exception may remain local. Record the resulting commit SHA
     against the canonical run-scoped task receipt, or the explicitly mapped
     legacy receipt only when no run was supplied. If the association is
     coordinator bookkeeping, write it to the local run runtime state and do not
-    modify tracked task state after the clean commit. If commit or verification
-    fails, reopen the task as `[ ]`, leave it uncommitted, and report the exact
-    recovery blocker.
+     modify tracked task state after the clean commit. If no commit was created
+     and the transition failed, reopen the task as `[ ]` and report the exact
+     recovery blocker. If a commit exists but verification failed, retain it
+     and stop for recovery before marking closure recorded.
 
     The pre-commit review receipt must remain identified as such. Associate it
     with the resulting commit only after verifying identical reviewed production
@@ -401,10 +424,11 @@ snapshot-bound receipt associated with its verified commit in the canonical
 run-scoped `task-verdicts.yml`, or in the explicitly mapped legacy standalone
 Feature receipt only when no run was supplied. The active branch must be the
 Ralph branch and the worktree must be clean. Never substitute a Feature-derived
-receipt when `delivery_run` is present. For a sliced invocation, also verify
-that every approved slice has a passing receipt under the exact Delivery
-run's `slice-verdicts.yml`, with the required target-prefix, flag, or
-integration evidence and `SLICE_READY` recorded.
+receipt when `delivery_run` is present. For a sliced invocation, run the
+installed runtime `slice-check --run <delivery_run> --input <slice-id>`,
+repeating `--input` for every approved slice in the canonical plan. Require
+passing machine validation as well as the class-specific evidence and
+`SLICE_READY` for each slice.
 Earlier task receipts are not relabeled as reviews of the final HEAD; the later
 outgoing-diff review owns cross-task integration coverage. In an SD Feature run,
 this completion is the implementation-run result consumed by Core Converge; do
