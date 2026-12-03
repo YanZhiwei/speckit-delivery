@@ -12,11 +12,11 @@ def main(argv: list[str] | None = None) -> int:
         epilog="Workflow options are forwarded to Specify. Use a real interactive terminal to answer an approval.",
     )
     parser.add_argument("action", choices=("run", "resume"))
-    parser.add_argument("workflow", help="installed Workflow ID, local source, or resume run ID")
-    args, options = parser.parse_known_args(argv)
+    arguments = sys.argv[1:] if argv is None else argv
+    args = parser.parse_args(arguments[:1])
     try:
         return subprocess.run(
-            ["specify", "workflow", args.action, args.workflow, *options],
+            ["specify", "workflow", args.action, *arguments[1:]],
             # Windows NUL can report isatty() == True. An empty, closed pipe
             # is non-interactive on both Windows and POSIX.
             input=b"",

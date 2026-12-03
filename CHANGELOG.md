@@ -22,10 +22,12 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 ### Fixed
 
 - Ralph commits only the task's authorized paths and keeps ignored task queues
-  and receipts local. It checks persisted slice YAML against the original
-  boundary checks before reporting slice completion.
+  and receipts local. Standalone Ralph preserves the queue's existing Git
+  state. Slice receipts match the approved tasks' commits and original
+  boundary checks, with support for retries and legacy YAML dates.
 - Doctor resolves the Package README template from the installed Docs Sync
-  extension.
+  extension. Setup and Doctor check the known Feature and run paths against
+  the project's Git rules.
 - Handoff writes literal UTF-8 Markdown and validates the draft bytes before
   reporting readiness, preventing PowerShell escape sequences from corrupting
   the draft.

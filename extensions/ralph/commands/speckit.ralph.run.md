@@ -119,14 +119,16 @@ brief, or editing any file.
    mismatched, or tracked planning paths are dirty without project Git
    authorization, stop with the exact paths and the adapter's concrete recovery;
    do not relabel the dirty entry as execution-ready.
-4. Confirm that the project is a Git worktree and that `git` is available. Read
-   `artifact_policy` in the active Ralph config and, for SD, verify it agrees
-   with Delivery. Classify the exact queue, task receipt, and declared progress
+4. Confirm that the project is a Git worktree and that `git` is available.
+   Classify the exact queue, task receipt, and declared progress
    paths using `git --literal-pathspecs ls-files -- <path>` followed, for untracked paths, by
-   `git check-ignore -- <path>`. Preserve approved tracked state and keep
-   ignored state local. Stop before task work if the paths disagree with the
-   approved policy and no explicit project exception covers them. Never change
-   ignore rules or tracking to get through preflight.
+   `git check-ignore -- <path>`. For SD, verify the active Ralph `artifact_policy`
+   agrees with Delivery and stop if the paths disagree with the approved policy
+   and no explicit project exception covers them. For standalone Ralph, follow
+   each path's existing Git state. A tracked queue or an unignored path stays
+   eligible for the approved task commit regardless of the shipped SD default.
+   Keep ignored paths local. Never change ignore rules or tracking to get
+   through preflight.
 5. Run `git status --short --untracked-files=all`. If the worktree is dirty,
    report the exact paths and stop. Ignore only declared run operational records
    under `.specify/delivery/<delivery_run>/` (`runtime/`, `reviews/`, `receipts/`,

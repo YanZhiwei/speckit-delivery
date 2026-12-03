@@ -378,6 +378,21 @@ def check_first_setup_git(project: Path) -> bytes:
     if b"/specs/" in tracked_rules or not tracked_rules.startswith(project_rules):
         raise RuntimeError("Tracked policy did not remove only the managed ephemeral rules")
 
+    bom = b"\xef\xbb\xbf"
+    gitignore.write_bytes(bom + b"# BEGIN Spec Kit Delivery\n/.specify/workflows/runs/\n"
+                          b"/.specify/delivery/*/runtime/\n# END Spec Kit Delivery\n")
+    before_bom_apply = gitignore.read_bytes()
+    run([*script, "apply", "--artifact-policy", "tracked"], project)
+    if gitignore.read_bytes() != before_bom_apply:
+        raise RuntimeError("Git policy did not recognize and preserve a managed block with a UTF-8 BOM")
+
+    feature_dir = "specs/001-upgrade"
+    gitignore.write_bytes(tracked_rules + f"\n/{feature_dir}/\n".encode("ascii"))
+    failure = subprocess.run([*script, "check", "--artifact-policy", "tracked", "--feature-dir", feature_dir],
+                             cwd=project, capture_output=True, text=True)
+    if failure.returncode != 1 or f"{feature_dir}/tasks.md" not in failure.stderr:
+        raise RuntimeError("Git policy did not report the actual ignored tracked-mode queue")
+
     gitignore.write_bytes(tracked_rules + b"/.specify/delivery/\n")
     conflicting = gitignore.read_bytes()
     failure = subprocess.run([*script, "apply", "--artifact-policy", "ephemeral"],

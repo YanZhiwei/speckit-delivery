@@ -2053,7 +2053,7 @@ class Runtime:
             raise ProtocolError("Handoff requires a canonical same-run PR body path.")
         content = path.read_bytes()
         try:
-            text = content.decode("utf-8")
+            text = content.decode("utf-8-sig")
         except UnicodeDecodeError as exc:
             raise ProtocolError(f"{path.name} must be UTF-8 Markdown.") from exc
         if not text.strip():
@@ -2251,7 +2251,14 @@ class Runtime:
                     "YAML, retry with the verified Spec Kit Python environment that includes PyYAML."
                 ) from exc
             try:
-                document = yaml.safe_load(text)
+                class LegacySliceLoader(yaml.SafeLoader):
+                    pass
+
+                # Preserve the authored spelling of dates and times on migration.
+                LegacySliceLoader.add_constructor(
+                    "tag:yaml.org,2002:timestamp", lambda loader, node: loader.construct_scalar(node)
+                )
+                document = yaml.load(text, Loader=LegacySliceLoader)
             except yaml.YAMLError as exc:
                 raise ProtocolError(f"Invalid slice-verdicts.yml: {exc}") from exc
         if not isinstance(document, dict) or document.get("delivery_run") != self.run:
@@ -2262,6 +2269,25 @@ class Runtime:
         if document.get("schema_version") != 1 or not isinstance(receipts, dict) or not receipts:
             raise ProtocolError("slice-verdicts.yml must contain a nonempty slice receipt mapping.")
         return receipts
+
+    def _slice_task_ids(self, name: str) -> list[str]:
+        plan = self.inside(self.directory / "slices.md")
+        try:
+            text = plan.read_text(encoding="utf-8-sig")
+        except UnicodeDecodeError as exc:
+            raise ProtocolError("The canonical slices.md must be valid UTF-8.") from exc
+        rows = []
+        # The canonical slice table has ten columns, with Task IDs in the fifth.
+        for line in text.splitlines():
+            line = line.strip()
+            if line.startswith("|") and line.endswith("|"):
+                columns = re.split(r"(?<!\\)\|", line[1:-1])
+                if len(columns) == 10 and columns[0].strip().strip("`") == name:
+                    rows.append(columns[4])
+        tasks = re.findall(r"\bT\d+\b", rows[0]) if len(rows) == 1 else []
+        if not tasks or len(tasks) != len(set(tasks)):
+            raise ProtocolError(f"Slice {name} requires one canonical plan row with unique Task IDs.")
+        return tasks
 
     def _validate_slice_receipt(self, name: str, receipt: Any) -> None:
         safe_id(name)
@@ -2275,6 +2301,13 @@ class Runtime:
         head = receipt.get("verified_head")
         if not isinstance(head, str) or not GIT_OBJECT.fullmatch(head):
             raise ProtocolError(f"Slice receipt {name} must name its verified Git head.")
+        if status == "pass":
+            closures = self._component("tasks").TaskClosure(self, ProtocolError)
+            commits = {closures.committed_head(task) for task in self._slice_task_ids(name)}
+            if head not in commits:
+                raise ProtocolError(f"Slice receipt {name} must bind the final committed task in its approved slice.")
+            for commit in commits:
+                self.git("merge-base", "--is-ancestor", commit, head)
         checks = receipt.get("checks")
         if not isinstance(checks, list) or (status == "pass" and not checks):
             raise ProtocolError(f"Slice receipt {name} lacks its original boundary checks.")
@@ -2300,7 +2333,8 @@ class Runtime:
         path = self.inside(self.directory / "slice-verdicts.yml")
         receipts = self._slice_receipts(path) if path.exists() else {}
         for prior_name, prior in receipts.items():
-            self._validate_slice_receipt(prior_name, prior)
+            if prior_name != name:
+                self._validate_slice_receipt(prior_name, prior)
         receipts[name] = receipt
         document = {"schema_version": 1, "delivery_run": self.run, "slices": receipts}
         try:

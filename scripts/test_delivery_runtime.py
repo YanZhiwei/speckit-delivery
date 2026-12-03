@@ -1882,6 +1882,18 @@ class DeliveryRuntimeTest(unittest.TestCase):
     def test_slice_record_validates_before_writing_and_checks_persisted_yaml(self) -> None:
         runtime = self.new_runtime("slice-receipt", "feature")
         head = self.git("rev-parse", "HEAD").stdout.strip()
+        self.write(runtime.directory / "slices.md", """| ID | Goal | Kind | Depends on | Task IDs | Paths | Trunk-safe | Flag | Merge order | Publication group |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| S1 | First | behavior | - | T001 | src/app.py | standalone | - | 1 | P1 |
+| S2 | Second | behavior | S1 | T002 | src/second.py | standalone | - | 2 | P1 |
+""")
+        def close_task(task, commit):
+            self.write(runtime.local / "task-closures" / f"{task}.json", json.dumps({
+                "schema_version": 1, "lane": "feature", "delivery_run": runtime.run,
+                "task": task, "status": "committed", "commit": commit,
+            }))
+
+        close_task("T001", head)
         log = self.write(runtime.local / "prefix.log", "prefix tests passed\n")
         candidate = runtime.local / "receipt.json"
         receipt = {
@@ -1901,7 +1913,26 @@ class DeliveryRuntimeTest(unittest.TestCase):
         canonical = runtime.directory / "slice-verdicts.yml"
         self.assertEqual(stored["path"], self.relative(canonical))
         self.assertEqual(json.loads(canonical.read_bytes())["slices"]["S1"], receipt)
-        receipt["slice"] = "S2"
+        self.write("src/second.py", "VALUE = 2\n")
+        second_head = self.commit("T002 second slice")
+        close_task("T002", second_head)
+        previous_bytes = canonical.read_bytes()
+        tampered = json.loads(previous_bytes)
+        tampered["slices"]["S1"]["verified_head"] = second_head
+        canonical.write_text(json.dumps(tampered), encoding="utf-8")
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "final committed task"):
+            runtime.slice_check(["S1"])
+        canonical.write_bytes(previous_bytes)
+
+        retry_log = self.write(runtime.local / "second-prefix.log", "failed\n")
+        receipt.update(slice="S2", status="blocked", verified_head=second_head)
+        receipt["checks"][0].update(exit_code=1, evidence=self.relative(retry_log),
+                                   sha256=RUNTIME.digest(retry_log.read_bytes()))
+        candidate.write_text(json.dumps(receipt), encoding="utf-8")
+        runtime.slice_record(self.relative(candidate))
+        retry_log.write_bytes(b"passed\n")
+        receipt["status"] = "pass"
+        receipt["checks"][0].update(exit_code=0, sha256=RUNTIME.digest(retry_log.read_bytes()))
         candidate.write_text(json.dumps(receipt), encoding="utf-8")
         runtime.slice_record(self.relative(candidate))
         self.assertTrue(runtime.slice_check(["S1", "S2"])["ready"])
@@ -1914,6 +1945,29 @@ class DeliveryRuntimeTest(unittest.TestCase):
         canonical.write_text("delivery_run: slice-receipt\nstatus:\npass\n", encoding="utf-8")
         with self.assertRaisesRegex(RUNTIME.ProtocolError, "(?i)(invalid|cannot parse)"):
             runtime.slice_check(["S1", "S2"])
+
+    @unittest.skipUnless(importlib.util.find_spec("yaml"), "legacy YAML migration requires PyYAML")
+    def test_slice_record_migrates_legacy_yaml_dates_as_authored(self) -> None:
+        runtime = self.new_runtime("legacy-slice", "feature")
+        self.write(runtime.directory / "slices.md", "| S1 | Change | behavior | - | T001 | src/app.py | standalone | - | 1 | P1 |\n")
+        head = self.git("rev-parse", "HEAD").stdout.strip()
+        log = self.write(runtime.local / "prefix.log", "check output\n")
+        canonical = self.write(runtime.directory / "slice-verdicts.yml", f"""delivery_run: {runtime.run}
+slice: S1
+status: blocked
+verified_head: {head}
+verified_at: 2026-12-02
+checks: []
+""")
+        candidate = self.write(runtime.local / "receipt.json", json.dumps({
+            "delivery_run": runtime.run, "slice": "S2", "status": "blocked", "verified_head": head,
+            "checks": [{
+                "command": "test", "exit_code": 1, "evidence": self.relative(log),
+                "sha256": RUNTIME.digest(log.read_bytes()),
+            }],
+        }))
+        runtime.slice_record(self.relative(candidate))
+        self.assertEqual(json.loads(canonical.read_bytes())["slices"]["S1"]["verified_at"], "2026-12-02")
 
     def test_handoff_ready_is_distinct_from_delivered_terminal_scope(self) -> None:
         runtime, feature = self.feature_runtime(
@@ -2013,6 +2067,10 @@ class DeliveryRuntimeTest(unittest.TestCase):
             runtime.handoff_check(self.relative(draft))
         with self.assertRaisesRegex(RUNTIME.ProtocolError, "U\\+000D"):
             runtime.phase("handoff")
+
+        draft.write_bytes(b"\xef\xbb\xbf\n")
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "must contain a PR body"):
+            runtime.handoff_check(self.relative(draft))
 
         for newline in (b"\n", b"\r\n"):
             draft.write_bytes(newline.join([b"# Handoff", b"", b"`repository_checks: not-run` ($example)", b""]))

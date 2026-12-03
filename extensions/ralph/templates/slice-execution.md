@@ -264,6 +264,9 @@ JSON-compatible YAML with one entry per slice. Keep the candidate local and
 apply the approved `artifact_policy` to the canonical output. Do not write
 YAML directly or use a Feature-derived path. If existing block-style YAML
 needs to be read, use the verified Spec Kit Python environment with PyYAML.
+For a passing receipt, the runtime checks the task IDs in the canonical slice
+table and verifies that its recorded HEAD contains every committed task in the
+slice and is itself one of those task commits.
 
 For `artifact_policy: tracked`, use this authorization-aware transition after
 every boundary receipt, including a blocked receipt:

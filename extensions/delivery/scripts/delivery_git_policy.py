@@ -5,8 +5,10 @@ from __future__ import annotations
 
 import argparse
 import difflib
+import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -14,6 +16,7 @@ import tempfile
 
 START = b"# BEGIN Spec Kit Delivery"
 END = b"# END Spec Kit Delivery"
+BOM = b"\xef\xbb\xbf"
 OPERATIONAL = (
     "/.specify/workflows/runs/",
     "/.specify/delivery/*/runtime/",
@@ -58,8 +61,7 @@ def sample(rule: str) -> str:
     return path + "probe.md" if path.endswith("/") else path
 
 
-def verify_rules(rules: tuple[str, ...], shareable: tuple[str, ...]) -> list[str]:
-    ignored = tuple(map(sample, rules))
+def verify_rules(ignored: tuple[str, ...], shareable: tuple[str, ...]) -> list[str]:
     paths = ignored + shareable
     data = b"".join(os.fsencode(path) + b"\0" for path in paths)
     output = git("check-ignore", "--no-index", "-z", "-v", "--non-matching", "--stdin",
@@ -83,17 +85,38 @@ def verify_rules(rules: tuple[str, ...], shareable: tuple[str, ...]) -> list[str
 
 
 def render(original: bytes, rules: tuple[str, ...]) -> bytes:
-    lines = original.splitlines(keepends=True)
+    content = original.removeprefix(BOM)
+    prefix = BOM if content != original else b""
+    lines = content.splitlines(keepends=True)
     start = [i for i, line in enumerate(lines) if line.rstrip(b"\r\n") == START]
     end = [i for i, line in enumerate(lines) if line.rstrip(b"\r\n") == END]
     newline = b"\r\n" if original.partition(b"\n")[0].endswith(b"\r") else b"\n"
     block = newline.join((START, *(rule.encode("ascii") for rule in rules), END, b""))
     if not start and not end:
-        separator = b"" if not original or original.endswith(b"\n") else newline
+        separator = b"" if not content or content.endswith(b"\n") else newline
         return original + separator + block
     if len(start) != 1 or len(end) != 1 or start[0] >= end[0]:
         raise ValueError("Repair the ambiguous Spec Kit Delivery block in .gitignore before retrying.")
-    return b"".join(lines[:start[0]]) + block + b"".join(lines[end[0] + 1:])
+    return prefix + b"".join(lines[:start[0]]) + block + b"".join(lines[end[0] + 1:])
+
+
+def feature_probes(explicit: str | None) -> tuple[str, ...]:
+    binding = Path(".specify/feature.json")
+    if explicit is None and binding.is_file():
+        value = json.loads(binding.read_text(encoding="utf-8-sig"))
+        if not isinstance(value, dict):
+            raise ValueError(".specify/feature.json must contain a project Feature binding object.")
+        explicit = value.get("feature_directory")
+    if explicit is None:
+        return ()
+    if not isinstance(explicit, str) or not explicit.strip():
+        raise ValueError("The Feature directory must be a nonempty project path.")
+    root = Path.cwd().resolve()
+    directory = Path(explicit).resolve()
+    if directory == root or not directory.is_relative_to(root):
+        raise ValueError("The Feature directory must resolve inside the Git root.")
+    feature = directory.relative_to(root).as_posix()
+    return tuple(f"{feature}/{name}" for name in ("spec.md", "plan.md", "tasks.md"))
 
 
 def write_atomic(path: Path, content: bytes) -> None:
@@ -113,9 +136,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("preview", "apply", "check"))
     parser.add_argument("--artifact-policy", required=True, choices=("ephemeral", "tracked"))
+    parser.add_argument("--feature-dir", help="exact Feature directory, overriding the Core feature binding for this check")
+    parser.add_argument("--delivery-run", help="exact existing Delivery run to check")
     args = parser.parse_args()
     rules = OPERATIONAL + (EPHEMERAL if args.artifact_policy == "ephemeral" else ())
-    shareable = DURABLE + (tuple(map(sample, EPHEMERAL)) if args.artifact_policy == "tracked" else ())
     try:
         root = git("rev-parse", "--show-toplevel",
                    allowed=(0, 128) if args.action == "preview" else (0,)).rstrip(b"\r\n")
@@ -144,12 +168,31 @@ def main() -> int:
             if not root:
                 print("Preview only. Initialize Git before applying or checking these rules.")
             return 0
+        ignored = tuple(map(sample, rules))
+        shareable = DURABLE
+        project_artifacts = feature_probes(args.feature_dir)
+        if args.delivery_run:
+            if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}", args.delivery_run) or ".." in args.delivery_run or args.delivery_run.endswith("."):
+                raise ValueError("Use one safe Delivery run ID for the concrete Git rule check.")
+            directory = f".specify/delivery/{args.delivery_run}"
+            shareable += (f"{directory}/evidence.md",)
+            ignored += (f"{directory}/runtime/probe.md",)
+            project_artifacts += tuple(sample(rule.replace("*", args.delivery_run, 1)) for rule in EPHEMERAL[1:])
+        if args.artifact_policy == "ephemeral":
+            ignored += project_artifacts
+            if project_artifacts:
+                tracked = git("--literal-pathspecs", "ls-files", "-z", "--cached", "--", *project_artifacts)
+                if tracked:
+                    names = ", ".join(map(os.fsdecode, tracked.split(b"\0")[:-1]))
+                    raise ValueError(f"Already tracked under the local-only policy: {names}")
+        else:
+            shareable += tuple(map(sample, EPHEMERAL)) + project_artifacts
         changed = args.action == "apply" and original != updated
         if changed:
             write_atomic(path, updated)
         verified = False
         try:
-            problems = verify_rules(rules, shareable)
+            problems = verify_rules(tuple(dict.fromkeys(ignored)), tuple(dict.fromkeys(shareable)))
             verified = not problems
         finally:
             if changed and not verified and path.is_file() and path.read_bytes() == updated:

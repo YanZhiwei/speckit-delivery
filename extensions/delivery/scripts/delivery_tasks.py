@@ -76,6 +76,13 @@ class TaskClosure:
     def _branch(self) -> str:
         return self.runtime.git("branch", "--show-current").decode().strip()
 
+    def committed_head(self, task: str) -> str:
+        record = self._load(task)
+        commit = record.get("commit")
+        if record.get("status") != "committed" or not isinstance(commit, str) or not OBJECT.fullmatch(commit):
+            raise self.error(f"Task {task} has no committed closure for the slice boundary.")
+        return commit
+
     def _head(self) -> str:
         return self.runtime.git("rev-parse", "HEAD").decode().strip()
 
