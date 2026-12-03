@@ -186,7 +186,8 @@ def check_delivery_install(
     staging = rendered_command(project, integration, "speckit.ralph.run")
     for path, needles in (
         (setup, ("PROJECT_SETUP: ready", "scripts/delivery_git_policy.py", "[PROJECT_NAME]")),
-        (staging, ("--literal-pathspecs add -- <exact-eligible-paths>", "keep\n   ignored state local")),
+        (staging, ("--literal-pathspecs add -- <exact-eligible-paths>",
+                   "For standalone Ralph", "Keep ignored paths local.")),
     ):
         text = " ".join(read_prompt(path).split())
         if any(" ".join(needle.split()) not in text for needle in needles):
