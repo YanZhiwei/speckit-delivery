@@ -255,6 +255,8 @@ check execution identity. Each item in `checks` supplies `command`, integer
 `exit_code`, project-relative `evidence` path, and its `sha256`. Preserve
 additional class-specific evidence, base, and prefix commit identities. A
 passing receipt needs real zero-exit checks.
+Use distinct log paths for each slice and each attempt so a retry preserves
+the original boundary logs of other slices.
 
 Run the installed Delivery runtime `slice-record --run <delivery_run> --file
 <run>/runtime/<candidate>.json` from the project root. This validates the

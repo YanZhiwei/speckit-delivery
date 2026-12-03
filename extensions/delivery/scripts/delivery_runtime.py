@@ -2284,12 +2284,15 @@ class Runtime:
                 columns = re.split(r"(?<!\\)\|", line[1:-1])
                 if len(columns) == 10 and columns[0].strip().strip("`") == name:
                     rows.append(columns[4])
-        tasks = re.findall(r"\bT\d+\b", rows[0]) if len(rows) == 1 else []
-        if not tasks or len(tasks) != len(set(tasks)):
-            raise ProtocolError(f"Slice {name} requires one canonical plan row with unique Task IDs.")
+        cell = rows[0].replace("`", "").strip() if len(rows) == 1 else ""
+        if not re.fullmatch(r"T\d+(?:(?:\s*[,，、;；]\s*|\s+)T\d+)*", cell):
+            raise ProtocolError(f"Slice {name} must list each Task ID explicitly in one canonical plan row.")
+        tasks = re.findall(r"T\d+", cell)
+        if len(tasks) != len(set(tasks)):
+            raise ProtocolError(f"Slice {name} must list each Task ID only once.")
         return tasks
 
-    def _validate_slice_receipt(self, name: str, receipt: Any) -> None:
+    def _validate_slice_receipt(self, name: str, receipt: Any) -> set[Path]:
         safe_id(name)
         if not isinstance(receipt, dict) or receipt.get("slice") != name or receipt.get("delivery_run") != self.run:
             raise ProtocolError(f"Slice receipt {name} must bind its own slice and Delivery run.")
@@ -2311,13 +2314,15 @@ class Runtime:
         checks = receipt.get("checks")
         if not isinstance(checks, list) or (status == "pass" and not checks):
             raise ProtocolError(f"Slice receipt {name} lacks its original boundary checks.")
+        evidence = set()
         for check in checks:
             if not isinstance(check, dict) or not isinstance(check.get("command"), str) or not check["command"].strip():
                 raise ProtocolError(f"Slice receipt {name} has a check without a command.")
             code = check.get("exit_code")
             if type(code) is not int or (status == "pass" and code != 0):
                 raise ProtocolError(f"Slice receipt {name} has an invalid or failing check exit code.")
-            self.reference({"path": check.get("evidence"), "sha256": check.get("sha256")})
+            evidence.add(self.reference({"path": check.get("evidence"), "sha256": check.get("sha256")}))
+        return evidence
 
     def slice_record(self, file: str) -> dict[str, Any]:
         if self.load()["lane"] != "feature":
@@ -2327,14 +2332,14 @@ class Runtime:
             raise ProtocolError("A slice receipt candidate must be a JSON file under this run's runtime directory.")
         receipt = read_json(candidate)
         name = receipt.get("slice")
-        self._validate_slice_receipt(name, receipt)
+        evidence = self._validate_slice_receipt(name, receipt)
         if receipt["verified_head"] != self.git("rev-parse", "HEAD").decode("ascii").strip():
             raise ProtocolError("New slice receipt must bind the current verified task head before receipt staging.")
         path = self.inside(self.directory / "slice-verdicts.yml")
         receipts = self._slice_receipts(path) if path.exists() else {}
         for prior_name, prior in receipts.items():
-            if prior_name != name:
-                self._validate_slice_receipt(prior_name, prior)
+            if prior_name != name and evidence & self._validate_slice_receipt(prior_name, prior):
+                raise ProtocolError(f"Slice {name} needs its own boundary logs, separate from slice {prior_name}.")
         receipts[name] = receipt
         document = {"schema_version": 1, "delivery_run": self.run, "slices": receipts}
         try:

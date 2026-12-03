@@ -176,7 +176,10 @@ def main() -> int:
                 raise ValueError("Use one safe Delivery run ID for the concrete Git rule check.")
             directory = f".specify/delivery/{args.delivery_run}"
             shareable += (f"{directory}/evidence.md",)
-            ignored += (f"{directory}/runtime/probe.md",)
+            runtime = Path(directory) / "runtime"
+            ignored += (f"{runtime.as_posix()}/state.json", f"{runtime.as_posix()}/task-closures/T001.json")
+            if runtime.is_dir() and not runtime.is_symlink():
+                ignored += tuple(path.as_posix() for path in sorted(runtime.rglob("*")) if path.is_file() or path.is_symlink())
             project_artifacts += tuple(sample(rule.replace("*", args.delivery_run, 1)) for rule in EPHEMERAL[1:])
         if args.artifact_policy == "ephemeral":
             ignored += project_artifacts
