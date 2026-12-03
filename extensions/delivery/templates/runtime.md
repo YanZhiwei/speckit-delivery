@@ -118,6 +118,13 @@ its own commit.
 
 ## Structured owner results
 
+Ralph uses `slice-record` to write the canonical run-local `slice-verdicts.yml`
+from the native JSON candidate and `slice-check` to validate the persisted
+receipt before announcing slice readiness. Use the Ralph slice template for
+the exact arguments and staging contract. Handoff uses `handoff-check` for
+the native PR body before emitting readiness, and `phase --name handoff`
+enforces the same byte-level validation when it binds the body to the snapshot.
+
 When a command receives `runtime_stage=<stage>` and `runtime_result=<path>`, the
 coordinator follows this sequence. The independent reviewer remains read-only.
 

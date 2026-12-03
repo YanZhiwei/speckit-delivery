@@ -50,7 +50,10 @@ catalogs and existing source settings are preserved.
 Check `specify bundle list --json`, `specify extension list`, and
 `specify workflow list` after installation, then continue with project governance
 below. An existing `.specify/` directory does not establish that SD is installed;
-repeating `specify init` does not add the Bundle.
+repeating `specify init` does not add the Bundle. For a non-empty directory
+without a Spec Kit integration, review its contents and pass PowerShell
+`-InitExisting` or bash `--init-existing` to allow Core to merge its files.
+Bootstrap previews the resulting `specify init --force` command for approval.
 
 ## 0. Establish project facts
 
@@ -160,6 +163,20 @@ Bundle version, project configuration, core customizations, and the `/sd` entry.
 
 ## 1.1 Runtime and recovery contract
 
+For automated direct Workflow calls, use the installed non-interactive launcher:
+
+```bash
+python .specify/extensions/delivery/scripts/delivery_workflow.py run feature-delivery --input delivery_run=first-feature --input 'spec=Add an audit trail'
+```
+
+The launcher forwards Workflow options and supplies non-interactive stdin, so
+Spec Kit pauses at an unanswered gate. Use `specify workflow resume <engine-run>`
+in a live operator terminal to review and enter a choice. In Spec Kit 1.4.5,
+an interactive-looking terminal that closes stdin can return `reject` from
+the upstream prompt. Keep an aborted engine ledger and use the native
+shared-session route for a valid pending SD checkpoint and an actual new
+operator reply.
+
 The guarded workflows run the portable helper from the project root with Python
 3.11 or later and Git on `PATH`. It uses only the standard library and Git; it
 does not call a model, run project tests, edit product code/tasks, create commits,
@@ -217,18 +234,19 @@ workspace artifacts.
 
 ## 2. Initialize project governance
 
-Run `speckit.delivery.init`, then review manually:
+Run `speckit.delivery.init` through the active host, for example
+`$speckit-delivery-init` in Codex Skills mode. Review the proposed changes to
+`AGENTS.md`, the project Constitution, shared Git rules, and Delivery, Ralph,
+and Quality configuration together. Setup applies approved changes and verifies
+Git, Quality Profiles, and Doctor before reporting `PROJECT_SETUP: ready`.
 
-- The ADR path is actually tracked in the project.
-- `docs-sync` is `enabled: true` and uses only authoritative sources.
-- Decide whether `.specify/` is local ephemeral state or tracked. Either is
-  valid, but an ADR must never depend on an ignored Spec.
-- The root governance document names branches, module boundaries, code style,
-  and quality commands.
-
-A common model ignores `.specify/` but tracks `docs/architecture/adr/`:
-Spec/Plan/Tasks remain personal working state; Accepted ADRs remain durable
-decisions retrievable by later SD work.
+New projects default to `ephemeral`. Request `artifact_policy=tracked` during
+setup to share Spec, Plan, Tasks, and run working files in Git. Existing projects
+retain their configured policy. A later switch requires explicit approval and
+resolution of any historically tracked paths. The `ephemeral` rules target
+`specs/` and specific SD working artifacts, leaving configuration, workflows,
+ADRs, and `evidence.md` trackable. Both modes ignore workflow ledgers and local
+`runtime/` state.
 
 `method_adapters` in `delivery-config.yml` defaults every phase to `builtin`, so
 no external skill is required. Only select `skill` for a project-reviewed local
@@ -431,8 +449,8 @@ lane. Run Ralph directly only after `speckit.analyze` has passed the active
 - [ ] Hooks provide fast feedback; CI and Quality Check provide reproducible
       closure evidence.
 - [ ] Docs Sync is enabled and its authoritative sources are explicit.
-- [ ] The ignored/tracked `.specify/` policy is decided; ADRs do not rely on
-      ignored files.
+- [ ] Delivery and Ralph use the same artifact policy, Git matches it, and ADRs
+  and `evidence.md` remain trackable.
 - [ ] `speckit.delivery.doctor` returns `pass` before the first Feature.
 
 See also: [中文](快速配置.md), [Quality Gate](QUALITY-GATE.md),

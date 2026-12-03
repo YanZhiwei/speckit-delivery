@@ -1879,6 +1879,42 @@ class DeliveryRuntimeTest(unittest.TestCase):
         with self.assertRaises(RUNTIME.ProtocolError):
             runtime.outcome("closed", True, None)
 
+    def test_slice_record_validates_before_writing_and_checks_persisted_yaml(self) -> None:
+        runtime = self.new_runtime("slice-receipt", "feature")
+        head = self.git("rev-parse", "HEAD").stdout.strip()
+        log = self.write(runtime.local / "prefix.log", "prefix tests passed\n")
+        candidate = runtime.local / "receipt.json"
+        receipt = {
+            "delivery_run": runtime.run,
+            "slice": "S1",
+            "status": "pass",
+            "verified_head": head,
+            "checks": [{
+                "command": "python -m unittest",
+                "exit_code": 0,
+                "evidence": self.relative(log),
+                "sha256": RUNTIME.digest(log.read_bytes()),
+            }],
+        }
+        candidate.write_text(json.dumps(receipt), encoding="utf-8")
+        stored = runtime.slice_record(self.relative(candidate))
+        canonical = runtime.directory / "slice-verdicts.yml"
+        self.assertEqual(stored["path"], self.relative(canonical))
+        self.assertEqual(json.loads(canonical.read_bytes())["slices"]["S1"], receipt)
+        receipt["slice"] = "S2"
+        candidate.write_text(json.dumps(receipt), encoding="utf-8")
+        runtime.slice_record(self.relative(candidate))
+        self.assertTrue(runtime.slice_check(["S1", "S2"])["ready"])
+        unchanged = canonical.read_bytes()
+        receipt["checks"][0]["exit_code"] = 1
+        candidate.write_text(json.dumps(receipt), encoding="utf-8")
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "failing check exit code"):
+            runtime.slice_record(self.relative(candidate))
+        self.assertEqual(canonical.read_bytes(), unchanged)
+        canonical.write_text("delivery_run: slice-receipt\nstatus:\npass\n", encoding="utf-8")
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "(?i)(invalid|cannot parse)"):
+            runtime.slice_check(["S1", "S2"])
+
     def test_handoff_ready_is_distinct_from_delivered_terminal_scope(self) -> None:
         runtime, feature = self.feature_runtime(
             "handoff-run",
@@ -1938,7 +1974,7 @@ class DeliveryRuntimeTest(unittest.TestCase):
             "status: active\n"
             "pull_request: pending\n",
         )
-        self.write(
+        draft = self.write(
             ".specify/delivery/handoff-run/pull-request.md",
             "# Handoff\n\nNative Handoff body.\n",
         )
@@ -1971,6 +2007,17 @@ class DeliveryRuntimeTest(unittest.TestCase):
             report_text="REVIEW_VERDICT: pass\n",
         )
         runtime.record("review")
+
+        draft.write_bytes(b"Provider checks remain \repository_checks: not-run.\n")
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "U\\+000D"):
+            runtime.handoff_check(self.relative(draft))
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "U\\+000D"):
+            runtime.phase("handoff")
+
+        for newline in (b"\n", b"\r\n"):
+            draft.write_bytes(newline.join([b"# Handoff", b"", b"`repository_checks: not-run` ($example)", b""]))
+            checked = runtime.handoff_check(self.relative(draft))
+            self.assertEqual(checked["sha256"], RUNTIME.digest(draft.read_bytes()))
 
         handoff = runtime.phase("handoff")
         self.assertEqual(handoff["status"], "handoff-ready")

@@ -408,6 +408,31 @@ class TaskClosureTest(RuntimeFixture, unittest.TestCase):
         with self.assertRaisesRegex(RUNTIME.ProtocolError, "tracked task queue"):
             runtime.task_record("T001", head)
 
+    def test_ephemeral_task_closes_with_queue_and_receipt_outside_commit(self) -> None:
+        run = "task-local-queue"
+        self.write(".gitignore", "/.specify/features/\n/.specify/delivery/*/task-verdicts.yml\n")
+        self.commit("configure local task artifacts")
+        runtime, feature = self.feature_runtime(
+            run, tasks="# Tasks\n\n- [ ] T001 Implement the change\n", commit_files=False,
+        )
+        tasks = feature / "tasks.md"
+        receipt = runtime.directory / "task-verdicts.yml"
+        self.start_task(runtime)
+        self.write("src/app.py", "VALUE = 2\n")
+        self.record_task_owners(runtime)
+        self.gate_task(runtime, "T001", self.docs_record(runtime), via_cli=True)
+        self.mark_task(tasks)
+        self.write(receipt, "T001: pass\n")
+        local_paths = [self.relative(path) for path in (tasks, receipt)]
+        self.assertEqual(self.git("check-ignore", "--", *local_paths).stdout.splitlines(), local_paths)
+        commit = self.commit_exact(["src/app.py"], "T001 implement reviewed change")
+        record = self.record_task(runtime, "T001", commit, via_cli=True)
+        self.assertEqual(record["status"], "committed")
+        self.assertEqual(self.git("ls-files", "--", *local_paths).stdout, "")
+        self.assertIn("- [x] T001", tasks.read_text(encoding="utf-8"))
+        self.assertTrue(receipt.is_file())
+        self.assertTrue(runtime.audit_task_closure()["audited"])
+
     def test_tasks_queue_line_endings_survive_git_attributes_and_autocrlf(self) -> None:
         variants = (
             ("crlf-attr", b"\r\n", "true"),

@@ -18,6 +18,7 @@ param(
     [switch]$Yes,
     [switch]$DryRun,
     [switch]$NoInit,
+    [switch]$InitExisting,
     [string]$Root,
     [string]$Specify,
     [string]$Uv
@@ -33,6 +34,7 @@ if ($Script) { $forward += @('--script', $Script) }
 if ($Yes) { $forward += '--yes' }
 if ($DryRun) { $forward += '--dry-run' }
 if ($NoInit) { $forward += '--no-init' }
+if ($InitExisting) { $forward += '--init-existing' }
 if ($Root) { $forward += @('--root', $Root) }
 if ($Specify) { $forward += @('--specify', $Specify) }
 if ($Uv) { $forward += @('--uv', $Uv) }

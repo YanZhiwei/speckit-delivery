@@ -126,8 +126,10 @@ changed paths, evidence, and current `QUALITY_VERDICT: pass`,
 requirements snapshot, including uncommitted/untracked contents. At a slice
 boundary it also verifies the declared `standalone` prefix build/test,
 `flagged` flag-off/on behavior, or `integration-only` checkpoint. It then creates
-the task commit and stores the task and slice receipts in local
-`.specify/delivery` state.
+the task commit and stores the task and slice receipts under
+`.specify/delivery`. The runtime verifies Ralph's boundary evidence and
+serializes the slice receipt before Ralph reports readiness. Ralph retains
+ownership of verification and Git operations.
 
 Delivery Slice runs after task generation so it binds real task IDs. It derives
 `single`, `stacked`, or `integration` from evidence rather than preference:

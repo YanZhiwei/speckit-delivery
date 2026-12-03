@@ -79,7 +79,7 @@ provider: auto
 max_parallel: 1
 max_retries: 2
 max_iterations: 100
-artifact_policy: tracked
+artifact_policy: ephemeral
 generic_fallback: sequential
 branch_policy: create_or_reuse
 branch_prefix: ralph/
@@ -88,6 +88,10 @@ commit_message: "feat(ralph): {task_id} - {task_title}"
 completion_promise: "<promise>ALL_TASKS_DONE</promise>"
 orchestrator_marks_completion: true
 ```
+
+Existing projects retain their choice. In an SD project, select `tracked` or
+`ephemeral` through `speckit.delivery.init` so Delivery, Ralph, and shared Git
+rules agree. An ignored queue and its receipts remain local after task closure.
 
 The command is still an agent-host prompt rather than a provider-specific
 shell daemon. Git branch and commit behavior is therefore part of the command

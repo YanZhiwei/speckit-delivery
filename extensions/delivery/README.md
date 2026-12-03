@@ -14,7 +14,8 @@ Install this root with `specify extension add --dev /absolute/path/to/extensions
 in a clean target Spec Kit project, or install the version-pinned distribution.
 Invoke commands through the active host, not as shell executables:
 
-- `speckit.delivery.init`: discover and draft project-local policy.
+- `speckit.delivery.init`: review and initialize agent instructions, the
+  Constitution, shared Git rules, and project Quality Profiles.
 - `speckit.delivery.doctor`: detect missing/stale components, profiles, and rule owners.
 - `speckit.delivery.explore`: investigate code, history, and references; show candidate scope.
 - `speckit.delivery.method`: apply a configured design, diagnosis/testing, or review method inside the existing phase.
@@ -337,6 +338,11 @@ as the retained records; repair attempts are scope-level passes, not a lifetime
 per-Bug count or automatic correlation across delivery runs.
 
 ## Delivery record lifecycle
+
+New projects default to `artifact_policy: ephemeral`. First-time setup aligns
+Delivery and Ralph with the selected policy and verifies the shared Git rules.
+Use `artifact_policy=tracked` in `speckit.delivery.init` to request shared
+planning and run working files. Upgrades preserve existing project settings.
 
 `evidence.md` is the durable, self-contained record. `exploration.md`,
 `decision-context.md`, `slices.md`, `receipts/`, `task-verdicts.yml`,

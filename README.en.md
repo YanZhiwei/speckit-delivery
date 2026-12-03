@@ -134,14 +134,12 @@ Back up project configuration and core template customizations, then follow [upg
 
 ### 4. Initialize project governance
 
-Invoke `speckit.delivery.init` through the active host. It discovers existing agent instructions, CI, hooks, ADR locations, documentation projections, and the Spec-artifact policy, then drafts:
+This section describes first-time setup in the current source. For a published
+Bundle, use the instructions at its release tag.
 
-```text
-.specify/extensions/delivery/delivery-config.yml
-.specify/extensions/quality/quality-config.yml
-```
+Invoke `speckit.delivery.init` through the active host, for example `$speckit-delivery-init` in Codex Skills mode. First-time setup reads project rules, CI, and developer commands and proposes any needed updates to `AGENTS.md`, the project Constitution, shared Git ignore rules, and the Delivery, Ralph, and Quality configurations in one review.
 
-Review both before starting a Feature. Each source family needs its own quality profile, and every configured command must be executable from the project root; the distribution does not guess Python, Node.js, a package manager, or a test framework. See the [Quality Gate guide](QUALITY-GATE.md) and [examples](examples/quality-gate/).
+New projects default to `ephemeral` and can request `artifact_policy=tracked` during setup. Existing projects keep their configured policy. Start a Feature after Doctor passes. Each source family needs a Quality Profile whose commands have been verified from the project root. See [first-time setup](QUICK-CONFIGURATION.md#2-initialize-project-governance) and the [Quality Gate guide](QUALITY-GATE.md).
 
 ### 5. Start the first delivery
 

@@ -77,6 +77,7 @@ def check_delivery_install(
     """Verify resources and prompt contents survive packaging and rendering."""
     resources = {
         "delivery": (
+            "commands/speckit.delivery.init.md",
             "commands/speckit.delivery.route.md",
             "commands/speckit.delivery.doctor.md",
             "commands/speckit.delivery.explore.md",
@@ -102,6 +103,8 @@ def check_delivery_install(
             "scripts/delivery_runtime.py",
             "scripts/delivery_tasks.py",
             "scripts/delivery_outcome.py",
+            "scripts/delivery_git_policy.py",
+            "scripts/delivery_workflow.py",
         ),
         "review": ("commands/speckit.review.run.md", "commands/speckit.review.standards.md", "templates/reviewer.md"),
         "simplify": (
@@ -175,6 +178,19 @@ def check_delivery_install(
     text = read_prompt(doctor)
     if reviewer_path not in text or wrong_path in text:
         raise RuntimeError(f"{integration} Doctor has a stale Reviewer path: {doctor}")
+    if (".specify/extensions/docs-sync/templates/package-readme.md" not in text
+            or ".specify/extensions/delivery/templates/package-readme.md" in text):
+        raise RuntimeError(f"{integration} Doctor has a stale Docs Sync template path: {doctor}")
+
+    setup = rendered_command(project, integration, "speckit.delivery.init")
+    staging = rendered_command(project, integration, "speckit.ralph.run")
+    for path, needles in (
+        (setup, ("PROJECT_SETUP: ready", "scripts/delivery_git_policy.py", "[PROJECT_NAME]")),
+        (staging, ("--literal-pathspecs add -- <exact-eligible-paths>", "keep\n   ignored state local")),
+    ):
+        text = " ".join(read_prompt(path).split())
+        if any(" ".join(needle.split()) not in text for needle in needles):
+            raise RuntimeError(f"{integration} rendered prompt lost the first-setup/staging contract: {path}")
 
     installed_workflows = project / ".specify" / "workflows"
     candidates = [
@@ -342,6 +358,36 @@ def version_from_bundle() -> str:
     return match.group(1)
 
 
+def check_first_setup_git(project: Path) -> bytes:
+    run(["git", "init", "--quiet"], project)
+    gitignore = project / ".gitignore"
+    project_rules = (gitignore.read_bytes() if gitignore.exists() else b"") + b"\n/custom-local/\n"
+    gitignore.write_bytes(project_rules)
+    script = [sys.executable, ".specify/extensions/delivery/scripts/delivery_git_policy.py"]
+    preview = run([*script, "preview", "--artifact-policy", "ephemeral"], project)
+    if "+/specs/" not in preview.stdout or gitignore.read_bytes() != project_rules:
+        raise RuntimeError("Git policy preview did not advertise the new rules without changing the project")
+
+    run([*script, "apply", "--artifact-policy", "ephemeral"], project)
+    ephemeral_rules = gitignore.read_bytes()
+    run([*script, "apply", "--artifact-policy", "ephemeral"], project)
+    if ephemeral_rules != gitignore.read_bytes() or not ephemeral_rules.startswith(project_rules):
+        raise RuntimeError("Git policy apply is not idempotent or overwrote project rules")
+    run([*script, "apply", "--artifact-policy", "tracked"], project)
+    tracked_rules = gitignore.read_bytes()
+    if b"/specs/" in tracked_rules or not tracked_rules.startswith(project_rules):
+        raise RuntimeError("Tracked policy did not remove only the managed ephemeral rules")
+
+    gitignore.write_bytes(tracked_rules + b"/.specify/delivery/\n")
+    conflicting = gitignore.read_bytes()
+    failure = subprocess.run([*script, "apply", "--artifact-policy", "ephemeral"],
+                             cwd=project, capture_output=True, text=True)
+    if failure.returncode != 1 or "evidence.md" not in failure.stderr or gitignore.read_bytes() != conflicting:
+        raise RuntimeError("Git policy did not report the hidden evidence and preserve the original rules")
+    gitignore.write_bytes(tracked_rules)
+    return tracked_rules
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--specify", default=shutil.which("specify"))
@@ -496,6 +542,15 @@ def main() -> int:
         check_delivery_install(project, dist, version, args.integration)
         router, alias = check_router_entry(project, args.integration)
         config_path = project / ".specify/extensions/delivery/delivery-config.yml"
+        ralph_config = project / ".specify/extensions/ralph/ralph-config.yml"
+        for path in (config_path, ralph_config):
+            config = path.read_text(encoding="utf-8")
+            if not re.search(r"^artifact_policy: ephemeral$", config, re.MULTILINE):
+                raise RuntimeError(f"Fresh project did not get the ephemeral default: {path}")
+            path.write_text(config.replace("artifact_policy: ephemeral", "artifact_policy: tracked"),
+                            encoding="utf-8")
+        original_ralph_config = ralph_config.read_bytes()
+        original_ignore = check_first_setup_git(project)
         custom_config = config_path.read_text(encoding="utf-8").replace(
             "max_review_fix_rounds: 3", "max_review_fix_rounds: 2"
         )
@@ -523,6 +578,8 @@ def main() -> int:
             original_config,
             config_path,
         )
+        if ralph_config.read_bytes() != original_ralph_config or (project / ".gitignore").read_bytes() != original_ignore:
+            raise RuntimeError("Bundle update changed the existing Ralph policy or shared Git rules")
         missing_entry = alias if alias is not None else router
         missing_entry.unlink()
         if missing_entry.name == "SKILL.md":
