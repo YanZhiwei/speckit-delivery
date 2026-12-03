@@ -394,6 +394,20 @@ def check_first_setup_git(project: Path) -> bytes:
     if failure.returncode != 1 or f"{feature_dir}/tasks.md" not in failure.stderr:
         raise RuntimeError("Git policy did not report the actual ignored tracked-mode queue")
 
+    gitignore.write_bytes(tracked_rules)
+    delivery = project / ".specify/delivery"
+    delivery.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="policy-probe-", dir=delivery) as directory:
+        run_dir = Path(directory)
+        closures = run_dir / "runtime/task-closures"
+        closures.mkdir(parents=True)
+        (closures / "T001.json").write_text("{}\n", encoding="utf-8")
+        (run_dir / ".gitignore").write_text("!/runtime/\n/runtime/*\n!/runtime/task-closures/\n", encoding="utf-8")
+        failure = subprocess.run([*script, "check", "--artifact-policy", "tracked",
+                                  "--delivery-run", run_dir.name], cwd=project, capture_output=True, text=True)
+        if failure.returncode != 1 or "runtime/task-closures/T001.json" not in failure.stderr:
+            raise RuntimeError("Git policy did not detect a trackable closure in a known run")
+
     gitignore.write_bytes(tracked_rules + b"/.specify/delivery/\n")
     conflicting = gitignore.read_bytes()
     failure = subprocess.run([*script, "apply", "--artifact-policy", "ephemeral"],

@@ -1882,7 +1882,7 @@ class DeliveryRuntimeTest(unittest.TestCase):
     def test_slice_record_validates_before_writing_and_checks_persisted_yaml(self) -> None:
         runtime = self.new_runtime("slice-receipt", "feature")
         head = self.git("rev-parse", "HEAD").stdout.strip()
-        self.write(runtime.directory / "slices.md", """| ID | Goal | Kind | Depends on | Task IDs | Paths | Trunk-safe | Flag | Merge order | Publication group |
+        plan = self.write(runtime.directory / "slices.md", """| ID | Goal | Kind | Depends on | Task IDs | Paths | Trunk-safe | Flag | Merge order | Publication group |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | S1 | First | behavior | - | T001 | src/app.py | standalone | - | 1 | P1 |
 | S2 | Second | behavior | S1 | T002 | src/second.py | standalone | - | 2 | P1 |
@@ -1913,6 +1913,11 @@ class DeliveryRuntimeTest(unittest.TestCase):
         canonical = runtime.directory / "slice-verdicts.yml"
         self.assertEqual(stored["path"], self.relative(canonical))
         self.assertEqual(json.loads(canonical.read_bytes())["slices"]["S1"], receipt)
+        original_plan = plan.read_bytes()
+        plan.write_bytes(original_plan.replace(b"T001", "T001–T003".encode("utf-8")))
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "list each Task ID explicitly"):
+            runtime.slice_check(["S1"])
+        plan.write_bytes(original_plan)
         self.write("src/second.py", "VALUE = 2\n")
         second_head = self.commit("T002 second slice")
         close_task("T002", second_head)
@@ -1923,6 +1928,12 @@ class DeliveryRuntimeTest(unittest.TestCase):
         with self.assertRaisesRegex(RUNTIME.ProtocolError, "final committed task"):
             runtime.slice_check(["S1"])
         canonical.write_bytes(previous_bytes)
+
+        receipt.update(slice="S2", verified_head=second_head)
+        candidate.write_text(json.dumps(receipt), encoding="utf-8")
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "needs its own boundary logs"):
+            runtime.slice_record(self.relative(candidate))
+        self.assertEqual(canonical.read_bytes(), previous_bytes)
 
         retry_log = self.write(runtime.local / "second-prefix.log", "failed\n")
         receipt.update(slice="S2", status="blocked", verified_head=second_head)
