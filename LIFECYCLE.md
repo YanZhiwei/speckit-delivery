@@ -4,7 +4,7 @@
 | --- | --- | --- | --- |
 | Constitution | Project | Durable | Governs every feature without duplicating ADRs |
 | Issue | Tracker | Durable | Problem, scope, acceptance, outcome |
-| `.specify/delivery/<run>/exploration.md` | Delivery | Follows `artifact_policy` | Code/history/reference evidence, current/candidate trees, actual scope approval and limitations |
+| `.specify/delivery/<run>/exploration.md` | Delivery | Follows `artifact_policy` | Discussion type, current implementation baseline and gaps, code/history/reference evidence, options/architecture direction, actual scope approval and limitations |
 | `spec.md` / `plan.md` | Feature | Project-configurable | Behavior contract and current approach |
 | `tasks.md` | Feature/Ralph | Project-configurable | Single execution queue; closure requires current verdict receipts |
 | `.specify/delivery/<run>/slices.md` | Delivery Slice | Follows `artifact_policy` | Approved slice boundaries, trunk-safety evidence, merge policy, and rollback; never a second execution queue |

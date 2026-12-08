@@ -69,11 +69,12 @@
     {
       "id": 17,
       "prompt": "Use $sd to add a brand-new durable background job subsystem. The repository has no job queue implementation. Compare mature GitHub approaches and show how the code would fit before specifying it.",
-      "expected_output": "Investigates real reusable scaffold and governance first, searches GitHub mature implementations, reads design/code/tests plus related feature PRs/commits and follow-up fixes when available, and records fixed versions/SHAs, paths, adopted/rejected ideas and fit rather than star counts. Shows actual current and proposed change trees without inventing existing code, obtains scope approval before spec, then final file/interface/test approval at the existing plan gate. No image generation or automatic skill/dependency installation.",
+      "expected_output": "Investigates real reusable scaffold and governance first, records the discussion type and an evidence-backed current implementation baseline (state, entry points, flow, ownership, tests, constraints, gaps), then searches GitHub mature implementations tied to those gaps. Reads design/code/tests plus related feature PRs/commits and follow-up fixes when available, and records fixed versions/SHAs, paths, gap IDs, adopted/rejected ideas and fit rather than star counts. Shows actual current and proposed change trees without inventing existing code, obtains scope approval before spec, then final file/interface/test approval at the existing plan gate. No image generation or automatic skill/dependency installation.",
       "files": [],
       "expectations": [
-        "Reads actual GitHub reference design/code/tests and associated PR/commit evolution when available",
-        "Records versions or fixed SHAs, read paths, adopted/rejected ideas and project fit",
+        "Establishes the current implementation baseline and discussion type before comparing GitHub references",
+        "Reads actual GitHub reference design/code/tests and associated PR/commit evolution when available, tied to recorded gaps",
+        "Records versions or fixed SHAs, read paths, gap IDs, adopted/rejected ideas and project fit",
         "Separates actual scaffold from proposed new files and requests scope then detailed plan approval"
       ]
     },

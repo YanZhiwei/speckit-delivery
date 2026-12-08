@@ -134,7 +134,9 @@ when present. Identify the requested change and repository state. Select one
 provisional, proportional lane; confirm or change it after investigation:
 
 - **Feature** for new behavior, cross-module work, durable data, public API,
-  security, or architectural change.
+  security, or architectural change. An architecture or new-feature design
+  discussion is a Feature investigation even when no code changes are requested
+  yet; do not route it to Lightweight.
 - **Bugfix** for a reported defect expected to have bounded scope; assessment
   must establish reproduction/red evidence before the correction. Multiple
   affected files alone do not require Feature.
@@ -213,15 +215,25 @@ For Feature and Bugfix, invoke `speckit.delivery.explore` after Doctor and
 `speckit.decision.context mode=discover`. That command owns code/history/reference
 research and the scope packet format; do not duplicate its investigation or
 make GitHub/CodeGraph availability an unconditional installation requirement.
+Before investigation, identify whether the discussion is a feature change, an
+architecture/mechanism change, a defect, or an idea/unknown. Explore must
+establish an evidence-backed current implementation baseline before external
+research: what exists, how it flows, who owns it, what tests cover it, and which
+constraints and gaps matter.
 
 Before Feature specification, resolve and record the artifact language using
-`templates/language.md`, then show the exploration packet's current directory
-tree and candidate change tree in the conversation, with evidence, alternatives,
-excluded scope, risks, and open questions. Obtain explicit user scope approval;
-`EXPLORATION_VERDICT: ready` is not approval. Stop on decision-critical evidence
-gaps or rejection. Record the approved scope, actual user decision, and explicitly
-accepted non-critical research limitations in the packet or preserved context.
-If the capability already exists, narrow the request instead of rebuilding it.
+`templates/language.md`, then show the discussion type, current implementation
+baseline (including the current directory tree and flow), capability/gaps,
+external references tied to those gaps, alternatives/architecture direction,
+excluded scope, risks, and open questions. For a new capability, a new mechanism,
+or an architecture/mechanism change, confirm the architecture direction
+comparison is present; a small understood extension may state why it is
+unnecessary. This is part of the same scope gate, not a new approval. Obtain
+explicit user scope approval; `EXPLORATION_VERDICT: ready` is not approval. Stop
+on decision-critical evidence gaps or rejection. Record the approved scope, actual
+user decision, and explicitly accepted non-critical research limitations in the
+packet or preserved context. If the capability already exists, narrow the request
+instead of rebuilding it.
 
 ### Spec Kit stage walkthrough
 

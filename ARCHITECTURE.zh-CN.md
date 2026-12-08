@@ -45,7 +45,7 @@ ADR 是主题级、长期的记录；Spec 是 Feature 级记录；Constitution �
 治理规则。Accepted ADR 必须脱离被忽略的 Spec 文件、Task ID、Review 轮次和对话记录
 独立成立。
 
-Delivery Explore 负责取证和候选范围，不负责 ADR 策略、Bug 根因诊断或详细实现设计。
+Delivery Explore 负责当前实现基线、取证和候选范围，不负责 ADR 策略、Bug 根因诊断或详细实现设计。
 Router 和 Workflow 负责范围确认与 Lane 调整，现有 plan gate 负责设计确认；Feature 按
 Spec Kit 阶段逐步执行，每个阶段后有阅读复核：Specify 展示 spec，Clarify 展示最终 spec
 和 checklist，Plan 展示 plan 及过程文件，Tasks 展示任务队列，Analyze 在合并执行闸门前展示
