@@ -17,7 +17,7 @@ Invoke commands through the active host, not as shell executables:
 - `speckit.delivery.init`: review and initialize agent instructions, the
   Constitution, shared Git rules, and project Quality Profiles.
 - `speckit.delivery.doctor`: detect missing/stale components, profiles, and rule owners.
-- `speckit.delivery.explore`: investigate code, history, and references; show candidate scope.
+- `speckit.delivery.explore`: establish the current implementation baseline; investigate code, history, and references; show candidate scope.
 - `speckit.delivery.method`: apply a configured design, diagnosis/testing, or review method inside the existing phase.
 - `speckit.delivery.slice`: plan internal review slices, classify trunk safety, and resolve execution/publication modes.
 - `speckit.delivery.context`: optionally assemble an implementation-context brief.
@@ -46,17 +46,26 @@ owns ADRs.
 Explore follows the single execution contract in
 [its command](commands/speckit.delivery.explore.md), using the shipped
 [scope packet template](templates/exploration.md). It distinguishes existing
-capability, new capability, and defect investigations from delivery lanes.
-Investigations include relevant source/tests, current-project Issues/PRs/commit
-diffs, and proportionate GitHub reference research with fixed versions/SHAs and
-actual implementation paths. New capabilities get external research by default;
-new mechanisms/architecture choices also need it. Small understood extensions
-may skip with a reason. Bugfixes prioritize local evidence and implicated upstream
-history. Unavailable research is a limitation, not a fabricated success.
+capability, new capability, and defect investigations from delivery lanes, and
+records the discussion type: feature change, architecture/mechanism change,
+defect, or idea/unknown. It establishes an evidence-backed current implementation
+baseline—state, entry points, runtime/data flow, ownership/extension points,
+tests, binding constraints, and gaps—before external research. Investigations
+include relevant source/tests, current-project Issues/PRs/commit diffs, and
+proportionate GitHub reference research with fixed versions/SHAs and actual
+implementation paths. References are tied to recorded gaps; unrelated external
+material is context, not a candidate. New capabilities get external research by
+default; new mechanisms/architecture choices also need it. Small understood
+extensions may skip with a reason. Bugfixes prioritize local evidence and
+implicated upstream history. Unavailable research is a limitation, not a
+fabricated success.
 
 The packet separates the desired outcome, symptom, and proposed mechanism, asks
 only material unanswered questions, and compares viable alternatives without a
-fixed option count. Consequential choices include counterevidence and credible
+fixed option count. For new capabilities, new mechanisms, and
+architecture/mechanism changes, it includes an architecture direction comparison
+using gap IDs; a small understood extension may state why that comparison
+is unnecessary. Consequential choices include counterevidence and credible
 indirect effects, with hypotheses kept distinct from observed behavior. It also
 bounds concepts, adjacent owners and research questions, preserves rejected
 hypotheses, reconciles conflicting sources, and states when research can stop.
@@ -72,10 +81,11 @@ proposals to existing owners. These are optional prompt methods, not automatic
 telemetry, cross-run correlation, or permission to refactor/adopt project rules.
 Ordinary delivery keeps its bounded research and existing packet/approval path.
 
-The user sees two repository-relative trees in the conversation: current code
-and candidate changes, including tests. Candidate paths are marked new, modify,
-reuse, no-change, or uncertain. Complex relationships may use Mermaid/SVG;
-directory trees remain required, and AI image generation is not used.
+The user sees the current implementation baseline and candidate change tree in
+the conversation, both repository-relative and including tests. The baseline
+precedes reference research; candidate paths are marked new, modify, reuse,
+no-change, or uncertain. Complex relationships may use Mermaid/SVG; directory
+trees remain required, and AI image generation is not used.
 
 ## Checkpoints and handoff
 

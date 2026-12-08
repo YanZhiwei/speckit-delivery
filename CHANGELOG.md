@@ -4,6 +4,19 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## [Unreleased]
 
+## [0.7.3] - 2026-12-08
+
+### Changed
+
+- Delivery Explore now records the discussion type and an evidence-backed current
+  implementation baseline before external research, ties references to concrete
+  gap IDs, and presents an architecture direction comparison for new
+  capabilities, new mechanisms, and architecture/mechanism changes. The existing
+  scope gate reviews that evidence; no new gate or lane is added.
+- A new-feature or architecture design discussion routes to Feature even before
+  code changes are requested, so Lightweight cannot skip the baseline and
+  reference evidence.
+
 ## [0.7.2]
 
 ### Added

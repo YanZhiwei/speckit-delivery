@@ -4,7 +4,7 @@
 | --- | --- | --- | --- |
 | Constitution | 项目 | 持久 | 约束所有 Feature，不能重复 ADR |
 | Issue | Tracker | 持久 | 问题、范围、验收和结果 |
-| `.specify/delivery/<run>/exploration.md` | Delivery | 遵循 `artifact_policy` | 代码／历史／开源参考证据、现状和候选目录树、真实范围确认及限制 |
+| `.specify/delivery/<run>/exploration.md` | Delivery | 遵循 `artifact_policy` | 讨论类型、当前实现基线与差距、代码／历史／开源参考证据、方案与架构方向、真实范围确认及限制 |
 | `spec.md` / `plan.md` | Feature | 项目配置 | 行为契约和当前实现方案 |
 | `tasks.md` | Feature/Ralph | 项目配置 | 唯一任务队列和完成状态 |
 | `.specify/delivery/<run>/slices.md` | Delivery Slice | 遵循 `artifact_policy` | 已确认的 Slice 边界、trunk-safe 证据、合并策略和回滚；绝不是第二执行队列 |

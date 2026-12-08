@@ -47,9 +47,10 @@ An ADR is thematic and durable; a Spec is feature-scoped; a Constitution is
 cross-feature governance. Accepted ADRs must stand alone without ignored Spec
 files, task identifiers, review rounds, or conversation history.
 
-Delivery Explore owns the evidence and candidate scope packet; it does not own
-ADR policy, Bug root-cause diagnosis, or exact implementation design. The router
-and workflow own scope approval and lane changes; the existing plan gate owns
+Delivery Explore owns the current implementation baseline, evidence, and
+candidate scope packet; it does not own ADR policy, Bug root-cause diagnosis, or
+exact implementation design. The router and workflow own scope approval and lane
+changes; the existing plan gate owns
 design approval. Feature runs Core Spec Kit stages one at a time with a reading
 review after each: Specify shows the spec, Clarify shows the final spec and
 checklist, Plan shows the plan and supporting process files, Tasks shows the task

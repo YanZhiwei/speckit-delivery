@@ -1,5 +1,5 @@
 ---
-description: "Ground a delivery request in code, history, and open-source references, then present directory trees and candidate scope"
+description: "Establish the current implementation baseline and gaps, research code/history/references, then present directory trees and candidate scope"
 ---
 
 # Delivery Explore
@@ -37,9 +37,13 @@ code, create execution tasks, or replace `speckit.bug.assess` root-cause diagnos
 Read project instructions, Delivery configuration, and the discovered decision
 context. Treat the requested lane as provisional. Classify the investigation as
 **existing capability**, **new capability**, or **defect**, independently of the
-eventual Feature/Bugfix/Lightweight lane. Search for existing behavior before
-accepting the user's description of a feature as new. Reuse relevant evidence
-already gathered in this run rather than starting the investigation again.
+eventual Feature/Bugfix/Lightweight lane. Also classify the **discussion type** as
+**feature change**, **architecture/mechanism change**, **defect**, or
+**idea/unknown**, and record it in the packet. Discussion type controls how deep
+the current-implementation baseline and reference comparison must be; it does not
+select the lane. Search for existing behavior before accepting the user's
+description of a feature as new. Reuse relevant evidence already gathered in this
+run rather than starting the investigation again.
 
 For direct YAML workflows, the explicit user-assigned `delivery_run=<id>` is the
 only run identity. Validate it as one safe path segment matching
@@ -87,6 +91,13 @@ coordinator reconciles evidence and gaps using the template's convergence rules.
 
 ## 2. Map current code and history
 
+Build an evidence-backed current implementation baseline before external
+research. State whether the behavior exists, is partial, or is absent; identify
+entry points, configuration/storage, the primary runtime/data flow, ownership and
+extension points, actual tests, binding constraints, and decision-relevant gaps.
+A directory tree alone is not a baseline. Record stable gap IDs from the
+exploration template and keep them for later references and options.
+
 When a usable CodeGraph index and tool are available, use them first to locate
 symbols, call paths, and affected consumers. Verify relevant results against the
 current checkout, including changes not reflected in the index. Otherwise state
@@ -95,9 +106,8 @@ Do not install CodeGraph or build an index without authorization.
 
 Map only the request's relevant directories and key files, their responsibilities,
 entry points, configuration/storage boundaries, consumers, and test locations.
-Trace the primary runtime/data flow; a directory tree alone does not prove it.
-For an empty project, state that no implementation exists rather than inventing
-an existing tree.
+Trace the primary runtime/data flow and its consumers. For an empty project, state
+that no implementation exists rather than inventing an existing tree.
 
 Search relevant local Git history and the current project's Issues, PRs, and
 commits by paths, symbols, configuration keys, symptoms, and related changes.
@@ -118,6 +128,10 @@ new workflow, analytics verdict, or automatic project-rule/skill edit.
 
 ## 3. Research references proportionally
 
+Research only after the baseline identifies a gap. Tie each reference to the
+capability or gap it addresses; a reference without a matching gap is context, not
+a candidate. Do not use external references to replace verified current behavior.
+
 - **New capability/subsystem:** search GitHub for mature implementations by
   default, even when a local implementation is absent. Prefer relevant domain,
   stack, maintained behavior, tests, and compatible constraints over star counts.
@@ -132,7 +146,8 @@ new workflow, analytics verdict, or automatic project-rule/skill edit.
 Read actual reference documentation, implementation, and tests. Follow associated
 feature PRs, key commits, subsequent fixes, reverts, or deprecations when available.
 For each useful reference, record repository, version or fixed SHA, exact paths,
-Issue/PR/commit links, adopted ideas, rejected parts, and fit to this project.
+Issue/PR/commit links, the baseline/gap it addresses, adopted ideas, rejected
+parts, and fit to this project.
 Do not copy another project's directory architecture blindly. A search returning
 no suitable result or unavailable network is a limitation, not completed research;
 identify whether that gap prevents a scope decision or needs explicit acceptance.
@@ -145,13 +160,22 @@ install skills/dependencies, or create Issues/PRs as part of exploration.
 ## 4. Present the scope packet
 
 Use `.specify/extensions/delivery/templates/exploration.md` from the installed
-extension (or `templates/exploration.md` under its resolved root). Present both
-the **current directory tree** and **candidate change tree in the conversation**
-in the recorded `Artifact language`, not just a link to a report. Use
-repository-relative paths and expand to relevant
-key files, including tests. Distinguish proposed new paths from verified existing
-paths, and mark reuse, no-change, and uncertain areas. Explain responsibilities,
-the smallest viable option, alternatives, excluded scope, risks, and open questions.
+extension (or `templates/exploration.md` under its resolved root). Present the
+packet in this order: **discussion type → current implementation baseline →
+capability/gaps → external references tied to those gaps → options/architecture
+direction → candidate tree → scope, risks, and unknowns.** Do not present a
+candidate tree before the baseline. Reproduce the baseline's **current directory
+tree** and the **candidate change tree** in the conversation in the recorded
+`Artifact language`, not just a link to a report. Use repository-relative paths
+and expand to relevant key files, including tests. Distinguish proposed new paths
+from verified existing paths, and mark reuse, no-change, and uncertain areas.
+Explain responsibilities, the smallest viable option, alternatives, excluded
+scope, risks, and open questions.
+
+For a new capability, a new mechanism, or an architecture/mechanism change,
+include the template's architecture direction comparison; a small understood
+extension may state why it is unnecessary. This stays inside the same scope
+packet and scope gate.
 
 Mermaid or SVG technical diagrams may supplement complex flows or before/after
 comparisons; they do not replace directory trees or evidence. Do not use AI image
@@ -183,7 +207,8 @@ run path stable and keep operational checkpoint/results separate under
 ## Completion
 
 Return `EXPLORATION_VERDICT: ready | blocked`, the exact evidence location (or
-`inline`), `DELIVERY_RUN`/lane, the resolved `ARTIFACT_LANGUAGE`, the runtime
+`inline`), `DELIVERY_RUN`/lane, the discussion type, the current implementation
+baseline and gap summary, the resolved `ARTIFACT_LANGUAGE`, the runtime
 checkpoint/result location when a run exists, recommended lane, research
 limitations, unresolved blockers, and `SCOPE_APPROVAL: pending`. Identify the remaining research questions and show how
 the template's stopping conditions and next-owner handoff are met, or what is

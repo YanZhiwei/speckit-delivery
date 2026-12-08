@@ -10,10 +10,17 @@ evidence; remove example paths rather than presenting them as repository facts.
 - Delivery run / canonical packet path: <actual assigned identity and path>
 - Feature location / Bug slug: <when known; not inferred from delivery run id>
 - Investigation: existing capability | new capability | defect
+- Discussion type: feature change | architecture/mechanism change | defect | idea/unknown
 - Provisional lane / recommended lane: <lane and reasons>
 - Baseline HEAD / relevant working-tree changes: <SHA and paths>
 - Governing instructions / ADRs: <sources and constraints>
 - Tools / fallback / freshness limitations: <what was actually used>
+
+Discussion type controls how deep the current-implementation baseline and
+reference comparison must be; it does not select the lane. A feature change
+still needs the current behavior and extension points. An architecture/mechanism
+change also needs ownership, dependency direction, invariants, and binding
+constraints.
 
 ### Outcome and problem framing
 
@@ -68,7 +75,26 @@ a fixed agent count nor a claim to have collected all facts is a stopping rule.
 - Recommendations: <proposed choices, not user decisions>
 - Unknowns: <missing evidence and its effect on scope>
 
-## Current directory tree
+Keep this section provisional until the current implementation baseline and
+references below are complete; do not turn an unverified recommendation into scope.
+
+## Current implementation baseline
+
+Establish what exists and how it works before comparing external references.
+Use a usable CodeGraph index or the source/test fallback, and verify the baseline
+against the current checkout.
+
+- Current state: <exists | partial | absent; for a defect, describe the observed broken behavior without claiming a confirmed cause>
+- Entry points, configuration, and storage: <verified paths/symbols>
+- Ownership and extension points: <module owners, public interfaces, where this change attaches>
+- Existing verification: <tests/commands that actually cover the behavior>
+- Binding constraints and known gaps: <ADRs/instructions/limitations; use GAP-<n> for decision-relevant gaps>
+
+| Capability/behavior | Current implementation (path/symbol) | State | Evidence | Constraint or gap |
+| --- | --- | --- | --- | --- |
+| <behavior> | <verified path/symbol> | exists \| partial \| absent | <test/doc/observation> | <constraint, GAP-01, or none> |
+
+### Current directory tree
 
 ```text
 <repository>/
@@ -80,16 +106,20 @@ a fixed agent count nor a claim to have collected all facts is a stopping rule.
 For an empty repository, show the actual available scaffold and explicitly state
 that the capability has no implementation. Do not fabricate existing files.
 
-## Current flow
+### Current flow
 
 <Entry → processing/configuration/storage → consumer/output; cite files/symbols.
 For a defect, mark the suspected break as a hypothesis until assessment verifies it.>
 
 ## Project history and external references
 
-| Source / repository | Issue / PR / commit / version | Read paths and evidence | Relevance / adopted idea | Rejected parts / constraints / scope impact |
-| --- | --- | --- | --- | --- |
-| <current project or reference> | <links and fixed SHA where applicable> | <actual diffs, code, tests, discussion> | <finding> | <fit and limitations> |
+Compare references against the baseline above. A reference that does not address
+a recorded capability or gap is background context, not a reason to change the
+design.
+
+| Source / repository | Issue / PR / commit / version | Read paths and evidence | Baseline/gap addressed | Relevance / adopted idea | Rejected parts / constraints / scope impact |
+| --- | --- | --- | --- | --- | --- |
+| <current project or reference> | <links and fixed SHA where applicable> | <actual diffs, code, tests, discussion> | <GAP ID or none> | <finding> | <fit and limitations> |
 
 - Search coverage: <queries/areas and records read; relevant follow-up fixes/reverts>
 - External research: performed | skipped with reason | unavailable | no suitable result
@@ -107,6 +137,17 @@ goal, and recommend the smallest justified option. Use as many substantively
 different options as the decision needs; do not invent three variants by default.
 Honor an explicit request for three where viable, or explain the constraint that
 prevents a third. State why reuse is insufficient before adding a module/directory.
+
+For a new capability, a new mechanism, or an architecture/mechanism change,
+include an architecture direction comparison before the candidate tree:
+
+| Option | Baseline/gap addressed | Reference evidence | Adopt/reject/adapt | Fit and trade-offs | Verification or open hypothesis |
+| --- | --- | --- | --- | --- | --- |
+| <option> | <GAP ID> | <fixed reference or none> | <choice> | <why> | <probe/owner or hypothesis> |
+
+A small understood extension may replace this table with one sentence explaining
+why no architecture comparison is needed. This table is part of the same scope
+packet and scope gate; it is not a new approval or a locked design.
 
 For a consequential choice, record the deciding constraints, trade-offs, evidence,
 and what would change the recommendation. Challenge the preferred option with its
@@ -256,8 +297,9 @@ compatibility, failure/degradation behavior, and non-functional requirements.
 Explain why a concern does not apply; do not invent performance targets or force
 layers, interfaces, or infrastructure with no evidenced need. Compare viable
 approaches on these constraints, including extending/reusing the current design.
-Reuse the scope packet's outcome, alternatives, counterevidence, and indirect-effect
-analysis; refine only what the actual design changes or leaves unresolved. Record
+Reuse the scope packet's current implementation baseline, gap IDs, alternatives,
+counterevidence, and indirect-effect analysis; refine only what the actual design
+changes or leaves unresolved. Record
 which assumptions could invalidate the choice and their verification owner. For a
 small understood extension, a short comparison is enough; record why no additional
 architecture decision or research is needed.
