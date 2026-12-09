@@ -250,6 +250,10 @@ RECORDS:
 - <current run and optional maintenance summaries>: active | delivered | abandoned | superseded | unverified — <evidence>
 ```
 
+Return exactly one `SD_DOCTOR_VERDICT` line as plain text in the final report.
+Direct Workflows capture this result and check it before dispatching the next
+step, as defined in `templates/runtime.md`.
+
 `SD_DOCTOR_VERDICT` is blocked by installation/global policy or current-run
 blockers only; unrelated-run maintenance findings do not change it. Do not edit
 source code, silently install components, or repair another run. The command is

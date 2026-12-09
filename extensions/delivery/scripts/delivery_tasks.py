@@ -232,6 +232,8 @@ class TaskClosure:
         historical = {**state, "stages": owners, "pending": {}}
         for stage, owner in owners.items():
             self.runtime._validate_result_shape(historical, stage, owner, stored=True, dynamic=False)
+            if stage == "quality":
+                self.runtime.validate_quality_tests(owner["data"])
             if owner.get("scope") != f"task-{record['task']}" or owner.get("verdict") != "pass" or owner.get("input_fingerprint") != snapshot["fingerprint"] or owner.get("input_snapshot", {}).get("head") != record["pre_commit_head"]:
                 raise self.error(f"Task {record['task']} {stage} scope/snapshot/HEAD does not match its closure.")
             if owner.get("input_snapshot") != snapshot or owner.get("output_snapshot") != snapshot:

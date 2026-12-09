@@ -61,6 +61,67 @@ state/commit ownership. Structural regression tests and the six-host clean
 Bundle installations complement these probes; they do not establish semantic
 correctness across all hosts.
 
+## Delivery gate and repair regressions without local Specs
+
+These regressions cover workflow runs that advanced after a blocked Doctor
+check, used an approval for an outdated design, dispatched overlapping repairs
+on resume, or accepted a successful test command that ran zero cases.
+Reproduce from the repository root of a fresh checkout containing the change.
+The test fixtures create their own temporary projects, including the planning
+and runtime inputs needed for each scenario. Start with neither `specs/` nor
+`.specify/` in the checkout.
+
+| Scenario | Expected result | Regression entry point |
+| --- | --- | --- |
+| Doctor reports a blocker, such as missing constitution rules | Feature, Bugfix, and Lightweight stop at `doctor-require` before dispatching any downstream command. A missing or conflicting Doctor verdict also stops the workflow. | [Workflow tests](../scripts/test_workflow_runtime.py), `test_doctor_*` |
+| A Feature design changes while approval is pending, such as an API contract changing from HTTP 200 to 204 | Changing, adding, or removing a design input invalidates the presentation. Tasks wait for a fresh approval of the updated design, including companion files and applicable ADRs. The runtime also checks Feature scope/design/execution and Bugfix assessment approval provenance. | [Runtime tests](../scripts/test_delivery_runtime.py), the design reapproval and provenance tests below, and [Workflow tests](../scripts/test_workflow_runtime.py), `test_changed_contract_at_design_gate_blocks_tasks` |
+| Two callers resume the same Run from the same checkpoint | One repair is dispatched and one attempt is charged. If that repair is interrupted, the next resume keeps its edits and reuses attempt `1` with `resume_attempt=true`. A repeated dispatch request for the completed attempt reuses its result. | [Workflow tests](../scripts/test_workflow_runtime.py), `test_concurrent_workflow_resumes_dispatch_once_and_retry_same_attempt`, and [Runtime tests](../scripts/test_delivery_runtime.py), `test_processes_racing_for_repair_record_only_one_reservation` |
+| Quality requires tests and the runner exits `0` | The gate blocks when zero cases execute or evidence cannot verify execution. The positive control executes one passing case and is accepted. The fixtures also check empty TAP output and skipped-only JUnit. | [Runtime tests](../scripts/test_delivery_runtime.py), `test_quality_blocks_zero_case_success_and_accepts_executed_tests` and `test_required_quality_tests_need_verifiable_test_evidence` |
+
+Use Git, `uv`, Python 3.12, and Spec Kit 1.2.3. Run the ten gate and runtime
+regressions, the three lane repair checks, and the distribution and Codex
+installation checks from the same root:
+
+```sh
+uv run --python 3.12 --with specify-cli==1.2.3 python -m unittest -v \
+  scripts.test_delivery_runtime.DeliveryRuntimeTest.test_processes_racing_for_repair_record_only_one_reservation \
+  scripts.test_delivery_runtime.DeliveryRuntimeTest.test_approval_provenance_requires_the_lanes_formal_decisions \
+  scripts.test_delivery_runtime.DeliveryRuntimeTest.test_design_reapproval_covers_changed_added_and_removed_files \
+  scripts.test_delivery_runtime.DeliveryRuntimeTest.test_workflow_design_choice_cannot_use_a_newer_presentation \
+  scripts.test_delivery_runtime.DeliveryRuntimeTest.test_quality_blocks_zero_case_success_and_accepts_executed_tests \
+  scripts.test_delivery_runtime.DeliveryRuntimeTest.test_required_quality_tests_need_verifiable_test_evidence \
+  scripts.test_workflow_runtime.WorkflowRuntimeTest.test_doctor_blocks_all_lanes_before_downstream_dispatch \
+  scripts.test_workflow_runtime.WorkflowRuntimeTest.test_doctor_needs_one_unambiguous_pass \
+  scripts.test_workflow_runtime.WorkflowRuntimeTest.test_changed_contract_at_design_gate_blocks_tasks \
+  scripts.test_workflow_runtime.WorkflowRuntimeTest.test_concurrent_workflow_resumes_dispatch_once_and_retry_same_attempt
+
+uv run --python 3.12 --with specify-cli==1.2.3 python -m unittest -v \
+  scripts.test_workflow_runtime.WorkflowRuntimeTest.test_one_repair_stops_after_passing_rereview \
+  scripts.test_workflow_runtime.WorkflowRuntimeTest.test_full_bugfix_bounded_repair_preserves_original_fix_and_test_reports \
+  scripts.test_workflow_runtime.WorkflowRuntimeTest.test_full_feature_configured_review_cap_exhaustion_has_no_handoff
+
+uv run --python 3.12 --with specify-cli==1.2.3 python scripts/validate_distribution.py
+uv run --python 3.12 --with specify-cli==1.2.3 python scripts/test_bundle_install.py --integration codex
+```
+
+On 2026-12-09, a temporary Windows 11 checkout of base
+`30aa4095fc8f6eae65fccd3cfd16c524b0b8ac3c` plus the working-tree change had
+neither `specs/` nor `.specify/` at its root before or after the checks. Python
+3.12.11 and Spec Kit 1.2.3 produced the following results:
+
+| Check | Observed result |
+| --- | --- |
+| Gate and runtime regressions | 10/10 passed (exit `0`). |
+| Lane repair checks | 3/3 passed (exit `0`), covering Lightweight's passing re-review, preservation of the original Bugfix reports, and Feature repair-budget exhaustion before handoff. |
+| Distribution validation | Catalogs, manifests, workflows, and Bundle agreed (exit `0`). |
+| Clean Codex Bundle install | Fresh setup verified the `ephemeral` default. Bundle install, entry refresh/removal, and preservation of existing configuration passed (exit `0`). |
+
+The tested patch under `extensions/`, `workflows/`, `scripts/`, and
+`examples/quality-gate/` had SHA-256
+`0a926cd6a924869194bc884299f429835ebab84432c9d885389bb1f58e25cd11`.
+The workflow tests use the installed Spec Kit engine with test doubles for host
+command dispatch. This snapshot has no live model runs or GitHub provider checks.
+
 ## Live-host smoke protocol
 
 The installation CI does not run models. No six-host live delivery result is

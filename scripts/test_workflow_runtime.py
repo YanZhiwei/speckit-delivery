@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import importlib
 import importlib.util
@@ -15,12 +16,13 @@ import subprocess
 import time
 import types
 import tempfile
+import threading
 import unittest
 from typing import Any
 from unittest.mock import patch
 
 import yaml
-from specify_cli.workflows.engine import WorkflowDefinition, WorkflowEngine
+from specify_cli.workflows.engine import RunState, WorkflowDefinition, WorkflowEngine
 from specify_cli.workflows.step.command import CommandStep
 from specify_cli.workflows.step.gate import GateStep
 
@@ -57,6 +59,7 @@ class FakeConsumers:
         self.repairs_to_resolve = repairs_to_resolve
         self.omit_first_review_result = omit_first_review_result
         self.stale_recheck_result = stale_recheck_result
+        self.doctor_report = "SD_DOCTOR_VERDICT: pass\n"
         self.calls: list[str] = []
         self.review_calls = 0
         self.repair_calls = 0
@@ -256,8 +259,9 @@ class FakeConsumers:
             handoff = self.root / ".specify" / "delivery" / str(run) / "pull-request.md"
             handoff.parent.mkdir(parents=True, exist_ok=True)
             handoff.write_text("# Proposed handoff\n\nVerified bounded fixture change.\n", encoding="utf-8")
+        elif command == "speckit.delivery.doctor":
+            return {"exit_code": 0, "stdout": self.doctor_report, "stderr": ""}
         elif command in {
-            "speckit.delivery.doctor",
             "speckit.quality.brief",
             "speckit.delivery.lightweight",
             "speckit.docs-sync.package-readme",
@@ -866,6 +870,8 @@ class FullWorkflowConsumers(FakeConsumers):
         elif command == "speckit.decision.propose":
             if self.mutate_after_review:
                 self._ensure_adr(args)
+            paths = [self._relative(self.adr_path)] if self.adr_path else []
+            self._write(self._run_dir(args) / "runtime/design-inputs.json", json.dumps({"paths": paths}))
         elif command == "speckit.decision.context":
             if self.lane == "bugfix" and "mode=resolve" in args:
                 self._ensure_adr(args)
@@ -1001,8 +1007,9 @@ class FullWorkflowConsumers(FakeConsumers):
                     self.root / "README.md",
                     f"# Fixture package\n\nUpdated {self.lane} documentation.\n",
                 )
+        elif command == "speckit.delivery.doctor":
+            return {"exit_code": 0, "stdout": self.doctor_report, "stderr": ""}
         elif command in {
-            "speckit.delivery.doctor",
             "speckit.quality.brief",
             "speckit.docs-sync.run",
         }:
@@ -1079,7 +1086,29 @@ class WorkflowRuntimeTest(unittest.TestCase):
         real_subprocess = subprocess
         original_atomic = engine_module.RunState._atomic_write_json
 
+        def run_specify(arguments, **kwargs):
+            if arguments[:3] != ["specify", "workflow", "run"]:
+                return real_subprocess.run(arguments, **kwargs)
+            engine = WorkflowEngine(kwargs["cwd"])
+            definition = WorkflowDefinition.from_yaml(Path(arguments[3]))
+            inputs = dict([arguments[-1].split("=", 1)])
+            with patch.object(engine, "_load_integrations", return_value=None):
+                outcome = engine.execute(definition, inputs=inputs)
+            kwargs["stdout"].write(json.dumps({"status": outcome.status.value, "workflow_id": outcome.workflow_id}).encode())
+            return subprocess.CompletedProcess(arguments, int(outcome.status.value != "completed"))
+
         def run(command, *args, **kwargs):
+            if isinstance(command, str) and " dispatch-review-fix " in command:
+                match = re.search(r"--workflow-run (\S+) dispatch-review-fix\s+--run (\S+) --attempt (\d+) --repair-slots (\d+)", command)
+                if match is None:
+                    raise AssertionError(f"Unrecognized repair dispatch invocation: {command}")
+                workflow_run, delivery_run, attempt, slots = match.groups()
+                runtime = RUNTIME.Runtime(Path(kwargs["cwd"]), delivery_run)
+                try:
+                    outcome = runtime.dispatch_review_fix(workflow_run, int(attempt), int(slots))
+                except RUNTIME.ProtocolError as exc:
+                    return subprocess.CompletedProcess(command, 1, "", str(exc))
+                return subprocess.CompletedProcess(command, 0, json.dumps(outcome), "")
             if os.name == "nt" and kwargs.get("shell"):
                 command_text = str(command)
                 kwargs["shell"] = False
@@ -1100,6 +1129,7 @@ class WorkflowRuntimeTest(unittest.TestCase):
         proxy = types.SimpleNamespace(run=run, TimeoutExpired=subprocess.TimeoutExpired)
         with (
             patch.object(shell_module, "subprocess", proxy),
+            patch.object(RUNTIME, "subprocess", types.SimpleNamespace(run=run_specify, DEVNULL=subprocess.DEVNULL)),
             patch.object(engine_module.RunState, "_atomic_write_json", staticmethod(atomic)),
         ):
             yield
@@ -1135,6 +1165,7 @@ class WorkflowRuntimeTest(unittest.TestCase):
         *,
         cap: int = 3,
         convergence_cap: int = 3,
+        gate_prompt=None,
     ):
         definition = WorkflowDefinition.from_yaml(
             ROOT / "workflows" / workflow_id / "workflow.yml"
@@ -1172,7 +1203,7 @@ class WorkflowRuntimeTest(unittest.TestCase):
             self.shell_transport(),
             patch.object(engine, "_load_integrations", return_value=None),
             patch.object(CommandStep, "_try_dispatch", side_effect=fake.dispatch),
-            patch.object(GateStep, "_prompt", return_value="approve"),
+            patch.object(GateStep, "_prompt", return_value="approve", side_effect=gate_prompt),
             patch("sys.stdin.isatty", return_value=True),
         ):
             state = engine.execute(
@@ -1269,6 +1300,74 @@ class WorkflowRuntimeTest(unittest.TestCase):
             if key == suffix or key.endswith(f":{suffix}")
         ]
 
+    def test_doctor_blocks_all_lanes_before_downstream_dispatch(self):
+        for lane, run in (
+            ("feature", self.run_feature),
+            ("bugfix", self.run_bugfix),
+            ("lightweight", self.run_lightweight),
+        ):
+            with self.subTest(lane=lane):
+                fake = FullWorkflowConsumers(Path("."), lane=lane) if lane != "lightweight" else FakeConsumers(Path("."))
+                fake.doctor_report = "SD_DOCTOR_VERDICT: blocked\nConstitution has missing project rules.\n"
+                _, _, state = run(fake, run=f"blocked-{lane}")
+                self.assert_workflow_status(state, "failed")
+                self.assert_failed_at(state, "doctor-require")
+                self.assertEqual(fake.calls, ["speckit.delivery.doctor"])
+                self.assertIn("Constitution has missing project rules", state.step_results["doctor-require"]["output"]["stderr"])
+
+    def test_doctor_needs_one_unambiguous_pass(self):
+        for index, report in enumerate(("", "SD_DOCTOR_VERDICT: pass\nSD_DOCTOR_VERDICT: blocked\n")):
+            with self.subTest(report=report):
+                fake = FakeConsumers(Path("."))
+                fake.doctor_report = report
+                _, _, state = self.run_lightweight(fake, run=f"doctor-missing-{index}")
+                self.assert_failed_at(state, "doctor-require")
+                self.assertEqual(fake.calls, ["speckit.delivery.doctor"])
+
+    def test_changed_contract_at_design_gate_blocks_tasks(self):
+        class ConsumerWithContract(FullWorkflowConsumers):
+            def dispatch(self, command, integration, model, args, context, *extra, **kwargs):
+                if command == "speckit.tasks":
+                    self.calls.append(command)
+                    return {"exit_code": 1, "stdout": "", "stderr": "Stop after verifying that Tasks was reached."}
+                result = super().dispatch(command, integration, model, args, context, *extra, **kwargs)
+                if command == "speckit.plan":
+                    self.contract = self._feature_dir(args) / "contracts/api.md"
+                    self._write(self.contract, "Success returns HTTP 200.\n")
+                return result
+
+        fake = ConsumerWithContract(Path("."), lane="feature")
+
+        def approve(message, *args, **kwargs):
+            if message.startswith("Approve the complete plan"):
+                fake.contract.write_text("Success returns HTTP 204.\n", encoding="utf-8")
+            return "approve"
+
+        _, root, state = self._run_full_workflow(
+            "feature-delivery", fake,
+            {"delivery_run": "design-drift", "spec": "Add an API", "integration": "generic", "runtime_python": self.runtime_python()},
+            gate_prompt=approve,
+        )
+        self.assert_failed_at(state, "design-decide")
+        self.assertNotIn("speckit.tasks", fake.calls)
+        runtime = RUNTIME.Runtime(root, "design-drift")
+        receipt = runtime.load()["approvals"]["design"]
+        self.assertEqual(receipt["choice"], "pending")
+        self.assertIn(fake._relative(fake.contract), receipt["inputs"])
+
+        updated = runtime.present("design", list(receipt["inputs"]))
+        self.assertNotEqual(updated["inputs"], receipt["inputs"])
+        reapproved = runtime.decide("design", "approve", "user-reply", "Approve the revised 204 contract.")
+        engine = WorkflowEngine(root)
+        with (
+            self.shell_transport(),
+            patch.object(engine, "_load_integrations", return_value=None),
+            patch.object(CommandStep, "_try_dispatch", side_effect=fake.dispatch),
+        ):
+            resumed = engine.resume(state.run_id)
+        self.assert_failed_at(resumed, "tasks")
+        self.assertEqual(runtime.load()["approvals"]["design"], reapproved)
+
     def test_initial_pass_dispatches_no_repair(self):
         fake = FakeConsumers(Path("."), repairs_to_resolve=0)
         _, root, state = self.run_lightweight(fake)
@@ -1278,6 +1377,86 @@ class WorkflowRuntimeTest(unittest.TestCase):
         self.assertIn("speckit.evidence.collect", fake.calls)
         self.assertIn("speckit.delivery.handoff", fake.calls)
         self.assertTrue((root / ".specify/delivery/runtime-run/evidence.md").is_file())
+
+    def test_concurrent_workflow_resumes_dispatch_once_and_retry_same_attempt(self):
+        _, root = self.temporary_project()
+        runtime = RUNTIME.Runtime(root, "repair-resume")
+        runtime.init("lightweight")
+        source = yaml.safe_load((ROOT / "workflows/lightweight-delivery/workflow.yml").read_text(encoding="utf-8"))
+        guarded = next(step for step in source["steps"] if step["id"] == "review-repair-if-needed")
+        repair_steps = guarded["then"][0]["steps"][:2]
+        definition_path = root / "resume-review.yml"
+        definition_path.write_text(yaml.safe_dump({
+            "schema_version": "1.0",
+            "workflow": {"id": "resume-review", "name": "Repair resume fixture", "version": "1.0.0", "description": "Exercise the documented recovery path."},
+            "inputs": source["inputs"],
+            "steps": [{"id": "pause", "type": "gate", "message": "Pause before the repair", "options": ["approve", "reject"], "on_reject": "abort"}, *repair_steps],
+        }), encoding="utf-8")
+        engine = WorkflowEngine(root)
+        inputs = {"delivery_run": runtime.run, "change": "Fixture behavior", "integration": "generic", "runtime_python": self.runtime_python()}
+        with patch.object(engine, "_load_integrations", return_value=None), patch("sys.stdin.isatty", return_value=False):
+            initial = engine.execute(WorkflowDefinition.from_yaml(definition_path), inputs=inputs, run_id="resume-review")
+        self.assert_workflow_status(initial, "paused")
+
+        both_loaded = threading.Barrier(2, timeout=20)
+        repair_started = threading.Event()
+        second_finished = threading.Event()
+        resumes = threading.local()
+        load = RunState.load
+        dispatched = []
+
+        def load_same_paused_checkpoint(*args, **kwargs):
+            state = load(*args, **kwargs)
+            if not getattr(resumes, "loaded", False):
+                resumes.loaded = True
+                both_loaded.wait()
+                if resumes.number == 2:
+                    self.assertTrue(repair_started.wait(20))
+            return state
+
+        def dispatch(command, integration, model, args, context, *extra, **kwargs):
+            self.assertEqual(command, "speckit.delivery.review-fix")
+            dispatched.append(args)
+            source = root / "src/app.py"
+            if len(dispatched) == 1:
+                with source.open("a", encoding="utf-8") as stream:
+                    stream.write("# repair started before interruption\n")
+                repair_started.set()
+                self.assertTrue(second_finished.wait(20))
+                return {"exit_code": 1, "stdout": "", "stderr": "Simulated interruption"}
+            self.assertIn("# repair started before interruption", source.read_text(encoding="utf-8"))
+            return {"exit_code": 0, "stdout": "Repair completed", "stderr": ""}
+
+        def resume(number):
+            resumes.number = number
+            try:
+                return WorkflowEngine(root).resume(initial.run_id)
+            finally:
+                if number == 2:
+                    second_finished.set()
+
+        with (
+            self.shell_transport(),
+            patch.object(WorkflowEngine, "_load_integrations", return_value=None),
+            patch.object(GateStep, "_prompt", return_value="approve"),
+            patch.object(CommandStep, "_try_dispatch", side_effect=dispatch),
+            patch("sys.stdin.isatty", return_value=True),
+        ):
+            with patch.object(RunState, "load", side_effect=load_same_paused_checkpoint), ThreadPoolExecutor(max_workers=2) as pool:
+                interrupted, competing = list(pool.map(resume, (1, 2)))
+            self.assert_failed_at(interrupted, "review-fix")
+            self.assert_failed_at(competing, "review-fix")
+            self.assertIn("dispatch in progress", competing.step_results["review-fix"]["output"]["stderr"])
+            self.assertEqual(len(dispatched), 1)
+            self.assertIn("attempt=1", dispatched[0])
+            resumed = WorkflowEngine(root).resume(initial.run_id)
+            self.assert_workflow_status(resumed, "completed")
+            self.assertEqual(len(dispatched), 2)
+            self.assertIn("attempt=1", dispatched[1])
+            self.assertIn("resume_attempt=true", dispatched[1])
+            self.assertTrue(runtime.dispatch_review_fix(initial.run_id, 1, 3)["reused"])
+            self.assertEqual(len(dispatched), 2)
+        self.assertEqual(runtime.load()["attempts"]["review:outgoing-diff"]["used"], 1)
 
     def test_one_repair_stops_after_passing_rereview(self):
         fake = FakeConsumers(Path("."), repairs_to_resolve=1)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate Delivery coordinator state and dispatch decisions, without model calls.
+"""Validate Delivery coordinator state and guard native dispatch.
 
 Native owners judge quality; this module checks transport, identity, freshness,
 completeness, and bounded transitions. See ../templates/runtime.md.
@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import argparse
 import base64
+from contextlib import contextmanager
+import errno
 import hashlib
 import importlib.util
 import json
@@ -21,6 +23,7 @@ import tempfile
 import uuid
 from datetime import datetime, timezone
 from typing import Any
+from xml.etree import ElementTree
 
 
 SCHEMA = 1
@@ -28,6 +31,7 @@ NATIVE_RECEIPT_SCHEMA = 1
 TASK_CLOSURE_SCHEMA = 1
 LANES = {"feature", "bugfix", "lightweight"}
 APPROVAL_SOURCES = {"workflow-gate", "user-reply", "imported", "unspecified"}
+REQUIRED_APPROVALS = {"feature": ("scope", "design", "execution"), "bugfix": ("assessment",), "lightweight": ()}
 PHASES = {"intake", "exploration", "planning", "tasks", "execution", "verification", "handoff"}
 DIMENSIONS = {
     "requirements", "code_quality", "architecture", "correctness",
@@ -63,6 +67,7 @@ RESULT_INPUT_KEYS = {
 PLANNING_OUTPUT_NAMES = {"research.md", "data-model.md", "quickstart.md"}
 PLANNING_RUN_NAMES = {"exploration.md", "code-context.md", "decision-context.md", "slices.md"}
 CANONICAL_RUN_INPUT_NAMES = {"exploration.md", "slices.md", "decision-context.md", "code-context.md", "simplifications.md"}
+ADR_REVIEW_POLICY = ".specify/adr-review.json"
 
 
 class ProtocolError(ValueError):
@@ -125,6 +130,47 @@ def text_fields(text: str) -> dict[str, str]:
 
 def fields(path: Path) -> dict[str, str]:
     return text_fields(path.read_text(encoding="utf-8")) if path.is_file() else {}
+
+
+def executed_test_count(path: Path) -> int | None:
+    """Count executed tests from a runner's original report or summary."""
+    report = path.read_text(encoding="utf-8-sig", errors="replace")
+    if report.lstrip().startswith("<"):
+        try:
+            document = ElementTree.fromstring(report)
+        except ElementTree.ParseError:
+            return None
+        if document.tag in {"testsuites", "testsuite"}:
+            return sum(case.find("skipped") is None for case in document.iter("testcase"))
+        return None
+    total = re.findall(r"^\s*# tests (\d+)\s*$", report, re.MULTILINE)
+    if total:
+        skipped = re.findall(r"^\s*# skipped (\d+)\s*$", report, re.MULTILINE)
+        todo = re.findall(r"^\s*# todo (\d+)\s*$", report, re.MULTILINE)
+        return int(total[-1]) - int(skipped[-1] if skipped else 0) - int(todo[-1] if todo else 0)
+    total = re.findall(r"^Ran (\d+) tests? in ", report, re.MULTILINE)
+    if total:
+        skipped = re.findall(r"^(?:OK|FAILED) \([^\n)]*skipped=(\d+)", report, re.MULTILINE)
+        return int(total[-1]) - int(skipped[-1] if skipped else 0)
+    totals = re.findall(r"(?:^|[= ]+)Tests? run: (\d+), Failures: \d+, Errors: \d+, Skipped: (\d+)", report, re.MULTILINE)
+    if totals:
+        total, skipped = totals[-1]
+        return int(total) - int(skipped)
+    dotnet = re.findall(r"^.*Failed:\s*(\d+),\s*Passed:\s*(\d+),\s*Skipped:\s*\d+,\s*Total:\s*\d+", report, re.MULTILINE)
+    if dotnet:
+        failed, passed = dotnet[-1]
+        return int(failed) + int(passed)
+    jest = re.findall(r"^\s*Tests:\s*([^\n]+\d+ total)\s*$", report, re.MULTILINE)
+    if jest:
+        return sum(int(value) for value in re.findall(r"(\d+) (?:passed|failed)\b", jest[-1]))
+    for line in reversed(report.splitlines()):
+        summary = line.strip("= ")
+        if re.fullmatch(r"no tests ran in \S+", summary):
+            return 0
+        if re.fullmatch(r"(?:\d+ [a-z]+(?:, | in \S+$))+", summary):
+            return sum(int(value) for value in re.findall(r"(\d+) (?:passed|failed|xpassed|xfailed)\b", summary))
+    go_tests = re.findall(r"^\s*--- (?:PASS|FAIL): \S+ \(", report, re.MULTILINE)
+    return len(go_tests) if go_tests else None
 
 
 class Runtime:
@@ -225,15 +271,7 @@ class Runtime:
         suffix = digest(raw.encode("utf-8"))[:16]
         return f"{readable[:32]}-{suffix}"
 
-    def workflow_operation_id(self, workflow_run: str, operation: str, arguments: dict[str, Any]) -> str:
-        """Derive one replay key from the engine's persisted active occurrence.
-
-        The helper never scans for a newest workflow or guesses a loop counter.
-        The engine must have persisted current_step_id before invoking this
-        process; an occurrence path, when available, is included as a bound
-        component and its digest preserves the full path even when punctuation
-        is not valid in an operation id.
-        """
+    def _workflow_state(self, workflow_run: str) -> dict[str, Any]:
         workflow_run = safe_id(workflow_run)
         path = self.inside(f".specify/workflows/runs/{workflow_run}/state.json")
         if not path.is_file() or path.is_symlink():
@@ -253,6 +291,20 @@ class Runtime:
             delivery = container.get("delivery_run")
             if delivery is not None and delivery != self.run:
                 raise ProtocolError("Engine workflow checkpoint delivery_run does not match the helper --run.")
+        return engine
+
+    def _workflow_step_output(self, workflow_run: str, step: str) -> dict[str, Any]:
+        engine = self._workflow_state(workflow_run)
+        results = engine.get("step_results")
+        result = results.get(step) if isinstance(results, dict) else None
+        output = result.get("output") if isinstance(result, dict) else None
+        if not isinstance(output, dict) or result.get("status") != "completed" or output.get("exit_code") != 0:
+            raise ProtocolError(f"Workflow step {step} has no completed output for this run; repeat that step before continuing.")
+        return output
+
+    def workflow_operation_id(self, workflow_run: str, operation: str, arguments: dict[str, Any]) -> str:
+        """Derive one replay key from the engine's persisted active occurrence."""
+        engine = self._workflow_state(workflow_run)
         execution = engine.get("execution") if isinstance(engine.get("execution"), dict) else {}
         step = engine.get("current_step_id") or execution.get("current_step_id")
         occurrence = (
@@ -518,10 +570,38 @@ class Runtime:
                     dirty.append(name)
         return dirty
 
+    @contextmanager
+    def _exclusive_lock(self, path: Path, busy: str):
+        lock_path = self.inside(path)
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
+        # Keep the lock file in place. The operating system releases the lock
+        # on close or process exit, including after an interrupted writer.
+        with lock_path.open("a+b") as stream:
+            stream.seek(0)
+            try:
+                if os.name == "nt":
+                    import msvcrt
+
+                    msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+
+                    fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError as exc:
+                if exc.errno not in (errno.EACCES, errno.EAGAIN):
+                    raise
+                raise ProtocolError(busy) from exc
+            yield
+
     def save(self, state: dict[str, Any]) -> None:
         self.inside(self.path)
-        state["revision"] = state.get("revision", 0) + 1
-        atomic_json(self.path, state)
+        with self._exclusive_lock(self.local / "state.lock", "Another process is updating this Delivery run; inspect status and retry the original action."):
+            revision = state["revision"]
+            persisted = read_json(self.path).get("revision") if self.path.exists() else 0
+            if persisted != revision:
+                raise ProtocolError("Another process changed this Delivery run; inspect status and retry the original action.")
+            atomic_json(self.path, {**state, "revision": revision + 1})
+            state["revision"] = revision + 1
 
     def limits(self) -> dict[str, int]:
         path = self.inside(".specify/extensions/delivery/delivery-config.yml")
@@ -578,7 +658,9 @@ class Runtime:
             if operation_id is not None:
                 self.save(state)
             return state
-        if self.directory.exists() and any(self.directory.iterdir()):
+        # An interrupted first state write may leave only the empty lock scaffold.
+        lock_scaffold = {self.local, self.local / "state.lock"}
+        if self.directory.exists() and any(path not in lock_scaffold for path in self.directory.rglob("*")):
             raise ProtocolError("Legacy or interrupted artifacts already exist without this checkpoint. Use status and recover their identity/counters; do not reset them with init.")
         head = self.git("rev-parse", "HEAD").decode().strip()
         if bug_slug is not None:
@@ -847,6 +929,8 @@ class Runtime:
             ".specify/memory/constitution.md", ".specify/extensions/delivery/delivery-config.yml",
             ".specify/extensions/quality/quality-config.yml",
         ))
+        if (self.root / ADR_REVIEW_POLICY).exists():
+            names.add(ADR_REVIEW_POLICY)
         names.update(
             f".specify/delivery/{self.run}/{name}"
             for name in canonical_names
@@ -985,12 +1069,15 @@ class Runtime:
         if replay is not None:
             return replay
         snapshot = self.snapshot(state)
+        adr_review = self._adr_review_input(snapshot["head"]) if stage == "review" and scope == "outgoing-diff" else None
         if stage in state["pending"]:
             pending = state["pending"][stage]
             if pending.get("scope") != scope or (not resume and pending.get("operation_id") != operation_id):
                 raise ProtocolError(f"Unfinished {stage} input exists. Inspect status and resume the original ticket with the same occurrence key.")
             if not self._resume_allowed(state, stage, pending, snapshot):
                 raise ProtocolError(f"Unfinished {stage} input changed outside its permitted mutation boundary; recover the original ticket instead of replacing it.")
+            if pending.get("adr_review") != adr_review:
+                raise ProtocolError("Unfinished Review ADR scope or target changed; recover the pending ticket before reviewing the new inputs.")
             if operation_id is not None:
                 self._operation_store(state, operation_id, "begin", request, pending)
                 self.save(state)
@@ -1008,6 +1095,8 @@ class Runtime:
         }
         if operation_id is not None:
             pending["operation_id"] = self._operation_id(operation_id)
+        if adr_review is not None:
+            pending["adr_review"] = adr_review
         if stage == "converge":
             tasks_before = self.bound_file(state, "tasks").read_bytes()
             pending["tasks_before_b64"] = base64.b64encode(tasks_before).decode("ascii")
@@ -1365,7 +1454,7 @@ class Runtime:
         except (ProtocolError, OSError):
             return False
 
-    def current(self, state: dict[str, Any], stage: str, verdict: str | None = None) -> bool:
+    def current(self, state: dict[str, Any], stage: str, verdict: str | None = None, *, scope: str | None = None) -> bool:
         # A fresh owner ticket is an unfinished occurrence. An older pass may
         # remain in state for recovery/audit, but it cannot satisfy a gate while
         # that ticket is still pending.
@@ -1374,8 +1463,12 @@ class Runtime:
         result = state.get("stages", {}).get(stage)
         if not isinstance(result, dict) or (verdict and result.get("verdict") != verdict):
             return False
+        if scope is not None and result.get("scope") != scope:
+            return False
         try:
             self._validate_result_shape(state, stage, result, stored=True, dynamic=stage in {"review", "converge"})
+            if stage == "quality" and result["verdict"] == "pass":
+                self.validate_quality_tests(result["data"])
             current_snapshot = self.snapshot(state)
             if result.get("output_fingerprint") != current_snapshot["fingerprint"]:
                 if not (stage == "analyze" and result.get("verdict") == "pass" and self._analyze_current_via_checkpoint(state, result, current_snapshot)):
@@ -1570,6 +1663,135 @@ class Runtime:
             return approval.get("choice") == "approve" and approval.get("inputs", {}).get(item) == digest(path.read_bytes())
         return False
 
+    def validate_quality_tests(self, data: dict[str, Any]) -> None:
+        required = data.get("tests_required", False)
+        if type(required) is not bool:
+            raise ProtocolError("Quality tests_required must be a boolean.")
+        observed = False
+        for check in data["checks"]:
+            evidence_count = executed_test_count(self.reference(check["evidence"]))
+            count = executed_test_count(self.reference(check["test_report"])) if "test_report" in check else evidence_count
+            if check.get("kind") != "test" and "test_report" not in check and count is None:
+                continue
+            if evidence_count is not None and evidence_count <= 0:
+                count = evidence_count
+            if count is None or count <= 0:
+                observed_count = count if count is not None else "no verifiable test count"
+                raise ProtocolError(f"Quality test {check['command']!r} needs evidence of executed tests; observed {observed_count}.")
+            observed = True
+        if required and not observed:
+            raise ProtocolError("Quality requires tests but has no evidence of a test check that executed cases.")
+
+    def _adr_review_rules(self, raw: bytes) -> dict[str, list[str]]:
+        try:
+            rules = json.loads(raw.decode("utf-8"))
+        except (ValueError, UnicodeError) as exc:
+            raise ProtocolError(f"Cannot read {ADR_REVIEW_POLICY}: {exc}") from exc
+
+        def valid_path(value: Any) -> bool:
+            return isinstance(value, str) and not re.search(r'[\\:*?"<>|\x00-\x1f]', value) and all(
+                part not in {"", ".", ".."} for part in value.removesuffix("/").split("/")
+            )
+
+        if not isinstance(rules, dict) or not rules:
+            raise ProtocolError(f"{ADR_REVIEW_POLICY} needs a nonempty ADR-to-path mapping.")
+        for adr, paths in rules.items():
+            if not valid_path(adr) or not adr.endswith(".md") or not isinstance(paths, list) or not paths or not all(valid_path(path) for path in paths):
+                raise ProtocolError(f"{ADR_REVIEW_POLICY} needs Markdown ADR paths mapped to literal file paths or slash-terminated directories.")
+        return rules
+
+    def _adr_review_input(self, head: str) -> dict[str, Any] | None:
+        refs = dict(
+            line.split() for line in self.git(
+                "for-each-ref", "--format=%(refname) %(objectname)",
+                "refs/remotes/origin/HEAD", "refs/remotes/origin/main",
+            ).decode().splitlines()
+        )
+        target = refs.get("refs/remotes/origin/HEAD") or refs.get("refs/remotes/origin/main")
+        policy = self.inside(ADR_REVIEW_POLICY)
+        if not policy.exists():
+            if (
+                any(self.git("ls-tree", revision, "--", ADR_REVIEW_POLICY) for revision in {head, target} if revision)
+                or self.git("ls-files", "--", ADR_REVIEW_POLICY)
+            ):
+                raise ProtocolError(f"Restore {ADR_REVIEW_POLICY}; final Review cannot discard the project ADR policy.")
+            return None
+        if not policy.is_file() or not target:
+            raise ProtocolError(f"{ADR_REVIEW_POLICY} needs a regular file and the Git target origin/HEAD or origin/main.")
+        rules = self._adr_review_rules(policy.read_bytes())
+        base = self.git("merge-base", target, head).decode().strip()
+        changed: set[str] = set()
+        common = ("diff", "--name-only", "-z", "--no-renames", "--ignore-submodules=none")
+        for arguments in (
+            (*common, base, head, "--"),
+            (*common, "--cached", head, "--"),
+            (*common, "--"),
+            ("ls-files", "--others", "--exclude-standard", "-z"),
+        ):
+            changed.update(os.fsdecode(path) for path in self.git(*arguments).split(b"\0") if path)
+        impacted: set[str] = set()
+        for revision in dict.fromkeys((target, base, head)):
+            if self.git("ls-tree", revision, "--", ADR_REVIEW_POLICY):
+                previous = self._adr_review_rules(self.git("show", f"{revision}:{ADR_REVIEW_POLICY}"))
+                for adr, paths in previous.items():
+                    rules.setdefault(adr, []).extend(paths)
+        for adr, paths in rules.items():
+            if changed.intersection({ADR_REVIEW_POLICY, adr}) or any(
+                path in changed if not path.endswith("/") else any(name.startswith(path) for name in changed)
+                for path in paths
+            ):
+                impacted.add(adr)
+        return {"target": target, "base": base, "paths": sorted(impacted)}
+
+    def _validate_adr_review(
+        self, result: dict[str, Any], pending: dict[str, Any], *, dynamic: bool, stored: bool,
+    ) -> None:
+        data = result["data"]
+        receipt = data.get("adr_review")
+        expected = None
+        if dynamic and result["scope"] == "outgoing-diff":
+            expected = self._adr_review_input(pending["snapshot"]["head"])
+            if not stored and pending.get("adr_review") != expected:
+                raise ProtocolError("ADR Review target or impacted paths changed; review the new inputs.")
+        if receipt is None and (not dynamic or expected is None):
+            return
+        if (
+            result["scope"] != "outgoing-diff"
+            or not isinstance(receipt, dict)
+            or set(receipt) != {"ticket", "input_fingerprint", "target", "base", "checks"}
+            or any(receipt[key] != result[key] for key in ("ticket", "input_fingerprint"))
+            or any(not isinstance(receipt[key], str) or not GIT_OBJECT.fullmatch(receipt[key]) for key in ("target", "base"))
+            or not isinstance(receipt["checks"], list)
+        ):
+            raise ProtocolError("Final Review needs a fresh ADR verification receipt bound to its own ticket and input.")
+        checked: set[str] = set()
+        for check in receipt["checks"]:
+            if (
+                not isinstance(check, dict) or set(check) != {"adr", "verdict", "evidence"}
+                or not isinstance(check["adr"], str) or not check["adr"] or check["adr"] in checked
+                or check["verdict"] not in ("pass", "blocked", "incomplete")
+                or not isinstance(check["evidence"], str) or not check["evidence"].strip()
+            ):
+                raise ProtocolError("ADR Review needs one verdict and concrete evidence per impacted ADR.")
+            checked.add(check["adr"])
+            if result["verdict"] == "pass" and check["verdict"] != "pass":
+                raise ProtocolError(f"ADR {check['adr']} did not pass; final Review cannot pass.")
+        if dynamic and (
+            expected is None or any(receipt[key] != expected[key] for key in ("target", "base"))
+            or checked != set(expected["paths"])
+        ):
+            raise ProtocolError("ADR Review receipt must cover exactly the current target, base and impacted ADRs.")
+        if dynamic and result["verdict"] == "pass" and any(
+            not self.inside(adr).is_file() or pending["snapshot"]["worktree"].get(adr, {}).get("kind") != "file"
+            for adr in checked
+        ):
+            raise ProtocolError("A missing or untracked-ignored ADR cannot pass final Review.")
+        if any(check["verdict"] == "blocked" for check in receipt["checks"]) and (
+            result["verdict"] != "blocked" or data["dimensions"]["architecture"] != "blocked"
+            or not any(finding["status"] == "open" and finding["blocking"] for finding in data["findings"])
+        ):
+            raise ProtocolError("Confirmed ADR drift requires an open blocker and a blocked architecture Review.")
+
     def validate_data(
         self,
         state: dict[str, Any],
@@ -1598,6 +1820,8 @@ class Runtime:
                 self.reference(check.get("evidence"))
                 if verdict == "pass" and check["exit_code"] != 0:
                     raise ProtocolError("A failing mechanical check cannot produce Quality pass.")
+            if verdict == "pass" and not structural_only:
+                self.validate_quality_tests(data)
         if stage in {"standards", "analyze", "review"}:
             if data.get("coverage") not in {"complete", "incomplete"}:
                 raise ProtocolError("Record complete/incomplete coverage explicitly.")
@@ -1644,6 +1868,7 @@ class Runtime:
                 raise ProtocolError("Record actual review independence.")
             if independence == "accepted-self-review":
                 self.reference(data.get("acceptance"))
+            self._validate_adr_review(result, pending, dynamic=dynamic, stored="input_snapshot" in result)
             if verdict == "pass":
                 if independence == "self-review" or any(value != "pass" for value in dimensions.values()):
                     raise ProtocolError("Review cannot pass with an unaccepted self-review or failing dimension.")
@@ -1908,9 +2133,11 @@ class Runtime:
         state = self.load()
         request = self._operation_request("reserve", {"kind": kind, "scope": scope, "resume": resume})
         replay = self._operation_replay(state, operation_id, "reserve", request)
-        if replay is not None:
-            return replay
         budget = self.budget(state, kind, scope)
+        if replay is not None:
+            if budget["pending"] != replay.get("attempt"):
+                raise ProtocolError("The original reservation is no longer pending; inspect status instead of dispatching another repair.")
+            return replay
         cap = self.limits()[kind]
         if resume is not None:
             if budget["pending"] != resume:
@@ -1954,10 +2181,75 @@ class Runtime:
         self.save(state)
         return result
 
+    def dispatch_review_fix(self, workflow_run: str, attempt: int, slots: int) -> dict[str, Any]:
+        if not workflow_run or type(attempt) is not int or type(slots) is not int or not 1 <= attempt <= slots <= 3:
+            raise ProtocolError("Review dispatch needs its Workflow run and reserved attempt number.")
+        with self._exclusive_lock(self.local / "review-dispatch.lock", "This Delivery run already has a repair dispatch in progress; wait for the original attempt."):
+            state = self.load()
+            if self.budget(state, "review", "outgoing-diff")["pending"] != attempt:
+                raise ProtocolError("Review dispatch must use the pending outgoing-diff attempt.")
+            engine = self._workflow_state(workflow_run)
+            inputs = engine["inputs"]
+            lane = state["lane"]
+            request = inputs.get({"feature": "spec", "bugfix": "report", "lightweight": "change"}[lane])
+            integration = inputs.get("integration")
+            if not isinstance(request, str) or not isinstance(integration, str):
+                raise ProtocolError("Review dispatch needs the original request and integration from the Workflow checkpoint.")
+            attempt_dir = self.inside(self.local / f"review-dispatch-{attempt}")
+            outcome_path = self.inside(attempt_dir / "outcome.json")
+            definition_path = self.inside(attempt_dir / "workflow.yml")
+            workflow_id = f"sd-review-fix-{digest(encoded([self.run, attempt]))[:20]}"
+            recovery = definition_path.is_file()
+            if outcome_path.is_file():
+                try:
+                    outcome = read_json(outcome_path)
+                except ProtocolError:
+                    outcome = {}
+                if outcome.get("workflow_id") == workflow_id and outcome.get("status") == "completed":
+                    return {"attempt": attempt, "dispatch": "completed", "reused": True}
+
+            run_dir = self.relative(self.directory)
+            arguments = [f"delivery_run={self.run}", f"lane={lane}", "scope=outgoing-diff", f"repair_slots={slots}", f"attempt={attempt}"]
+            if lane == "feature":
+                approvals = state["approvals"]
+                if any(approvals.get(name, {}).get("choice") != "approve" for name in ("design", "execution")):
+                    raise ProtocolError("Feature repair needs this run's recorded design and execution approvals.")
+                arguments.extend((
+                    "design_approval=approve", "checkpoint_stage=outgoing-repair",
+                    f"exploration={run_dir}/exploration.md", f"slices={run_dir}/slices.md",
+                    "slice_approval=approve", f"with_docs_sync={json.dumps(inputs.get('with_docs_sync', True))}",
+                ))
+            if recovery:
+                arguments.append("resume_attempt=true")
+            arguments.append(request)
+            # Use the normal Spec Kit integration dispatch while holding the
+            # lock. A completed JSON outcome survives loss of the parent step.
+            atomic_json(definition_path, {
+                "schema_version": "1.0",
+                "workflow": {"id": workflow_id, "name": "SD Review Fix", "version": "1.0.0", "description": "Execute the pending review repair."},
+                "inputs": {"repair_args": {"type": "string", "required": True}},
+                "steps": [{
+                    "id": "repair", "command": "speckit.delivery.review-fix", "integration": integration,
+                    "capture": True, "timeout": 1500,
+                    "input": {"args": "{{ inputs.repair_args }}"},
+                }],
+            })
+            with outcome_path.open("wb") as stdout:
+                dispatched = subprocess.run(
+                    ["specify", "workflow", "run", str(definition_path), "--json", "--input", f"repair_args={' '.join(arguments)}"],
+                    cwd=self.root, stdin=subprocess.DEVNULL, stdout=stdout,
+                )
+            if dispatched.returncode != 0:
+                raise ProtocolError(f"Review repair was interrupted or failed; resume the same Workflow at attempt {attempt}.")
+            outcome = read_json(outcome_path)
+            if (outcome.get("workflow_id"), outcome.get("status")) != (workflow_id, "completed"):
+                raise ProtocolError(f"Repair dispatch did not complete; recover attempt {attempt}.")
+            return {"attempt": attempt, "dispatch": "completed", "reused": False}
+
     def needs(self, kind: str) -> bool:
         state = self.load()
         if kind in {"review", "quality", "standards"}:
-            return not self.current(state, kind, "pass")
+            return not self.current(state, kind, "pass", scope="outgoing-diff" if kind == "review" else None)
         if kind == "accepted-simplification":
             return bool(self.accepted_candidates(state))
         if kind == "simplification-verification":
@@ -2158,8 +2450,8 @@ class Runtime:
                         blockers.append("Project inputs changed after native Handoff; rerun review, Evidence, and Handoff.")
             except (ProtocolError, OSError) as exc:
                 blockers.append(str(exc))
-        if not self.current(state, "review", "pass"):
-            blockers.append("Current passing Review is required before handoff.")
+        if not self.current(state, "review", "pass", scope="outgoing-diff"):
+            blockers.append("Current passing outgoing Review is required before handoff.")
         return blockers
 
     def _terminal_header(self, state: dict[str, Any], header: dict[str, str]) -> tuple[str | None, list[str]]:
@@ -2188,14 +2480,27 @@ class Runtime:
                 blockers.append("Terminal Evidence outcome does not match its status.")
         return status, blockers
 
-    def require(self, kind: str) -> dict[str, Any]:
+    def require(self, kind: str, workflow_run: str | None = None) -> dict[str, Any]:
         state = self.load()
-        if kind in {"review", "quality", "standards", "analyze", "convergence", "simplify-verify"}:
+        if kind == "doctor":
+            if not workflow_run:
+                raise ProtocolError("Doctor requires the actual --workflow-run and its captured result.")
+            output = self._workflow_step_output(workflow_run, "delivery-doctor")
+            report = output.get("stdout")
+            partial = any(output.get(field) for field in ("stdout_truncated", "stderr_truncated", "timed_out", "interrupted"))
+            if output.get("command") != "speckit.delivery.doctor" or not isinstance(report, str) or partial:
+                raise ProtocolError("Doctor needs complete captured output from speckit.delivery.doctor for this run.")
+            verdicts = re.findall(r"^SD_DOCTOR_VERDICT:[ \t]*([^\r\n]*)", report, re.MULTILINE)
+            if [value.strip() for value in verdicts] != ["pass"]:
+                raise ProtocolError("Doctor did not return exactly one SD_DOCTOR_VERDICT: pass. Resolve its blockers and run Doctor again.\n" + report)
+        elif kind in {"review", "quality", "standards", "analyze", "convergence", "simplify-verify"}:
             stage = "converge" if kind == "convergence" else kind
             verdict = "converged" if kind == "convergence" else "pass"
-            if not self.current(state, stage, verdict):
+            if not self.current(state, stage, verdict, scope="outgoing-diff" if kind == "review" else None):
                 raise ProtocolError(f"Current {stage} {verdict} is required; inspect status and the original owner report.")
         elif kind == "planning":
+            if workflow_run or "design" in state["approvals"]:
+                self._require_design_approval(state)
             dirty = self.execution_dirty_paths()
             if dirty:
                 raise ProtocolError("Planning checkpoint requires a clean execution entry. Declared run operational records do not block; commit only approved planning paths under project authorization. Dirty paths:\n" + "\n".join(dirty))
@@ -2213,6 +2518,9 @@ class Runtime:
             state["evidence_observation"] = self._observe_evidence(state)
             self.save(state)
         elif kind == "approval-provenance":
+            missing = [name for name in REQUIRED_APPROVALS[state["lane"]] if state["approvals"].get(name, {}).get("choice") != "approve"]
+            if missing:
+                raise ProtocolError("Required approvals are missing or unapproved: " + ", ".join(missing))
             missing = [
                 name for name, receipt in state["approvals"].items()
                 if receipt.get("choice") == "approve"
@@ -2375,13 +2683,70 @@ class Runtime:
             raise ProtocolError("The Simplify approval has no candidate identity; present and record the actual choice.")
         return candidates
 
-    def present(self, name: str, inputs: list[str], bindings: list[str] | None = None, operation_id: str | None = None) -> dict[str, Any]:
+    def _design_files(self, state: dict[str, Any]) -> list[str]:
+        plan = self.bound_file(state, "plan")
+        files = [self.bound_file(state, "spec"), plan]
+        for name in sorted(PLANNING_OUTPUT_NAMES):
+            path = self.inside(plan.parent / name)
+            if path.exists():
+                files.append(path)
+        contracts = self.inside(plan.parent / "contracts")
+        if contracts.exists() and not contracts.is_dir():
+            raise ProtocolError("The bound plan's contracts path must be a directory.")
+        for path in sorted(contracts.rglob("*")):
+            path = self.inside(path)
+            if not path.is_dir():
+                files.append(path)
+        return [self.relative(path) for path in files]
+
+    def _design_review_inputs(self, file: str) -> list[str]:
+        path = self.inside(file)
+        if path != self.local / "design-inputs.json":
+            raise ProtocolError("Use this run's runtime/design-inputs.json for additional design review files.")
+        names = read_json(path).get("paths")
+        if not isinstance(names, list) or any(not isinstance(name, str) or not name for name in names):
+            raise ProtocolError("Design inputs must declare a paths array of exact project-relative files.")
+        if any(self.relative(self.inside(name)) != name or self.inside(name).is_relative_to(self.local) for name in names):
+            raise ProtocolError("Design input paths must be normalized project files outside this run's runtime directory.")
+        return [self.relative(path), *names]
+
+    def _check_approval_inputs(self, state: dict[str, Any], name: str, receipt: dict[str, Any], *, approved_design: bool = False) -> None:
+        inputs = receipt["inputs"]
+        if name == "design" and not set(self._design_files(state)) <= inputs.keys():
+            raise ProtocolError("Design files were added or omitted; present the complete design again before approval.")
+        for value, expected in inputs.items():
+            if approved_design and value == self.relative(self.directory / "exploration.md"):
+                # Later planning stages append bookkeeping to the exploration packet.
+                continue
+            path = self.inside(value)
+            if not path.is_file() or digest(path.read_bytes()) != expected:
+                raise ProtocolError(f"Presented inputs changed: {value}; present again before accepting or reusing approval.")
+
+    def _require_design_approval(self, state: dict[str, Any]) -> None:
+        receipt = state["approvals"].get("design", {})
+        if receipt.get("choice") != "approve" or receipt.get("source") not in APPROVAL_SOURCES - {"unspecified"}:
+            raise ProtocolError("A current design approval with actual provenance is required before execution.")
+        self._check_approval_inputs(state, "design", receipt, approved_design=True)
+
+    def present(self, name: str, inputs: list[str], bindings: list[str] | None = None, operation_id: str | None = None, file: str | None = None) -> dict[str, Any]:
         state = self.load()
         request = self._operation_request("present", {"name": name, "inputs": list(inputs), "bindings": list(bindings or [])})
+        if file is not None:
+            if name != "design":
+                raise ProtocolError("Only design presentation accepts a design inputs file.")
+            request["file"] = file
+        if name == "execution" and state["lane"] == "feature":
+            self._require_design_approval(state)
         replay = self._operation_replay(state, operation_id, "present", request)
         if replay is not None:
+            if name == "design":
+                self._check_approval_inputs(state, name, replay)
             return replay
         resolved_inputs = [*inputs, *(self.relative(self.bound_file(state, item)) for item in (bindings or []))]
+        if name == "design":
+            resolved_inputs.extend(self._design_files(state))
+            if file is not None:
+                resolved_inputs.extend(self._design_review_inputs(file))
         safe_id(name)
         if not resolved_inputs:
             raise ProtocolError("Presentation needs the actual files shown at the gate.")
@@ -2406,7 +2771,7 @@ class Runtime:
         self.save(state)
         return receipt
 
-    def decide(self, name: str, choice: str, source: str = "unspecified", quote: str | None = None, operation_id: str | None = None) -> dict[str, Any]:
+    def decide(self, name: str, choice: str, source: str = "unspecified", quote: str | None = None, operation_id: str | None = None, workflow_run: str | None = None) -> dict[str, Any]:
         state = self.load()
         if source not in APPROVAL_SOURCES:
             raise ProtocolError("Unknown approval source; use workflow-gate, user-reply, imported, or unspecified.")
@@ -2419,17 +2784,30 @@ class Runtime:
             request_payload["quote"] = quote
         request = self._operation_request("decide", request_payload)
         replay = self._operation_replay(state, operation_id, "decide", request)
+        receipt = state["approvals"].get(name)
+        if name == "design":
+            if not receipt:
+                raise ProtocolError("Present the complete design before recording its approval.")
+            self._check_approval_inputs(state, name, receipt)
+            if workflow_run:
+                if choice == "approve" and receipt["choice"] == "approve" and receipt.get("source") == "user-reply":
+                    # A paused Workflow can continue after a fresh, exact user
+                    # approval in the shared-session route. Keep that receipt.
+                    return receipt
+                output = self._workflow_step_output(workflow_run, "design-present")
+                shown = output.get("data")
+                if not isinstance(shown, dict) or shown.get("inputs") != receipt["inputs"]:
+                    raise ProtocolError("This Workflow gate did not present the current design; obtain a fresh approval for the new presentation.")
+            if replay is not None and replay.get("inputs") != receipt["inputs"]:
+                raise ProtocolError("The previous design decision does not cover the new presentation; obtain a fresh approval.")
         if replay is not None:
             return replay
-        receipt = state["approvals"].get(name)
         if not receipt or receipt["choice"] != "pending" or choice not in {"approve", "reject"}:
             if operation_id is not None and receipt and receipt.get("operation_id") == operation_id and receipt.get("choice") == choice:
                 return receipt
             raise ProtocolError("Record a real choice against an existing pending presentation.")
-        for value, expected in receipt["inputs"].items():
-            path = self.inside(value)
-            if not path.is_file() or path.is_symlink() or digest(path.read_bytes()) != expected:
-                raise ProtocolError("Presented inputs changed while the gate was paused; present again before accepting a choice.")
+        if name != "design":
+            self._check_approval_inputs(state, name, receipt)
         receipt["choice"] = choice
         receipt["source"] = source
         receipt["decided_at"] = datetime.now(timezone.utc).isoformat()
@@ -2587,6 +2965,8 @@ class Runtime:
                     "source": value.get("source", "unspecified"),
                     "quote": value.get("quote"),
                     "decided_at": value.get("decided_at"),
+                    "presented_head": value["presented_head"],
+                    "inputs": value["inputs"],
                 }
                 for key, value in state["approvals"].items()
             },
@@ -2602,11 +2982,11 @@ def main(argv: list[str] | None = None) -> int:
         "init", "bind", "phase", "begin", "record", "owner-result", "needs", "require",
         "reserve", "complete", "present", "decide", "status", "resume", "active", "outcome",
         "task-start", "task-gate", "task-record", "verify-publication", "close-record",
-        "slice-record", "slice-check", "handoff-check",
+        "slice-record", "slice-check", "handoff-check", "dispatch-review-fix",
     ))
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--run")
-    parser.add_argument("--workflow-run", help="engine run id used to derive the persisted active occurrence operation key")
+    parser.add_argument("--workflow-run", help="engine run id for checkpoint-bound guards and operation journaling")
     parser.add_argument("--lane", choices=sorted(LANES))
     parser.add_argument("--bug-slug")
     parser.add_argument("--feature-dir")
@@ -2631,6 +3011,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--source", choices=sorted(APPROVAL_SOURCES), default="unspecified", help="actual origin of the recorded gate choice")
     parser.add_argument("--quote", help="exact user reply for --source user-reply")
     parser.add_argument("--attempt", type=int)
+    parser.add_argument("--repair-slots", type=int)
     parser.add_argument("--resume", nargs="?", const=True, type=int)
     parser.add_argument("--outcome", choices=("merged", "closed", "superseded", "unverified"))
     parser.add_argument("--verified", action="store_true")
@@ -2724,7 +3105,7 @@ def main(argv: list[str] | None = None) -> int:
                 sys.stdout.write("true" if runtime.needs(args.kind) else "false")
                 return 0
             elif operation == "require":
-                result = runtime.require(args.kind)
+                result = runtime.require(args.kind, args.workflow_run)
             elif operation == "reserve":
                 result = runtime.reserve(args.kind, args.scope, args.resume, operation_id)
                 if args.plain:
@@ -2732,12 +3113,14 @@ def main(argv: list[str] | None = None) -> int:
                     return 0
             elif operation == "complete":
                 result = runtime.complete(args.kind, args.scope, args.attempt, operation_id)
+            elif operation == "dispatch-review-fix":
+                result = runtime.dispatch_review_fix(args.workflow_run, args.attempt, args.repair_slots)
             elif operation == "present":
-                result = runtime.present(args.name, args.input, args.binding, operation_id)
+                result = runtime.present(args.name, args.input, args.binding, operation_id, args.file)
             elif operation == "decide":
                 if args.source == "workflow-gate" and not args.workflow_run:
                     raise ProtocolError("workflow-gate approval requires --workflow-run from the actual workflow gate.")
-                result = runtime.decide(args.name, args.choice, args.source, args.quote, operation_id)
+                result = runtime.decide(args.name, args.choice, args.source, args.quote, operation_id, args.workflow_run)
             elif operation == "outcome":
                 result = runtime.outcome(args.outcome, args.verified, args.pr)
             elif operation == "verify-publication":

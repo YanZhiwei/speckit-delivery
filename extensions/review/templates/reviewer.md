@@ -99,6 +99,25 @@ preference for fewer abstractions is not a blocker. Record no significant deviat
 with its inspected evidence when appropriate, rather than manufacturing a finding.
 Keep this in architecture evidence/findings, not a new verdict or report schema.
 
+### ADR verification for outgoing Review
+
+When Delivery supplies `adr_review` in the pending input, verify every listed
+ADR. Read the current decision and its implementation and verification record.
+For the clauses affected by the diff, trace the production behavior through its
+entry points and check what its tests actually assert against the same inputs.
+Compare implementation-only ADR edits with the underlying code and evidence.
+Record each conclusion with the clause, source path or symbol, and relevant tests
+or other reproducible evidence, including why unchanged behavior still meets the
+decision after a refactor. A test passing with an assertion that contradicts
+the ADR is evidence of a discrepancy.
+
+Record a confirmed discrepancy as an open blocking architecture finding and a
+`blocked` ADR check. Use `incomplete` when the evidence cannot establish
+alignment. A change to an accepted decision follows the project's existing
+decision and approval rules. Write the ticket, input fingerprint, target, base,
+and exact per-ADR checks in the native report and its runtime data as defined
+by the Delivery runtime contract. No additional reviewer is needed.
+
 ## Review method and calibration
 
 Task review starts at its diff and broadens only for a named risk (e.g. changed

@@ -63,8 +63,9 @@ gates do not edit the packet or implicitly approve ready output.
 The portable helper is installed at
 `.specify/extensions/delivery/scripts/delivery_runtime.py`. Run it from the
 project root with Python 3.11 or later and Git on `PATH`; it uses the standard
-library and Git only. It does not invoke a model, run project tests, edit
-product code or tasks, create commits, or contact a tracker. The exact state
+library and Git for state validation. It also serializes the outgoing repair
+dispatch through the installed Spec Kit CLI. Native owners run tests, edit
+product code or tasks, create commits, and contact trackers. The exact state
 schema and owner boundaries belong to the [Delivery runtime contract](extensions/delivery/templates/runtime.md).
 
 `close-record` is the one explicit Close-owned durability exception. The

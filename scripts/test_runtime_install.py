@@ -214,7 +214,8 @@ def run_planning_checkpoint_smoke(
     ))
     json_output(runtime_cli(
         helper, project, "decide", "--run", run, "--name", "design",
-        "--choice", "approve", "--json",
+        "--choice", "approve", "--source", "user-reply",
+        "--quote", "Approve these design files for the installation fixture.", "--json",
     ))
 
     analyze = json_output(

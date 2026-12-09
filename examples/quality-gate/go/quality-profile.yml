@@ -5,6 +5,6 @@
   commands:
     format: "pwsh -File scripts/check-gofmt.ps1 {changed_files}"
     lint: "golangci-lint run ./services/api/..."
-    test: "go test ./services/api/..."
+    test: "go test -v ./services/api/..."
   rules:
     complexity_max: 10

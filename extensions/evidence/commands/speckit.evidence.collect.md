@@ -138,6 +138,12 @@ PR publication. It consumes their current, scope-bound records and reports gaps;
 it does not edit `tasks.md`, review findings, official Bugfix reports, or old
 receipts.
 
+For an outgoing Review with an ADR verification receipt, summarize its ADR
+paths, verdicts, and verification citations in the same validation snapshot.
+Use the current passing Review verified by Delivery's existing Review gate.
+Carry over only the reviewed identity and evidence; a stale or missing required
+receipt must return to Review before Evidence can be completed.
+
 ### 4. Write one durable same-run record
 
 Before publication, create or update only the exact canonical `evidence` path.

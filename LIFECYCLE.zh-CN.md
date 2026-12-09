@@ -52,8 +52,9 @@ Issue、ADR 和交接摘要不能依赖其路径或对话历史。
 
 随扩展安装的可移植 Helper 位于
 `.specify/extensions/delivery/scripts/delivery_runtime.py`。在项目根目录运行时，
-需要 PATH 中有 Python 3.11 或更高版本以及 Git；Helper 只使用标准库和 Git，
-不会调用模型、执行项目测试、修改产品代码或 Task、创建提交，或联系 Tracker。
+需要 PATH 中有 Python 3.11 或更高版本以及 Git。Helper 使用标准库和 Git 校验状态，
+并通过已安装的 Spec Kit CLI 串行派发出站评审修复。执行测试、修改产品代码或 Task、
+创建提交和联系 Tracker 由各自的原生命令负责。
 状态 Schema 和负责人边界以[Delivery Runtime 契约](extensions/delivery/templates/runtime.md)为准。
 
 `close-record` 是唯一明确由 Close 负责的持久化例外。标准库模块

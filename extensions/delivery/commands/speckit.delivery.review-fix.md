@@ -11,9 +11,11 @@ $ARGUMENTS
 This is a coordinator step, not a reviewer and not another execution queue. It
 owns one repair pass; the caller/workflow owns the loop and final gate. Read the
 latest report produced under the installed Review template and its saved scope,
-snapshot, finding IDs, and previous repair attempts. Use the existing run's
-`reviews/<scope>/review.yml` and checkpoint record, honoring artifact policy;
-do not invent a run path. The reviewer stays read-only; only the coordinator may
+snapshot, finding IDs, and previous repair attempts. In a runtime-managed run,
+resolve the saved report from `runtime/state.json`: use `outgoing_review.report`
+for the integrated scope and the matching `stages.review.report` for a task.
+A standalone review can use its existing `reviews/<scope>/review.yml`.
+Honor artifact policy and the existing checkpoint. The reviewer stays read-only; only the coordinator may
 persist reports or dispatch an authorized repair.
 
 When `delivery_run=<id>` is supplied, validate the same safe run-id contract as
@@ -23,8 +25,12 @@ never fall back to a new Feature-derived record or an empty budget. A missing
 existing report/checkpoint is a recovery blocker, not permission to reset state.
 
 1. Verify the report matches the current code, requirements, and scope, including
-   uncommitted contents, not only HEAD. Missing/malformed/stale reports produce
-   `REVIEW_FIX_STATUS: blocked`; request a fresh review without editing source.
+   uncommitted contents. When the guarded dispatcher supplies `resume_attempt=true`,
+   reconcile the original report and current diff against that same pending
+   attempt. Keep already applied repairs and their finding IDs. Continue only
+   the remaining work within the previously authorized scope. If the changes
+   cannot be attributed to that attempt, stop for fresh review and keep the
+   reservation. Missing, malformed, or otherwise stale reports block source edits.
 2. If the report is a complete current pass, return `no-op` without editing,
    changing counters, rerunning suites, or starting Ralph. An incomplete report
    with no confirmed repairable finding calls for coverage/evidence collection

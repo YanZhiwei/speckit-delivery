@@ -108,6 +108,8 @@ inputs/results across host processes. It can skip a dispatch only from a current
 valid result; missing, stale, malformed, or tampered evidence blocks instead of
 becoming a pass. Quality, Standards, Reviewer, Core, Ralph, Evidence, and Close
 remain the owners of semantic judgments and product/Git/remote mutations.
+The outgoing Review Fix dispatch runs through the Runtime's per-run lock. Spec
+Kit still invokes the native repair owner. Recovery retains its original attempt.
 The packaged task-close companion validates original per-task owner receipts and
 the exact Git commit association before Feature completion; it never selects or
 closes a task. The outcome companion is a Close-owned atomic writer for the
