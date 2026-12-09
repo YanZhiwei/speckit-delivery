@@ -47,6 +47,10 @@ a profile gap for them. Exclusion is scope control, never a quality pass.
 Apply the following closure rules:
 
 1. Run every applicable executable command. A failing command is `blocked`.
+   When an applicable profile requires tests, verify how many cases actually
+   executed. Zero executed cases or an unavailable count blocks the verdict
+   even when the test command exits successfully. Keep the original runner
+   summary or machine report. Skipped cases do not count as executed.
 2. If a changed source path has no profile and `unprofiled_changed_paths` is
    `block`, return `blocked` with `quality-profile-missing`; do not infer a
    language default.
@@ -85,6 +89,12 @@ receipt when all identities match; otherwise execute the affected check. A new
 checkout hash attached to an old hook result is not evidence of execution on new
 contents. Input changes during execution make the result blocked until a stable
 check is established. Missing identity/tools cannot produce a closure pass.
+
+In runtime data set `tests_required: true` whenever the applicable profiles
+require tests. Label each test check with `kind: test`. Use its original summary
+as `evidence` or bind a separate original test report with `test_report` using
+the same `{path,sha256}` shape. Report a concrete blocking reason for a required
+test check without verifiable execution evidence.
 
 Return a compact, machine-readable report in this exact shape:
 

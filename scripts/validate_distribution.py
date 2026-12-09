@@ -403,17 +403,22 @@ def _check_review_workflow(
         loop_steps = loop.get("steps", []) if isinstance(loop.get("steps", []), list) else []
         descendants = _walk_steps(loop_steps)
         commands = [child.get("command") for child in descendants]
-        if "speckit.delivery.review-fix" not in commands or "speckit.review.run" not in commands:
+        if "speckit.review.run" not in commands:
             errors.append(f"{label}: review-loop must re-review and dispatch one repair pass")
         direct_ids = [child.get("id") for child in loop_steps if isinstance(child, dict)]
         if "review-fix" not in direct_ids or "review-recheck" not in direct_ids or direct_ids.index("review-fix") >= direct_ids.index("review-recheck"):
             errors.append(f"{label}: review-loop must repair before its independent re-review")
-        repair = next((child for child in descendants if child.get("command") == "speckit.delivery.review-fix"), None)
-        if repair is not None and f"repair_slots={cap}" not in str(repair.get("input", {}).get("args", "")):
-            errors.append(f"{label}: repair_slots must match the YAML slot ceiling")
         if any(child.get("continue_on_error") for child in descendants):
             errors.append(f"{label}: review-loop cannot continue on command error")
         indexed = {child.get("id"): (index, child) for index, child in enumerate(loop_steps) if isinstance(child, dict)}
+        repair = indexed.get("review-fix", (None, {}))[1]
+        repair_run = str(repair.get("run", ""))
+        if repair.get("type") != "shell" or not all(value in repair_run for value in (
+            "delivery_runtime.py", "--workflow-run {{ context.run_id }} dispatch-review-fix",
+            "--run {{ inputs.delivery_run }}", f"--repair-slots {cap}",
+            "--attempt {{ steps.review-reserve.output.stdout }}",
+        )) or "speckit.delivery.review-fix" in commands:
+            errors.append(f"{label}: review repair must consume the reserved attempt through the guarded dispatch with the YAML slot ceiling")
         for step_id, operation in (("review-reserve", "reserve"), ("review-complete", "complete")):
             node = indexed.get(step_id, (None, {}))[1]
             run = str(node.get("run", ""))
@@ -425,8 +430,6 @@ def _check_review_workflow(
             errors.append(f"{label}: review-loop must complete only after fresh independent review recording")
         if not loop_steps or loop_steps[-1].get("id") != "review-next":
             errors.append(f"{label}: review-loop must finish by rechecking runtime needs")
-        if repair and "attempt={{ steps.review-reserve.output.stdout }}" not in str(repair.get("input", {}).get("args", "")):
-            errors.append(f"{label}: review repair must consume the reserved attempt")
 
     for step_id in ("review-final", "review-close"):
         for step in by_id.get(step_id, []):
@@ -604,6 +607,19 @@ def _check_runtime_guards(
 
     if "runtime-init" not in top or "delivery_runtime.py" not in str(top["runtime-init"].get("run", "")) or " init " not in str(top["runtime-init"].get("run", "")):
         errors.append(f"{label}: runtime-init must initialize the Delivery runtime")
+    step_ids = list(top)
+    doctor = top.get("delivery-doctor", {})
+    doctor_guard = top.get("doctor-require", {})
+    if (
+        doctor.get("command") != "speckit.delivery.doctor"
+        or doctor.get("capture") is not True
+        or doctor_guard.get("type") != "shell"
+        or "--kind doctor" not in str(doctor_guard.get("run", ""))
+        or "--workflow-run {{ context.run_id }} require" not in str(doctor_guard.get("run", ""))
+        or doctor_guard.get("continue_on_error")
+        or ["delivery-doctor", "doctor-require"] != step_ids[1:3]
+    ):
+        errors.append(f"{label}: capture Doctor and require its verdict immediately after runtime init and Doctor")
     python_input = workflow.get("inputs", {}).get("runtime_python", {})
     if python_input.get("type") != "string" or not python_input.get("default"):
         errors.append(f"{label}: runtime_python must select a verified Python 3.11+ invocation")

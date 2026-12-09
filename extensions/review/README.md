@@ -21,8 +21,9 @@
   cannot be deleted merely because the plan omitted a local detail.
 
 Review is read-only. The coordinator prepares a focused packet and persists the
-report under the actual delivery run's `reviews/<scope>/review.yml`, honoring
-artifact policy. If independent review is unavailable, disclose self-review;
+report under the actual delivery run's `reviews/<scope>/`, honoring artifact
+policy. In a runtime-managed Review, each ticket has its own report and the
+runtime result points to the current one. If independent review is unavailable, disclose self-review;
 without the user's explicit acceptance it is incomplete, not pass.
 `speckit.delivery.review-fix` owns one verified repair pass; Review then verifies
 the repair and current coverage. Final review remains necessary after task passes.

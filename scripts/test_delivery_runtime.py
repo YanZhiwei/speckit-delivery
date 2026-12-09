@@ -8,6 +8,7 @@ normalized result envelope always copies its identity from ``begin``.
 """
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import importlib.util
 import json
@@ -317,6 +318,118 @@ class DeliveryRuntimeTest(unittest.TestCase):
         )
         return runtime.record("review")
 
+    def adr_review_fixture(self) -> str:
+        adr = "docs/decisions/scheduling.md"
+        self.write(adr, "# Scheduling\n\nOnly one pending occurrence is allowed.\n\n## Implementation\n\nOld verification link.\n")
+        self.write(RUNTIME.ADR_REVIEW_POLICY, json.dumps({adr: ["src/", "tests/test_schedule.py"]}))
+        self.git("update-ref", "refs/remotes/origin/main", self.commit("register scheduling ADR"))
+        return adr
+
+    def adr_review_data(self, runtime: Any, pending: dict[str, Any], verdict: str) -> dict[str, Any]:
+        data = self.review_data(runtime)
+        scope = pending["adr_review"]
+        data["adr_review"] = {
+            "ticket": pending["ticket"],
+            "input_fingerprint": pending["input_fingerprint"],
+            "target": scope["target"],
+            "base": scope["base"],
+            "checks": [
+                {"adr": path, "verdict": verdict, "evidence": "Compared occurrence invariant with src/app.py and test_schedule."}
+                for path in scope["paths"]
+            ],
+        }
+        return data
+
+    def test_final_review_gate_in_all_lanes_blocks_code_only_adr_drift(self) -> None:
+        adr = self.adr_review_fixture()
+        self.write("src/app.py", "VALUE = 2\n")
+        for lane in ("lightweight", "bugfix", "feature"):
+            with self.subTest(lane=lane):
+                if lane == "feature":
+                    runtime, _ = self.feature_runtime("adr-feature", commit_files=False)
+                elif lane == "bugfix":
+                    runtime = self.new_runtime("adr-bugfix", lane, "adr-drift")
+                    assessment = ".specify/bugs/adr-drift/assessment.md"
+                    self.write(assessment, "# Assessment\n")
+                    runtime.bind(None, assessment, [])
+                else:
+                    runtime = self.new_runtime("adr-lightweight")
+                self.record_pass_quality_and_standards(runtime)
+                pending = runtime.begin("review")
+                self.assertEqual(pending["adr_review"]["paths"], [adr])
+                self.result_file(runtime, pending, "pass", self.review_data(runtime))
+                with self.assertRaisesRegex(RUNTIME.ProtocolError, "fresh ADR verification receipt"):
+                    runtime.record("review")
+                data = self.adr_review_data(runtime, pending, "blocked")
+                self.result_file(runtime, pending, "pass", data)
+                with self.assertRaisesRegex(RUNTIME.ProtocolError, "did not pass"):
+                    runtime.record("review")
+                data["dimensions"]["architecture"] = "blocked"
+                data["findings"] = [{"id": "ADR-DRIFT", "status": "open", "blocking": True}]
+                data["repairable"] = True
+                self.result_file(runtime, pending, "blocked", data)
+                runtime.record("review")
+                self.assertTrue(runtime.needs("repair"))
+                self.assert_blocked(runtime.require, "review")
+
+    def test_adr_review_rejects_old_receipt_accepts_in_place_record_update_and_refactor(self) -> None:
+        adr = self.adr_review_fixture()
+        runtime = self.new_runtime("adr-refresh")
+        original = (self.root / adr).read_text(encoding="utf-8")
+        self.write(adr, original.replace("Old verification link.", "Verified by test_schedule."))
+        self.record_pass_quality_and_standards(runtime)
+        pending = runtime.begin("review")
+        self.assertEqual(pending["adr_review"]["paths"], [adr])
+        data = self.adr_review_data(runtime, pending, "pass")
+        self.result_file(runtime, pending, "pass", data)
+        runtime.record("review")
+        self.assertTrue(runtime.require("review")["ready"])
+
+        self.write("src/app.py", "DEFAULT = 1\nVALUE = DEFAULT\n")
+        self.assert_blocked(runtime.require, "review")
+        self.record_pass_quality_and_standards(runtime)
+        pending = runtime.begin("review")
+        # Rebuilding both outer receipts from the fresh pending input still
+        # cannot relabel the prior Review's ADR judgment.
+        self.result_file(runtime, pending, "pass", data)
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "fresh ADR verification receipt"):
+            runtime.record("review")
+        current = self.adr_review_data(runtime, pending, "pass")
+        checks = current["adr_review"]["checks"]
+        current["adr_review"]["checks"] = []
+        self.result_file(runtime, pending, "pass", current)
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "exactly the current target"):
+            runtime.record("review")
+        current["adr_review"]["checks"] = checks
+        self.result_file(runtime, pending, "pass", current)
+        runtime.record("review")
+        self.assertTrue(runtime.require("review")["ready"])
+
+        same_snapshot = runtime.begin("review")
+        self.assertEqual(same_snapshot["input_fingerprint"], pending["input_fingerprint"])
+        self.result_file(runtime, same_snapshot, "pass", current)
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "fresh ADR verification receipt"):
+            runtime.record("review")
+        self.result_file(runtime, same_snapshot, "pass", self.adr_review_data(runtime, same_snapshot, "pass"))
+        runtime.record("review")
+
+        target = self.git("commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "target advanced").stdout.strip()
+        self.git("update-ref", "refs/remotes/origin/main", target)
+        self.assertTrue(runtime.load()["outgoing_review"])
+        self.assertTrue(runtime.needs("review"))
+        self.assert_blocked(runtime.require, "review")
+
+    def test_adr_policy_deletion_and_rename_cannot_hide_a_required_check(self) -> None:
+        adr = self.adr_review_fixture()
+        self.git("mv", "src/app.py", "previous-app.py")
+        runtime = self.new_runtime("adr-rename")
+        self.assertEqual(runtime.begin("review")["adr_review"]["paths"], [adr])
+        self.git("rm", RUNTIME.ADR_REVIEW_POLICY)
+        self.git("commit", "--quiet", "-m", "rename code and delete the ADR policy")
+        runtime = self.new_runtime("adr-removed-policy")
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "cannot discard the project ADR policy"):
+            runtime.begin("review")
+
     def assert_blocked(self, callable_object: Any, *arguments: Any, **kwargs: Any) -> None:
         with self.assertRaises(RUNTIME.ProtocolError):
             callable_object(*arguments, **kwargs)
@@ -455,6 +568,55 @@ class DeliveryRuntimeTest(unittest.TestCase):
         self.assertTrue(
             (runtime.local / f"native-receipt-quality-{pending['ticket']}.json").is_file()
         )
+
+    def test_quality_blocks_zero_case_success_and_accepts_executed_tests(self) -> None:
+        runtime = self.new_runtime("quality-test-count")
+        pending = runtime.begin("quality")
+        for cases in (0, 1):
+            runner = (
+                "import unittest; "
+                "tests = unittest.TestSuite(); "
+                f"tests.addTests(unittest.FunctionTestCase(lambda: None) for _ in range({cases})); "
+                "unittest.TextTestRunner().run(tests)"
+            )
+            actual = subprocess.run([sys.executable, "-c", runner], capture_output=True, text=True, check=True)
+            self.assertIn(f"Ran {cases} test", actual.stderr)
+            evidence = self.native_file(runtime, "checks", "unittest", actual.stderr)
+            self.result_file(runtime, pending, "pass", {
+                "tests_required": True,
+                "checks": [{
+                    "command": "project test runner", "kind": "test", "exit_code": actual.returncode,
+                    "evidence": self.reference(runtime, evidence),
+                }],
+            })
+            if not cases:
+                with self.assertRaisesRegex(RUNTIME.ProtocolError, "observed 0"):
+                    runtime.record("quality")
+                self.assert_blocked(runtime.require, "quality")
+            else:
+                self.assertEqual(runtime.record("quality")["verdict"], "pass")
+                self.assertTrue(runtime.require("quality")["ready"])
+
+    def test_required_quality_tests_need_verifiable_test_evidence(self) -> None:
+        runtime = self.new_runtime("quality-test-evidence")
+        pending = runtime.begin("quality")
+        empty_tap = self.native_file(runtime, "checks", "legacy-tap", "TAP version 13\n# tests 0\n# pass 0\n")
+        self.result_file(runtime, pending, "pass", {"checks": [{
+            "command": "node --test", "exit_code": 0, "evidence": self.reference(runtime, empty_tap),
+        }]})
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "observed 0"):
+            runtime.record("quality")
+        data = {**self.quality_data(runtime), "tests_required": True}
+        self.result_file(runtime, pending, "pass", data)
+        self.assert_blocked(runtime.record, "quality")
+        data["checks"][0]["kind"] = "test"
+        self.result_file(runtime, pending, "pass", data)
+        self.assert_blocked(runtime.record, "quality")
+        for report in ("TAP version 13\n# tests 0\n# skipped 0\n", "<testsuite><testcase><skipped/></testcase></testsuite>"):
+            data["checks"][0]["test_report"] = self.reference(runtime, self.native_file(runtime, "checks", "test-result", report))
+            self.result_file(runtime, pending, "pass", data)
+            with self.assertRaisesRegex(RUNTIME.ProtocolError, "observed 0"):
+                runtime.record("quality")
 
     def test_owner_result_build_only_keeps_pending_and_rejects_wrong_stage_verdict(self) -> None:
         runtime = self.new_runtime("owner-result-build", "lightweight")
@@ -770,6 +932,7 @@ class DeliveryRuntimeTest(unittest.TestCase):
         task_record = runtime.record("review")
         self.assertEqual(task_record["scope"], "task-T001")
         self.assertEqual(task_record["input_fingerprint"], outgoing_fingerprint)
+        self.assert_blocked(runtime.require, "review")
         self.assertEqual(task_quality_record["scope"], "task-T001")
         self.assertEqual(task_standards_record["scope"], "task-T001")
 
@@ -1133,6 +1296,63 @@ class DeliveryRuntimeTest(unittest.TestCase):
         state = RUNTIME.Runtime(self.root, "budget-run").load()
         self.assertEqual(state["attempts"]["review:outgoing-diff"], {"used": 1, "pending": None})
         self.assertEqual(state["attempts"]["convergence:outgoing-diff"], {"used": 1, "pending": None})
+
+    def test_processes_racing_for_repair_record_only_one_reservation(self) -> None:
+        worker = """
+import runpy, sys, time
+from pathlib import Path
+
+helper, root, run, worker, operation = sys.argv[1:]
+api = runpy.run_path(helper)
+runtime = api['Runtime'](Path(root), run)
+load = runtime.load
+
+def synchronized_load():
+    state = load()
+    barrier = runtime.local
+    (barrier / worker).touch()
+    deadline = time.monotonic() + 10
+    while not all((barrier / name).exists() for name in ('worker-one', 'worker-two')):
+        if time.monotonic() >= deadline:
+            raise TimeoutError('second reservation did not reach its read')
+        time.sleep(0.01)
+    return state
+
+runtime.load = synchronized_load
+try:
+    print(runtime.reserve('review', 'outgoing-diff', operation_id=operation)['attempt'])
+except api['ProtocolError'] as exc:
+    sys.exit(str(exc))
+"""
+
+        for run, operations in (
+            ("different-occurrences", ("worker-one", "worker-two")),
+            ("same-occurrence", ("workflow-repair", "workflow-repair")),
+        ):
+            with self.subTest(run=run):
+                runtime = self.new_runtime(run)
+                commands = [
+                    [sys.executable, "-c", worker, str(HELPER_PATH), str(self.root), run, name, operation]
+                    for name, operation in zip(("worker-one", "worker-two"), operations)
+                ]
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    calls = [
+                        pool.submit(subprocess.run, command, capture_output=True, text=True, timeout=20)
+                        for command in commands
+                    ]
+                    results = [call.result() for call in calls]
+                self.assertEqual(sorted(result.returncode for result in results), [0, 1], results)
+                winner, loser = sorted(results, key=lambda result: result.returncode)
+                self.assertEqual(winner.stdout.strip(), "1")
+                self.assertIn("Another process", loser.stderr)
+                state = runtime.load()
+                self.assertEqual(len(state["operations"]), 1)
+                budget = state["attempts"]["review:outgoing-diff"]
+                self.assertEqual((budget["used"], budget["pending"]), (1, 1))
+                self.assertEqual(runtime.reserve("review", "outgoing-diff", resume=1)["attempt"], 1)
+                runtime.complete("review", "outgoing-diff", 1)
+                self.assert_blocked(runtime.reserve, "review", "outgoing-diff", operation_id=budget["operation_id"])
+                self.assertEqual(runtime.reserve("review", "outgoing-diff")["attempt"], 2)
 
     def test_planning_manifest_uses_configured_proposed_adr_root(self) -> None:
         runtime, _ = self.feature_runtime("adr-manifest")
@@ -1562,6 +1782,68 @@ class DeliveryRuntimeTest(unittest.TestCase):
             ).stdout
         )
         self.assertTrue(ready["ready"])
+
+    def test_approval_provenance_requires_the_lanes_formal_decisions(self) -> None:
+        self.new_runtime("feature-missing-approvals", "feature")
+        self.new_runtime("bugfix-missing-approval", "bugfix", "missing-assessment")
+        for run, expected in (("feature-missing-approvals", "scope, design, execution"), ("bugfix-missing-approval", "assessment")):
+            result = self.cli("require", run, kind="approval-provenance", expected=1)
+            self.assertIn(expected, result.stderr)
+        self.new_runtime("lightweight-no-approvals")
+        self.cli("require", "lightweight-no-approvals", kind="approval-provenance")
+
+    def test_design_reapproval_covers_changed_added_and_removed_files(self) -> None:
+        runtime, feature = self.feature_runtime("design-companions")
+        contract = self.write(feature / "contracts" / "api.yml", "success: 200\n")
+        adr = self.write("docs/decisions/001-api.md", "# API contract ADR\n")
+        manifest = self.write(runtime.local / "design-inputs.json", json.dumps({"paths": [self.relative(adr)]}))
+
+        def present():
+            return runtime.present("design", [], file=self.relative(manifest))
+
+        def approve():
+            return runtime.decide("design", "approve", "user-reply", "同意本次展示的设计")
+
+        original = present()
+        self.assertIn(self.relative(contract), original["inputs"])
+        self.assertIn(self.relative(adr), original["inputs"])
+        self.write(contract, "success: 204\n")
+        self.assert_blocked(approve)
+        present()
+        self.write(feature / "quickstart.md", "# Quickstart\n")
+        self.assert_blocked(approve)
+        present()
+        contract.unlink()
+        self.assert_blocked(approve)
+        current = present()
+        self.assertNotEqual(current["inputs"], original["inputs"])
+        self.assertEqual(approve()["inputs"], current["inputs"])
+        runtime.present("execution", [], ["tasks"])
+
+        self.write(adr, "# Changed API contract ADR\n")
+        self.assert_blocked(runtime.present, "execution", [], ["tasks"])
+        present()
+        self.assert_blocked(runtime.present, "execution", [], ["tasks"])
+        approve()
+        runtime.present("execution", [], ["tasks"])
+
+    def test_workflow_design_choice_cannot_use_a_newer_presentation(self) -> None:
+        runtime, feature = self.feature_runtime("workflow-design-drift")
+        contract = self.write(feature / "contracts/api.md", "Success means 200\n")
+        shown = runtime.present("design", [])
+        self.write(".specify/workflows/runs/paused-design/state.json", json.dumps({
+            "run_id": "paused-design", "inputs": {"delivery_run": runtime.run},
+            "step_results": {"design-present": {"status": "completed", "output": {"exit_code": 0, "data": shown}}},
+        }))
+        self.write(contract, "Success means 204\n")
+        runtime.present("design", [])
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "obtain a fresh approval"):
+            runtime.decide("design", "approve", "workflow-gate", workflow_run="paused-design")
+        self.assertEqual(runtime.load()["approvals"]["design"]["choice"], "pending")
+        reapproved = runtime.decide("design", "approve", "user-reply", "同意新合同返回 204")
+        resumed = runtime.decide("design", "approve", "workflow-gate", workflow_run="paused-design")
+        self.assertEqual(resumed, reapproved)
+        self.assertEqual(runtime.status()["approval_provenance"]["design"]["inputs"], reapproved["inputs"])
 
     def test_operational_run_records_do_not_block_entry_but_source_does(self) -> None:
         runtime, _ = self.feature_runtime("operational-dirt")

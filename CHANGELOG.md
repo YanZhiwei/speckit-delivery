@@ -4,6 +4,36 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## [Unreleased]
 
+## [0.7.4]
+
+### Added
+
+- Add optional ADR verification to the final Review in Feature, Bugfix, and
+  Lightweight. Map affected paths to ADRs with `.specify/adr-review.json`.
+  Require a receipt for the current review inputs and carry its checks into
+  the same Run's Evidence.
+
+### Fixed
+
+- Stop each Lane before downstream execution when Doctor reports a blocker
+  or fails to return a complete, valid verdict.
+- Bind Feature design approval to the exact design inputs and Proposed ADR
+  baseline. Adding, changing, or removing a design input requires presenting
+  the current inputs and approving them again.
+- Claim each Review Fix attempt once across concurrent resumes. An
+  interrupted repair resumes the original attempt and retains its budget.
+- When the Quality Profile requires tests, block a pass if zero cases
+  executed or the actual count cannot be verified, even when the command
+  exits successfully. Skipped cases do not count as executed.
+
+### Verification
+
+- SpawnJoin used ADR-0022 to verify the one-time scheduling fix in
+  [#135](https://github.com/YanZhiwei/spawn-join/pull/135). Its project-specific
+  Close backfill in [#136](https://github.com/YanZhiwei/spawn-join/pull/136)
+  verifies the original merge SHA and updates the same Run's Evidence and
+  the ADR's existing implementation block under the ephemeral policy.
+
 ## [0.7.3] - 2026-12-08
 
 ### Changed

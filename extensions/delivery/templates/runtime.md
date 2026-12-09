@@ -81,6 +81,17 @@ a new protocol run; do not give interrupted work a new run ID to reset budgets.
 For Core Tasks/Analyze/Converge, also read the installed
 `.specify/extensions/delivery/templates/core-adapter.md`.
 
+## Doctor admission
+
+Direct Workflows capture `speckit.delivery.doctor` and immediately run
+`--workflow-run <engine-run> require --run <delivery-run> --kind doctor`.
+The helper reads the completed Doctor output from that exact engine checkpoint.
+Exactly one `SD_DOCTOR_VERDICT: pass` line is required. A blocked, missing,
+ambiguous, or partial report stops before the next lane step. After fixing the
+problem, start the installed Workflow again with the same Delivery run ID to
+capture a fresh Doctor result. A resume at the failed guard retains the old report.
+Inline Route must likewise stop for a blocked or missing Doctor verdict.
+
 ## Present and record an actual decision
 
 Before a human gate, `present --run <id> --name <gate> --input <path> ...` stores
@@ -99,8 +110,26 @@ The native scope/design/Slice writer still records its required receipt and
 semantic input manifest. Runtime decision receipts record what was presented and
 chosen; they do not grant authority to later changed scope/design. Present bound
 requirements with `--binding spec|plan|tasks|assessment` when their real paths are
-already bound. The native scope/design/slice receipt still covers its complete
-semantic input manifest.
+already bound.
+
+For Feature design, `present --name design` includes the bound Spec and Plan,
+existing `research.md`, `data-model.md`, `quickstart.md`, and all regular files
+under the Plan's `contracts/` directory. The coordinator writes this run's
+`runtime/design-inputs.json` with a `paths` array of exact project-relative files
+for any other reviewed inputs, including the cited policy and Proposed ADR
+baseline. Use an empty `paths` array when there are no additional files. Pass
+the exact file with `present --file` so the receipt binds the list and its
+contents. Show the files from the pending receipt and verify their hashes before
+asking for the design decision. Runtime status exposes those hashes under
+`approval_provenance.design.inputs`. Direct Workflows bind the decision to their own
+`design-present` output. Changing, adding, or removing a design file requires a
+fresh presentation and a new actual approval. A revised receipt cannot make a
+previous Workflow choice cover different bytes. To resume a stopped Workflow on
+an updated design, use the shared-session route to present the new files and
+record the user's actual new `user-reply` approval, then resume the same Workflow.
+Feature execution checks the
+design files again, allowing the canonical exploration packet to accumulate
+its later planning bookkeeping.
 
 A workflow begins `checkpoint`, dispatches Delivery Route `action=checkpoint`,
 and records its normalized result before `require --kind planning`. The native
@@ -177,7 +206,7 @@ Envelope (exact keys; no extras):
   "ticket": "copy from input-review.json",
   "input_fingerprint": "copy from input-review.json",
   "verdict": "pass",
-  "report": {"path": ".specify/delivery/run-01/reviews/outgoing-diff/review.yml", "sha256": "hex SHA-256 of original bytes"},
+  "report": {"path": ".specify/delivery/run-01/reviews/outgoing-diff/review-<ticket>.yml", "sha256": "hex SHA-256 of original bytes"},
   "native_receipt": {"path": ".specify/delivery/run-01/runtime/native-review-<ticket>.json", "sha256": "hex SHA-256 of receipt bytes"},
   "data": {}
 }
@@ -217,7 +246,7 @@ depend on stage:
 
 | Stage | Verdicts | Required data |
 | --- | --- | --- |
-| `quality` | `pass`, `blocked` | `checks`: array of `{command, exit_code, evidence:{path,sha256}}`; a pass requires integer zero for every actual check. An empty passing list requires `applicability: not-applicable` and a concrete policy-backed `reason`; never fabricate a check for a low-impact change. |
+| `quality` | `pass`, `blocked` | `checks`: array of `{command, exit_code, evidence:{path,sha256}}`; a pass requires integer zero for each check. Set `tests_required: true` when an applicable profile requires tests and mark test checks with `kind: test`. Original runner evidence must show positive execution, using an optional `test_report:{path,sha256}` for a separate report. An empty passing list requires `applicability: not-applicable` and a concrete policy-backed `reason`. |
 | `standards` | `pass`, `blocked`, `incomplete` | `coverage`: `complete` or `incomplete` |
 | `review` | `pass`, `blocked`, `incomplete` | `dimensions`: all six native dimension keys; `coverage`; `independence`: `independent`, `accepted-self-review`, or `self-review`; `findings`: `{id,status,blocking,evidence?}` array; `repairable`: boolean. Accepted self-review also needs an `acceptance` file reference to the actual user decision. A pass needs current passing Quality/Standards records, full coverage, all axes pass, accepted independence, and no unresolved blocker. Every previously unresolved finding must be explicitly accounted for; resolved/dismissed findings need evidence references. |
 | `converge` | `converged`, `tasks-appended`, `blocked` | `appended_tasks`: exact appended Task IDs. Only append-only changes to the bound `tasks.md` are allowed; converged leaves it byte-identical. |
@@ -257,6 +286,42 @@ Each result records the snapshot it validated. A stored pass is reusable only
 while that snapshot still matches, its native report/evidence bytes are unchanged,
 the stage has no unfinished pending ticket, and any declared dependency receipts
 remain current. Review depends on current Quality and Standards results.
+
+### ADR verification in final Review
+
+A project opts in by tracking `.specify/adr-review.json`. It maps each
+project-relative ADR Markdown path to an array of literal project-relative file
+paths or directory prefixes ending in `/`. The ADR file itself is implicit.
+Use the repository's target branch as `origin/HEAD` (falling back to
+`origin/main`) and keep that remote-tracking ref current before final Review.
+Delivery uses the target SHA and its merge base with HEAD. It checks committed,
+staged, unstaged and nonignored untracked paths, including both sides of renames.
+Editing the map requires reviewing all ADRs registered by the old or new map.
+
+When the pending outgoing-diff input has `adr_review`, it provides `target`,
+`base`, and the exact `paths` to review. The native Reviewer returns
+`data.adr_review` with this shape, including an empty `checks` array when no
+ADR is impacted:
+
+```json
+{
+  "ticket": "<pending Review ticket>",
+  "input_fingerprint": "<pending Review fingerprint>",
+  "target": "<target SHA>",
+  "base": "<merge-base SHA>",
+  "checks": [
+    {"adr": "docs/decisions/0022-scheduling.md", "verdict": "pass", "evidence": "<clause, implementation, and test or other verification>"}
+  ]
+}
+```
+
+Use one check per expected path, with `pass`, `blocked`, or `incomplete`.
+A final Review pass requires all ADR checks to pass. See the native Reviewer
+contract for how to judge alignment. The runtime checks exact scope and
+identity when recording and reusing the Review. A new ticket, changed project
+snapshot, or moved target requires a fresh native judgment. Task reviews and
+projects without this policy continue using the usual Review receipt.
+
 ## Task-close transport
 
 Ralph owns the task outcome and Git commit. For every SD Feature task, the
@@ -315,9 +380,18 @@ guard, followed by the native human review gate.
 `reserve --kind review|convergence [--scope <scope>]` persists an attempt before
 an edit/execute pass and enforces the configured integer limit (1–3). Default
 scope is `outgoing-diff`; Task repairs use `task-<id>`. A pending reservation
-survives a new process/HEAD. `reserve --resume <attempt>` returns that same
-reservation rather than allocating another; a bare `--resume` is invalid.
+survives a new process/HEAD. Per-run state writes use an operating-system lock
+and check the current state revision before replacing it. If two callers race,
+the one with stale state must read status and recover the pending attempt before
+dispatching any work. `reserve --resume <attempt>` returns that same reservation
+rather than allocating another; a bare `--resume` is invalid.
 Workflows may add `--plain` to print only the reserved integer for a later command.
+The three outgoing Workflow repair loops pass that integer to `dispatch-review-fix`.
+The helper holds one per-run lock while Spec Kit dispatches the native Review Fix
+command. Another resume stops while that dispatch is active. A completed outcome
+can be replayed from the same attempt without dispatching again. A failed or
+interrupted dispatch leaves the attempt pending and re-enters it with
+`resume_attempt=true` so the repair owner can reconcile existing work.
 `complete --kind <kind> --attempt <n>` marks its completion; it does not produce a
 passing Review.
 The native Review Fix owner consumes the reserved attempt, never double-counts
@@ -357,8 +431,10 @@ processes can be skipped. Project-required approvals remain mandatory.
 
 ## Handoff and outcome
 
-Before Evidence/Handoff, `require --kind approval-provenance` rejects any recorded
-`approve` whose source is not `workflow-gate`, `user-reply`, or `imported`.
+Before Evidence/Handoff, `require --kind approval-provenance` requires approved
+scope, design, and execution for Feature and approved assessment for Bugfix.
+Lightweight has no mandatory formal approval. For all lanes every recorded
+`approve` must have source `workflow-gate`, `user-reply`, or `imported`.
 Legacy `unspecified` receipts must be re-presented and re-recorded; a visible
 approval is not treated as proof of an actual user decision.
 

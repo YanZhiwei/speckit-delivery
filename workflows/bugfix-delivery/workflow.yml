@@ -42,8 +42,15 @@ steps:
 
   - id: delivery-doctor
     command: speckit.delivery.doctor
+    capture: true
     integration: "{{ inputs.integration }}"
     input: { args: "lane=bugfix delivery_run={{ inputs.delivery_run }} bug_slug={{ inputs.bug_slug }} {{ inputs.report }}" }
+
+  - id: doctor-require
+    type: shell
+    run: >-
+      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} require
+      --run {{ inputs.delivery_run }} --kind doctor
 
   - id: decision-discover
     command: speckit.decision.context
@@ -353,9 +360,11 @@ steps:
               {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} reserve
               --run {{ inputs.delivery_run }} --kind review --scope outgoing-diff --plain
           - id: review-fix
-            command: speckit.delivery.review-fix
-            integration: "{{ inputs.integration }}"
-            input: { args: "delivery_run={{ inputs.delivery_run }} lane=bugfix scope=outgoing-diff repair_slots=3 attempt={{ steps.review-reserve.output.stdout }} {{ inputs.report }} One bounded assessment-owned repair pass; preserve official fix/test reports, finding IDs, and the reserved attempt. Do not create Feature tasks." }
+            type: shell
+            timeout: 1800
+            run: >-
+              {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} dispatch-review-fix
+              --run {{ inputs.delivery_run }} --attempt {{ steps.review-reserve.output.stdout }} --repair-slots 3
           - id: repair-quality-begin
             type: shell
             run: >-
@@ -418,7 +427,7 @@ steps:
 
   - id: review-gate
     type: gate
-    message: "Approve only a complete current snapshot-bound REVIEW_VERDICT: pass for all six dimensions, verified finding closure, full required coverage, accepted actual review independence, and passing regression evidence. Blocked/incomplete or exhausted repairs stop delivery."
+    message: "Approve only a complete current snapshot-bound REVIEW_VERDICT: pass for all six dimensions, verified finding closure, full coverage including applicable ADR verification, accepted actual review independence, and passing regression evidence. Blocked/incomplete or exhausted repairs stop delivery."
     options: [approve, reject]
     on_reject: abort
 

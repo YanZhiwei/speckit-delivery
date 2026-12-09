@@ -84,8 +84,10 @@ new delivery routing. They must not start a lane implicitly:
   using this map:
   - `specify`: `spec.md`.
   - `clarify`: `spec.md` and the bound clarification checklist when present.
-  - `plan`: `plan.md`; also present `research.md`, `data-model.md`,
-    `quickstart.md`, and every `contracts/*.md` that Core actually wrote.
+  - `plan`: use `approval_provenance.design.inputs` from runtime status as the
+    exact file and hash list. Follow `templates/runtime.md` for the supporting
+    design files and the Proposed ADR baseline. A missing or changed input
+    requires a fresh presentation before asking for approval.
   - `tasks`: `tasks.md`.
   - `analyze`: the current Analyze report and its task/coverage findings, plus
     the checklist when present; read `tasks.md` for the actual queue mapping and
@@ -184,6 +186,8 @@ as the installed lane Workflow. Once Core emits the real Feature path, bind that
 path; never derive or relocate the run from it. Prefer running the installed
 Workflow when the host supports it; inline orchestration has the same machine
 guards and may not replace them with prose verdicts.
+Stop immediately when Doctor reports `blocked` or omits its verdict. Use the
+Doctor admission contract in `templates/runtime.md` before any downstream work.
 
 An older installation or a legacy run without original state/receipts must be
 reported before execution with its concrete upgrade/recovery action. Version
@@ -261,9 +265,9 @@ The stage reviews are:
 - **Clarify:** final `spec.md` plus the checklist when present; this is the
   requirements reading review, not a Delivery approval. Do not record a spec
   approval; the next formal gate is design after Plan.
-- **Plan:** `plan.md` and the actual research/data-model/contracts/quickstart
-  files; the existing plan gate then approves the design, not this presentation
-  alone.
+- **Plan:** after Decision Propose establishes the baseline, prepare the design
+  inputs file and call `present --name design` as defined in `templates/runtime.md`.
+  Show those exact files, then record the actual design choice with `decide`.
 - **Tasks:** `tasks.md`; confirm the queue and test/verification coverage before
   Slice.
 - **Analyze:** the current Analyze report and queue coverage; the existing

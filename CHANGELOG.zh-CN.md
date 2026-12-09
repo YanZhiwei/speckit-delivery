@@ -5,6 +5,32 @@
 
 ## [Unreleased]
 
+## [0.7.4]
+
+### 新增
+
+- 在 Feature、Bugfix 和 Lightweight 的最终 Review 增加可选的 ADR 核对。
+  项目通过 `.specify/adr-review.json` 关联受影响路径和 ADR。闸门要求与本轮
+  审查输入一致的回执，核对结果写入同一 Run 的 Evidence。
+
+### 修复
+
+- Doctor 报告阻塞或未返回完整、有效的结论时，三条 Lane 都在派发后续步骤前停止。
+- Feature 设计审批绑定实际设计输入和 Proposed ADR 基线。新增、修改或删除设计
+  文件后，必须重新展示当前输入并取得审批。
+- 并发恢复同一 Run 时，每个 Review Fix 轮次只领取一次。修复中断后沿原轮次继续，
+  保留原有修复预算。
+- Quality Profile 要求跑测试时，实际执行零用例或无法核实执行数量都会阻塞，
+  即使命令成功退出。跳过的用例不算实际执行。
+
+### 验证
+
+- SpawnJoin 用 ADR-0022 验证一次性调度修复
+  [#135](https://github.com/YanZhiwei/spawn-join/pull/135)。
+  项目自己的 Close 回填 [#136](https://github.com/YanZhiwei/spawn-join/pull/136)
+  核对原 PR 合并 SHA，在同一 Run 的 Evidence 记录结果，并原地更新 ADR 的实现块。
+  该验证沿用 ephemeral 策略。
+
 ## [0.7.3] - 2026-12-08
 
 ### 变更
