@@ -10,6 +10,10 @@
   and relevant untracked files; HEAD alone cannot establish freshness.
 - Per-dimension verdicts, explicit coverage, actual reviewer independence, and
   `REVIEW_VERDICT: pass | blocked | incomplete` aggregation.
+- Feature acceptance traceability from approved criteria to implementation,
+  test reuse or new-regression decisions, concrete test cases, result relevance,
+  snapshot freshness, and evidence. The table is advisory and does not add a
+  hard gate in the current release.
 - Stable finding IDs and `open/fixed-pending-review/resolved/dismissed` states.
   Omitted findings do not become resolved; fixers cannot approve their own fixes.
 - Reviewer-specific reading inputs with purpose/authority and required/conditional

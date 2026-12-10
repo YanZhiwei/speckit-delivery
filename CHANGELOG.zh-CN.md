@@ -5,6 +5,22 @@
 
 ## [Unreleased]
 
+## [0.7.5] - 2026-12-10
+
+### 新增
+
+- 在 Feature Quality Brief 增加 `TEST_REUSE` 和 `ARCHITECTURE_ENTRY` 上下文，
+  记录测试复用决定，并把获批的现有架构入口传递给 Standards 和 Review。
+- 在 Feature Review 和 Evidence 增加验收追踪，保留 `verified`、`skipped`、
+  `unrelated-pass` 和 `stale-snapshot` 状态，以及对应的当前证据快照。
+- 让 Feature 行为 Slice 复用 Spec Kit 的 User Story ID，并在 Handoff 展示
+  Story 说明、实际入口、演示前置、验收步骤和 advisory 方向检查。
+
+### 修复
+
+- 六宿主 Bundle 安装矩阵改用临时 HTTPS Catalog，临时证书只提供给子 CLI
+  进程使用，并在 Windows 测试结束后精确清理对应证书。
+
 ## [0.7.4]
 
 ### 新增

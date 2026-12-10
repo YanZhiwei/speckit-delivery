@@ -47,6 +47,22 @@ reference into the worker packet; missing/stale required plan context stops
 Feature edits. A planned check is work still to do, and semantic review is not
 an automated check. Only configured, verified commands go in `VERIFY_AFTER_EDIT`.
 
+For Feature work, make two design choices explicit before editing:
+
+- `TEST_REUSE` records each key acceptance ID's test decision as `reuse`,
+  `extend`, `new-regression`, or `not-applicable`, names the existing test
+  path and case when one exists, and gives the reason when a new regression is
+  needed. A new regression should name the behavior or failure path that the
+  existing suite cannot distinguish and the expected red/green observation.
+- `ARCHITECTURE_ENTRY` records the existing owner/module/entry point that the
+  implementation is expected to use, with its Plan or ADR source and the
+  Standards/Review owner that will inspect deviations. This is review context,
+  not a new automated gate.
+
+Carry the Feature `TEST_REUSE` decisions into Review's acceptance traceability
+rows. Standards and Review consume `ARCHITECTURE_ENTRY` and report a dependency
+or ownership deviation through their existing findings and verdicts.
+
 Return a compact brief:
 
 ```text
@@ -57,6 +73,14 @@ RULES:
 - <format/lint/type/test/complexity/comment/directory-layout rule>
 ARCHITECTURE:
 - <relevant ownership, directory, dependency, or ADR constraint>
+TEST_REUSE:
+- <acceptance ID>: reuse | extend | new-regression | not-applicable
+  existing_test: <path::test case or none>
+  rationale: <coverage or new-regression reason>
+ARCHITECTURE_ENTRY:
+- <responsibility>: <existing owner/module/entry point>
+  source: <Plan/ADR/policy reference>
+  review_owner: Standards | Review | ADR
 AVOID:
 - <known anti-pattern or scope boundary>
 VERIFY_AFTER_EDIT:

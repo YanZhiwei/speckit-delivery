@@ -77,6 +77,10 @@ Compare the actual added or materially changed responsibilities, state, public
 interfaces, dependencies, and lifecycle mechanisms to the approved design and
 applicable requirements/constraints. For Bugfix use the approved assessment; for
 Lightweight use the bounded request and project rules, without demanding a Plan.
+For Feature, also compare the actual entry points and dependency edges with any
+`ARCHITECTURE_ENTRY` supplied by Quality Brief. A bypassed owner, new reverse
+dependency, or changed entry point is evidence for the existing design-deviation
+finding lifecycle. It does not create a new runtime gate.
 In architecture evidence, cite each significant difference, its claimed need,
 actual consumers/invariant and verification, and one supported disposition:
 
@@ -167,6 +171,29 @@ at least an `important` finding; if it changes review size, merge risk, or slice
 boundaries, the review is blocked or incomplete. A budget exception never waives
 a correctness, security, or coverage finding.
 
+### Feature acceptance traceability
+
+For `lane: feature`, add one row for each key acceptance criterion from the
+approved Spec, Plan, or acceptance checklist. Use the stable requirement or
+scenario ID when one exists. Trace the criterion to the implementation path or
+symbol, the concrete test case or observed verification, and the exact evidence
+reference consumed by this review. Carry the Quality Brief's test decision into
+the row. Use `reuse` when an existing case covers the criterion, `extend` when
+an existing case gains the missing assertion or scenario, and `new-regression`
+when the existing suite cannot distinguish the required behavior. A
+`new-regression` row records the concrete reason and expected failure path.
+
+Keep `result`, `relevance`, and `snapshot` separate. A passing command can still
+be `unrelated-pass` when its cases do not exercise the criterion, or
+`stale-snapshot` when its report was produced from inputs different from the
+reviewed snapshot. A skipped case remains `skipped`. Use `verified` only when a
+relevant case passed against the current reviewed snapshot. Record `failed`,
+`not-run`, or `not-applicable` with a concise note when they apply.
+
+This table is advisory in the current release. It does not change
+`REVIEW_VERDICT` or create a new hard gate. Preserve the reported gaps in the
+table and carry them into Evidence without upgrading a status to `verified`.
+
 ## Finding lifecycle
 
 Preserve prior IDs and explicitly account for each open finding:
@@ -207,6 +234,23 @@ coverage:
   partial: []
   unreviewed: []
   excluded: [] # reason for genuinely outside-scope/generated paths
+acceptance_traceability: [] # Feature only; one row per key acceptance criterion
+# Each row uses:
+# - id: stable requirement/scenario ID, such as FR-003 or SC-02
+#   source: spec.md:FR-003 or the approved checklist path
+#   criterion: concise approved acceptance text
+#   implementation: [path/to/file.py:symbol]
+#   test_decision: reuse | extend | new-regression | not-applicable
+#   existing_test: path::test case, or none
+#   new_regression_reason: why an existing test cannot distinguish the behavior, or none
+#   test_case: exact test name, scenario, or observed verification
+#   command: command or evidence-producing action
+#   result: pass | fail | skipped | not-run | not-applicable
+#   relevance: direct | indirect | unrelated | unknown
+#   snapshot: current | stale | unavailable
+#   status: verified | skipped | unrelated-pass | stale-snapshot | failed | not-run | not-applicable
+#   evidence: [] # report/log references, with path and digest when available
+#   note: why the status applies or what remains to verify
 method_receipt:
   status: builtin | applied | fallback | blocked
   provider: builtin | skill

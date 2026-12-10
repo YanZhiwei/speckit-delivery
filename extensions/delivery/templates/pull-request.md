@@ -116,6 +116,17 @@ Part of #<issue>；仅最终发布层或最终汇总使用 Closes #<issue>。
 - 本层不包含：
 - 本层回滚：
 
+### User Story / 方向检查（仅切片交付）
+
+- User Story ID / 意图：
+- Real entry point / 实际入口：
+- Demonstration setup / 演示前置：
+- Acceptance walkthrough / 验收步骤：
+- Expected observable result / 预期可观察结果：
+- Observed result / 实际观察结果：`observed`、`not-run` 或 `unavailable`
+- Direction check：`not-run`、`aligned`、`needs-clarify` 或 `needs-replan`
+- Evidence / next route：
+
 ### Rollup（仅最终汇总 PR）
 
 | Slice | PR | Review |

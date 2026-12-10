@@ -281,6 +281,7 @@ class DeliveryRuntimeTest(unittest.TestCase):
         repairable: bool = False,
         independence: str = "independent",
         acceptance: dict[str, str] | None = None,
+        acceptance_traceability: list[dict[str, Any]] | None = None,
     ) -> dict[str, Any]:
         data: dict[str, Any] = {
             "coverage": coverage,
@@ -292,6 +293,8 @@ class DeliveryRuntimeTest(unittest.TestCase):
         }
         if acceptance is not None:
             data["acceptance"] = acceptance
+        if acceptance_traceability is not None:
+            data["acceptance_traceability"] = acceptance_traceability
         return data
 
     def record_pass_quality_and_standards(self, runtime: Any) -> None:
@@ -1033,6 +1036,178 @@ class DeliveryRuntimeTest(unittest.TestCase):
         needs = self.cli("needs", "review-contract", kind="review")
         self.assertEqual(needs.stdout, "false")
         self.assertEqual(runtime.require("review"), {"required": "review", "ready": True})
+
+    def test_feature_acceptance_traceability_gaps_are_advisory(self) -> None:
+        runtime, _ = self.feature_runtime("acceptance-traceability")
+        self.record_pass_quality_and_standards(runtime)
+        rows = [
+            {
+                "id": "FR-001",
+                "source": "spec.md:FR-001",
+                "criterion": "The request is accepted.",
+                "implementation": ["src/app.py:handle_request"],
+                "test_case": "test_accepts_request",
+                "command": "python -m unittest tests.test_app.AppTest.test_accepts_request",
+                "result": "pass",
+                "relevance": "direct",
+                "snapshot": "current",
+                "status": "verified",
+                "evidence": [],
+                "note": "Direct current-snapshot coverage.",
+            },
+            {
+                "id": "FR-002",
+                "source": "spec.md:FR-002",
+                "criterion": "The request is rejected when invalid.",
+                "implementation": ["src/app.py:handle_request"],
+                "test_case": "test_rejects_invalid_request",
+                "command": "python -m unittest tests.test_app.AppTest.test_rejects_invalid_request",
+                "result": "skipped",
+                "relevance": "direct",
+                "snapshot": "current",
+                "status": "skipped",
+                "evidence": [],
+                "note": "The test was reported as skipped.",
+            },
+            {
+                "id": "FR-003",
+                "source": "spec.md:FR-003",
+                "criterion": "The response includes an audit identifier.",
+                "implementation": ["src/app.py:handle_request"],
+                "test_case": "test_accepts_request",
+                "command": "python -m unittest tests.test_app.AppTest.test_accepts_request",
+                "result": "pass",
+                "relevance": "unrelated",
+                "snapshot": "current",
+                "status": "unrelated-pass",
+                "evidence": [],
+                "note": "The passing case does not assert the audit identifier.",
+            },
+            {
+                "id": "FR-004",
+                "source": "spec.md:FR-004",
+                "criterion": "The audit identifier is stable across retries.",
+                "implementation": ["src/app.py:handle_request"],
+                "test_case": "test_retry_identity",
+                "command": "python -m unittest tests.test_app.AppTest.test_retry_identity",
+                "result": "pass",
+                "relevance": "direct",
+                "snapshot": "stale",
+                "status": "stale-snapshot",
+                "evidence": [],
+                "note": "The report predates the reviewed requirements snapshot.",
+            },
+        ]
+        pending = runtime.begin("review")
+        self.result_file(
+            runtime,
+            pending,
+            "pass",
+            self.review_data(runtime, acceptance_traceability=rows),
+        )
+        record = runtime.record("review")
+        self.assertEqual(record["verdict"], "pass")
+        self.assertEqual(record["data"]["acceptance_traceability"], rows)
+
+    def test_feature_acceptance_traceability_carries_test_reuse_decisions(self) -> None:
+        runtime, _ = self.feature_runtime("acceptance-test-decisions")
+        self.record_pass_quality_and_standards(runtime)
+        rows = [
+            {
+                "id": "FR-001",
+                "source": "spec.md:FR-001",
+                "criterion": "The request is accepted.",
+                "implementation": ["src/app.py:handle_request"],
+                "test_decision": "reuse",
+                "existing_test": "tests/test_app.py::test_accepts_request",
+                "new_regression_reason": "none",
+                "test_case": "test_accepts_request",
+                "command": "python -m unittest tests.test_app.AppTest.test_accepts_request",
+                "result": "pass",
+                "relevance": "direct",
+                "snapshot": "current",
+                "status": "verified",
+                "evidence": [],
+                "note": "The existing case covers the acceptance behavior.",
+            },
+            {
+                "id": "FR-002",
+                "source": "spec.md:FR-002",
+                "criterion": "The request keeps its identity across retries.",
+                "implementation": ["src/app.py:handle_request"],
+                "test_decision": "new-regression",
+                "existing_test": "none",
+                "new_regression_reason": "Existing tests do not exercise the retry boundary.",
+                "test_case": "test_retry_identity",
+                "command": "python -m unittest tests.test_app.AppTest.test_retry_identity",
+                "result": "pass",
+                "relevance": "direct",
+                "snapshot": "current",
+                "status": "verified",
+                "evidence": [],
+                "note": "The new case distinguishes the retry behavior.",
+            },
+        ]
+        pending = runtime.begin("review")
+        self.result_file(
+            runtime,
+            pending,
+            "pass",
+            self.review_data(runtime, acceptance_traceability=rows),
+        )
+        record = runtime.record("review")
+        self.assertEqual(record["data"]["acceptance_traceability"], rows)
+        self.assertTrue(runtime.require("review")["ready"])
+
+    def test_green_quality_does_not_mask_dependency_boundary_finding(self) -> None:
+        runtime, _ = self.feature_runtime("green-quality-boundary")
+        self.record_pass_quality_and_standards(runtime)
+        pending = runtime.begin("review")
+        finding = {
+            "id": "DEP-BOUNDARY",
+            "status": "open",
+            "blocking": True,
+            "location": "src/adapter.py",
+            "note": "The adapter imports an owner-private storage module.",
+        }
+        dimensions = {dimension: "pass" for dimension in DIMENSIONS}
+        dimensions["architecture"] = "blocked"
+        rows = [
+            {
+                "id": "FR-001",
+                "source": "spec.md:FR-001",
+                "criterion": "Requests use the approved service owner.",
+                "implementation": ["src/adapter.py:send"],
+                "test_decision": "reuse",
+                "existing_test": "tests/test_adapter.py::test_send",
+                "new_regression_reason": "none",
+                "test_case": "test_send",
+                "command": "python -m unittest tests.test_adapter.AdapterTest.test_send",
+                "result": "pass",
+                "relevance": "direct",
+                "snapshot": "current",
+                "status": "verified",
+                "evidence": [],
+                "note": "The behavior test is green, but the dependency boundary is wrong.",
+            }
+        ]
+        self.result_file(
+            runtime,
+            pending,
+            "blocked",
+            self.review_data(
+                runtime,
+                dimensions=dimensions,
+                findings=[finding],
+                repairable=True,
+                acceptance_traceability=rows,
+            ),
+            report_text="REVIEW_VERDICT: blocked\n",
+        )
+        record = runtime.record("review")
+        self.assertEqual(record["verdict"], "blocked")
+        self.assertTrue(runtime.needs("repair"))
+        self.assert_blocked(runtime.require, "review")
 
     def test_stale_review_dependencies_remain_readable_until_quality_and_standards_refresh(self) -> None:
         runtime, _ = self.feature_runtime("stale-review-deps")

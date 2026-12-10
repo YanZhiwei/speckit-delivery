@@ -288,6 +288,16 @@ task IDs to independently reviewable internal slices and writes
 `tasks.md` remains Ralph's only execution source, and `slices.md` may not add,
 remove, or reorder tasks.
 
+Feature behavior slices reuse the `US#` identifiers already present in the
+Spec Kit `spec.md`. Prefer one user story per behavior slice and record its
+story statement, real entry point, demonstration setup, acceptance walkthrough,
+and expected observable result. Foundation, design, and release slices state
+which stories they enable. This keeps the decomposition aligned with Spec Kit
+while leaving the existing task queue and slice approval model intact.
+When one User Story still exceeds one independently demonstrable Slice, split
+that work into a separate Feature/spec and relate it through the owning roadmap
+or Issue before generating another large task queue.
+
 Internal review boundaries and remote PR grouping are separate. The configured
 `pr_slicing` request is `off|single|auto|stacked|integration`:
 
@@ -340,12 +350,17 @@ merge the target into a stack branch. See the [slice command](commands/speckit.d
 and [plan template](templates/slices.md).
 
 The [handoff contract](commands/speckit.delivery.handoff.md#required-sections)
-renders a concise core with conditional details. UI evidence shows comparable
-before/after captures or explains missing evidence. Repeated Bugfix corrections
-are summarized from the original and retained continuation reports, with actual
-regression/re-review outcomes and finding identity. History is only as complete
-as the retained records; repair attempts are scope-level passes, not a lifetime
-per-Bug count or automatic correlation across delivery runs.
+renders a concise core with conditional details. A slice artifact also carries
+the User Story walkthrough and a direction check. `aligned` requires a real
+scenario observation, while `not-run` and `unavailable` keep the evidence gap
+visible. `needs-clarify` routes to requirement ownership, `needs-replan` routes
+to design or task ownership, and implementation-only gaps route through
+Converge. UI evidence shows comparable before/after captures or explains
+missing evidence. Repeated Bugfix corrections are summarized from the original
+and retained continuation reports, with actual regression/re-review outcomes
+and finding identity. History is only as complete as the retained records;
+repair attempts are scope-level passes, not a lifetime per-Bug count or
+automatic correlation across delivery runs.
 
 ## Delivery record lifecycle
 

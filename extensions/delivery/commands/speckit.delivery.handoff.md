@@ -97,11 +97,14 @@ lists several, return to Delivery Slice to reconcile the plan and renew its
 approval before rendering any affected body.
 
 - `slice=<id>`: render the approved internal layer/review artifact. State its
-  goal, base branch, dependencies, reviewed task range, "not in this layer"
-  deferrals, classification/probe evidence, flag or migration behavior, merge
-  method, publication group, and rollback. Include the stack map when available.
-  Under `Publication mode: single`, this artifact is an internal boundary
-  summary; it is not a separate PR request.
+  User Story ID(s) from `spec.md`, story statement, real entry point,
+  demonstration setup, ordered acceptance walkthrough, expected observable
+  result, actual observed result when evidence exists, base branch, dependencies,
+  reviewed task range, "not in this layer" deferrals, classification/probe
+  evidence, flag or migration behavior, merge method, publication group, and
+  rollback. Include the stack map when available. Under `Publication mode:
+  single`, this artifact is an internal boundary summary; it is not a separate
+  PR request.
 - `mode=rollup`: render the approved integration-to-target publication group
   only when the plan contains a `rollup` group. List every mapped slice and its
   review evidence, aggregate CI/review evidence,
@@ -164,6 +167,14 @@ Include these sections only when applicable:
   invariant, design change, ADR links, and a Mermaid/committed SVG when useful.
 - **Slice / Stack**: approved layer goal, base/dependencies, merge order,
   deferrals, and rollback.
+- **User Story / Direction check** for a slice artifact: the existing `US#`
+  identity, user-facing entry, demonstration setup, acceptance walkthrough,
+  expected result, observed result, and an advisory `Direction check` of
+  `not-run`, `aligned`, `needs-clarify`, or `needs-replan`. Use `aligned` only
+  when a real scenario was exercised against the reviewed revision. Green
+  automated tests alone do not establish this status. Route `needs-clarify`
+  through Clarify or Scope, `needs-replan` through Plan/ADR or Tasks, and
+  implementation-only gaps through Converge.
 - **Rollup**: mapped slices, aggregate evidence, final merge method, and
   whole-feature rollback.
 - **UI/manual flow**: reproducible manual steps and before/after screenshots or

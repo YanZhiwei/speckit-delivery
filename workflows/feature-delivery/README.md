@@ -47,6 +47,14 @@ imply a separate PR. The workflow's final `mode=auto` handoff follows the
 approved publication groups. Creating, pushing, or merging a PR still requires
 separate authorization.
 
+Behavior slices reuse the `US#` identifiers from the Feature's Spec Kit
+`spec.md`, preferably one User Story per independently demonstrable slice.
+Each slice carries the story statement, real entry point, demonstration setup,
+acceptance walkthrough, and expected observable result. The existing Handoff
+renders those fields and an advisory direction check so a real product
+scenario can be reviewed before later slices accumulate on the same
+assumption.
+
 If Converge appends tasks, the workflow routes them through Delivery Slice again,
 a fresh Analyze, a renewed combined gate and approval writer, the planning
 checkpoint, and Ralph before reassessing. A no-gap Converge, or a converged
