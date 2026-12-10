@@ -17,3 +17,10 @@ verdicts, and `speckit.delivery.close` owns the actual PR outcome. See the
 [Evidence command contract](commands/speckit.evidence.collect.md) for safe-id
 validation, the explicit active-Feature-only legacy fallback, fingerprint
 binding, and same-run append/update rules.
+
+Feature Evidence also carries an advisory acceptance traceability table from the
+final Review. Each row connects a stable criterion to its implementation,
+test reuse or new-regression decision, specific test case or observed
+verification, result relevance, snapshot freshness, and evidence reference.
+Skipped cases, unrelated passing cases, and stale-snapshot results remain
+visible and are not upgraded during Evidence collection.

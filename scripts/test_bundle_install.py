@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install the built Bundle from local release-style catalogs in a clean project."""
+"""Install the built Bundle from local HTTPS release-style catalogs in a clean project."""
 
 from __future__ import annotations
 
@@ -12,11 +12,14 @@ from pathlib import Path
 import re
 import shutil
 import socketserver
+import ssl
+import stat
 import subprocess
 import sys
 import tempfile
 import threading
 import tomllib
+import uuid
 import zipfile
 
 
@@ -144,7 +147,10 @@ def check_delivery_install(
         ("speckit.delivery.explore", "EXPLORATION_VERDICT"),
         ("speckit.delivery.method", "METHOD_STATUS"),
         ("speckit.delivery.slice", "SLICE_PLAN_VERDICT"),
+        ("speckit.delivery.slice", "user story"),
+        ("speckit.delivery.slice", "real entry point"),
         ("speckit.delivery.handoff", "PR_BODY_PATH"),
+        ("speckit.delivery.handoff", "Direction check"),
         ("speckit.delivery.handoff", "before/after screenshots"),
         ("speckit.delivery.handoff", "### Bugfix repair history"),
         ("speckit.delivery.close", "DELIVERY_STATUS"),
@@ -155,10 +161,16 @@ def check_delivery_install(
         ("speckit.ralph.run", "REVIEW_VERDICT=pass"),
         ("speckit.ralph.run", "ALL_TASKS_DONE"),
         ("speckit.quality.brief", "QUALITY_BRIEF"),
+        ("speckit.quality.brief", "TEST_REUSE:"),
+        ("speckit.quality.brief", "ARCHITECTURE_ENTRY:"),
         ("speckit.quality.check", "CHECK_RECEIPTS:"),
         ("speckit.review.standards", "POLICY_FINGERPRINT:"),
+        ("speckit.review.standards", "ARCHITECTURE_ENTRY"),
         ("speckit.evidence.collect", "project's explicit output-language convention first"),
         ("speckit.evidence.collect", "paths, commands, hashes, and original logs/receipts unchanged"),
+        ("speckit.evidence.collect", "acceptance_traceability"),
+        ("speckit.evidence.collect", "Test decision"),
+        ("speckit.evidence.collect", "stale-snapshot"),
     ):
         rendered = rendered_command(project, integration, name)
         if not rendered.is_file() or marker not in read_prompt(rendered):
@@ -175,6 +187,15 @@ def check_delivery_install(
     wrong_path = ".specify/extensions/delivery/templates/reviewer.md"
     if not reviewer_template.is_file():
         raise RuntimeError("installed review templates/reviewer.md is missing")
+    reviewer_text = reviewer_template.read_text(encoding="utf-8")
+    for marker in ("acceptance_traceability", "test_decision", "unrelated-pass", "stale-snapshot"):
+        if marker not in reviewer_text:
+            raise RuntimeError(f"{integration} installed Reviewer template missing: {marker}")
+    handoff_template = project / ".specify/extensions/delivery/templates/pull-request.md"
+    handoff_text = handoff_template.read_text(encoding="utf-8")
+    for marker in ("User Story /", "Acceptance walkthrough", "Direction check"):
+        if marker not in handoff_text:
+            raise RuntimeError(f"{integration} installed Handoff template missing: {marker}")
     text = read_prompt(doctor)
     if reviewer_path not in text or wrong_path in text:
         raise RuntimeError(f"{integration} Doctor has a stale Reviewer path: {doctor}")
@@ -351,6 +372,132 @@ def run(command: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
     return result
 
 
+def create_local_tls_material(directory: Path) -> tuple[Path, Path, str]:
+    """Create an ephemeral certificate trusted only by this test process."""
+    openssl = shutil.which("openssl")
+    if not openssl:
+        raise RuntimeError(
+            "Bundle installation test requires OpenSSL to serve HTTPS catalogs; "
+            "install OpenSSL or add it to PATH."
+        )
+    directory.mkdir(parents=True, exist_ok=True)
+    config = directory / "localhost.cnf"
+    certificate = directory / "localhost.crt"
+    private_key = directory / "localhost.key"
+    common_name = f"SKD Test CA {uuid.uuid4().hex[:24]}"
+    config.write_text(
+        f"""[req]
+distinguished_name = req_distinguished_name
+x509_extensions = v3_req
+prompt = no
+
+[req_distinguished_name]
+CN = {common_name}
+
+[v3_req]
+basicConstraints = critical,CA:TRUE,pathlen:0
+keyUsage = critical,keyCertSign,cRLSign,digitalSignature,keyEncipherment
+extendedKeyUsage = serverAuth
+subjectAltName = @alt_names
+
+[alt_names]
+DNS.1 = localhost
+IP.1 = 127.0.0.1
+""",
+        encoding="utf-8",
+    )
+    result = subprocess.run(
+        [
+            openssl,
+            "req",
+            "-x509",
+            "-newkey",
+            "rsa:2048",
+            "-nodes",
+            "-sha256",
+            "-days",
+            "1",
+            "-keyout",
+            str(private_key),
+            "-out",
+            str(certificate),
+            "-config",
+            str(config),
+        ],
+        cwd=directory,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    if result.returncode:
+        detail = (result.stderr or result.stdout).strip()
+        raise RuntimeError(f"OpenSSL could not create the local HTTPS certificate: {detail}")
+    return certificate, private_key, openssl
+
+
+def configure_local_tls_trust(
+    certificate: Path, directory: Path, openssl: str
+) -> tuple[dict[str, str], list[str] | None]:
+    """Trust the ephemeral CA for child CLI processes and return its cleanup command."""
+    bundle = directory / "catalog-ca-bundle.pem"
+    default_cafile = ssl.get_default_verify_paths().cafile
+    bundle.write_bytes(
+        (
+            Path(default_cafile).read_bytes() + b"\n"
+            if default_cafile and Path(default_cafile).is_file()
+            else b""
+        )
+        + certificate.read_bytes()
+    )
+    environment = {
+        "SSL_CERT_FILE": str(bundle),
+        "CURL_CA_BUNDLE": str(bundle),
+        "REQUESTS_CA_BUNDLE": str(bundle),
+    }
+    cleanup: list[str] | None = None
+    if os.name == "nt":
+        add = subprocess.run(
+            ["certutil", "-user", "-addstore", "-f", "TrustedPeople", str(certificate)],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        if add.returncode:
+            detail = (add.stderr or add.stdout).strip()
+            raise RuntimeError(f"Windows could not trust the local HTTPS CA: {detail}")
+        serial = subprocess.run(
+            [openssl, "x509", "-in", str(certificate), "-noout", "-serial"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        if serial.returncode:
+            detail = (serial.stderr or serial.stdout).strip()
+            raise RuntimeError(f"OpenSSL could not read the local HTTPS CA serial: {detail}")
+        serial_value = serial.stdout.strip().split("=", 1)[-1]
+        cleanup = ["certutil", "-user", "-delstore", "TrustedPeople", serial_value]
+    return environment, cleanup
+
+
+def remove_temporary_tree(path: Path) -> None:
+    """Remove a test tree even when Git created read-only object files."""
+    def onerror(function, target, _exc_info) -> None:
+        try:
+            os.chmod(target, stat.S_IWRITE)
+        except OSError:
+            pass
+        function(target)
+
+    try:
+        shutil.rmtree(path, onerror=onerror)
+        if path.exists():
+            path.rmdir()
+    except OSError as exc:
+        print(f"Warning: could not remove temporary Bundle test tree {path}: {exc}")
+
+
 def version_from_bundle() -> str:
     text = (ROOT / "bundle" / "bundle.yml").read_text(encoding="utf-8")
     match = re.search(r"^\s{2}version:\s*[\"']?([^\"'\s]+)", text, re.MULTILINE)
@@ -455,6 +602,8 @@ def main() -> int:
         return int(bool(failed))
     temporary = Path(tempfile.mkdtemp(prefix="speckit-bundle-install-"))
     server = None
+    previous_tls_environment: dict[str, str | None] = {}
+    remove_local_tls_trust: list[str] | None = None
     try:
         dist = temporary / "dist"
         run(
@@ -483,6 +632,10 @@ def main() -> int:
 
         serve = temporary / "serve"
         (serve / "catalogs").mkdir(parents=True)
+        certificate, private_key, openssl = create_local_tls_material(temporary / "tls")
+        tls_environment, remove_local_tls_trust = configure_local_tls_trust(
+            certificate, temporary / "tls", openssl
+        )
         shutil.copytree(dist, serve / "release-assets")
         shutil.copytree(ROOT / "workflows", serve / "workflows")
         # Serve the LF form used by GitHub's release sources. A Windows checkout
@@ -491,8 +644,8 @@ def main() -> int:
             workflow.write_bytes(workflow.read_text(encoding="utf-8").encode("utf-8"))
         for name in ("extensions.json", "workflows.json", "bundles.json"):
             text = (ROOT / "catalogs" / name).read_text(encoding="utf-8")
-            text = TAG_URL.sub("http://127.0.0.1:__PORT__", text)
-            text = ASSET_URL.sub("http://127.0.0.1:__PORT__/release-assets/", text)
+            text = TAG_URL.sub("https://127.0.0.1:__PORT__", text)
+            text = ASSET_URL.sub("https://127.0.0.1:__PORT__/release-assets/", text)
             (serve / "catalogs" / name).write_text(text, encoding="utf-8")
 
         class Handler(http.server.SimpleHTTPRequestHandler):
@@ -503,6 +656,9 @@ def main() -> int:
             ("127.0.0.1", 0),
             lambda *a, **kw: Handler(*a, directory=str(serve), **kw),
         )
+        tls_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        tls_context.load_cert_chain(str(certificate), str(private_key))
+        server.socket = tls_context.wrap_socket(server.socket, server_side=True)
         port = server.server_address[1]
         for name in ("extensions.json", "workflows.json", "bundles.json"):
             path = serve / "catalogs" / name
@@ -514,7 +670,17 @@ def main() -> int:
 
         project = temporary / "project"
         project.mkdir()
-        base = f"http://127.0.0.1:{port}"
+        base = f"https://127.0.0.1:{port}"
+        for key, value in tls_environment.items():
+            previous_tls_environment[key] = os.environ.get(key)
+            os.environ[key] = value
+        for key in ("NO_PROXY", "no_proxy"):
+            previous_tls_environment[key] = os.environ.get(key)
+            values = [item for item in (previous_tls_environment[key] or "").split(",") if item]
+            for host in ("127.0.0.1", "localhost"):
+                if host not in values:
+                    values.append(host)
+            os.environ[key] = ",".join(values)
         initialize = [
             args.specify,
             "init",
@@ -631,10 +797,26 @@ def main() -> int:
         print(f"Bundle installation test failed: {exc}")
         return 1
     finally:
+        if remove_local_tls_trust is not None:
+            trust_cleanup = subprocess.run(
+                remove_local_tls_trust,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+            )
+            if trust_cleanup.returncode:
+                detail = (trust_cleanup.stderr or trust_cleanup.stdout).strip()
+                print(f"Warning: could not remove the local HTTPS CA from the user store: {detail}")
+        for key, value in previous_tls_environment.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
         if server is not None:
             server.shutdown()
             server.server_close()
-        shutil.rmtree(temporary, ignore_errors=True)
+        remove_temporary_tree(temporary)
 
 
 if __name__ == "__main__":

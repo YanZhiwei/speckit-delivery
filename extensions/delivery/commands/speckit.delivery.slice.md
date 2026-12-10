@@ -86,6 +86,12 @@ merge into the target branch:
 
 - one slice = one concern with a clear acceptance outcome, not one file or one
   task;
+- for Feature behavior slices, reuse the existing Spec Kit `US#` from
+  `spec.md`, preferably one user story per slice; keep the story identity in
+  the Core Spec Kit artifact;
+- include the story statement, real entry point, demonstration setup, ordered
+  acceptance walkthrough, and expected observable result in each behavior slice;
+  foundation/design/release slices name the stories they enable;
 - put shared contracts, schema, and foundational types before consumers;
 - keep behavior tests in the slice that changes the behavior; a separate
   characterization/refactor slice is valid only when it preserves behavior;
@@ -101,6 +107,11 @@ merge into the target branch:
 - do not merge otherwise meaningful internal boundaries just to fit a desired
   PR count. `pr_slicing: single` is the supported way to keep those boundaries
   while publishing one PR.
+
+These User Story fields make an existing Slice independently demonstrable and
+give Handoff a short product-facing review path. They are advisory planning
+context in this release and leave the existing approval, queue, and publication
+semantics unchanged.
 
 Every task in `tasks.md` must map to exactly one slice. A task that spans two
 slices is a blocking finding: return to `speckit.tasks` to split it, or merge the

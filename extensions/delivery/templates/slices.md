@@ -8,6 +8,12 @@ boundary and execution/publication plan, not an execution queue. The
 owner of the derivation and validation policy; Ralph and Handoff consume this
 snapshot and must not infer or repartition publication at the end.
 
+For a Feature, behavior slices reuse the User Story IDs already defined in the
+Spec Kit `spec.md` (`US1`, `US2`, ...). Requirements identity stays with the
+Spec Kit story. Prefer one independently demonstrable user story per behavior
+slice. Foundation, design, and release slices name the stories they enable and
+the later slice that demonstrates them.
+
 ## Identity and approval
 
 - Delivery run / canonical path: <id and `.specify/delivery/<id>/`>
@@ -39,9 +45,9 @@ snapshot and must not infer or repartition publication at the end.
 
 ## Slice table
 
-| ID | Goal | Kind | Depends on | Task IDs | Paths | Trunk-safe | Flag | Merge order | Publication group |
+| ID | User story | Goal / acceptance outcome | Kind | Depends on | Task IDs | Paths | Trunk-safe | Flag | Merge order | Publication group |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| S1 | <one concern / acceptance outcome> | design/foundation/behavior/release | - | <task ids> | <paths> | standalone/flagged/integration-only/unknown | <flag or -> | 1 | P1 |
+| S1 | <US1, or enables US1> | <one user-visible outcome> | design/foundation/behavior/release | - | <task ids> | <paths> | standalone/flagged/integration-only/unknown | <flag or -> | 1 | P1 |
 
 List each Task ID in the cell, for example `T001, T002, T003`.
 
@@ -66,6 +72,12 @@ Do not change this map during Handoff to match available PRs.
 
 ### S1 — <goal>
 
+- User story: <US1 from `spec.md`; foundation/design/release may state `enables: US1`>
+- Story statement: <As a ..., I want ..., so that ...>
+- Real entry point: <UI route, API, CLI command, job, or other user-facing entry>
+- Demonstration setup: <fixtures, account, flags, seed data, and environment>
+- Acceptance walkthrough: <short ordered steps a reviewer can execute>
+- Expected observable result: <what the user/operator sees and how it proves the story>
 - Acceptance outcome: <observable result>
 - Task IDs: <every task exactly once>
 - Expected paths: <source/test/docs/migration; mark new vs modify>

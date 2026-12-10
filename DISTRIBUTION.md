@@ -91,6 +91,10 @@ Where supported, it checks that the `sd` alias shares the router body/input and
 registry owner. All hosts check entry restoration/removal and configuration preservation.
 Its default host is OpenCode; `--integration all` checks all six native hosts,
 including Skills layouts and Gemini's parsed TOML prompt/native argument input.
+The local release-shaped catalogs are served over ephemeral HTTPS because current
+Spec Kit CLI catalog validation requires HTTPS. The probe needs `openssl`; on
+Windows it adds the temporary certificate to the current user's `TrustedPeople`
+store for child CLI processes and removes that exact certificate during cleanup.
 The probe checks that first-time setup and policy-aware Ralph staging render,
 that the installed Git policy helper handles both modes, and that upgrading
 preserves the project's tracked Delivery/Ralph settings and shared Git rules.

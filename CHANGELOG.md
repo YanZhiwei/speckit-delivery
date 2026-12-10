@@ -4,6 +4,26 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## [Unreleased]
 
+## [0.7.5] - 2026-12-10
+
+### Added
+
+- Add `TEST_REUSE` and `ARCHITECTURE_ENTRY` context to the Feature Quality Brief,
+  carrying test reuse decisions and the approved existing architecture entry into
+  Standards and Review.
+- Add Feature acceptance traceability to Review and Evidence, preserving
+  `verified`, `skipped`, `unrelated-pass`, and `stale-snapshot` states together
+  with the current evidence snapshot.
+- Align Feature behavior slices with Spec Kit User Story IDs and render the
+  story statement, real entry point, demonstration setup, acceptance walkthrough,
+  and advisory direction check in Handoff.
+
+### Fixed
+
+- Serve local release-shaped catalogs over ephemeral HTTPS in the six-host Bundle
+  installation matrix, trust the temporary certificate only for child CLI
+  processes, and remove the exact Windows test certificate during cleanup.
+
 ## [0.7.4]
 
 ### Added

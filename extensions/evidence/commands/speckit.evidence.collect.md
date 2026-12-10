@@ -95,6 +95,17 @@ applicable policy. Do not make Bugfix or Lightweight depend on Feature artifacts
 Use the final Review and Standards reports as evidence consumers, not as a reason
 to create another review or task queue.
 
+For Feature, read the current final Review's `acceptance_traceability` rows and
+carry them into the same validation snapshot. Preserve each row's criterion,
+implementation, test decision, existing test, new-regression reason, test case,
+result, relevance, snapshot, status, and evidence references. Do not infer a row
+from a green command, replace `unrelated-pass`,
+`skipped`, or `stale-snapshot` with `verified`, or create a new acceptance
+criterion during Evidence collection. If the current Review has no table, record
+the traceability section as unavailable with the exact reason in the snapshot's
+limitations. This reporting is advisory in the current release and does not add
+a new Evidence or Handoff gate.
+
 Record deterministic identities for the evidence:
 
 - `base_revision`, `reviewed_head`, merge-base, scope, changed-path/mode
@@ -180,6 +191,23 @@ lane-specific fields that do not apply):
 - **assessment_hash**: <hash and method> # Bugfix
 - **pull_request**: <number or URL, or explicit pending value>
 ```
+
+For a Feature record, append this human-readable table after the metadata and
+validation summary:
+
+```markdown
+## Acceptance traceability
+
+| ID | Source / criterion | Implementation | Test decision | Test basis | Result | Relevance | Snapshot | Status | Evidence / note |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| FR-003 | `spec.md:FR-003` — <criterion> | `src/example.py:handle` | reuse | `tests/test_app.py::test_handle_rejects_empty` | pass | direct | current | verified | `<path or digest>` |
+```
+
+Include one row for every key Feature acceptance criterion. Keep rows with
+`skipped`, `unrelated-pass`, `stale-snapshot`, `failed`, `not-run`, or
+`not-applicable` visible and explain the status in the final column. The table
+is an advisory report in this release. It does not change the existing Review
+verdict or add a hard completion condition.
 
 Every applicable field above is mandatory; omitting one is an invalid record, not
 an acceptable local shorthand. A green local suite or Quality receipt cannot

@@ -20,6 +20,12 @@ ownership, and dependency boundaries remain findings for Simplify, Review, and
 project supplies an explicit checker (for example `pnpm check:test-layout`);
 otherwise it remains a Standards Review finding.
 
+For Feature work, the Brief also records which existing test covers each key
+acceptance item, whether the task extends that test or needs a new regression,
+and which existing architecture owner or entry point the implementation should
+use. Review carries the test decision into acceptance traceability. Standards
+and Review inspect architecture deviations through their existing verdicts.
+
 ## Configure a project
 
 Run `speckit.delivery.init`, then review

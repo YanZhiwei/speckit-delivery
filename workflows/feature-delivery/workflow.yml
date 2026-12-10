@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: "feature-delivery"
   name: "Spec Kit Feature Delivery"
-  version: "0.7.4"
+  version: "0.7.5"
   author: "Yan Zhiwei"
   description: "Evidence-first Feature delivery with bounded research, role-aware context and cooperation planning, approved slices, guarded execution, review, and handoff."
 
@@ -370,7 +370,9 @@ steps:
         exploration=.specify/delivery/{{ inputs.delivery_run }}/exploration.md
         slices=.specify/delivery/{{ inputs.delivery_run }}/slices.md
         design_approval={{ steps.plan-gate.output.choice }} {{ inputs.spec }}
-        Read the approved plan and generated tasks. If the after_tasks hook
+        Read the approved plan, the User Story sections in spec.md, and generated
+        tasks. Reuse the existing Spec Kit US1/US2/... identifiers in behavior
+        slices and keep the story identity in spec.md. If the after_tasks hook
         already wrote a current slice plan whose fingerprint matches the
         unchanged approved plan/tasks and maps every Task ID exactly once,
         verify and reuse it instead of replanning. Otherwise map every task exactly once,
@@ -1341,7 +1343,7 @@ steps:
   - id: handoff
     command: speckit.delivery.handoff
     integration: "{{ inputs.integration }}"
-    input: { args: "delivery_run={{ inputs.delivery_run }} lane=feature slices=.specify/delivery/{{ inputs.delivery_run }}/slices.md mode=auto {{ inputs.spec }} Render the final release-slice or rollup PR body from the approved slice plan. Include the merge plan, but do not push, create, or merge the PR." }
+    input: { args: "delivery_run={{ inputs.delivery_run }} lane=feature slices=.specify/delivery/{{ inputs.delivery_run }}/slices.md mode=auto {{ inputs.spec }} Render the final release-slice or rollup PR body from the approved slice plan. Include each User Story walkthrough and its advisory direction check when slice evidence exists. Include the merge plan, but do not push, create, or merge the PR." }
 
   - id: runtime-phase-handoff
     type: shell
