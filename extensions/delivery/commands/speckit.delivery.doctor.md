@@ -168,6 +168,20 @@ skill for the builtin default. Record phase/provider and either `skill-verified`
 `builtin-fallback`, or `blocked` with concrete remediation. A missing optional
 method map is not a gap.
 
+Validate `skill_routes` when present. The valid keys are `implement`, `test`,
+`simplify`, and `observe`; an absent key uses `provider: builtin`, while an
+unknown key is invalid. For `provider: skill`, require a project-relative or
+absolute `entrypoint`, `origin`, immutable `revision`, a non-empty resources
+list, and one lowercase SHA-256 digest for every unique local resource. Verify
+the exact local bytes before reporting `skill-verified`. A `provider: builtin`
+entry must not claim external resources. The shipped Delivery template binds
+all four routes to fixed revisions with `fallback: block`, so a missing or
+changed bundled resource is a current setup blocker. Clean Bundle installation
+must provide the recorded bytes under
+`.specify/extensions/delivery/templates/skill-resources/`. Never fetch or
+install a Skill during Doctor. Record each route as `skill-verified`, `blocked`,
+or `builtin` with its concrete remediation.
+
 CodeGraph, network access, and GitHub credentials are investigation capabilities,
 not unconditional installation prerequisites. Exploration reports fallback or
 research limitations and whether they block the actual scope decision.
@@ -240,6 +254,8 @@ SLICE_POLICY:
 - gate: <present|missing>; merge: <slice/final/sync>
 METHOD_ADAPTERS:
 - <design|diagnose|review>: builtin | skill-verified | builtin-fallback | blocked — <origin/revision/entrypoint, resource status, fallback reason>
+SKILL_ROUTES:
+- <implement|test|simplify|observe>: builtin | skill-verified | fallback | blocked — <origin/revision/entrypoint, resource status, fallback reason>
 CURRENT_RUN_BLOCKERS:
 - <id or none>: <remediation>
 UNRELATED_RUN_MAINTENANCE:

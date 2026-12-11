@@ -3,7 +3,7 @@ schema_version: "1.0"
 extension:
   id: delivery
   name: Spec Kit Delivery Core
-  version: "0.7.5"
+  version: "0.8.0"
   description: "Bound delivery research, prepare role-aware context and cooperation plans, select methods, slice changes, and orchestrate evidence-backed handoff."
   category: process
   effect: read-write
@@ -27,6 +27,9 @@ provides:
     - name: speckit.delivery.method
       file: commands/speckit.delivery.method.md
       description: "Apply a configured design, diagnosis/testing, or review method within the existing phase and return scope-bound analysis."
+    - name: speckit.delivery.skill
+      file: commands/speckit.delivery.skill.md
+      description: "Execute a verified mature Skill inside an existing implementation, test, simplification, or observation owner."
     - name: speckit.delivery.slice
       file: commands/speckit.delivery.slice.md
       description: "Plan independently reviewable delivery slices, classify trunk safety, and select the merge mode."

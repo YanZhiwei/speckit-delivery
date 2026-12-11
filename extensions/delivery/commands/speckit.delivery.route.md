@@ -148,6 +148,15 @@ provisional, proportional lane; confirm or change it after investigation:
 Before mutation, announce the lane, durable records, Spec artifact policy,
 integration capability, and verification entry points.
 
+Read the Browser observation and screenshots section of
+`.specify/extensions/delivery/templates/skill-execution.md`. Decide whether to
+bring up browser evidence during the current lane's request, Clarify, or
+assessment discussion. Use the user's actual choice for this run's
+`with_observe` and `capture_screenshots` inputs when starting a direct
+workflow. In a shared session, keep the choice with the current run's request
+and pass it to the closeout below. An optional evidence choice is independent
+of the existing continue or approval decision.
+
 ## Artifact language
 
 Read `.specify/extensions/delivery/templates/language.md` in full. Resolve and
@@ -395,6 +404,12 @@ After ADR finalization, decision checks, or other post-review mutations, invoke
 complete pass instead of repeating the same review. Do not hide ADR/spec/source
 changes as bookkeeping or reset the repair budget. Evidence/handoff cannot
 proceed on stale, blocked, or incomplete review.
+
+Before Evidence, a shared-session run invokes `speckit.delivery.skill` with
+`purpose=observe` only when the user selected browser verification. Pass the
+named scenario, current run, lane, `capture_screenshots`, and the canonical
+observation directory. Follow the shared screenshot policy and pass the
+choice and observation directory to Evidence.
 
 ## Outcome and retirement
 

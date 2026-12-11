@@ -25,6 +25,10 @@ stale, or incomplete native evidence must be represented as blocked/incomplete,
 never upgraded because the host exited zero. Without both runtime arguments, do
 not create runtime state.
 
+Standards may inspect outputs from the configured browser check, but the final
+acceptance observation belongs to `speckit.delivery.skill` after Review.
+Standards must not create, update, or reference `observations/result.md`.
+
 Resolve the live base, HEAD, task or batch scope, and changed paths. Read only
 the applicable policy sources configured in
 `.specify/extensions/quality/quality-config.yml`, relevant ADRs, and the

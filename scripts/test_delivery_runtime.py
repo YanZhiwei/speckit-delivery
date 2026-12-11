@@ -1159,6 +1159,86 @@ class DeliveryRuntimeTest(unittest.TestCase):
         self.assertEqual(record["data"]["acceptance_traceability"], rows)
         self.assertTrue(runtime.require("review")["ready"])
 
+    def test_architecture_maintainability_summary_is_advisory_in_all_lanes(self) -> None:
+        summary = [
+            {
+                "area": "complexity",
+                "constraint": "Maintainability heuristic",
+                "change": "The formatter gained an optional wrapper.",
+                "evidence": ["src/app.py"],
+                "disposition": "suggestion",
+                "finding_ids": [],
+                "note": "Consider consolidating the wrapper in a later bounded change.",
+            },
+            {
+                "area": "tests",
+                "constraint": "Test reuse guidance",
+                "change": "The legacy report has no test-maintenance comparison.",
+                "evidence": [],
+                "disposition": "unavailable",
+                "finding_ids": [],
+                "note": "The advisory comparison was not recorded.",
+            },
+        ]
+        for lane in ("feature", "bugfix", "lightweight"):
+            for include_summary in (False, True):
+                with self.subTest(lane=lane, include_summary=include_summary):
+                    run = f"maintainability-{lane}-{str(include_summary).lower()}"
+                    if lane == "feature":
+                        runtime, _ = self.feature_runtime(run, commit_files=False)
+                    elif lane == "bugfix":
+                        runtime = self.new_runtime(run, lane, run)
+                        assessment = f".specify/bugs/{run}/assessment.md"
+                        self.write(assessment, "# Approved assessment\n")
+                        runtime.bind(None, assessment, [])
+                    else:
+                        runtime = self.new_runtime(run)
+                    self.record_pass_quality_and_standards(runtime)
+                    pending = runtime.begin("review")
+                    data = self.review_data(runtime)
+                    if include_summary:
+                        data["architecture_maintainability"] = summary
+                    self.result_file(runtime, pending, "pass", data)
+                    record = runtime.record("review")
+                    self.assertEqual(record["verdict"], "pass")
+                    self.assertEqual(
+                        record["data"].get("architecture_maintainability"),
+                        summary if include_summary else None,
+                    )
+                    self.assertTrue(runtime.require("review")["ready"])
+
+    def test_architecture_maintainability_summary_keeps_its_review_snapshot(self) -> None:
+        runtime = self.new_runtime("maintainability-snapshot")
+        self.record_pass_quality_and_standards(runtime)
+        pending = runtime.begin("review")
+        data = self.review_data(runtime)
+        data["architecture_maintainability"] = [
+            {
+                "area": "boundaries",
+                "constraint": "Approved entry point",
+                "change": "The implementation keeps the existing entry point.",
+                "evidence": ["src/app.py"],
+                "disposition": "aligned",
+                "finding_ids": [],
+                "note": "Inspected the current implementation.",
+            }
+        ]
+        self.result_file(runtime, pending, "pass", data)
+        original = runtime.record("review")
+        self.assertTrue(runtime.require("review")["ready"])
+        self.write("src/app.py", "from private_storage import VALUE\n")
+        self.assertEqual(
+            runtime.git("rev-parse", "HEAD").decode().strip(),
+            pending["snapshot"]["head"],
+        )
+        self.assert_blocked(runtime.require, "review")
+        retained = runtime.load()["stages"]["review"]
+        self.assertEqual(
+            retained["data"]["architecture_maintainability"],
+            original["data"]["architecture_maintainability"],
+        )
+        self.assertEqual(retained["input_fingerprint"], original["input_fingerprint"])
+
     def test_green_quality_does_not_mask_dependency_boundary_finding(self) -> None:
         runtime, _ = self.feature_runtime("green-quality-boundary")
         self.record_pass_quality_and_standards(runtime)
@@ -1191,21 +1271,37 @@ class DeliveryRuntimeTest(unittest.TestCase):
                 "note": "The behavior test is green, but the dependency boundary is wrong.",
             }
         ]
+        data = self.review_data(
+            runtime,
+            dimensions=dimensions,
+            findings=[finding],
+            repairable=True,
+            acceptance_traceability=rows,
+        )
+        data["architecture_maintainability"] = [
+            {
+                "area": "integration",
+                "constraint": "Approved service boundary",
+                "change": "The combined adapter bypasses the service owner.",
+                "evidence": ["src/adapter.py:send", "src/storage.py"],
+                "disposition": "finding",
+                "finding_ids": ["DEP-BOUNDARY"],
+                "note": "Green behavior tests leave the dependency violation unresolved.",
+            }
+        ]
         self.result_file(
             runtime,
             pending,
             "blocked",
-            self.review_data(
-                runtime,
-                dimensions=dimensions,
-                findings=[finding],
-                repairable=True,
-                acceptance_traceability=rows,
-            ),
+            data,
             report_text="REVIEW_VERDICT: blocked\n",
         )
         record = runtime.record("review")
         self.assertEqual(record["verdict"], "blocked")
+        self.assertEqual(
+            record["data"]["architecture_maintainability"],
+            data["architecture_maintainability"],
+        )
         self.assertTrue(runtime.needs("repair"))
         self.assert_blocked(runtime.require, "review")
 

@@ -17,4 +17,10 @@ require full exploration, GitHub research, or two approval rounds for a mechanic
 change. Implement the narrow change, preserve unrelated user work, and run the
 smallest credible local check. Report changed paths, result, risk, and any reason
 the lane must escalate. The command is complete when the requested small outcome
-is visible and its targeted evidence passes.
+is visible and its targeted evidence passes. A workflow may run the separate
+`speckit.delivery.skill purpose=simplify` companion node after this native
+implementation. That node resolves `skill_routes.simplify`, returns
+`SKILL_ROUTE: builtin`, and leaves this native implementation responsible when
+the default provider is builtin. An explicitly configured mature Skill remains
+bounded by the same owner scope and returns to the existing simplify, Quality,
+Standards, Review, Evidence, and Handoff nodes.

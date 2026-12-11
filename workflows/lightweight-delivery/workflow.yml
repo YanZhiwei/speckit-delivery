@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: "lightweight-delivery"
   name: "Spec Kit Lightweight Delivery"
-  version: "0.7.5"
+  version: "0.8.0"
   author: "Yan Zhiwei"
   description: "Proportional delivery for mechanical, documentation-only, or behavior-preserving changes with guarded quality and review dispatch."
 
@@ -28,6 +28,14 @@ inputs:
     type: string
     default: "python"
     prompt: "Verified Python 3.11+ invocation (for example python, python3, or py -3 on Windows)"
+  with_observe:
+    type: boolean
+    default: false
+    prompt: "Run the selected Playwright acceptance scenario?"
+  capture_screenshots:
+    type: boolean
+    default: false
+    prompt: "Capture screenshots of the agreed screen when observation is enabled?"
 
 steps:
   - id: runtime-init
@@ -50,6 +58,7 @@ steps:
 
   - id: quality-brief-before-implement
     command: speckit.quality.brief
+    capture: true
     integration: "{{ inputs.integration }}"
     input: { args: "lane=lightweight delivery_run={{ inputs.delivery_run }} scope=lightweight {{ inputs.change }} Use this request and applicable project policy; do not infer a Feature plan from another run. Resolve the artifact language per .specify/extensions/delivery/templates/language.md from the request or project convention; write new reader-facing prose in it." }
 
@@ -63,6 +72,20 @@ steps:
     command: speckit.delivery.lightweight
     integration: "{{ inputs.integration }}"
     input: { args: "lane=lightweight delivery_run={{ inputs.delivery_run }} {{ inputs.change }} Keep the bounded request; do not create Feature artifacts or a second queue. Resolve the artifact language per .specify/extensions/delivery/templates/language.md and write new reader-facing prose in it; keep code, paths, and machine fields literal." }
+
+  - id: mature-skill-simplify
+    command: speckit.delivery.skill
+    capture: true
+    integration: "{{ inputs.integration }}"
+    input:
+      args: >-
+        purpose=simplify lane=lightweight delivery_run={{ inputs.delivery_run }}
+        scope=outgoing-diff {{ inputs.change }} Read the captured
+        quality-brief-before-implement result in
+        .specify/workflows/runs/{{ context.run_id }}/state.json for the exact
+        allowed paths, TEST_REUSE, and ARCHITECTURE_ENTRY. Assess the bounded
+        diff read-only. Return any supported suggestions in SKILL_OBSERVATION
+        for the native Simplify scan and its existing approval.
 
   - id: simplify-runtime-begin
     type: shell
@@ -78,6 +101,9 @@ steps:
         lane=lightweight delivery_run={{ inputs.delivery_run }} scope=diff
         runtime_stage=simplify runtime_result=.specify/delivery/{{ inputs.delivery_run }}/runtime/result-simplify.json
         {{ inputs.change }} Read the pending runtime input and keep the scan read-only; no Feature queue or forcedTasks.
+        Read any mature-skill-simplify suggestions from its captured output in
+        .specify/workflows/runs/{{ context.run_id }}/state.json and judge them
+        against the actual scope using the native Simplify contract.
 
   - id: simplify-runtime-record
     type: shell
@@ -327,10 +353,36 @@ steps:
       {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} require
       --run {{ inputs.delivery_run }} --kind approval-provenance
 
+  - id: observe-if-requested
+    type: if
+    condition: "{{ inputs.with_observe }}"
+    then:
+      - id: mature-skill-observe
+        command: speckit.delivery.skill
+        integration: "{{ inputs.integration }}"
+        continue_on_error: true
+        input:
+          args: >-
+            purpose=observe lane=lightweight delivery_run={{ inputs.delivery_run }}
+            scope=acceptance-observation
+            capture_screenshots={{ inputs.capture_screenshots }}
+            observation=.specify/delivery/{{ inputs.delivery_run }}/observations
+            {{ inputs.change }} Use the bounded request's real user/operator
+            entry point and scenario. Write the observation result and any
+            permitted artifacts under the supplied path using the shared Skill
+            execution contract.
+
   - id: evidence
     command: speckit.evidence.collect
     integration: "{{ inputs.integration }}"
-    input: { args: "lane=lightweight delivery_run={{ inputs.delivery_run }} evidence=.specify/delivery/{{ inputs.delivery_run }}/evidence.md {{ inputs.change }} Read and update only this run's canonical evidence record; bind actual reviewed content, bounded request, and PR identity. No Feature artifacts or exploration are required." }
+    input:
+      args: >-
+        lane=lightweight delivery_run={{ inputs.delivery_run }}
+        evidence=.specify/delivery/{{ inputs.delivery_run }}/evidence.md
+        with_observe={{ inputs.with_observe }} capture_screenshots={{ inputs.capture_screenshots }}
+        observation=.specify/delivery/{{ inputs.delivery_run }}/observations
+        {{ inputs.change }} Bind this run's canonical evidence to the actual reviewed
+        content, bounded request, observation result, and PR identity.
 
   - id: runtime-require-evidence
     type: shell

@@ -78,8 +78,16 @@ an implementer's self-review or a checklist of test successes.
 4. The reviewer reads and returns the structured report from the template.
    Review is read-only: do not edit source, task state, index, branches, commits,
    or tracker resources. Do not dispatch additional reviewers from the reviewer.
+   The final acceptance observation belongs to `speckit.delivery.skill` after
+   Review. A focused browser probe may write a review-specific transcript under
+   `runtime/`, but Review must not create, update, or reference the final
+   `observations/result.md`.
    Reuse valid Quality/Standards evidence for exactly the same code and scope;
    independently judge all six dimensions instead of skipping quality/design.
+   At `scope=outgoing-diff`, apply the template's Architecture and maintainability
+   closeout within this same review for every lane. Return its advisory
+   `architecture_maintainability` summary with the native report and carry it
+   unchanged in runtime data when runtime transport is used.
    When a repair affected any README-affecting surface defined by package-readme
    (public API/CLI/config/default, compatibility, dependencies, error behavior,
    development/test commands, release/versioning, ownership), verify its
@@ -87,7 +95,10 @@ an implementer's self-review or a checklist of test successes.
    policy; a required blocked or stale refresh is a compatibility/documentation
    coverage gap.
 5. The coordinator checks the report, records it, and presents findings and
-   per-dimension verdicts to the user. Validate the `method_receipt` when an
+   per-dimension verdicts to the user, including the outgoing architecture and
+   maintainability summary. An older report without that summary is presented
+   as unavailable with its reason. Apply the existing verdict and coverage rules.
+   Validate the `method_receipt` when an
    external method was selected: status/provider, entrypoint, origin/revision,
    resource hashes, fallback reason, restrictions, and input identity must match
    the verified selection; a missing or mismatched receipt is an incomplete

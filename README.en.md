@@ -17,7 +17,7 @@ Spec Kit turns a request into `Spec → Plan → Tasks`. Spec Kit Delivery carri
 It builds on Spec Kit's Extension, Workflow, and Bundle mechanisms. It **does not replace Spec Kit and does not bind the project to a model or host**.
 
 > [!IMPORTANT]
-> The current release line is `0.7.x`. The workflows, gates, and command contracts are usable. The portable Ralph path is sequential, with one verified commit per task. Provider-level parallelism and fully machine-driven semantic branching remain on the roadmap.
+> The current release line is `0.8.x`. The workflows, gates, and command contracts are usable. The portable Ralph path is sequential, with one verified commit per task. Provider-level parallelism and fully machine-driven semantic branching remain on the roadmap.
 
 ## Contents
 
@@ -48,6 +48,7 @@ It builds on Spec Kit's Extension, Workflow, and Bundle mechanisms. It **does no
 | Decision memory: ADR discovery, proposal, finalization, check | `speckit.decision.context`, `.propose`, `.finalize`, `.check` | [Decision contract](extensions/decision/README.md) |
 | Slicing and merge policy: boundaries, trunk safety, PR grouping | `speckit.delivery.slice` | [Delivery contract](extensions/delivery/README.md) |
 | Task execution: per-task gates, independent review, verified commits | `speckit.ralph.run` | [Ralph](extensions/ralph/README.md) |
+| Mature Skill enhancement: fixed revisions, resource digests, execution inside existing nodes | `speckit.delivery.skill` | [Skill execution contract](extensions/delivery/templates/skill-execution.md) |
 | Quality gates: project profiles, standards, six-dimensional review | `speckit.quality.brief`, `.check`, `speckit.review.standards` | [Quality Gate](QUALITY-GATE.md) |
 | Code review and repair: guarded review, convergence, repair | `speckit.review.run`, `speckit.delivery.review-fix` | [Reviewer contract](extensions/review/templates/reviewer.md) |
 | Simplification: only accepted candidates are applied | `speckit.simplify.scan`, `.verify` | [Simplify](extensions/simplify/README.md) |
@@ -65,7 +66,7 @@ route → doctor → decision discovery → explore code/history/references → 
       → tasks → reading review → slice → analyze → reading review → combined execution/slice gate → Ralph → quality → standards → Converge
       → (only when tasks are appended) Slice → Analyze → renewed slice approval → Ralph → reassessment
       → simplify (only accepted candidates are applied/verified) → docs / package README
-      → guarded Review/Repair → ADR/freshness checks → evidence → handoff → (after authorization) PR merges or closes → close
+      → guarded Review/Repair → optional Playwright observe → ADR/freshness checks → evidence → handoff → (after authorization) PR merges or closes → close
 ```
 
 Three gates separate "think it through" from "write code": **scope approval** before the Spec, **design approval** after the Plan, and the **combined execution/slice approval** after Analyze. `tasks.md` is always the only execution queue; `slices.md` supplies review and merge boundaries only. Read-only stage reviews between Spec Kit stages ensure you saw the current process files; they add no Delivery approval gate.
@@ -77,6 +78,7 @@ Runtime invariants (state transitions and recovery live in the [delivery contrac
 - Quality, Standards, Reviewer, Core, and Ralph remain the semantic owners; the runtime guards only structure, fingerprints, and freshness.
 
 The Plan records architecture constraint sources, affected paths, design responses, verification owners, and evidence gaps, carrying IDs into Tasks, Brief, and Review. `method_adapters` in `delivery-config.yml` can select design, diagnosis/testing, and review methods separately; the default is `builtin`. An explicit external method must bind a local entrypoint, fixed revision, resource manifest, and SHA-256 digests, and returns analysis only: no second plan, queue, commit, or review-closure authority. See the pinned [method review](REFERENCE-REVIEW.md#architecture-skill-methods) and [method contract](extensions/delivery/templates/method-adapter.md).
+`skill_routes` connects directly executable mature Skills to existing nodes: `tdd` inside Ralph, `writing-good-tests` within a Bugfix test scope, `code-simplifier` for Lightweight simplification, and Playwright CLI for optional final acceptance observation. The Bundle ships each entrypoint, referenced resources, and license files. Every run verifies the fixed revision and SHA-256 digests. The invoking owner still supplies allowed paths, test reuse, and architecture entry decisions, so these Skills do not replace Spec Kit, Ralph, Quality, Standards, Review, Evidence, or Handoff. Browser verification and screenshots are separate choices, and screenshots default to off. During the existing Clarify or scope discussion, SD recommends whether observation helps, and the user chooses to skip, retain text-only results, or capture the agreed screen.
 
 Three lanes keep the process proportional:
 
@@ -119,7 +121,7 @@ Initialization creates `.specify/` and the host command surface; SD still needs 
 ### 3. Install the Bundle
 
 ```bash
-base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.7.5/catalogs
+base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.8.0/catalogs
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
 specify workflow catalog add "$base/workflows.json" --name speckit-delivery
 specify bundle catalog add "$base/bundles.json" --id speckit-delivery --policy install-allowed
@@ -203,7 +205,7 @@ Releasing is two steps: run **Prepare release PR** to stamp versions and catalog
 
 ## Status and roadmap
 
-- Current line: `0.7.x` provides the guided bootstrap, stage reading reviews, approval provenance, Spec/Plan/Tasks/Analyze process-file confirmation, persistent runtime checkpoints, conditional dispatch and recovery, and guarded Review/Converge.
+- Current line: `0.8.x` adds fixed mature Skill routes, final Playwright observation, and explicit optional screenshots alongside the guided bootstrap, stage reading reviews, approval provenance, persistent runtime checkpoints, conditional dispatch and recovery, and guarded Review/Converge.
 - Next: provider-level parallel Ralph and cross-host semantic gates.
 - `1.0.0`: live-model delivery, repair, and resume validation across hosts; the installation matrix proves distribution and local runtime contracts only.
 

@@ -74,6 +74,30 @@ capabilities or waive their gates. Missing capabilities must remain explicit.
 Use the [live-host smoke protocol](../evals/README.md#live-host-smoke-protocol)
 before claiming end-to-end support for a host.
 
+## Mature Skills used by Delivery owners
+
+Delivery uses mature Skills inside existing owners through `skill_routes` in
+the project-local `delivery-config.yml`. New Delivery configurations bind the
+fixed revisions below with `provider: skill` and `fallback: block`. A project
+must install each exact resource in its native host directory and preserve the
+recorded local SHA-256 digest before Doctor can verify the route.
+
+The fixed routes are:
+
+| Route | Reference Skill | Delivery owner |
+| --- | --- | --- |
+| `implement` | [Matt Pocock `tdd`](https://github.com/mattpocock/skills/tree/4ae2317ddb22b046e26455e4f9c9b3aaaf62212d/skills/engineering/tdd) `4ae2317d` | Ralph task or approved lane implementation |
+| `test` | [Superpowers writing-good-tests](https://github.com/obra/superpowers/tree/2ce8aa15d05bd57213e6f746f953aafb7ded7a8b/skills/test-driven-development) `2ce8aa15` | Named regression or acceptance owner |
+| `simplify` | [Sentry `code-simplifier`](https://github.com/getsentry/skills/tree/a582c51ee29d0f35e6ac321340796f77d43da733/skills/code-simplifier) `a582c51e` | Lightweight implementation |
+| `observe` | [Playwright CLI](https://github.com/microsoft/playwright/tree/2bd93655b4dbc01b2688bad2ade512482234f3f3/packages/playwright-core/src/tools/skills/playwright-cli) `2bd93655` | Slice Handoff or Evidence |
+
+These fixed resources supply execution guidance. Spec Kit retains requirement,
+planning, task, and acceptance ownership. Delivery retains path scope, task
+commits, Quality, Standards, Review, Evidence, and Handoff. Read the
+[direct Skill contract](../extensions/delivery/templates/skill-execution.md)
+and the resource paths in [the Delivery config template](../extensions/delivery/config-template.yml)
+before configuring a route.
+
 ## Optional exact `$sd` facade
 
 For Codex users who specifically want `$sd` instead of the automatically

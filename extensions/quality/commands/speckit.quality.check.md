@@ -26,6 +26,11 @@ checks. The runtime validates receipt identity and exit codes; this command's
 quality judgment and a successful shell exit do not substitute for each other.
 Without both runtime arguments, do not create runtime state.
 
+The selected final Playwright observation is owned by `speckit.delivery.skill`
+after Review. Quality may execute configured browser checks and store their
+receipts under `runtime/`, but it must not create, update, or reference
+`observations/result.md`.
+
 Determine the repository HEAD, base/head diff, changed paths, and (when
 provided) the task identifier. Read
 `.specify/extensions/quality/quality-config.yml` when present, then read only
