@@ -360,6 +360,26 @@ When one User Story still exceeds one independently demonstrable Slice, split
 that work into a separate Feature/spec and relate it through the owning roadmap
 or Issue before generating another large task queue.
 
+## Requirement-to-test gate
+
+`delivery-config.yml` can make Feature acceptance traceability a project policy
+instead of an implicit convention:
+
+```yaml
+requirement_test_gate:
+  mode: required # required | off
+  id_prefixes: [FR, NFR, AC, SC, US]
+  allow_not_applicable: true
+```
+
+`required` is the backward-compatible default when the block is absent. The
+runtime identifies numbered requirements with the configured prefixes and
+requires each one to carry a current relevant test and evidence row before a
+Feature Review can pass. Set `allow_not_applicable: false` when every
+requirement must have a concrete test decision. This policy changes Review
+coverage only. Slice User Story identity, task mapping, acceptance walkthroughs,
+and publication grouping remain owned by Delivery Slice.
+
 Internal review boundaries and remote PR grouping are separate. The configured
 `pr_slicing` request is `off|single|auto|stacked|integration`:
 

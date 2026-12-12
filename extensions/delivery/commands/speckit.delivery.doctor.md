@@ -212,6 +212,17 @@ rules such as DRY, ownership, and architecture must name Standards Review,
 Simplify, or ADR as their owner. A rule with no mechanism is a governance gap,
 not a passing rule.
 
+Validate `requirement_test_gate` when present in
+`.specify/extensions/delivery/delivery-config.yml`. Accept only `mode:
+required|off`, a nonempty unique `id_prefixes` list, and a boolean
+`allow_not_applicable`. In `required` mode, Feature Review must map every
+identified requirement ID to a current relevant test and evidence row. When
+`allow_not_applicable` is false, a requirement cannot pass with a
+`not-applicable` test decision. A missing block keeps the shipped `required`
+defaults for backward compatibility. This gate governs requirement/test
+coverage only and must not alter Slice User Story identity, task mapping,
+acceptance walkthroughs, or publication grouping.
+
 For Feature readiness, verify the project has reachable agent instructions and
 a substantive Core Constitution at `.specify/memory/constitution.md`. A stock
 Constitution with unresolved governance placeholders is a setup blocker. Verify
@@ -270,6 +281,10 @@ PROJECT_READINESS:
 - installed: ready | blocked | unverified — <required files and manifest evidence>
 - configured: ready | blocked | unverified — <project policy and configuration evidence>
 - executable: ready | blocked | unverified — <invoked tools and command evidence>
+REQUIREMENT_TEST_GATE:
+- mode: required | off — <configuration evidence>
+- id_prefixes: <prefix list>
+- allow_not_applicable: true | false
 COMPONENTS:
 - <component>: installed | missing | stale — <evidence>
 WORKFLOWS:

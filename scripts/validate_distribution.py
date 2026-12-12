@@ -120,6 +120,29 @@ def _bundled_skill_path(config_path: Path, resource_path: str) -> Path | None:
     return config_path.parent / resource_path[len(prefix):]
 
 
+def _check_requirement_test_gate(
+    config_path: Path, config: dict[str, Any], errors: list[str]
+) -> None:
+    label = f"{config_path}:requirement_test_gate"
+    gate = _mapping(config.get("requirement_test_gate"), label, errors)
+    mode = gate.get("mode")
+    if mode not in {"required", "off"}:
+        errors.append(f"{label}.mode must be 'required' or 'off'")
+    prefixes = _list(gate.get("id_prefixes"), f"{label}.id_prefixes", errors)
+    if not prefixes or any(
+        not isinstance(prefix, str)
+        or not re.fullmatch(r"[A-Za-z][A-Za-z0-9]{0,15}", prefix)
+        for prefix in prefixes
+    ):
+        errors.append(
+            f"{label}.id_prefixes must be a nonempty list of simple identifiers"
+        )
+    elif len({prefix.upper() for prefix in prefixes}) != len(prefixes):
+        errors.append(f"{label}.id_prefixes must not contain duplicates")
+    if type(gate.get("allow_not_applicable")) is not bool:
+        errors.append(f"{label}.allow_not_applicable must be a boolean")
+
+
 README_MAX_LINES = 220
 # Section sequence is a contract: new content must replace or extend an existing
 # section, not append a new one. Detail belongs in the owning document.
@@ -1271,11 +1294,9 @@ def validate(root: Path, expected_version: str | None = None) -> list[str]:
             ):
                 errors.append(f"{method_config}: missing skill_routes settings")
             if method_config.is_file():
-                _check_pinned_skill_routes(
-                    method_config,
-                    _load_yaml(method_config),
-                    errors,
-                )
+                method_config_data = _load_yaml(method_config)
+                _check_requirement_test_gate(method_config, method_config_data, errors)
+                _check_pinned_skill_routes(method_config, method_config_data, errors)
             handoff = manifest_path.parent / "commands" / "speckit.delivery.handoff.md"
             if handoff.is_file():
                 handoff_text = handoff.read_text(encoding="utf-8")
@@ -1312,6 +1333,9 @@ def validate(root: Path, expected_version: str | None = None) -> list[str]:
                     "- installed: ready | blocked | unverified",
                     "- configured: ready | blocked | unverified",
                     "- executable: ready | blocked | unverified",
+                    "requirement_test_gate",
+                    "REQUIREMENT_TEST_GATE:",
+                    "must not alter Slice User Story identity",
                     "SKILL_ROUTES:",
                 ):
                     if needle not in doctor_text:

@@ -72,6 +72,11 @@ PLANNING_OUTPUT_NAMES = {"research.md", "data-model.md", "quickstart.md"}
 PLANNING_RUN_NAMES = {"exploration.md", "code-context.md", "decision-context.md", "slices.md"}
 CANONICAL_RUN_INPUT_NAMES = {"exploration.md", "slices.md", "decision-context.md", "code-context.md", "simplifications.md"}
 ADR_REVIEW_POLICY = ".specify/adr-review.json"
+DEFAULT_REQUIREMENT_TEST_GATE = {
+    "mode": "required",
+    "id_prefixes": ("FR", "NFR", "AC", "SC", "US"),
+    "allow_not_applicable": True,
+}
 
 
 class ProtocolError(ValueError):
@@ -697,6 +702,112 @@ class Runtime:
                 raise ProtocolError(f"{field} must be an unquoted integer scalar from 1 through 3; fix the project configuration.")
             output[kind] = int(value)
         return output
+
+    def requirement_test_gate(self) -> dict[str, Any]:
+        """Read the project-configured Feature requirement/test gate.
+
+        The parser intentionally accepts only the small block-shaped contract
+        shipped in ``config-template.yml``. A malformed gate must stop the
+        current run instead of silently falling back to the default.
+        """
+
+        defaults = {
+            "mode": DEFAULT_REQUIREMENT_TEST_GATE["mode"],
+            "id_prefixes": tuple(DEFAULT_REQUIREMENT_TEST_GATE["id_prefixes"]),
+            "allow_not_applicable": DEFAULT_REQUIREMENT_TEST_GATE["allow_not_applicable"],
+        }
+        path = self.inside(".specify/extensions/delivery/delivery-config.yml")
+        if path.is_symlink():
+            raise ProtocolError("Delivery configuration must be a regular file before applying requirement_test_gate.")
+        if not path.is_file():
+            return defaults
+        try:
+            lines = path.read_text(encoding="utf-8").splitlines()
+        except (OSError, UnicodeError) as exc:
+            raise ProtocolError(f"Cannot read delivery configuration; fix it before continuing: {exc}") from exc
+
+        starts = [
+            index
+            for index, raw_line in enumerate(lines)
+            if re.match(r"^requirement_test_gate\s*:", raw_line.split("#", 1)[0].rstrip())
+        ]
+        if not starts:
+            return defaults
+        if len(starts) > 1:
+            raise ProtocolError("Duplicate requirement_test_gate; keep one project requirement/test gate block.")
+        start = starts[0]
+        header = lines[start].split("#", 1)[0].rstrip()
+        match = re.match(r"^requirement_test_gate\s*:\s*(.*?)\s*$", header)
+        if not match or match[1]:
+            raise ProtocolError(
+                "requirement_test_gate must use an indented block with mode, id_prefixes, and allow_not_applicable."
+            )
+
+        values: dict[str, str] = {}
+        for raw_line in lines[start + 1:]:
+            line = raw_line.split("#", 1)[0].rstrip()
+            if not line.strip():
+                continue
+            if not line[:1].isspace():
+                break
+            child = re.match(r"^\s{2,}([A-Za-z][A-Za-z0-9_-]*)\s*:\s*(.*?)\s*$", line)
+            if not child:
+                raise ProtocolError(
+                    "requirement_test_gate fields must use indented scalar or inline-list values."
+                )
+            key, value = child[1], child[2]
+            if key in values:
+                raise ProtocolError(f"Duplicate requirement_test_gate field {key}.")
+            values[key] = value
+
+        unknown = set(values) - {"mode", "id_prefixes", "allow_not_applicable"}
+        if unknown:
+            raise ProtocolError(
+                "requirement_test_gate contains unsupported fields: " + ", ".join(sorted(unknown))
+            )
+
+        mode = values.get("mode", defaults["mode"]).strip("\"'")
+        if mode not in {"required", "off"}:
+            raise ProtocolError("requirement_test_gate.mode must be `required` or `off`.")
+
+        raw_prefixes = values.get("id_prefixes")
+        if raw_prefixes is None:
+            prefixes = list(defaults["id_prefixes"])
+        else:
+            if not (raw_prefixes.startswith("[") and raw_prefixes.endswith("]")):
+                raise ProtocolError(
+                    "requirement_test_gate.id_prefixes must be an inline list."
+                )
+            prefixes = _yaml_list_value(raw_prefixes)
+        if not prefixes or any(
+            not isinstance(prefix, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9]{0,15}", prefix.strip("\"'"))
+            for prefix in prefixes
+        ):
+            raise ProtocolError(
+                "requirement_test_gate.id_prefixes must be a nonempty inline list of simple identifiers."
+            )
+        normalized_prefixes = tuple(
+            prefix.strip("\"'").upper() for prefix in prefixes
+        )
+        if len(normalized_prefixes) != len(set(normalized_prefixes)):
+            raise ProtocolError("requirement_test_gate.id_prefixes must not contain duplicates.")
+
+        allow_raw = values.get("allow_not_applicable")
+        if allow_raw is None:
+            allow_not_applicable = defaults["allow_not_applicable"]
+        else:
+            allow_raw = allow_raw.strip("\"'").lower()
+            if allow_raw not in {"true", "false"}:
+                raise ProtocolError(
+                    "requirement_test_gate.allow_not_applicable must be true or false."
+                )
+            allow_not_applicable = allow_raw == "true"
+
+        return {
+            "mode": mode,
+            "id_prefixes": normalized_prefixes,
+            "allow_not_applicable": allow_not_applicable,
+        }
 
     def _append_local_excludes(self) -> None:
         """Keep coordinator state local in this worktree."""
@@ -2243,6 +2354,9 @@ class Runtime:
     def _feature_acceptance_ids(self, state: dict[str, Any]) -> set[str]:
         if state.get("lane") != "feature":
             return set()
+        gate = self.requirement_test_gate()
+        if gate["mode"] != "required":
+            return set()
         spec_value = state.get("bindings", {}).get("spec")
         if not isinstance(spec_value, str):
             return set()
@@ -2253,7 +2367,11 @@ class Runtime:
             text = path.read_text(encoding="utf-8")
         except (OSError, UnicodeError):
             return set()
-        pattern = re.compile(r"\b(?:FR|NFR|AC|SC|US)[-_]?\d+\b", re.IGNORECASE)
+        prefixes = sorted(gate["id_prefixes"], key=len, reverse=True)
+        pattern = re.compile(
+            r"\b(?:" + "|".join(re.escape(prefix) for prefix in prefixes) + r")[-_]?\d+\b",
+            re.IGNORECASE,
+        )
         return {match.upper().replace("_", "-") for match in pattern.findall(text)}
 
     def _validate_acceptance_traceability(
@@ -2264,6 +2382,7 @@ class Runtime:
         verdict: str,
         dynamic: bool,
     ) -> None:
+        gate = self.requirement_test_gate()
         rows = data.get("acceptance_traceability")
         criteria = self._feature_acceptance_ids(state)
         if rows is None:
@@ -2326,6 +2445,14 @@ class Runtime:
                 raise ProtocolError(f"Acceptance row {identifier} marked new-regression but retains an existing test.")
             if decision in {"new-regression", "extend", "not-applicable"} and row["new_regression_reason"].strip().lower() in {"", "none", "n/a"}:
                 raise ProtocolError(f"Acceptance row {identifier} needs its concrete test decision reason.")
+            if (
+                gate["mode"] == "required"
+                and not gate["allow_not_applicable"]
+                and (decision == "not-applicable" or row["status"] == "not-applicable")
+            ):
+                raise ProtocolError(
+                    f"Requirement/test gate requires a concrete test for acceptance row {identifier}."
+                )
             if row["status"] == "verified":
                 if row["result"] != "pass" or row["relevance"] not in {"direct", "indirect"} or row["snapshot"] != "current" or not evidence:
                     raise ProtocolError(f"Acceptance row {identifier} cannot be verified without relevant current passing evidence.")
@@ -2351,7 +2478,10 @@ class Runtime:
                 parts.append("unexpected " + ", ".join(extra))
             raise ProtocolError("Acceptance traceability IDs do not match the approved Feature criteria: " + "; ".join(parts))
         if dynamic and verdict == "pass":
-            gaps = [row["id"] for row in rows if row["status"] not in {"verified", "not-applicable"}]
+            allowed = {"verified"}
+            if gate["mode"] != "required" or gate["allow_not_applicable"]:
+                allowed.add("not-applicable")
+            gaps = [row["id"] for row in rows if row["status"] not in allowed]
             if gaps:
                 raise ProtocolError(
                     "Feature Review cannot pass with unverified acceptance criteria: " + ", ".join(gaps)

@@ -101,6 +101,7 @@ def check_delivery_install(
             "templates/method-diagnose.md",
             "templates/method-review.md",
             "templates/skill-execution.md",
+            "config-template.yml",
             "templates/skill-resources/tdd/LICENSE",
             "templates/skill-resources/tdd/SKILL.md",
             "templates/skill-resources/tdd/tests.md",

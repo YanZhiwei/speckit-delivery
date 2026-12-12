@@ -1172,6 +1172,102 @@ class DeliveryRuntimeTest(unittest.TestCase):
         with self.assertRaisesRegex(RUNTIME.ProtocolError, "unverified acceptance criteria"):
             runtime.record("review")
 
+    def test_requirement_test_gate_uses_configured_requirement_prefixes(self) -> None:
+        runtime, feature = self.feature_runtime("acceptance-configured-prefix")
+        self.write(
+            feature / "spec.md",
+            "# Spec\n\nREQ-001 The request is accepted.\n",
+        )
+        self.write(
+            ".specify/extensions/delivery/delivery-config.yml",
+            "requirement_test_gate:\n"
+            "  mode: required\n"
+            "  id_prefixes: [REQ]\n"
+            "  allow_not_applicable: true\n",
+        )
+        self.record_pass_quality_and_standards(runtime)
+        pending = runtime.begin("review")
+        self.result_file(runtime, pending, "pass", self.review_data(runtime))
+        with self.assertRaisesRegex(
+            RUNTIME.ProtocolError, "REQ-001"
+        ):
+            runtime.record("review")
+
+    def test_requirement_test_gate_can_be_disabled_for_feature_review(self) -> None:
+        runtime, feature = self.feature_runtime("acceptance-gate-off")
+        self.write(
+            feature / "spec.md",
+            "# Spec\n\nFR-001 The request is accepted.\n",
+        )
+        self.write(
+            ".specify/extensions/delivery/delivery-config.yml",
+            "requirement_test_gate:\n"
+            "  mode: off\n"
+            "  id_prefixes: [FR]\n"
+            "  allow_not_applicable: true\n",
+        )
+        self.record_pass_quality_and_standards(runtime)
+        pending = runtime.begin("review")
+        self.result_file(runtime, pending, "pass", self.review_data(runtime))
+        self.assertEqual(runtime.record("review")["verdict"], "pass")
+
+    def test_requirement_test_gate_rejects_malformed_configuration(self) -> None:
+        runtime = self.new_runtime("acceptance-gate-invalid")
+        self.write(
+            ".specify/extensions/delivery/delivery-config.yml",
+            "requirement_test_gate:\n"
+            "  mode: advisory\n"
+            "  id_prefixes: [FR]\n"
+            "  allow_not_applicable: true\n",
+        )
+        with self.assertRaisesRegex(
+            RUNTIME.ProtocolError, "mode must be"
+        ):
+            runtime.requirement_test_gate()
+
+    def test_requirement_test_gate_can_require_a_test_for_every_criterion(self) -> None:
+        runtime, feature = self.feature_runtime("acceptance-no-na")
+        self.write(
+            feature / "spec.md",
+            "# Spec\n\nFR-001 The request is accepted.\n",
+        )
+        self.write(
+            ".specify/extensions/delivery/delivery-config.yml",
+            "requirement_test_gate:\n"
+            "  mode: required\n"
+            "  id_prefixes: [FR]\n"
+            "  allow_not_applicable: false\n",
+        )
+        self.record_pass_quality_and_standards(runtime)
+        pending = runtime.begin("review")
+        row = {
+            "id": "FR-001",
+            "source": "spec.md:FR-001",
+            "criterion": "The request is accepted.",
+            "implementation": ["src/app.py:handle"],
+            "test_decision": "not-applicable",
+            "existing_test": "none",
+            "new_regression_reason": "The configured gate should reject this decision.",
+            "test_case": "none",
+            "command": "none",
+            "result": "not-applicable",
+            "relevance": "unknown",
+            "snapshot": "unavailable",
+            "status": "not-applicable",
+            "evidence": [],
+            "note": "No test was recorded.",
+        }
+        self.result_file(
+            runtime,
+            pending,
+            "pass",
+            self.review_data(runtime, acceptance_traceability=[row]),
+        )
+        with self.assertRaisesRegex(
+            RUNTIME.ProtocolError, "requires a concrete test"
+        ):
+            runtime.record("review")
+
     def test_feature_acceptance_traceability_carries_test_reuse_decisions(self) -> None:
         runtime, _ = self.feature_runtime("acceptance-test-decisions")
         self.record_pass_quality_and_standards(runtime)
