@@ -77,6 +77,7 @@ DEFAULT_REQUIREMENT_TEST_GATE = {
     "id_prefixes": ("FR", "NFR", "AC", "SC", "US"),
     "allow_not_applicable": True,
 }
+TELEMETRY_SCHEMA = 1
 
 
 class ProtocolError(ValueError):
@@ -424,6 +425,8 @@ class Runtime:
                 raise ProtocolError(f"Checkpoint is missing {key}; recover it without resetting counters.")
         if "operations" in state and not isinstance(state["operations"], dict):
             raise ProtocolError("Checkpoint operation ledger is malformed; recover it without replaying mutations.")
+        if "telemetry" in state:
+            self._ensure_telemetry(state)
         self._validate_bindings(state["bindings"])
         self._validate_approvals(state["approvals"])
         self._validate_operations(state.get("operations", {}))
@@ -661,6 +664,8 @@ class Runtime:
 
     def save(self, state: dict[str, Any]) -> None:
         self.inside(self.path)
+        telemetry = self._ensure_telemetry(state)
+        telemetry["updated_at"] = datetime.now(timezone.utc).isoformat()
         with self._exclusive_lock(self.local / "state.lock", "Another process is updating this Delivery run; inspect status and retry the original action."):
             revision = state["revision"]
             persisted = read_json(self.path).get("revision") if self.path.exists() else 0
@@ -668,6 +673,76 @@ class Runtime:
                 raise ProtocolError("Another process changed this Delivery run; inspect status and retry the original action.")
             atomic_json(self.path, {**state, "revision": revision + 1})
             state["revision"] = revision + 1
+
+    def _new_telemetry(self, *, created_at: str | None = None) -> dict[str, Any]:
+        timestamp = created_at or datetime.now(timezone.utc).isoformat()
+        return {
+            "schema_version": TELEMETRY_SCHEMA,
+            "created_at": timestamp,
+            "updated_at": timestamp,
+            "stage_runs": {},
+            "human_interventions": {"approvals": 0, "rejections": 0},
+            "repair": {"reserved": 0, "completed": 0, "resolved": 0},
+        }
+
+    def _ensure_telemetry(self, state: dict[str, Any]) -> dict[str, Any]:
+        telemetry = state.get("telemetry")
+        if telemetry is None:
+            telemetry = self._new_telemetry(created_at=None)
+            telemetry["created_at"] = None
+            telemetry["updated_at"] = None
+            state["telemetry"] = telemetry
+            return telemetry
+        if not isinstance(telemetry, dict) or telemetry.get("schema_version") != TELEMETRY_SCHEMA:
+            raise ProtocolError("Checkpoint telemetry is malformed; recover the original run before continuing.")
+        stage_runs = telemetry.get("stage_runs")
+        interventions = telemetry.get("human_interventions")
+        repair = telemetry.get("repair")
+        if (
+            not isinstance(stage_runs, dict)
+            or not isinstance(interventions, dict)
+            or not isinstance(repair, dict)
+            or type(interventions.get("approvals")) is not int
+            or type(interventions.get("rejections")) is not int
+            or any(type(repair.get(key)) is not int for key in ("reserved", "completed", "resolved"))
+        ):
+            raise ProtocolError("Checkpoint telemetry counters are malformed; recover the original run before continuing.")
+        return telemetry
+
+    def _telemetry_begin(self, state: dict[str, Any], stage: str) -> None:
+        telemetry = self._ensure_telemetry(state)
+        entry = telemetry["stage_runs"].setdefault(
+            stage,
+            {
+                "started": 0,
+                "completed": 0,
+                "retries": 0,
+                "last_started_at": None,
+                "last_completed_at": None,
+                "elapsed_seconds": 0.0,
+            },
+        )
+        if type(entry.get("started")) is not int or type(entry.get("completed")) is not int:
+            raise ProtocolError(f"Telemetry for stage {stage} is malformed; recover the original run.")
+        if entry["started"] > 0:
+            entry["retries"] += 1
+        entry["started"] += 1
+        entry["last_started_at"] = datetime.now(timezone.utc).isoformat()
+
+    def _telemetry_complete(self, state: dict[str, Any], stage: str) -> None:
+        telemetry = self._ensure_telemetry(state)
+        entry = telemetry["stage_runs"].get(stage)
+        if not isinstance(entry, dict) or not isinstance(entry.get("last_started_at"), str):
+            return
+        completed_at = datetime.now(timezone.utc)
+        entry["completed"] = int(entry.get("completed", 0)) + 1
+        entry["last_completed_at"] = completed_at.isoformat()
+        try:
+            started_at = datetime.fromisoformat(entry["last_started_at"])
+            elapsed = max(0.0, (completed_at - started_at).total_seconds())
+        except (TypeError, ValueError):
+            elapsed = 0.0
+        entry["elapsed_seconds"] = round(float(entry.get("elapsed_seconds", 0.0)) + elapsed, 6)
 
     def limits(self) -> dict[str, int]:
         path = self.inside(".specify/extensions/delivery/delivery-config.yml")
@@ -1135,6 +1210,7 @@ class Runtime:
             "root": str(self.root), "bug_slug": bug_slug, "phase": "intake",
             "started_head": head, "revision": 0, "bindings": {}, "stages": {},
             "pending": {}, "attempts": {}, "approvals": {}, "operations": {},
+            "telemetry": self._new_telemetry(),
             "evidence_observation": None, "handoff_observation": None,
             "checkpoint_history": [],
         }
@@ -1560,6 +1636,7 @@ class Runtime:
             checklist = self.inside(state["bindings"]["clarification_checklist"])
             if checklist.is_file():
                 pending["checklist_before_b64"] = base64.b64encode(checklist.read_bytes()).decode("ascii")
+        self._telemetry_begin(state, stage)
         state["pending"][stage] = pending
         atomic_json(self.local / f"input-{stage}.json", pending)
         self._operation_store(state, operation_id, "begin", request, pending)
@@ -2845,6 +2922,7 @@ class Runtime:
             # findings before the next outgoing-diff reviewer reconciles them.
             state["outgoing_review"] = stored
         del state["pending"][stage]
+        self._telemetry_complete(state, stage)
         state["phase"] = "verification" if stage in {"quality", "standards", "review"} else "planning"
         self._operation_store(state, operation_id, "record", request, stored)
         self.save(state)
@@ -2889,6 +2967,7 @@ class Runtime:
         budget["pending"] = budget["used"]
         if operation_id is not None:
             budget["operation_id"] = self._operation_id(operation_id)
+        self._ensure_telemetry(state)["repair"]["reserved"] += 1
         result = {"attempt": budget["pending"], "cap": cap, "resumed": False}
         self._operation_store(state, operation_id, "reserve", request, result)
         self.save(state)
@@ -2905,6 +2984,12 @@ class Runtime:
             raise ProtocolError("Completion must match the reserved attempt; do not clear another pending pass.")
         budget["pending"] = None
         budget.pop("operation_id", None)
+        if kind == "review":
+            repair = self._ensure_telemetry(state)["repair"]
+            repair["completed"] += 1
+            review = state.get("stages", {}).get("review")
+            if isinstance(review, dict) and review.get("verdict") == "pass":
+                repair["resolved"] += 1
         result = dict(budget)
         self._operation_store(state, operation_id, "complete", request, result)
         self.save(state)
@@ -3603,6 +3688,8 @@ class Runtime:
             receipt["quote"] = quote
         if operation_id is not None:
             receipt["operation_id"] = self._operation_id(operation_id)
+        interventions = self._ensure_telemetry(state)["human_interventions"]
+        interventions["approvals" if choice == "approve" else "rejections"] += 1
         self._operation_store(state, operation_id, "decide", request, receipt)
         self.save(state)
         return receipt
@@ -3711,6 +3798,68 @@ class Runtime:
             "verified": sum(1 for row in rows if isinstance(row, dict) and row.get("status") == "verified") if isinstance(rows, list) else 0,
             "gaps": sum(1 for row in rows if isinstance(row, dict) and row.get("status") not in {"verified", "not-applicable"}) if isinstance(rows, list) else 0,
         }
+        telemetry = state.get("telemetry")
+        if isinstance(telemetry, dict) and telemetry.get("schema_version") == TELEMETRY_SCHEMA:
+            stage_runs = telemetry.get("stage_runs", {})
+            stage_durations = {
+                stage: round(float(value.get("elapsed_seconds", 0.0)), 6)
+                for stage, value in stage_runs.items()
+                if isinstance(value, dict)
+            }
+            repeated_checks = {
+                stage: max(0, int(value.get("retries", 0)))
+                for stage, value in stage_runs.items()
+                if isinstance(value, dict)
+            }
+            created_at = telemetry.get("created_at")
+            elapsed_seconds: float | None = None
+            if isinstance(created_at, str):
+                try:
+                    elapsed_seconds = round(
+                        max(0.0, (datetime.now(timezone.utc) - datetime.fromisoformat(created_at)).total_seconds()),
+                        6,
+                    )
+                except ValueError:
+                    elapsed_seconds = None
+            repair = telemetry.get("repair", {})
+            completed = int(repair.get("completed", 0)) if isinstance(repair, dict) else 0
+            resolved = int(repair.get("resolved", 0)) if isinstance(repair, dict) else 0
+            repair_efficiency = {
+                "reserved": int(repair.get("reserved", 0)) if isinstance(repair, dict) else 0,
+                "completed": completed,
+                "resolved": resolved,
+                "resolution_rate": round(resolved / completed, 6) if completed else None,
+            }
+            telemetry_metrics = {
+                "created_at": created_at,
+                "updated_at": telemetry.get("updated_at"),
+                "elapsed_seconds": elapsed_seconds,
+                "stage_durations_seconds": stage_durations,
+                "stage_runs": {
+                    stage: int(value.get("started", 0))
+                    for stage, value in stage_runs.items()
+                    if isinstance(value, dict)
+                },
+                "repeated_checks": repeated_checks,
+                "human_interventions": telemetry.get("human_interventions", {}),
+                "repair_efficiency": repair_efficiency,
+            }
+        else:
+            telemetry_metrics = {
+                "created_at": None,
+                "updated_at": None,
+                "elapsed_seconds": None,
+                "stage_durations_seconds": {},
+                "stage_runs": {},
+                "repeated_checks": {},
+                "human_interventions": {"approvals": 0, "rejections": 0},
+                "repair_efficiency": {
+                    "reserved": 0,
+                    "completed": 0,
+                    "resolved": 0,
+                    "resolution_rate": None,
+                },
+            }
         return {
             "schema_version": 1,
             "delivery_run": self.run,
@@ -3730,6 +3879,7 @@ class Runtime:
                 "convergence_used": convergence_attempts.get("used", 0) if isinstance(convergence_attempts, dict) else 0,
                 "convergence_pending": convergence_attempts.get("pending") if isinstance(convergence_attempts, dict) else None,
             },
+            "telemetry": telemetry_metrics,
             "migration": state.get("migration"),
         }
 

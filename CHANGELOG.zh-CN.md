@@ -12,6 +12,9 @@
   Delivery Run 或 Slice 行为。
 - 通过 `requirement_test_gate` 配置 Feature 需求到测试的覆盖门禁，同时保持现有
   User Story Slice 契约。
+- 扩展本地 Run Metrics，增加流程耗时、重复检查、人工介入和有界修复效率统计。
+- 将 Lightweight 的成熟 Skill 简化 companion 改为按次启用，默认只运行原生
+  Simplify 扫描。
 
 ## [0.8.2] - 2026-12-12
 

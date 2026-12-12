@@ -159,7 +159,9 @@ The consumer-facing downstream CI example is
 machine fields in the Handoff PR body, runs `verify-publication` against the
 actual base/source/reviewed commits, and uploads the resulting publication
 verification packet. `metrics --run` remains a local-Run operation because it
-reads `.specify/delivery/<run>/runtime/state.json`. The template validates
+reads `.specify/delivery/<run>/runtime/state.json`. Its telemetry block reports
+elapsed stage timing, repeated checks, human interventions, and bounded repair
+resolution efficiency. The template validates
 recorded content and runtime transport without claiming a model run.
 
 The post-release workflow is

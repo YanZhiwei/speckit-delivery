@@ -88,7 +88,10 @@ a new protocol run; do not give interrupted work a new run ID to reset budgets.
 7. `metrics --run <id>` returns stable counters for CI or local telemetry when
    the caller has the local Run state. The result describes status, phase, stage
    verdicts, blockers, approvals, attempts, acceptance rows, and migration
-   provenance. It is observational and makes no semantic readiness decision.
+   provenance. Its `telemetry` block also reports elapsed time, per-stage
+   duration and repeat counts, human approval/rejection counts, and bounded
+   repair resolution efficiency. It is observational and makes no semantic
+   readiness decision.
    A clean publication checkout should use the JSON result from
    `verify-publication`, which does not require local Run state.
 

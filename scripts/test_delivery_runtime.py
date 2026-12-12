@@ -376,6 +376,35 @@ class DeliveryRuntimeTest(unittest.TestCase):
                 self.assertTrue(runtime.needs("repair"))
                 self.assert_blocked(runtime.require, "review")
 
+    def test_metrics_reports_timing_repeated_checks_human_intervention_and_repair_efficiency(self) -> None:
+        runtime = self.new_runtime("telemetry")
+        initial = runtime.metrics()
+        self.assertEqual(initial["telemetry"]["stage_runs"], {})
+        self.assertIsInstance(initial["telemetry"]["created_at"], str)
+
+        first = runtime.begin("quality")
+        self.result_file(runtime, first, "pass", self.quality_data(runtime))
+        runtime.record("quality")
+
+        second = runtime.begin("quality")
+        self.result_file(runtime, second, "pass", self.quality_data(runtime))
+        runtime.record("quality")
+
+        runtime.present("execution", ["README.md"])
+        runtime.decide("execution", "approve", source="user-reply", quote="approve")
+        runtime.reserve("review", "outgoing-diff")
+        runtime.complete("review", "outgoing-diff", 1)
+
+        metrics = runtime.metrics()
+        telemetry = metrics["telemetry"]
+        self.assertEqual(telemetry["stage_runs"]["quality"], 2)
+        self.assertEqual(telemetry["repeated_checks"]["quality"], 1)
+        self.assertIn("quality", telemetry["stage_durations_seconds"])
+        self.assertEqual(telemetry["human_interventions"]["approvals"], 1)
+        self.assertEqual(telemetry["repair_efficiency"]["reserved"], 1)
+        self.assertEqual(telemetry["repair_efficiency"]["completed"], 1)
+        self.assertEqual(telemetry["repair_efficiency"]["resolved"], 0)
+
     def test_adr_review_rejects_old_receipt_accepts_in_place_record_update_and_refactor(self) -> None:
         adr = self.adr_review_fixture()
         runtime = self.new_runtime("adr-refresh")

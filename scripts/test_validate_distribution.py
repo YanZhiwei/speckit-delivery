@@ -1296,9 +1296,11 @@ class DistributionContractTest(unittest.TestCase):
             (ROOT / "workflows/lightweight-delivery/workflow.yml").read_text(
                 encoding="utf-8"
             )
-        )["steps"]
-        lightweight_ids = [step.get("id") for step in lightweight]
-        lightweight_commands = {step.get("id"): step.get("command") for step in lightweight}
+        )
+        lightweight = lightweight["steps"]
+        lightweight_flat = list(validator._walk_steps(lightweight))
+        lightweight_ids = [step.get("id") for step in lightweight_flat]
+        lightweight_commands = {step.get("id"): step.get("command") for step in lightweight_flat}
         self.assertEqual(
             lightweight_commands["implement"], "speckit.delivery.lightweight"
         )
@@ -1317,10 +1319,17 @@ class DistributionContractTest(unittest.TestCase):
             "purpose=simplify",
             next(
                 step
-                for step in lightweight
+                for step in lightweight_flat
                 if step.get("id") == "mature-skill-simplify"
             )["input"]["args"],
         )
+        companion_gate = next(
+            step
+            for step in lightweight
+            if step.get("id") == "mature-skill-simplify-if-requested"
+        )
+        self.assertEqual(companion_gate["type"], "if")
+        self.assertIn("inputs.with_mature_skill_simplify", companion_gate["condition"])
 
         bugfix = yaml.safe_load(
             (ROOT / "workflows/bugfix-delivery/workflow.yml").read_text(

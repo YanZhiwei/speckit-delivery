@@ -120,8 +120,9 @@ Smoke 记录都存在时，工具才允许标记对照已执行。仓库内
 `examples/downstream-ci/.github/workflows/speckit-delivery.yml`。它读取 Handoff PR
 正文中的机器字段，使用实际 base/source/reviewed Commit 运行 `verify-publication`，
 并上传发布校验包。`metrics --run` 仍然只在拥有本地 Run 状态的环境中执行，
-因为它读取 `.specify/delivery/<run>/runtime/state.json`。该模板校验已记录的内容和
-运行时传输，不声称执行了模型。
+因为它读取 `.specify/delivery/<run>/runtime/state.json`。其 telemetry 区域记录流程
+耗时、重复检查、人工介入和有界修复效率。该模板校验已记录的内容和运行时传输，
+不声称执行了模型。
 
 发布后 Workflow 位于 `.github/workflows/post-release-verify.yml`。它会在 Release
 发布事件后运行，也由 **Release distribution** 在发布完成后显式调度，或者手动

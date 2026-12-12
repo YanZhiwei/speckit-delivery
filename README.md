@@ -206,7 +206,7 @@ specify bundle build --path ./bundle --output ./dist   # 分发仓库 checkout
 ## 状态与路线图
 
 - 当前线：`0.8.x` 增加固定版本成熟 Skill、最终 Playwright observe 与显式截图选择，并继续提供引导安装、阶段阅读复核、审批来源、持久运行时检查点、条件调度与恢复，以及 guarded Review／Converge。
-- `0.9.x` 团队级工程能力正在建设，先从可独立执行并区分已安装、已配置、可执行的项目就绪检查开始。后续切片覆盖运行状态跨目录接力、可配置的需求到测试强制门禁、下游 GitHub Actions 校验模板、流程效率统计和 Lightweight 成本优化；现有 Slice 保持 User Story 绑定、验收 walkthrough 和发布交接逻辑不变。
+- `0.9.x` 团队级工程能力正在建设。项目就绪检查、跨目录 Run 导出／导入、需求到测试门禁和下游 GitHub Actions 模板已有基础，当前补齐流程耗时与修复效率统计以及 Lightweight 成本优化；现有 Slice 保持 User Story 绑定、验收 walkthrough 和发布交接逻辑不变。
 - `1.0.0`：完成多宿主真实模型交付、修复与恢复验证；安装矩阵只证明分发与本地运行时契约。
 
 逐版本变化见[变更日志](CHANGELOG.zh-CN.md)。
