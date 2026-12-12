@@ -5,16 +5,30 @@
 
 ## [Unreleased]
 
+下一版本的变化将在这里记录。
+
+## [0.9.0] - 2026-12-12
+
 ### 新增
 
-- 发布 Release 后显式调度公开验收，并在公开资产和 Catalog 传播期间短暂重试。
 - 让独立运行的 Doctor 分别报告项目的已安装、已配置和可执行证据，不改变
   Delivery Run 或 Slice 行为。
 - 通过 `requirement_test_gate` 配置 Feature 需求到测试的覆盖门禁，同时保持现有
   User Story Slice 契约。
 - 扩展本地 Run Metrics，增加流程耗时、重复检查、人工介入和有界修复效率统计。
+
+### 变更
+
 - 将 Lightweight 的成熟 Skill 简化 companion 改为按次启用，默认只运行原生
-  Simplify 扫描。
+  Simplify 扫描，减少普通 Lightweight 的重复模型工作。
+- 保持跨目录 Run 接力、下游发布验收和现有 Slice User Story 绑定与 v0.8.x
+  契约兼容。
+
+### 验证
+
+- 六宿主 Linux/Windows 安装矩阵和主分发校验 Workflow 通过。
+- Runtime、Workflow Engine、Workflow Handoff、Distribution、文档、链接、
+  actionlint、打包和干净项目 Bundle 检查通过。
 
 ## [0.8.2] - 2026-12-12
 

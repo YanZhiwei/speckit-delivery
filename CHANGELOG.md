@@ -4,10 +4,12 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## [Unreleased]
 
+Changes for the next release will be recorded here.
+
+## [0.9.0] - 2026-12-12
+
 ### Added
 
-- Dispatch public Release verification explicitly after publishing and retry
-  briefly while public assets and Catalogs propagate.
 - Make standalone Doctor reports separate project readiness into installed,
   configured, and executable evidence without changing Delivery Run or Slice
   behavior.
@@ -15,8 +17,21 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
   `requirement_test_gate`, while keeping the existing User Story Slice contract.
 - Extend local Run Metrics with elapsed stage timing, repeated-check counts,
   human intervention counts, and bounded repair resolution efficiency.
+
+### Changed
+
 - Make the Lightweight mature Skill simplification companion opt-in, keeping
-  the native Simplify scan as the default owner.
+  the native Simplify scan as the default owner and reducing duplicate model
+  work for ordinary Lightweight changes.
+- Keep cross-directory Run transfer, downstream publication verification, and
+  existing Slice User Story binding compatible with the v0.8.x contracts.
+
+### Verification
+
+- Pass the six-host Linux/Windows installation matrix and the main distribution
+  validation workflow.
+- Pass Runtime, Workflow Engine, Workflow Handoff, Distribution, documentation,
+  link, actionlint, packaging, and clean-project Bundle checks.
 
 ## [0.8.2] - 2026-12-12
 
