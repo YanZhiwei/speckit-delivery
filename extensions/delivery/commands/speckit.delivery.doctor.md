@@ -204,11 +204,15 @@ For standalone setup verification, check that `git rev-parse --verify HEAD`
 succeeds. Report a missing baseline commit as a setup blocker for starting a
 delivery run.
 
-For projects using the SD-managed `.gitignore` block, run
+For projects using the SD-managed Git policy, run
 `.specify/extensions/delivery/scripts/delivery_git_policy.py check
 --artifact-policy <configured policy>` using the verified Python invocation.
 Pass the exact `--feature-dir` and `--delivery-run` when known. The helper
-checks the Core Feature binding when present and no override is supplied.
+checks the Core Feature binding when present and no override is supplied, and
+verifies the byte-preserving `.gitattributes` rule for installed Skill
+resources. A missing or changed rule is a setup blocker because Git
+line-ending conversion can invalidate fixed resource digests on another
+checkout.
 Also inspect effective Git tracking and ignore status for applicable planning
 paths, workspace records, the configured ADR roots, and `evidence.md`. For
 existing projects accept compatible project-owned rules, including the

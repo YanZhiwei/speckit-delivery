@@ -10,17 +10,21 @@ import argparse
 import base64
 from contextlib import contextmanager
 import errno
+import fnmatch
 import hashlib
 import importlib.util
 import json
 import os
 from pathlib import Path
+from pathlib import PurePosixPath
 import re
+import shutil
 import stat
 import subprocess
 import sys
 import tempfile
 import uuid
+import zipfile
 from datetime import datetime, timezone
 from typing import Any
 from xml.etree import ElementTree
@@ -29,6 +33,7 @@ from xml.etree import ElementTree
 SCHEMA = 1
 NATIVE_RECEIPT_SCHEMA = 1
 TASK_CLOSURE_SCHEMA = 1
+TRANSFER_SCHEMA = 1
 LANES = {"feature", "bugfix", "lightweight"}
 APPROVAL_SOURCES = {"workflow-gate", "user-reply", "imported", "unspecified"}
 REQUIRED_APPROVALS = {"feature": ("scope", "design", "execution"), "bugfix": ("assessment",), "lightweight": ()}
@@ -80,6 +85,20 @@ def digest(value: bytes) -> str:
 
 def encoded(value: Any) -> bytes:
     return json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+
+
+def archive_member(value: str) -> str:
+    """Normalize and reject unsafe ZIP member names."""
+
+    if not isinstance(value, str) or not value or "\\" in value:
+        raise ProtocolError("Transfer archive member names must be nonempty POSIX paths.")
+    path = PurePosixPath(value)
+    if path.is_absolute() or ".." in path.parts:
+        raise ProtocolError("Transfer archive contains a path outside its declared root.")
+    normalized = path.as_posix()
+    if normalized in {".", ""} or normalized != value:
+        raise ProtocolError("Transfer archive member path is not normalized.")
+    return normalized
 
 
 def safe_id(value: str) -> str:
@@ -171,6 +190,49 @@ def executed_test_count(path: Path) -> int | None:
             return sum(int(value) for value in re.findall(r"(\d+) (?:passed|failed|xpassed|xfailed)\b", summary))
     go_tests = re.findall(r"^\s*--- (?:PASS|FAIL): \S+ \(", report, re.MULTILINE)
     return len(go_tests) if go_tests else None
+
+
+def _yaml_list_value(value: str) -> list[str]:
+    value = value.split("#", 1)[0].strip()
+    if not value:
+        return []
+    if not (value.startswith("[") and value.endswith("]")):
+        return [value.strip("\"'")]
+    value = value[1:-1].strip()
+    if not value:
+        return []
+    return [
+        item.strip().strip("\"'")
+        for item in re.split(r",\s*", value)
+        if item.strip()
+    ]
+
+
+def _expand_quality_pattern(pattern: str) -> list[str]:
+    match = re.search(r"\{([^{}]+)\}", pattern)
+    if not match:
+        return [pattern]
+    return [
+        expanded
+        for value in match[1].split(",")
+        for expanded in _expand_quality_pattern(
+            pattern[:match.start()] + value + pattern[match.end():]
+        )
+    ]
+
+
+def _quality_pattern_matches(path: str, pattern: str) -> bool:
+    normalized = path.replace("\\", "/")
+    candidates = [
+        variant
+        for candidate in _expand_quality_pattern(pattern)
+        for variant in (candidate, candidate.replace("**/", ""))
+    ]
+    return any(
+        fnmatch.fnmatchcase(normalized, candidate)
+        or fnmatch.fnmatchcase(normalized, candidate.lstrip("./"))
+        for candidate in candidates
+    )
 
 
 class Runtime:
@@ -637,6 +699,262 @@ class Runtime:
             output[kind] = int(value)
         return output
 
+    def _append_local_excludes(self) -> None:
+        """Keep coordinator state local in this worktree."""
+
+        exclude_raw = self.git("rev-parse", "--git-path", "info/exclude").decode().strip()
+        exclude = Path(exclude_raw)
+        if not exclude.is_absolute():
+            exclude = self.root / exclude
+        exclude.parent.mkdir(parents=True, exist_ok=True)
+        rules = (f"/.specify/delivery/{self.run}/runtime/", "/.specify/workflows/runs/")
+        previous = exclude.read_text(encoding="utf-8") if exclude.exists() else ""
+        missing = [rule for rule in rules if rule not in previous.splitlines()]
+        if missing:
+            with exclude.open("a", encoding="utf-8") as stream:
+                stream.write(("\n" if previous and not previous.endswith("\n") else "") + "\n".join(missing) + "\n")
+
+    def _workflow_transfer_dirs(self) -> list[Path]:
+        """Return Workflow run directories whose inputs belong to this Delivery run."""
+
+        root = self.root / ".specify/workflows/runs"
+        if not root.is_dir() or root.is_symlink():
+            return []
+        selected: list[Path] = []
+        for directory in sorted(root.iterdir()):
+            if not directory.is_dir() or directory.is_symlink():
+                continue
+            state_path = directory / "state.json"
+            if not state_path.is_file() or state_path.is_symlink():
+                continue
+            try:
+                workflow = read_json(state_path)
+            except ProtocolError:
+                continue
+            inputs = workflow.get("inputs")
+            if not isinstance(inputs, dict):
+                continue
+            delivery = inputs.get("delivery_run")
+            if isinstance(delivery, dict):
+                delivery = delivery.get("value")
+            if delivery == self.run:
+                selected.append(directory)
+        return selected
+
+    @staticmethod
+    def _archive_files(base: Path, prefix: str) -> list[tuple[str, Path]]:
+        if not base.exists():
+            return []
+        if base.is_symlink() or not base.is_dir():
+            raise ProtocolError(f"Transfer source {base} must be a regular directory.")
+        entries: list[tuple[str, Path]] = []
+        for path in sorted(base.rglob("*")):
+            if path.is_symlink():
+                raise ProtocolError(f"Transfer source contains a symlink: {path}")
+            if path.is_file():
+                relative = path.relative_to(base).as_posix()
+                member = archive_member(f"{prefix}/{relative}")
+                entries.append((member, path))
+        return entries
+
+    def export_run(self, file: str) -> dict[str, Any]:
+        """Export a run packet for transfer to another worktree.
+
+        The archive carries only the run workspace, coordinator state, and
+        Workflow engine ledgers bound to this Delivery run. Product files are
+        represented by the exact source snapshot and must already exist at the
+        destination worktree.
+        """
+
+        state = self.load()
+        output = Path(file).expanduser().resolve()
+        if output == self.directory or output.is_relative_to(self.directory):
+            raise ProtocolError("Transfer archive must be outside the canonical run directory.")
+        output.parent.mkdir(parents=True, exist_ok=True)
+        source_snapshot = self.snapshot(state)
+        workflow_dirs = self._workflow_transfer_dirs()
+        entries = self._archive_files(self.directory, "run")
+        for directory in workflow_dirs:
+            entries.extend(self._archive_files(directory, f"workflows/{directory.name}"))
+        if not entries:
+            raise ProtocolError("The Delivery run has no transferable checkpoint files.")
+        manifest = {
+            "schema_version": TRANSFER_SCHEMA,
+            "kind": "delivery-run-transfer",
+            "delivery_run": self.run,
+            "lane": state["lane"],
+            "source_root": str(self.root),
+            "source_head": source_snapshot["head"],
+            "source_branch": self.git("branch", "--show-current").decode().strip(),
+            "source_snapshot": source_snapshot,
+            "workflow_runs": [directory.name for directory in workflow_dirs],
+            "files": [
+                {
+                    "member": member,
+                    "sha256": digest(path.read_bytes()),
+                    "size": path.stat().st_size,
+                }
+                for member, path in entries
+            ],
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        }
+        temporary: Path | None = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                dir=output.parent,
+                prefix=f".{output.name}.",
+                suffix=".tmp",
+                delete=False,
+            ) as stream:
+                temporary = Path(stream.name)
+            with zipfile.ZipFile(temporary, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+                archive.writestr("manifest.json", json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
+                for member, path in entries:
+                    archive.write(path, member)
+            os.replace(temporary, output)
+            temporary = None
+        finally:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
+        return {
+            "delivery_run": self.run,
+            "archive": str(output),
+            "sha256": digest(output.read_bytes()),
+            "source_head": source_snapshot["head"],
+            "workflow_runs": manifest["workflow_runs"],
+            "file_count": len(entries),
+        }
+
+    def _import_archive_entries(self, archive_path: Path, staging: Path) -> dict[str, Any]:
+        try:
+            with zipfile.ZipFile(archive_path) as archive:
+                names = [archive_member(name) for name in archive.namelist() if not name.endswith("/")]
+                if "manifest.json" not in names:
+                    raise ProtocolError("Transfer archive is missing manifest.json.")
+                if len(names) != len(set(names)):
+                    raise ProtocolError("Transfer archive contains duplicate members.")
+                manifest = json.loads(archive.read("manifest.json").decode("utf-8"))
+                if not isinstance(manifest, dict):
+                    raise ProtocolError("Transfer manifest must contain an object.")
+                if manifest.get("schema_version") != TRANSFER_SCHEMA or manifest.get("kind") != "delivery-run-transfer":
+                    raise ProtocolError("Unsupported Delivery transfer manifest.")
+                declared = manifest.get("files")
+                if not isinstance(declared, list) or not declared:
+                    raise ProtocolError("Transfer manifest must declare every regular file.")
+                declared_by_member: dict[str, dict[str, Any]] = {}
+                for item in declared:
+                    if not isinstance(item, dict) or not isinstance(item.get("member"), str):
+                        raise ProtocolError("Transfer file declarations are malformed.")
+                    member = archive_member(item["member"])
+                    if member == "manifest.json" or member in declared_by_member:
+                        raise ProtocolError("Transfer file declarations contain a duplicate or reserved member.")
+                    if not HASH.fullmatch(str(item.get("sha256", ""))) or type(item.get("size")) is not int or item["size"] < 0:
+                        raise ProtocolError("Transfer file declaration has an invalid digest or size.")
+                    declared_by_member[member] = item
+                actual = set(names) - {"manifest.json"}
+                if actual != set(declared_by_member):
+                    raise ProtocolError("Transfer archive members do not match the manifest file list.")
+                for member in sorted(actual):
+                    data = archive.read(member)
+                    item = declared_by_member[member]
+                    if len(data) != item["size"] or digest(data) != item["sha256"]:
+                        raise ProtocolError(f"Transfer file digest mismatch: {member}")
+                    destination = staging / member
+                    destination.parent.mkdir(parents=True, exist_ok=True)
+                    destination.write_bytes(data)
+                return manifest
+        except zipfile.BadZipFile as exc:
+            raise ProtocolError(f"Transfer archive is not a valid ZIP: {exc}") from exc
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ProtocolError(f"Transfer manifest is not valid UTF-8 JSON: {exc}") from exc
+
+    def import_run(self, file: str) -> dict[str, Any]:
+        """Import a previously exported run after exact worktree validation."""
+
+        archive_path = Path(file).expanduser().resolve()
+        if not archive_path.is_file() or archive_path.is_symlink():
+            raise ProtocolError("Transfer archive must be an existing regular file.")
+        if self.path.exists() or self.directory.is_symlink() or (self.directory.exists() and any(self.directory.iterdir())):
+            raise ProtocolError("The destination already contains this Delivery run; inspect it instead of overwriting state.")
+        with tempfile.TemporaryDirectory(prefix=f".delivery-import-{self.run}-", dir=self.root.parent) as temporary:
+            staging = Path(temporary)
+            manifest = self._import_archive_entries(archive_path, staging)
+            if manifest.get("delivery_run") != self.run or manifest.get("lane") not in LANES:
+                raise ProtocolError("Transfer run/lane does not match the destination request.")
+            if not isinstance(manifest.get("source_head"), str) or not GIT_OBJECT.fullmatch(manifest["source_head"]):
+                raise ProtocolError("Transfer source_head is malformed.")
+            source_snapshot = manifest.get("source_snapshot")
+            if not isinstance(source_snapshot, dict) or not HASH.fullmatch(source_snapshot.get("fingerprint", "")):
+                raise ProtocolError("Transfer source snapshot is missing or malformed.")
+            current_head = self.git("rev-parse", "HEAD").decode().strip()
+            if current_head != manifest["source_head"]:
+                raise ProtocolError(
+                    "Destination HEAD does not match the exported run. Checkout the exact source commit before importing."
+                )
+            state_path = staging / "run" / "runtime" / "state.json"
+            state = read_json(state_path)
+            if state.get("schema_version") != SCHEMA or state.get("delivery_run") != self.run or state.get("lane") != manifest["lane"]:
+                raise ProtocolError("Transfer checkpoint identity is malformed or does not match the manifest.")
+            state["root"] = str(self.root)
+            state["migration"] = {
+                "source_root": manifest.get("source_root"),
+                "source_head": manifest["source_head"],
+                "source_snapshot_fingerprint": source_snapshot["fingerprint"],
+                "imported_at": datetime.now(timezone.utc).isoformat(),
+                "archive_sha256": digest(archive_path.read_bytes()),
+            }
+            atomic_json(state_path, state)
+            run_staging = staging / "run"
+            run_staging.parent.mkdir(parents=True, exist_ok=True)
+            self.directory.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copytree(run_staging, self.directory, dirs_exist_ok=True)
+            created_workflow_dirs: list[Path] = []
+            try:
+                workflow_staging = staging / "workflows"
+                if workflow_staging.is_dir():
+                    destination_root = self.root / ".specify/workflows/runs"
+                    destination_root.mkdir(parents=True, exist_ok=True)
+                    for directory in sorted(workflow_staging.iterdir()):
+                        if not directory.is_dir() or directory.is_symlink():
+                            raise ProtocolError("Transfer Workflow ledger contains an invalid directory.")
+                        destination = destination_root / directory.name
+                        if destination.exists():
+                            for source_file in directory.rglob("*"):
+                                if source_file.is_symlink() or not source_file.is_file():
+                                    raise ProtocolError("Transfer Workflow ledger contains a non-regular file.")
+                                target_file = destination / source_file.relative_to(directory)
+                                if not target_file.is_file() or target_file.read_bytes() != source_file.read_bytes():
+                                    raise ProtocolError(f"Destination Workflow ledger conflicts with {target_file}.")
+                        else:
+                            shutil.copytree(directory, destination)
+                            created_workflow_dirs.append(destination)
+                self._append_local_excludes()
+                imported_state = self.load()
+                imported_snapshot = self.snapshot(imported_state)
+                if imported_snapshot["fingerprint"] != source_snapshot["fingerprint"]:
+                    differing = sorted(
+                        key for key in set(source_snapshot.get("files", {})) | set(imported_snapshot.get("files", {}))
+                        if source_snapshot.get("files", {}).get(key) != imported_snapshot.get("files", {}).get(key)
+                    )
+                    raise ProtocolError(
+                        "Destination worktree does not reproduce the exported snapshot "
+                        f"(source={source_snapshot['fingerprint']}, target={imported_snapshot['fingerprint']}, "
+                        f"different_paths={', '.join(differing[:20])}). Transfer product files or checkout the exact reviewed state before retrying."
+                    )
+            except Exception:
+                shutil.rmtree(self.directory, ignore_errors=True)
+                for directory in created_workflow_dirs:
+                    shutil.rmtree(directory, ignore_errors=True)
+                raise
+        return {
+            "delivery_run": self.run,
+            "lane": manifest["lane"],
+            "source_head": manifest["source_head"],
+            "snapshot_fingerprint": manifest["source_snapshot"]["fingerprint"],
+            "migration": True,
+            "workflow_runs": manifest.get("workflow_runs", []),
+        }
+
     def init(self, lane: str, bug_slug: str | None = None, operation_id: str | None = None) -> dict[str, Any]:
         if lane not in LANES:
             raise ProtocolError("Select feature, bugfix, or lightweight.")
@@ -675,17 +993,7 @@ class Runtime:
         }
         self.limits()
         # Only operational bookkeeping is local; planning/evidence policy is untouched.
-        exclude_raw = self.git("rev-parse", "--git-path", "info/exclude").decode().strip()
-        exclude = Path(exclude_raw)
-        if not exclude.is_absolute():
-            exclude = self.root / exclude
-        exclude.parent.mkdir(parents=True, exist_ok=True)
-        rules = (f"/.specify/delivery/{self.run}/runtime/", "/.specify/workflows/runs/")
-        previous = exclude.read_text(encoding="utf-8") if exclude.exists() else ""
-        missing = [rule for rule in rules if rule not in previous.splitlines()]
-        if missing:
-            with exclude.open("a", encoding="utf-8") as stream:
-                stream.write(("\n" if previous and not previous.endswith("\n") else "") + "\n".join(missing) + "\n")
+        self._append_local_excludes()
         self._operation_store(state, operation_id, "init", request, state)
         self.save(state)
         return state
@@ -1663,6 +1971,110 @@ class Runtime:
             return approval.get("choice") == "approve" and approval.get("inputs", {}).get(item) == digest(path.read_bytes())
         return False
 
+    def _quality_requirements(self, state: dict[str, Any]) -> dict[str, Any]:
+        config = self.root / ".specify/extensions/quality/quality-config.yml"
+        if not config.is_file() or config.is_symlink():
+            return {"paths": [], "commands": [], "test_commands": []}
+        try:
+            lines = config.read_text(encoding="utf-8").splitlines()
+        except (OSError, UnicodeError) as exc:
+            raise ProtocolError(f"Cannot read Quality configuration: {exc}") from exc
+        starts = [
+            index
+            for index, line in enumerate(lines)
+            if re.match(r"^\s*-\s+id\s*:", line.split("#", 1)[0])
+        ]
+        profiles: list[dict[str, Any]] = []
+        for offset, start in enumerate(starts):
+            end = starts[offset + 1] if offset + 1 < len(starts) else len(lines)
+            block = lines[start:end]
+            profile: dict[str, Any] = {"matches": [], "commands": {}}
+            for index, raw_line in enumerate(block):
+                line = raw_line.split("#", 1)[0].rstrip()
+                identifier = re.match(r"^\s*-\s+id\s*:\s*(.*?)\s*$", line)
+                if identifier:
+                    profile["id"] = identifier[1].strip("\"'")
+                    continue
+                matches = re.match(r"^\s*match\s*:\s*(.*?)\s*$", line)
+                if matches:
+                    profile["matches"] = _yaml_list_value(matches[1])
+                    if not matches[1].strip():
+                        for child in block[index + 1:]:
+                            child_line = child.split("#", 1)[0].rstrip()
+                            item = re.match(r"^\s*-\s+(.*?)\s*$", child_line)
+                            if not item:
+                                if child_line.strip() and len(child_line) - len(child_line.lstrip()) <= 4:
+                                    break
+                                continue
+                            profile["matches"].append(item[1].strip("\"'"))
+                    continue
+                command = re.match(r"^\s{4,}([A-Za-z0-9_-]+)\s*:\s*(.*?)\s*$", line)
+                if command and any(
+                    line_before.split("#", 1)[0].strip() == "commands:"
+                    for line_before in block[:index]
+                ):
+                    profile["commands"][command[1]] = command[2].strip("\"'")
+            if profile.get("id") and profile["matches"]:
+                profiles.append(profile)
+        baseline = state.get("started_head")
+        changed: set[str] = set()
+        if isinstance(baseline, str) and GIT_OBJECT.fullmatch(baseline):
+            changed.update(
+                os.fsdecode(item).replace("\\", "/")
+                for item in self.git("diff", "--name-only", "-z", baseline, "--").split(b"\0")
+                if item
+            )
+        changed.update(self.execution_dirty_paths())
+        excluded: set[str] = set()
+        excluded_index = next(
+            (
+                index for index, line in enumerate(lines)
+                if re.match(r"^\s*excluded_paths\s*:", line.split("#", 1)[0])
+            ),
+            None,
+        )
+        if excluded_index is not None:
+            excluded_line = lines[excluded_index].split("#", 1)[0]
+            excluded.update(_yaml_list_value(excluded_line.split(":", 1)[1]))
+            if not excluded_line.split(":", 1)[1].strip():
+                for child in lines[excluded_index + 1:]:
+                    child_line = child.split("#", 1)[0].rstrip()
+                    item = re.match(r"^\s*-\s+(.*?)\s*$", child_line)
+                    if not item:
+                        if child_line.strip() and len(child_line) - len(child_line.lstrip()) == 0:
+                            break
+                        continue
+                    excluded.add(item[1].strip("\"'"))
+        changed = {
+            path for path in changed
+            if not any(_quality_pattern_matches(path, pattern) for pattern in excluded)
+        }
+        matched = [
+            profile for profile in profiles
+            if any(_quality_pattern_matches(path, pattern) for path in changed for pattern in profile["matches"])
+        ]
+        commands: list[str] = []
+        test_commands: list[str] = []
+        for profile in matched:
+            for name, command in profile["commands"].items():
+                if not command:
+                    continue
+                commands.append(command)
+                if name == "test":
+                    test_commands.append(command)
+        return {
+            "paths": sorted(changed),
+            "commands": sorted(set(commands)),
+            "test_commands": sorted(set(test_commands)),
+        }
+
+    @staticmethod
+    def _quality_command_matches(expected: str, actual: str) -> bool:
+        pattern = re.escape(expected)
+        pattern = pattern.replace(re.escape("{changed_files}"), r".+")
+        pattern = pattern.replace(re.escape("{affected_tests}"), r".+")
+        return re.fullmatch(pattern, actual.strip()) is not None
+
     def validate_quality_tests(self, data: dict[str, Any]) -> None:
         required = data.get("tests_required", False)
         if type(required) is not bool:
@@ -1792,6 +2204,123 @@ class Runtime:
         ):
             raise ProtocolError("Confirmed ADR drift requires an open blocker and a blocked architecture Review.")
 
+    def _feature_acceptance_ids(self, state: dict[str, Any]) -> set[str]:
+        if state.get("lane") != "feature":
+            return set()
+        spec_value = state.get("bindings", {}).get("spec")
+        if not isinstance(spec_value, str):
+            return set()
+        path = self.inside(spec_value)
+        if not path.is_file() or path.is_symlink():
+            return set()
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeError):
+            return set()
+        pattern = re.compile(r"\b(?:FR|NFR|AC|SC|US)[-_]?\d+\b", re.IGNORECASE)
+        return {match.upper().replace("_", "-") for match in pattern.findall(text)}
+
+    def _validate_acceptance_traceability(
+        self,
+        state: dict[str, Any],
+        data: dict[str, Any],
+        *,
+        verdict: str,
+        dynamic: bool,
+    ) -> None:
+        rows = data.get("acceptance_traceability")
+        criteria = self._feature_acceptance_ids(state)
+        if rows is None:
+            if dynamic and verdict == "pass" and criteria:
+                raise ProtocolError(
+                    "Feature Review pass needs one acceptance_traceability row for every identified criterion: "
+                    + ", ".join(sorted(criteria))
+                )
+            return
+        if state.get("lane") != "feature":
+            raise ProtocolError("acceptance_traceability is valid only for Feature Review.")
+        if not isinstance(rows, list) or not rows:
+            if criteria:
+                raise ProtocolError("Feature acceptance_traceability must be a nonempty row list.")
+            return
+        required = {
+            "id", "source", "criterion", "implementation", "test_decision",
+            "existing_test", "new_regression_reason", "test_case", "command",
+            "result", "relevance", "snapshot", "status", "evidence", "note",
+        }
+        decisions = {"reuse", "extend", "new-regression", "not-applicable"}
+        results = {"pass", "fail", "skipped", "not-run", "not-applicable"}
+        relevances = {"direct", "indirect", "unrelated", "unknown"}
+        snapshots = {"current", "stale", "unavailable"}
+        statuses = {"verified", "skipped", "unrelated-pass", "stale-snapshot", "failed", "not-run", "not-applicable"}
+        identifiers: set[str] = set()
+        for row in rows:
+            if not isinstance(row, dict) or set(row) != required:
+                raise ProtocolError(
+                    "Every acceptance_traceability row must contain the exact criterion, implementation, test, result, status, evidence, and note fields."
+                )
+            identifier = row["id"]
+            if not isinstance(identifier, str) or not identifier.strip() or any(character.isspace() for character in identifier):
+                raise ProtocolError("Acceptance traceability IDs must be unique nonempty tokens.")
+            identifier = identifier.strip().upper().replace("_", "-")
+            if identifier in identifiers:
+                raise ProtocolError(f"Acceptance traceability contains duplicate ID {identifier}.")
+            identifiers.add(identifier)
+            for field in ("source", "criterion", "existing_test", "new_regression_reason", "test_case", "command", "note"):
+                if not isinstance(row[field], str) or not row[field].strip():
+                    raise ProtocolError(f"Acceptance traceability field {field} must be a nonempty string.")
+            implementation = row["implementation"]
+            if not isinstance(implementation, list) or not implementation or any(
+                not isinstance(item, str) or not item.strip() for item in implementation
+            ):
+                raise ProtocolError("Acceptance traceability implementation must be a nonempty path/symbol list.")
+            if row["test_decision"] not in decisions:
+                raise ProtocolError("Acceptance traceability test_decision is unknown.")
+            if row["result"] not in results or row["relevance"] not in relevances or row["snapshot"] not in snapshots or row["status"] not in statuses:
+                raise ProtocolError("Acceptance traceability result, relevance, snapshot, or status is unknown.")
+            evidence = row["evidence"]
+            if not isinstance(evidence, list):
+                raise ProtocolError("Acceptance traceability evidence must be a list of exact references.")
+            for reference in evidence:
+                self.reference(reference)
+            decision = row["test_decision"]
+            if decision == "reuse" and row["existing_test"].strip().lower() in {"", "none", "n/a"}:
+                raise ProtocolError(f"Acceptance row {identifier} marked reuse without an existing test.")
+            if decision == "new-regression" and row["existing_test"].strip().lower() not in {"none", "n/a"}:
+                raise ProtocolError(f"Acceptance row {identifier} marked new-regression but retains an existing test.")
+            if decision in {"new-regression", "extend", "not-applicable"} and row["new_regression_reason"].strip().lower() in {"", "none", "n/a"}:
+                raise ProtocolError(f"Acceptance row {identifier} needs its concrete test decision reason.")
+            if row["status"] == "verified":
+                if row["result"] != "pass" or row["relevance"] not in {"direct", "indirect"} or row["snapshot"] != "current" or not evidence:
+                    raise ProtocolError(f"Acceptance row {identifier} cannot be verified without relevant current passing evidence.")
+            elif row["status"] == "skipped" and row["result"] != "skipped":
+                raise ProtocolError(f"Acceptance row {identifier} skipped status conflicts with its result.")
+            elif row["status"] == "unrelated-pass" and (row["result"] != "pass" or row["relevance"] != "unrelated"):
+                raise ProtocolError(f"Acceptance row {identifier} unrelated-pass status conflicts with its result/relevance.")
+            elif row["status"] == "stale-snapshot" and row["snapshot"] != "stale":
+                raise ProtocolError(f"Acceptance row {identifier} stale-snapshot status needs snapshot: stale.")
+            elif row["status"] == "failed" and row["result"] != "fail":
+                raise ProtocolError(f"Acceptance row {identifier} failed status conflicts with its result.")
+            elif row["status"] == "not-run" and row["result"] != "not-run":
+                raise ProtocolError(f"Acceptance row {identifier} not-run status conflicts with its result.")
+            elif row["status"] == "not-applicable" and row["result"] != "not-applicable":
+                raise ProtocolError(f"Acceptance row {identifier} not-applicable status conflicts with its result.")
+        if criteria and identifiers != criteria:
+            missing = sorted(criteria - identifiers)
+            extra = sorted(identifiers - criteria)
+            parts = []
+            if missing:
+                parts.append("missing " + ", ".join(missing))
+            if extra:
+                parts.append("unexpected " + ", ".join(extra))
+            raise ProtocolError("Acceptance traceability IDs do not match the approved Feature criteria: " + "; ".join(parts))
+        if dynamic and verdict == "pass":
+            gaps = [row["id"] for row in rows if row["status"] not in {"verified", "not-applicable"}]
+            if gaps:
+                raise ProtocolError(
+                    "Feature Review cannot pass with unverified acceptance criteria: " + ", ".join(gaps)
+                )
+
     def validate_data(
         self,
         state: dict[str, Any],
@@ -1821,6 +2350,34 @@ class Runtime:
                 if verdict == "pass" and check["exit_code"] != 0:
                     raise ProtocolError("A failing mechanical check cannot produce Quality pass.")
             if verdict == "pass" and not structural_only:
+                requirements = self._quality_requirements(state)
+                expected_commands = requirements["commands"]
+                if expected_commands:
+                    declared = data.get("required_checks")
+                    if declared != expected_commands:
+                        raise ProtocolError(
+                            "Quality required_checks must match every applicable configured command: "
+                            + ", ".join(expected_commands)
+                        )
+                    actual_commands = [
+                        check["command"]
+                        for check in checks
+                        if isinstance(check, dict) and isinstance(check.get("command"), str)
+                    ]
+                    missing = [
+                        expected for expected in expected_commands
+                        if not any(self._quality_command_matches(expected, actual) for actual in actual_commands)
+                    ]
+                    if missing:
+                        raise ProtocolError(
+                            "Quality is missing configured checks: " + ", ".join(missing)
+                        )
+                    tests_required = bool(requirements["test_commands"])
+                    if data.get("tests_required") is not tests_required:
+                        raise ProtocolError(
+                            "Quality tests_required must match the applicable profile test commands."
+                        )
+            if verdict == "pass" and not structural_only:
                 self.validate_quality_tests(data)
         if stage in {"standards", "analyze", "review"}:
             if data.get("coverage") not in {"complete", "incomplete"}:
@@ -1828,6 +2385,12 @@ class Runtime:
             if verdict == "pass" and data["coverage"] != "complete":
                 raise ProtocolError("Incomplete coverage cannot pass.")
         if stage == "review":
+            self._validate_acceptance_traceability(
+                state,
+                data,
+                verdict=verdict,
+                dynamic=dynamic,
+            )
             dimensions = data.get("dimensions")
             if not isinstance(dimensions, dict) or set(dimensions) != DIMENSIONS:
                 raise ProtocolError("Review must account for all six dimensions.")
@@ -2283,20 +2846,52 @@ class Runtime:
             return any(mark == " " for mark, _ in TASK.findall(self.bound_file(state, "tasks").read_text(encoding="utf-8")))
         raise ProtocolError("Unknown conditional dispatch kind.")
 
-    def _observe_evidence(self, state: dict[str, Any]) -> dict[str, str]:
+    def _validate_handoff_evidence(self, header: dict[str, str], state: dict[str, Any]) -> None:
+        required = (
+            "reviewed_head",
+            "original_pr_head",
+            "content_fingerprint",
+            "requirements_fingerprint",
+            "repository_checks",
+        )
+        missing = [name for name in required if not header.get(name, "").strip()]
+        if missing:
+            raise ProtocolError(
+                "Evidence is missing handoff metadata: " + ", ".join(missing)
+                + ". Re-run Evidence with the complete current validation snapshot."
+            )
+        reviewed_head = header["reviewed_head"].strip()
+        if not GIT_OBJECT.fullmatch(reviewed_head):
+            raise ProtocolError("Evidence reviewed_head must be a full Git commit ID.")
+        original_pr_head = header["original_pr_head"].strip().lower()
+        if original_pr_head not in {"pending", "not-yet-published"} and not GIT_OBJECT.fullmatch(original_pr_head):
+            raise ProtocolError("Evidence original_pr_head must be pending, not-yet-published, or a full Git commit ID.")
+        for name in ("content_fingerprint", "requirements_fingerprint"):
+            if len(header[name].strip()) < 8:
+                raise ProtocolError(f"Evidence {name} must contain a nonempty deterministic identity.")
+
+    def _observe_evidence(self, state: dict[str, Any], *, strict: bool = False) -> dict[str, str]:
         path = self.directory / "evidence.md"
         if not path.is_file() or path.is_symlink():
             raise ProtocolError("Canonical same-run evidence is missing; run Evidence before handoff.")
         header = fields(path)
         if header.get("delivery_run") != self.run or header.get("lane") != state["lane"]:
             raise ProtocolError("Canonical same-run evidence is missing or has another identity; run Evidence before handoff.")
+        if strict:
+            self._validate_handoff_evidence(header, state)
         snapshot = self.snapshot(state)
         return {
             "kind": "evidence", "path": self.relative(path), "sha256": digest(path.read_bytes()),
             "head": snapshot["head"], "input_fingerprint": snapshot["fingerprint"],
         }
 
-    def _evidence_current(self, state: dict[str, Any], *, check_worktree: bool = True) -> tuple[bool, str | None]:
+    def _evidence_current(
+        self,
+        state: dict[str, Any],
+        *,
+        check_worktree: bool = True,
+        require_handoff_fields: bool = False,
+    ) -> tuple[bool, str | None]:
         observation = state.get("evidence_observation")
         if not isinstance(observation, dict):
             return False, "Evidence has not been observed and persisted by the runtime."
@@ -2310,6 +2905,11 @@ class Runtime:
         header = fields(path)
         if header.get("delivery_run") != self.run or header.get("lane") != state["lane"]:
             return False, "Canonical Evidence identity no longer matches this run/lane."
+        if require_handoff_fields:
+            try:
+                self._validate_handoff_evidence(header, state)
+            except ProtocolError as exc:
+                return False, str(exc)
         if check_worktree:
             snapshot = self.snapshot(state)
             if snapshot["head"] != observation["head"] or snapshot["fingerprint"] != observation["input_fingerprint"]:
@@ -2431,7 +3031,7 @@ class Runtime:
 
     def _handoff_blockers(self, state: dict[str, Any]) -> list[str]:
         blockers: list[str] = []
-        evidence_ok, evidence_reason = self._evidence_current(state)
+        evidence_ok, evidence_reason = self._evidence_current(state, require_handoff_fields=True)
         if not evidence_ok and evidence_reason:
             blockers.append(evidence_reason)
         observation = state.get("handoff_observation")
@@ -2480,7 +3080,13 @@ class Runtime:
                 blockers.append("Terminal Evidence outcome does not match its status.")
         return status, blockers
 
-    def require(self, kind: str, workflow_run: str | None = None) -> dict[str, Any]:
+    def require(
+        self,
+        kind: str,
+        workflow_run: str | None = None,
+        review_stage: str | None = None,
+        workflow_step: str | None = None,
+    ) -> dict[str, Any]:
         state = self.load()
         if kind == "doctor":
             if not workflow_run:
@@ -2493,6 +3099,22 @@ class Runtime:
             verdicts = re.findall(r"^SD_DOCTOR_VERDICT:[ \t]*([^\r\n]*)", report, re.MULTILINE)
             if [value.strip() for value in verdicts] != ["pass"]:
                 raise ProtocolError("Doctor did not return exactly one SD_DOCTOR_VERDICT: pass. Resolve its blockers and run Doctor again.\n" + report)
+        elif kind == "stage-review":
+            if not workflow_run or not review_stage or not workflow_step:
+                raise ProtocolError("Stage Review requires the exact workflow run, stage, and captured review step.")
+            if review_stage not in {"specify", "clarify", "plan", "tasks", "analyze", "converge"}:
+                raise ProtocolError("Unknown Spec Kit stage review.")
+            output = self._workflow_step_output(workflow_run, workflow_step)
+            report = output.get("stdout")
+            partial = any(output.get(field) for field in ("stdout_truncated", "stderr_truncated", "timed_out", "interrupted"))
+            if output.get("command") != "speckit.delivery.route" or not isinstance(report, str) or partial:
+                raise ProtocolError("Stage Review needs complete captured output from speckit.delivery.route.")
+            verdicts = re.findall(r"^STAGE_REVIEW:[ \t]*([^\r\n]*)", report, re.MULTILINE)
+            if [value.strip().lower() for value in verdicts] != ["pending"]:
+                raise ProtocolError(
+                    f"Stage Review {review_stage} must return exactly one STAGE_REVIEW: pending before its reading gate. "
+                    "Resolve the reported blocker and present the stage again.\n" + report
+                )
         elif kind in {"review", "quality", "standards", "analyze", "convergence", "simplify-verify"}:
             stage = "converge" if kind == "convergence" else kind
             verdict = "converged" if kind == "convergence" else "pass"
@@ -2831,7 +3453,7 @@ class Runtime:
             self.require("review")
             if state["lane"] == "feature":
                 self.audit_task_closure(state)
-            state["evidence_observation"] = self._observe_evidence(state)
+            state["evidence_observation"] = self._observe_evidence(state, strict=True)
             state["handoff_observation"] = self._require_handoff_native(state, persist=False)
         state["phase"] = name
         result = self.status(state)
@@ -2892,6 +3514,58 @@ class Runtime:
             state["terminal_status"] = terminal_status
         self.save(state)
         return {"eligible": True, "outcome": outcome, "pull_request": pr or (existing if existing else None), "writes_performed": False}
+
+    def metrics(self, state: dict[str, Any] | None = None) -> dict[str, Any]:
+        """Return stable, non-semantic run counters for CI or local telemetry."""
+
+        if state is None:
+            state = self.load()
+        current = self.status(state)
+        stages = state.get("stages", {})
+        stage_verdicts = {
+            name: value.get("verdict")
+            for name, value in stages.items()
+            if isinstance(value, dict) and isinstance(value.get("verdict"), str)
+        }
+        attempts = state.get("attempts", {})
+        review_attempts = attempts.get("review:outgoing-diff", {})
+        convergence_attempts = attempts.get("convergence:outgoing-diff", {})
+        approvals = state.get("approvals", {})
+        approval_counts = {
+            "approved": sum(1 for value in approvals.values() if isinstance(value, dict) and value.get("choice") == "approve"),
+            "rejected": sum(1 for value in approvals.values() if isinstance(value, dict) and value.get("choice") == "reject"),
+            "pending": sum(1 for value in approvals.values() if isinstance(value, dict) and value.get("choice") == "pending"),
+        }
+        rows = []
+        review = stages.get("review")
+        if isinstance(review, dict) and isinstance(review.get("data"), dict):
+            rows = review["data"].get("acceptance_traceability") or []
+        acceptance_counts = {
+            "rows": len(rows) if isinstance(rows, list) else 0,
+            "verified": sum(1 for row in rows if isinstance(row, dict) and row.get("status") == "verified") if isinstance(rows, list) else 0,
+            "gaps": sum(1 for row in rows if isinstance(row, dict) and row.get("status") not in {"verified", "not-applicable"}) if isinstance(rows, list) else 0,
+        }
+        return {
+            "schema_version": 1,
+            "delivery_run": self.run,
+            "lane": state["lane"],
+            "status": current["status"],
+            "phase": state["phase"],
+            "head": self.git("rev-parse", "HEAD").decode().strip(),
+            "started_head": state.get("started_head"),
+            "stage_verdicts": stage_verdicts,
+            "pending_stage_count": len(state.get("pending", {})),
+            "blocker_count": len(current.get("blockers", [])),
+            "approval_counts": approval_counts,
+            "acceptance_counts": acceptance_counts,
+            "attempts": {
+                "review_used": review_attempts.get("used", 0) if isinstance(review_attempts, dict) else 0,
+                "review_pending": review_attempts.get("pending") if isinstance(review_attempts, dict) else None,
+                "convergence_used": convergence_attempts.get("used", 0) if isinstance(convergence_attempts, dict) else 0,
+                "convergence_pending": convergence_attempts.get("pending") if isinstance(convergence_attempts, dict) else None,
+            },
+            "migration": state.get("migration"),
+        }
 
     def status(self, state: dict[str, Any] | None = None) -> dict[str, Any]:
         if state is None and not self.path.exists():
@@ -2983,6 +3657,7 @@ def main(argv: list[str] | None = None) -> int:
         "reserve", "complete", "present", "decide", "status", "resume", "active", "outcome",
         "task-start", "task-gate", "task-record", "verify-publication", "close-record",
         "slice-record", "slice-check", "handoff-check", "dispatch-review-fix",
+        "export", "import", "metrics",
     ))
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--run")
@@ -3005,6 +3680,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--record-result", action="store_true", help="validate and record the generated owner result in one call")
     parser.add_argument("--planning-manifest", help="exact project-relative checkpoint manifest under this run's runtime directory")
     parser.add_argument("--kind")
+    parser.add_argument("--review-stage")
+    parser.add_argument("--workflow-step")
     parser.add_argument("--scope", default="outgoing-diff")
     parser.add_argument("--name")
     parser.add_argument("--choice", choices=("approve", "reject"))
@@ -3071,7 +3748,7 @@ def main(argv: list[str] | None = None) -> int:
                 raise ProtocolError("active discovers runs without --run; use status --run <id> for one known run.")
             runtime = Runtime(args.root, args.run)
             operation = args.operation
-            mutation_operations = {"init", "bind", "phase", "begin", "record", "owner-result", "reserve", "complete", "present", "decide"}
+            mutation_operations = {"init", "bind", "phase", "begin", "record", "owner-result", "reserve", "complete", "present", "decide", "import"}
             if args.workflow_run and args.operation_id:
                 raise ProtocolError("Use either --workflow-run for engine occurrence journaling or an explicit --operation-id, not both.")
             operation_id = args.operation_id
@@ -3105,7 +3782,12 @@ def main(argv: list[str] | None = None) -> int:
                 sys.stdout.write("true" if runtime.needs(args.kind) else "false")
                 return 0
             elif operation == "require":
-                result = runtime.require(args.kind, args.workflow_run)
+                result = runtime.require(
+                    args.kind,
+                    args.workflow_run,
+                    args.review_stage,
+                    args.workflow_step,
+                )
             elif operation == "reserve":
                 result = runtime.reserve(args.kind, args.scope, args.resume, operation_id)
                 if args.plain:
@@ -3115,6 +3797,16 @@ def main(argv: list[str] | None = None) -> int:
                 result = runtime.complete(args.kind, args.scope, args.attempt, operation_id)
             elif operation == "dispatch-review-fix":
                 result = runtime.dispatch_review_fix(args.workflow_run, args.attempt, args.repair_slots)
+            elif operation == "export":
+                if not args.file:
+                    raise ProtocolError("export requires --file for the transfer archive.")
+                result = runtime.export_run(args.file)
+            elif operation == "import":
+                if not args.file:
+                    raise ProtocolError("import requires --file for the transfer archive.")
+                result = runtime.import_run(args.file)
+            elif operation == "metrics":
+                result = runtime.metrics()
             elif operation == "present":
                 result = runtime.present(args.name, args.input, args.binding, operation_id, args.file)
             elif operation == "decide":

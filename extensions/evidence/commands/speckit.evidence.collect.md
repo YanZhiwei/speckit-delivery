@@ -136,8 +136,9 @@ from a green command, replace `unrelated-pass`,
 `skipped`, or `stale-snapshot` with `verified`, or create a new acceptance
 criterion during Evidence collection. If the current Review has no table, record
 the traceability section as unavailable with the exact reason in the snapshot's
-limitations. This reporting is advisory in the current release and does not add
-a new Evidence or Handoff gate.
+limitations. The runtime validates the carried rows, and a Feature Review cannot
+pass while an identified criterion remains `skipped`, `unrelated-pass`,
+`stale-snapshot`, `failed`, or `not-run`.
 
 Record deterministic identities for the evidence:
 
@@ -267,9 +268,9 @@ validation summary:
 
 Include one row for every key Feature acceptance criterion. Keep rows with
 `skipped`, `unrelated-pass`, `stale-snapshot`, `failed`, `not-run`, or
-`not-applicable` visible and explain the status in the final column. The table
-is an advisory report in this release. It does not change the existing Review
-verdict or add a hard completion condition.
+`not-applicable` visible and explain the status in the final column. A Feature
+Review pass requires every identified criterion to be `verified` or explicitly
+`not-applicable`.
 
 Every applicable field above is mandatory; omitting one is an invalid record, not
 an acceptable local shorthand. A green local suite or Quality receipt cannot

@@ -563,13 +563,23 @@ def check_first_setup_git(project: Path) -> bytes:
 
     run([*script, "apply", "--artifact-policy", "ephemeral"], project)
     ephemeral_rules = gitignore.read_bytes()
+    attributes = project / ".gitattributes"
+    if b".specify/extensions/delivery/templates/skill-resources/** -text" not in attributes.read_bytes():
+        raise RuntimeError("Git policy did not add the byte-preserving Skill resource rule")
+    original_attributes = attributes.read_bytes()
     run([*script, "apply", "--artifact-policy", "ephemeral"], project)
-    if ephemeral_rules != gitignore.read_bytes() or not ephemeral_rules.startswith(project_rules):
+    if (
+        ephemeral_rules != gitignore.read_bytes()
+        or original_attributes != attributes.read_bytes()
+        or not ephemeral_rules.startswith(project_rules)
+    ):
         raise RuntimeError("Git policy apply is not idempotent or overwrote project rules")
     run([*script, "apply", "--artifact-policy", "tracked"], project)
     tracked_rules = gitignore.read_bytes()
     if b"/specs/" in tracked_rules or not tracked_rules.startswith(project_rules):
         raise RuntimeError("Tracked policy did not remove only the managed ephemeral rules")
+    if b".specify/extensions/delivery/templates/skill-resources/** -text" not in attributes.read_bytes():
+        raise RuntimeError("Tracked policy removed the byte-preserving Skill resource rule")
 
     bom = b"\xef\xbb\xbf"
     gitignore.write_bytes(bom + b"# BEGIN Spec Kit Delivery\n/.specify/workflows/runs/\n"
@@ -804,6 +814,7 @@ def main() -> int:
                             encoding="utf-8")
         original_ralph_config = ralph_config.read_bytes()
         original_ignore = check_first_setup_git(project)
+        original_attributes = (project / ".gitattributes").read_bytes()
         custom_config = config_path.read_text(encoding="utf-8").replace(
             "max_review_fix_rounds: 3", "max_review_fix_rounds: 2"
         )
@@ -831,7 +842,11 @@ def main() -> int:
             original_config,
             config_path,
         )
-        if ralph_config.read_bytes() != original_ralph_config or (project / ".gitignore").read_bytes() != original_ignore:
+        if (
+            ralph_config.read_bytes() != original_ralph_config
+            or (project / ".gitignore").read_bytes() != original_ignore
+            or (project / ".gitattributes").read_bytes() != original_attributes
+        ):
             raise RuntimeError("Bundle update changed the existing Ralph policy or shared Git rules")
         missing_entry = alias if alias is not None else router
         missing_entry.unlink()

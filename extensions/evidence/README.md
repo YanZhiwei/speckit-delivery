@@ -18,12 +18,14 @@ verdicts, and `speckit.delivery.close` owns the actual PR outcome. See the
 validation, the explicit active-Feature-only legacy fallback, fingerprint
 binding, and same-run append/update rules.
 
-Feature Evidence also carries an advisory acceptance traceability table from the
-final Review. Each row connects a stable criterion to its implementation,
+Feature Evidence also carries the validated acceptance traceability table from
+the final Review. Each row connects a stable criterion to its implementation,
 test reuse or new-regression decision, specific test case or observed
 verification, result relevance, snapshot freshness, and evidence reference.
 Skipped cases, unrelated passing cases, and stale-snapshot results remain
-visible and are not upgraded during Evidence collection.
+visible and cannot be upgraded during Evidence collection. A Feature Review
+pass requires every identified criterion to be verified or explicitly
+not-applicable.
 
 Every lane also carries the final Review's advisory architecture and
 maintainability summary into the validation snapshot. It preserves evidence,

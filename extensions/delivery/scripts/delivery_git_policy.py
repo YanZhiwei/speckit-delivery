@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Preview, apply, and verify the shared SD rules in the project .gitignore."""
+"""Preview, apply, and verify the shared SD Git rules."""
 
 from __future__ import annotations
 
@@ -16,6 +16,11 @@ import tempfile
 
 START = b"# BEGIN Spec Kit Delivery"
 END = b"# END Spec Kit Delivery"
+ATTR_START = b"# BEGIN Spec Kit Delivery byte policy"
+ATTR_END = b"# END Spec Kit Delivery byte policy"
+ATTR_RULES = (
+    b".specify/extensions/delivery/templates/skill-resources/** -text",
+)
 BOM = b"\xef\xbb\xbf"
 OPERATIONAL = (
     "/.specify/workflows/runs/",
@@ -38,6 +43,7 @@ EPHEMERAL = (
 )
 DURABLE = (
     ".gitignore",
+    ".gitattributes",
     "AGENTS.md",
     ".specify/memory/constitution.md",
     ".specify/extensions/delivery/delivery-config.yml",
@@ -119,8 +125,8 @@ def feature_probes(explicit: str | None) -> tuple[str, ...]:
     return tuple(f"{feature}/{name}" for name in ("spec.md", "plan.md", "tasks.md"))
 
 
-def write_atomic(path: Path, content: bytes) -> None:
-    stream = tempfile.NamedTemporaryFile(dir=path.parent, prefix=".gitignore.sd-", delete=False)
+def write_atomic(path: Path, content: bytes, prefix: str = ".gitignore.sd-") -> None:
+    stream = tempfile.NamedTemporaryFile(dir=path.parent, prefix=prefix, delete=False)
     temporary = Path(stream.name)
     try:
         with stream:
@@ -130,6 +136,41 @@ def write_atomic(path: Path, content: bytes) -> None:
         temporary.replace(path)
     finally:
         temporary.unlink(missing_ok=True)
+
+
+def render_attributes(original: bytes) -> bytes:
+    content = original.removeprefix(BOM)
+    prefix = BOM if content != original else b""
+    lines = content.splitlines(keepends=True)
+    start = [i for i, line in enumerate(lines) if line.rstrip(b"\r\n") == ATTR_START]
+    end = [i for i, line in enumerate(lines) if line.rstrip(b"\r\n") == ATTR_END]
+    newline = b"\r\n" if original.partition(b"\n")[0].endswith(b"\r") else b"\n"
+    block = newline.join((ATTR_START, *ATTR_RULES, ATTR_END, b""))
+    if not start and not end:
+        separator = b"" if not content or content.endswith(b"\n") else newline
+        return original + separator + block
+    if len(start) != 1 or len(end) != 1 or start[0] >= end[0]:
+        raise ValueError("Repair the ambiguous Spec Kit Delivery byte policy block in .gitattributes before retrying.")
+    return prefix + b"".join(lines[:start[0]]) + block + b"".join(lines[end[0] + 1:])
+
+
+def verify_attributes() -> list[str]:
+    path = Path(".gitattributes")
+    sample_path = ".specify/extensions/delivery/templates/skill-resources/SKILL.md"
+    result = subprocess.run(
+        ["git", "check-attr", "text", "--", sample_path],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode not in (0, 1):
+        raise ValueError(result.stderr.strip() or "git check-attr failed")
+    line = result.stdout.strip()
+    if not line.endswith(": unset"):
+        return [f"Needs a byte-preserving .gitattributes rule for {sample_path} ({line or 'unspecified'})"]
+    if not path.is_file() or path.is_symlink():
+        return [".gitattributes must be a regular project file containing the byte-preserving Skill resource rule."]
+    return []
 
 
 def main() -> int:
@@ -146,8 +187,11 @@ def main() -> int:
         if root and Path(os.fsdecode(root)).resolve() != Path.cwd().resolve():
             raise ValueError("Run from the project's Git root.")
         path = Path(".gitignore")
+        attributes_path = Path(".gitattributes")
         if path.is_symlink() or (path.exists() and not path.is_file()):
             raise ValueError(".gitignore must be a regular project file.")
+        if attributes_path.is_symlink() or (attributes_path.exists() and not attributes_path.is_file()):
+            raise ValueError(".gitattributes must be a regular project file.")
         if root:
             tracked = git("ls-files", "-z", "--cached", "--ignored",
                           *(f"--exclude={rule}" for rule in rules))
@@ -158,13 +202,23 @@ def main() -> int:
         existed = path.exists()
         original = path.read_bytes() if existed else b""
         updated = render(original, rules)
+        attributes_existed = attributes_path.exists()
+        attributes_original = attributes_path.read_bytes() if attributes_existed else b""
+        attributes_updated = render_attributes(attributes_original)
         if args.action == "preview":
             diff = difflib.unified_diff(
                 original.decode("utf-8", errors="replace").splitlines(),
                 updated.decode("utf-8", errors="replace").splitlines(),
                 fromfile=".gitignore (current)", tofile=".gitignore (proposed)", lineterm="",
             )
-            print("\n".join(diff) or "The SD block is already up to date.")
+            attributes_diff = difflib.unified_diff(
+                attributes_original.decode("utf-8", errors="replace").splitlines(),
+                attributes_updated.decode("utf-8", errors="replace").splitlines(),
+                fromfile=".gitattributes (current)", tofile=".gitattributes (proposed)", lineterm="",
+            )
+            preview = "\n".join(diff)
+            byte_preview = "\n".join(attributes_diff)
+            print("\n".join(item for item in (preview, byte_preview) if item) or "The SD Git policy is already up to date.")
             if not root:
                 print("Preview only. Initialize Git before applying or checking these rules.")
             return 0
@@ -191,11 +245,15 @@ def main() -> int:
         else:
             shareable += tuple(map(sample, EPHEMERAL)) + project_artifacts
         changed = args.action == "apply" and original != updated
+        attributes_changed = args.action == "apply" and attributes_original != attributes_updated
         if changed:
             write_atomic(path, updated)
+        if attributes_changed:
+            write_atomic(attributes_path, attributes_updated, prefix=".gitattributes.sd-")
         verified = False
         try:
             problems = verify_rules(tuple(dict.fromkeys(ignored)), tuple(dict.fromkeys(shareable)))
+            problems.extend(verify_attributes())
             verified = not problems
         finally:
             if changed and not verified and path.is_file() and path.read_bytes() == updated:
@@ -203,6 +261,11 @@ def main() -> int:
                     write_atomic(path, original)
                 else:
                     path.unlink()
+            if attributes_changed and not verified and attributes_path.is_file() and attributes_path.read_bytes() == attributes_updated:
+                if attributes_existed:
+                    write_atomic(attributes_path, attributes_original, prefix=".gitattributes.sd-")
+                else:
+                    attributes_path.unlink()
         if problems:
             for problem in problems:
                 print(problem, file=sys.stderr)

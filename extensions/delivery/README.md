@@ -268,7 +268,7 @@ tracked. Exploration, slices, code-context, simplifications, receipts, and
 `evidence.md` keep their canonical run-root `artifact_policy`. They also remain
 freshness inputs: changing one invalidates a stored Review/receipt that consumed it.
 
-The `/sd` control surface supports six run-safe actions:
+The `/sd` control surface supports the run-safe actions below:
 
 - `action=help` explains the selected lane, records, gates, runtime location, and
   next safe action without starting a lane or invoking a model.
@@ -292,6 +292,17 @@ The `/sd` control surface supports six run-safe actions:
 - `action=phase delivery_run=<id> name=<phase>` records the current owner phase;
   it is not a completion assertion. Handoff readiness requires current Review and
   same-run Evidence.
+
+The installed helper also supports cross-worktree and telemetry operations:
+
+- `export --run <id> --file <archive.zip>` writes a digest-bound packet with the
+  run workspace, coordinator state, matching Workflow ledger, source HEAD, and
+  complete snapshot.
+- `import --run <id> --file <archive.zip>` restores the same run into another
+  worktree only when its HEAD and resulting snapshot match exactly. It never
+  overwrites an existing run or a conflicting Workflow ledger.
+- `metrics --run <id>` returns stable status, phase, stage, blocker, approval,
+  attempt, acceptance, and migration counters for CI artifacts.
 
 Shell conditions consume newline-free `needs` booleans. A false need skips the
 conditional owner/model branch entirely; there are no fixed no-op model slots. A

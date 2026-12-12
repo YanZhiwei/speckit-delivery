@@ -3,6 +3,11 @@
 保持 `Part of #` / `Closes #` 为英文，GitHub 依赖这些关键字关联和关闭 Issue。
 -->
 
+Delivery-Run:
+Delivery-Lane:
+Delivery-Reviewed-Head:
+Delivery-Evidence:
+
 ## 摘要
 
 <!-- 用几句话说明解决的问题、合并后的最终行为，以及本次明确不包含的范围。 -->

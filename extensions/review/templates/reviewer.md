@@ -232,9 +232,12 @@ reviewed snapshot. A skipped case remains `skipped`. Use `verified` only when a
 relevant case passed against the current reviewed snapshot. Record `failed`,
 `not-run`, or `not-applicable` with a concise note when they apply.
 
-This table is advisory in the current release. It does not change
-`REVIEW_VERDICT` or create a new hard gate. Preserve the reported gaps in the
-table and carry them into Evidence without upgrading a status to `verified`.
+The runtime validates every row's shape, evidence references, test decision,
+result/relevance/snapshot relationship, and stable criterion identity. A
+Feature Review may pass only when every identified acceptance criterion is
+`verified` or explicitly `not-applicable`; `skipped`, `unrelated-pass`,
+`stale-snapshot`, `failed`, and `not-run` remain blocking gaps. Preserve the
+reported gaps in the table and never upgrade a status to `verified`.
 
 ## Finding lifecycle
 

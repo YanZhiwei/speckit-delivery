@@ -44,6 +44,7 @@ jobs:
           python scripts/test_delivery_runtime.py
           python scripts/test_task_closure.py
           python scripts/test_delivery_outcome.py
+          python scripts/test_smoke_records.py
           uv run --with specify-cli==1.2.3 python scripts/test_workflow_handoff.py
           uv run --with specify-cli==1.2.3 python scripts/test_workflow_runtime.py
 

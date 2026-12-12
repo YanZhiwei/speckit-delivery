@@ -39,7 +39,8 @@ Inspect existing agent instructions, Constitution, contribution docs, CI, build/
 - **Shared Git rules.** From the project root use a verified Python 3.11+ invocation
   of `.specify/extensions/delivery/scripts/delivery_git_policy.py preview
   --artifact-policy <policy>`. Review the exact change to the SD-managed block in
-  root `.gitignore`. For apply/check, pass an exact `--feature-dir` or
+  root `.gitignore` and the byte-preserving Skill resource rule in
+  `.gitattributes`. For apply/check, pass an exact `--feature-dir` or
   `--delivery-run` when available. In an existing repository check project-specific ADR directories
   and custom Spec paths separately with `git check-ignore --no-index`. A tracked local-only path
   or an existing rule hiding a required shared path is a setup conflict. Show

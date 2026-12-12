@@ -128,6 +128,14 @@ The installation CI does not run models. No six-host live delivery result is
 claimed by this change. Record each real run separately rather than converting
 an installed Skill, a fake-consumer probe, or an available CLI into a live pass.
 
+Use `scripts/validate_smoke_record.py` to create and validate one
+`evals/smoke-records/<host>-<scenario>.json` record per host/scenario.
+`not-executed` is the required explicit state when no real host/model run has
+occurred. Use `scripts/native_spec_kit_compare.py` for a baseline/updated native
+Spec Kit comparison manifest. It requires the same source, host, Spec Kit
+version, scenario, and input manifest for both runs, and refuses to report an
+executed comparison until both real records exist.
+
 For each host, use an isolated temporary Git repository with a small Python
 package, `unittest` checks, and explicit project quality commands. Install the
 same Bundle source/version and initialize project governance. Keep each scenario
