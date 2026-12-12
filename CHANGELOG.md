@@ -4,6 +4,41 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-12
+
+### Added
+
+- Add `skill_routes` for `implement`, `test`, `simplify`, and `observe`, with a
+  shared execution contract for direct mature Skill use inside existing owners.
+- Pin and package Matt Pocock `tdd`, Superpowers `writing-good-tests`, Sentry
+  `code-simplifier`, and Microsoft Playwright CLI resources, including referenced
+  files, licenses, fixed revisions, and SHA-256 verification.
+- Add mature Skill companions to the existing Ralph, Bugfix, and Lightweight
+  paths without replacing their task gates, Quality, Standards, Review,
+  Evidence, or Handoff owners.
+- Add an optional final Playwright observation before Evidence, with separate
+  browser-observation and screenshot choices. Screenshots default to off and
+  require a per-run user choice.
+- Add the architecture and maintainability closeout to final Review and carry
+  its dispositions into Evidence and Handoff.
+
+### Changed
+
+- Resolve browser verification during the existing Clarify or scope discussion.
+  The user can skip observation, retain text-only results, or capture an agreed
+  screen; UI changes and upstream Skill examples do not enable screenshots.
+- Make the final observe route the sole owner of
+  `observations/result.md`. Quality, Standards, and Review may retain their own
+  runtime transcripts but cannot write or reference that final result.
+
+### Verification
+
+- Pass the six-host Bundle installation matrix and deterministic distribution,
+  Runtime, and Workflow suites.
+- Complete a real clean-project Lightweight delivery through review, final
+  text-only Chrome observation, Evidence, and Handoff. The run stops at
+  `waiting-for-publication` with no generated screenshots.
+
 ## [0.7.5] - 2026-12-10
 
 ### Added

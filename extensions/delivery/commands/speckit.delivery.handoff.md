@@ -48,6 +48,24 @@ missing or partial history. A current native Review pass is not evidence that an
 unrecorded AI round happened, and an AI round is not a substitute for native
 Review, Quality, Standards, or human approval.
 
+Carry the current final Review's advisory `architecture_maintainability`
+summary from the same Evidence snapshot into the selected template's
+architecture/maintainability section, Verification, or Review focus.
+Follow the closeout contract owned by
+`.specify/extensions/review/templates/reviewer.md`. Preserve the reviewed
+identity, material changes, dispositions, native finding IDs, and safe evidence
+references. Include supported suggestions and any recorded destinations.
+Present a legacy report's missing summary as unavailable with its reason.
+The existing Review and Handoff rules govern readiness.
+
+When Evidence contains the optional observe companion result, carry its
+`observed`/`not-run`/`unavailable` status, scenario, fixed Skill route,
+artifact paths/digests, screenshot status, and limitations into the selected
+template's UI/manual flow or Verification section. Use the captures verified
+for that scenario and choice in Evidence. Keep a text-only observation valid
+on its own. Observation supplements native Review, Quality, Standards, and
+acceptance traceability.
+
 ## Template resolution
 
 Use the first applicable source, and never mix sections from two:
@@ -177,11 +195,13 @@ Include these sections only when applicable:
   implementation-only gaps through Converge.
 - **Rollup**: mapped slices, aggregate evidence, final merge method, and
   whole-feature rollback.
-- **UI/manual flow**: reproducible manual steps and before/after screenshots or
-  recordings of comparable scenarios, inputs, and environments. Label the code
-  revision for each capture, plus accessibility/platform notes. For a new screen
-  with no prior state or an unavailable capture, disclose the missing comparison
-  and reason; never generate or fabricate validation images.
+- **UI/manual flow** supports reproducible steps and actual results. When visual
+  evidence was selected and is available, include the verified captures.
+  Present before/after screenshots or recordings only when both capture states
+  have comparable scenarios, inputs, and environments. Label each revision and
+  relevant accessibility/platform details. For a requested comparison with no
+  prior screen or available capture, disclose the reason. Generate no captures
+  during Handoff.
 - **Documentation/release/migration**: source/generated docs, release notes,
   migration, recovery, and rollback details.
 

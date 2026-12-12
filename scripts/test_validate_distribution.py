@@ -296,7 +296,20 @@ class DistributionContractTest(unittest.TestCase):
                     any("method" in error for error in errors), errors
                 )
 
-    def test_method_config_defaults_to_builtin(self) -> None:
+    def test_skill_command_and_contract_must_ship(self) -> None:
+        for relative in (
+            "extensions/delivery/commands/speckit.delivery.skill.md",
+            "extensions/delivery/templates/skill-execution.md",
+        ):
+            with self.subTest(relative=relative):
+                root = self.fixture()
+                (root / relative).unlink()
+                errors = validator.validate(root)
+                self.assertTrue(
+                    any("skill" in error for error in errors), errors
+                )
+
+    def test_method_config_and_pinned_skill_routes(self) -> None:
         root = self.fixture()
         path = root / "extensions/delivery/config-template.yml"
         config = yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -308,12 +321,60 @@ class DistributionContractTest(unittest.TestCase):
                 "review": {"provider": "builtin"},
             },
         )
+        self.assertEqual(
+            config["skill_routes"],
+            {
+                purpose: validator.PINNED_SKILL_ROUTES[purpose]
+                for purpose in validator.PINNED_SKILL_ROUTES
+            },
+        )
         path.write_text(
             path.read_text(encoding="utf-8").replace("method_adapters:", "methods:"),
             encoding="utf-8",
         )
         errors = validator.validate(root)
         self.assertTrue(any("method_adapters" in error for error in errors), errors)
+
+    def test_pinned_skill_route_digest_or_revision_cannot_drift(self) -> None:
+        for mutation, needle, replacement in (
+            ("revision", "4ae2317ddb22b046e26455e4f9c9b3aaaf62212d", "main"),
+            (
+                "digest",
+                "5505d25bbaa8fc14a79e4d20163936958992a2995b7f1dd1d6197edc9ed722e0",
+                "0" * 64,
+            ),
+        ):
+            with self.subTest(mutation=mutation):
+                root = self.fixture()
+                path = root / "extensions/delivery/config-template.yml"
+                text = path.read_text(encoding="utf-8").replace(needle, replacement)
+                path.write_text(text, encoding="utf-8")
+                errors = validator.validate(root)
+                self.assertTrue(
+                    any("skill_routes.implement" in error for error in errors),
+                    errors,
+                )
+
+    def test_bundled_skill_reference_missing_or_changed_blocks_distribution(self) -> None:
+        for mutation in ("missing", "changed"):
+            with self.subTest(mutation=mutation):
+                root = self.fixture()
+                path = (
+                    root
+                    / "extensions/delivery/templates/skill-resources/playwright-cli/references/tracing.md"
+                )
+                if mutation == "missing":
+                    path.unlink()
+                else:
+                    path.write_text("changed\n", encoding="utf-8")
+                errors = validator.validate(root)
+                self.assertTrue(
+                    any(
+                        "skill_routes.observe.resources[" in error and path.name in error
+                        for error in errors
+                    ),
+                    errors,
+                )
 
     def test_review_fix_must_wire_repair_docs(self) -> None:
         root = self.fixture()
@@ -1200,6 +1261,110 @@ class DistributionContractTest(unittest.TestCase):
             [step.get("command") for step in workflow["steps"]],
         )
 
+    def test_mature_skill_companions_keep_native_owner_nodes(self) -> None:
+        lightweight = yaml.safe_load(
+            (ROOT / "workflows/lightweight-delivery/workflow.yml").read_text(
+                encoding="utf-8"
+            )
+        )["steps"]
+        lightweight_ids = [step.get("id") for step in lightweight]
+        lightweight_commands = {step.get("id"): step.get("command") for step in lightweight}
+        self.assertEqual(
+            lightweight_commands["implement"], "speckit.delivery.lightweight"
+        )
+        self.assertEqual(
+            lightweight_commands["mature-skill-simplify"], "speckit.delivery.skill"
+        )
+        self.assertLess(
+            lightweight_ids.index("implement"),
+            lightweight_ids.index("mature-skill-simplify"),
+        )
+        self.assertLess(
+            lightweight_ids.index("mature-skill-simplify"),
+            lightweight_ids.index("simplify-runtime-begin"),
+        )
+        self.assertIn(
+            "purpose=simplify",
+            next(
+                step
+                for step in lightweight
+                if step.get("id") == "mature-skill-simplify"
+            )["input"]["args"],
+        )
+
+        bugfix = yaml.safe_load(
+            (ROOT / "workflows/bugfix-delivery/workflow.yml").read_text(
+                encoding="utf-8"
+            )
+        )["steps"]
+        bugfix_ids = [step.get("id") for step in bugfix]
+        bugfix_commands = {step.get("id"): step.get("command") for step in bugfix}
+        self.assertEqual(bugfix_commands["fix"], "speckit.bug.fix")
+        self.assertEqual(
+            bugfix_commands["mature-skill-test"], "speckit.delivery.skill"
+        )
+        self.assertEqual(bugfix_commands["regression-test"], "speckit.bug.test")
+        self.assertLess(bugfix_ids.index("fix"), bugfix_ids.index("mature-skill-test"))
+        self.assertLess(
+            bugfix_ids.index("mature-skill-test"),
+            bugfix_ids.index("regression-test"),
+        )
+        self.assertIn(
+            "purpose=test",
+            next(
+                step for step in bugfix if step.get("id") == "mature-skill-test"
+            )["input"]["args"],
+        )
+
+        feature = yaml.safe_load(
+            (ROOT / "workflows/feature-delivery/workflow.yml").read_text(
+                encoding="utf-8"
+            )
+        )
+        ralph = next(step for step in feature["steps"] if step.get("id") == "ralph")
+        self.assertEqual(ralph.get("command"), "speckit.ralph.run")
+        self.assertIn(
+            "skill_routes.implement",
+            (ROOT / "extensions/ralph/commands/speckit.ralph.run.md").read_text(
+                encoding="utf-8"
+            ),
+        )
+
+    def test_observe_companion_is_optional_and_precedes_evidence_in_all_lanes(self) -> None:
+        for workflow_id in (
+            "feature-delivery",
+            "bugfix-delivery",
+            "lightweight-delivery",
+        ):
+            with self.subTest(workflow=workflow_id):
+                workflow = yaml.safe_load(
+                    (ROOT / "workflows" / workflow_id / "workflow.yml").read_text(
+                        encoding="utf-8"
+                    )
+                )
+                for name in ("with_observe", "capture_screenshots"):
+                    definition = workflow["inputs"][name]
+                    self.assertEqual(definition["type"], "boolean")
+                    self.assertIs(definition["default"], False)
+                    self.assertFalse(definition.get("required"))
+                steps = workflow["steps"]
+                guard_index = next(i for i, step in enumerate(steps) if step["id"] == "observe-if-requested")
+                evidence_index = next(i for i, step in enumerate(steps) if step["id"] == "evidence")
+                self.assertLess(guard_index, evidence_index)
+                guard = steps[guard_index]
+                self.assertEqual(guard["condition"], "{{ inputs.with_observe }}")
+                observe = next(step for step in guard["then"] if step["id"] == "mature-skill-observe")
+                self.assertEqual(observe["command"], "speckit.delivery.skill")
+                self.assertIs(observe["continue_on_error"], True)
+                args = observe["input"]["args"]
+                self.assertIn("purpose=observe", args)
+                self.assertIn("capture_screenshots={{ inputs.capture_screenshots }}", args)
+                self.assertIn("observation=.specify/delivery/{{ inputs.delivery_run }}/observations", args)
+                evidence_args = next(step for step in steps if step["id"] == "evidence")["input"]["args"]
+                self.assertIn("with_observe={{ inputs.with_observe }}", evidence_args)
+                self.assertIn("capture_screenshots={{ inputs.capture_screenshots }}", evidence_args)
+                self.assertIn("observation=.specify/delivery/{{ inputs.delivery_run }}/observations", evidence_args)
+
     def test_exploration_cannot_be_optional_or_an_unrelated_command(self) -> None:
         for mutation in ("optional", "wrong-command", "duplicate"):
             with self.subTest(mutation=mutation):
@@ -1331,6 +1496,47 @@ class DistributionContractTest(unittest.TestCase):
         self.assertLess(reading, ralph.index("4. Implement only that task"))
         self.assertIn("reviewer-specific reading map", review)
         self.assertIn("coverage/evidence gap, not a pass", review)
+
+    def test_architecture_maintainability_closeout_is_review_owned_and_advisory(self) -> None:
+        reviewer = (ROOT / "extensions/review/templates/reviewer.md").read_text(encoding="utf-8")
+        report = yaml.safe_load(re.search(r"```yaml\n(.*?)\n```", reviewer, re.DOTALL).group(1))
+        self.assertEqual(report["architecture_maintainability"], [])
+        closeout = reviewer.split("### Architecture and maintainability closeout", 1)[1].split(
+            "### Feature acceptance traceability", 1
+        )[0]
+        for area in ("boundaries", "ownership", "complexity", "tests", "integration"):
+            self.assertIn(f"`{area}`", closeout)
+        self.assertIn("This summary is advisory", closeout)
+        self.assertIn("every lane", closeout)
+        self.assertIn("native finding IDs", closeout)
+        for relative in (
+            "extensions/review/commands/speckit.review.run.md",
+            "extensions/evidence/commands/speckit.evidence.collect.md",
+            "extensions/delivery/commands/speckit.delivery.handoff.md",
+        ):
+            with self.subTest(consumer=relative):
+                text = (ROOT / relative).read_text(encoding="utf-8")
+                self.assertIn("architecture_maintainability", text)
+                self.assertIn("unavailable", text)
+                self.assertIn(".specify/extensions/review/templates/reviewer.md", text)
+
+    def test_final_observation_result_has_one_owner(self) -> None:
+        contract = (
+            ROOT / "extensions/delivery/templates/skill-execution.md"
+        ).read_text(encoding="utf-8")
+        self.assertIn(
+            "final `observe` route is the only owner that may create or change",
+            contract,
+        )
+        for relative in (
+            "extensions/quality/commands/speckit.quality.check.md",
+            "extensions/review/commands/speckit.review.standards.md",
+            "extensions/review/commands/speckit.review.run.md",
+        ):
+            with self.subTest(consumer=relative):
+                text = (ROOT / relative).read_text(encoding="utf-8")
+                self.assertIn("must not create, update, or reference", text)
+                self.assertIn("observations/result.md", text)
 
     def test_cooperation_plan_uses_existing_design_gate_and_tasks_path(self) -> None:
         workflow = yaml.safe_load(

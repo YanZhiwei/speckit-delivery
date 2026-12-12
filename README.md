@@ -17,7 +17,7 @@ Spec Kit 负责把需求变成 `Spec → Plan → Tasks`。Spec Kit Delivery 负
 它建立在 Spec Kit 的 Extension、Workflow 和 Bundle 机制上，**不替换 Spec Kit，也不绑定模型或宿主**。
 
 > [!IMPORTANT]
-> 当前发布线是 `0.7.x`。Workflow、Gate 和命令契约可直接使用；可移植的 Ralph 路径按 Task 串行，每个 Task 一个已验证提交。Provider 级并行和完全机器化的语义分支仍在路线图中。
+> 当前发布线是 `0.8.x`。Workflow、Gate 和命令契约可直接使用；可移植的 Ralph 路径按 Task 串行，每个 Task 一个已验证提交。Provider 级并行和完全机器化的语义分支仍在路线图中。
 
 ## 目录
 
@@ -48,6 +48,7 @@ Spec Kit 负责把需求变成 `Spec → Plan → Tasks`。Spec Kit Delivery 负
 | 决策记忆：ADR 发现、提案、定稿、一致性检查 | `speckit.decision.context`、`.propose`、`.finalize`、`.check` | [决策契约](extensions/decision/README.md) |
 | 切片与合并：Slice 边界、trunk-safe 分类、PR 分组 | `speckit.delivery.slice` | [交付契约](extensions/delivery/README.md) |
 | 任务执行：逐 Task 门禁、独立评审、已验证提交 | `speckit.ralph.run` | [Ralph](extensions/ralph/README.md) |
+| 成熟 Skill 增强：固定版本、资源摘要和现有节点内执行 | `speckit.delivery.skill` | [Skill 执行契约](extensions/delivery/templates/skill-execution.md) |
 | 质量门禁：项目 Profile、Standards、六维评审 | `speckit.quality.brief`、`.check`、`speckit.review.standards` | [质量闸门](QUALITY-GATE.zh-CN.md) |
 | 代码评审与修复：guarded Review、收敛、Repair | `speckit.review.run`、`speckit.delivery.review-fix` | [评审契约](extensions/review/templates/reviewer.md) |
 | 简化审查：只处理已接受的候选 | `speckit.simplify.scan`、`.verify` | [Simplify](extensions/simplify/README.md) |
@@ -65,7 +66,7 @@ route → doctor → 决策发现 → explore 代码/历史/参考 → 现状 + 
       → tasks → 阅读复核 → slice → analyze → 阅读复核 → 执行／切片确认 → Ralph → quality → standards → Converge
       → (有追加任务时) Slice → Analyze → 切片再确认 → Ralph → 再评估
       → simplify（只处理已接受的候选）→ docs / package README
-      → guarded Review／Repair → ADR 定稿／新鲜度检查 → evidence → handoff → （授权后）PR 合并/关闭 → close
+      → guarded Review／Repair → 可选 Playwright observe → ADR 定稿／新鲜度检查 → evidence → handoff → （授权后）PR 合并/关闭 → close
 ```
 
 三道 Gate 把“想清楚”和“写代码”分开：**范围确认**在 Spec 之前，**设计确认**在 Plan 之后，**执行／切片确认**在 Analyze 之后。`tasks.md` 始终是唯一执行队列，`slices.md` 只提供评审与合并边界。Spec Kit 各阶段之间的只读阅读复核只确保你看到了当前过程文件，不新增 Delivery 审批 Gate。
@@ -77,6 +78,8 @@ route → doctor → 决策发现 → explore 代码/历史/参考 → 现状 + 
 - 语义判断由 Quality、Standards、Reviewer、Core 和 Ralph 负责，runtime 只守结构、指纹和新鲜度。
 
 Plan 会写入架构约束来源、适用路径、设计响应、验证负责人和证据缺口，并把约束 ID 传给 Tasks、Brief 和 Review。`delivery-config.yml` 的 `method_adapters` 可分别选择设计、诊断测试和评审方法，默认 `builtin`；显式外部方法必须绑定本地入口、固定版本、资源清单和 SHA-256 摘要，只返回分析回执，不获得计划、队列、提交或评审关闭权。可选开源 Skill 的方法取舍与固定版本见[参考评审](REFERENCE-REVIEW.zh-CN.md#架构-skill-方法参考)和[方法契约](extensions/delivery/templates/method-adapter.md)。
+
+`skill_routes` 再把直接执行型成熟 Skill 接到既有节点上：Ralph 内使用 `tdd`，Bugfix 测试范围使用 `writing-good-tests`，Lightweight 简化使用 `code-simplifier`，最终验收按需使用 Playwright CLI。四个入口、引用文件和许可证随 Bundle 分发，每次执行都核对固定 revision 与 SHA-256；它们仍受原节点的路径、测试复用和架构入口约束，不替换 Spec Kit、Ralph、Quality、Standards、Review、Evidence 或 Handoff。浏览器验收与截图是两个独立选择，截图默认关闭；SD 在现有 Clarify／范围讨论中推荐是否需要，由用户选择跳过、只留文字结果，或截取约定的画面。
 
 三条 Lane 保持比例感：
 
@@ -119,7 +122,7 @@ specify init . --integration opencode --script sh
 ### 3. 安装 Bundle
 
 ```bash
-base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.7.5/catalogs
+base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.8.0/catalogs
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
 specify workflow catalog add "$base/workflows.json" --name speckit-delivery
 specify bundle catalog add "$base/bundles.json" --id speckit-delivery --policy install-allowed
@@ -202,7 +205,7 @@ specify bundle build --path ./bundle --output ./dist   # 分发仓库 checkout
 
 ## 状态与路线图
 
-- 当前线：`0.7.x` 提供引导安装、阶段阅读复核、审批来源、Spec/Plan/Tasks/Analyze 过程文件确认、持久运行时检查点、条件调度与恢复，以及 guarded Review／Converge。
+- 当前线：`0.8.x` 增加固定版本成熟 Skill、最终 Playwright observe 与显式截图选择，并继续提供引导安装、阶段阅读复核、审批来源、持久运行时检查点、条件调度与恢复，以及 guarded Review／Converge。
 - 下一步：Provider 级并行 Ralph、跨宿主语义 Gate。
 - `1.0.0`：完成多宿主真实模型交付、修复与恢复验证；安装矩阵只证明分发与本地运行时契约。
 

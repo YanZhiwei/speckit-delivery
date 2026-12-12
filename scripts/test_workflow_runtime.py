@@ -261,6 +261,17 @@ class FakeConsumers:
             handoff.write_text("# Proposed handoff\n\nVerified bounded fixture change.\n", encoding="utf-8")
         elif command == "speckit.delivery.doctor":
             return {"exit_code": 0, "stdout": self.doctor_report, "stderr": ""}
+        elif command == "speckit.delivery.skill":
+            return {
+                "exit_code": 0,
+                "stdout": (
+                    "SKILL_ROUTE: builtin\n"
+                    "SKILL_PURPOSE: resolved from the owner packet\n"
+                    "SKILL_ENTRYPOINT: builtin\n"
+                    "SKILL_CHANGED_PATHS:\n- none\n"
+                ),
+                "stderr": "",
+            }
         elif command in {
             "speckit.quality.brief",
             "speckit.delivery.lightweight",
@@ -988,6 +999,23 @@ class FullWorkflowConsumers(FakeConsumers):
                 f"- **delivery_run**: {run}\n"
                 f"- **lane**: {self.lane}\n"
                 f"- **evidence_path**: .specify/delivery/{run}/evidence.md\n"
+                "## Architecture and maintainability\n\n"
+                "| area | disposition |\n| --- | --- |\n"
+                "| boundaries | aligned |\n"
+            )
+            observation = self._run_dir(args) / "observations" / "result.md"
+            observe = (self.token(args, "with_observe") or "").lower() == "true"
+            capture = observe and (
+                self.token(args, "capture_screenshots") or ""
+            ).lower() == "true"
+            status = "not-run"
+            if observe:
+                status = "observed" if observation.is_file() else "unavailable"
+            screenshots = "unavailable" if capture else "not-requested"
+            text += (
+                "\n## User/operator observation\n\n"
+                f"- `status`: {status}\n"
+                f"- `screenshot_status`: {screenshots}\n"
             )
             if self.lane == "bugfix":
                 text += (
@@ -997,9 +1025,18 @@ class FullWorkflowConsumers(FakeConsumers):
             text += "- **pull_request**: pending\n"
             self._write(evidence, text)
         elif command == "speckit.delivery.handoff":
+            observation = (
+                (self._run_dir(args) / "evidence.md")
+                .read_text(encoding="utf-8")
+                .split("## User/operator observation\n\n", 1)[1]
+                .splitlines()[:2]
+            )
             self._write(
                 self._run_dir(args) / "pull-request.md",
-                f"# Proposed {self.lane} handoff\n\nVerified full workflow fixture.\n",
+                f"# Proposed {self.lane} handoff\n\n"
+                "## 架构与维护性审查\n\n"
+                "Architecture summary carried from Evidence.\n\n"
+                "## 用户／操作员观察\n\n" + "\n".join(observation) + "\n",
             )
         elif command == "speckit.docs-sync.package-readme":
             if self.docs_change:
@@ -1009,9 +1046,55 @@ class FullWorkflowConsumers(FakeConsumers):
                 )
         elif command == "speckit.delivery.doctor":
             return {"exit_code": 0, "stdout": self.doctor_report, "stderr": ""}
+        elif command == "speckit.delivery.skill":
+            purpose = self.token(args, "purpose")
+            self._expect(
+                purpose in {"test", "simplify", "implement", "observe"},
+                f"mature Skill companion lost its purpose: {args}",
+            )
+            if purpose == "test":
+                self._expect(self.lane == "bugfix", "test Skill companion used outside Bugfix")
+                self._expect(
+                    self.token(args, "scope") == "regression",
+                    "test Skill companion lost the regression scope",
+                )
+                self._expect(
+                    self.token(args, "bug_slug") == self.bug_slug,
+                    "test Skill companion lost the explicit native slug",
+                )
+            if purpose == "simplify":
+                self._expect(
+                    self.lane == "lightweight",
+                    "simplify Skill companion used outside Lightweight",
+                )
+                self._expect(
+                    self.token(args, "scope") == "outgoing-diff",
+                    "simplify Skill companion lost the outgoing diff scope",
+                )
+            if purpose == "observe":
+                self._expect(
+                    self.token(args, "scope") in {"acceptance-observation", "regression-observation"},
+                    "observe Skill companion lost its observation scope",
+                )
+                observation = self.token(args, "observation")
+                self._expect(
+                    observation == f".specify/delivery/{self._run_id(args)}/observations",
+                    "observe Skill companion lost the canonical observation path",
+                )
+                self._expect(
+                    (self.token(args, "capture_screenshots") or "").lower() in {"true", "false"},
+                    "observe Skill companion lost the explicit screenshot choice",
+                )
+                artifact = self._run_dir(args) / "observations" / "result.md"
+                self._write(
+                    artifact,
+                    "SKILL_ROUTE: skill\nSKILL_PURPOSE: observe\n"
+                    "OBSERVATION_STATUS: observed\n",
+                )
         elif command in {
             "speckit.quality.brief",
             "speckit.docs-sync.run",
+            "speckit.delivery.lightweight",
         }:
             pass
         else:
@@ -1134,7 +1217,14 @@ class WorkflowRuntimeTest(unittest.TestCase):
         ):
             yield
 
-    def run_lightweight(self, fake: FakeConsumers, *, run: str = "runtime-run"):
+    def run_lightweight(
+        self,
+        fake: FakeConsumers,
+        *,
+        run: str = "runtime-run",
+        with_observe: bool | None = None,
+        capture_screenshots: bool | None = None,
+    ):
         definition = WorkflowDefinition.from_yaml(ROOT / "workflows/lightweight-delivery/workflow.yml")
         temporary, root = self.temporary_project()
         # Move the fake's root binding after the project is known.
@@ -1147,6 +1237,10 @@ class WorkflowRuntimeTest(unittest.TestCase):
             "integration": "generic",
             "runtime_python": self.runtime_python(),
         }
+        if with_observe is not None:
+            inputs["with_observe"] = with_observe
+        if capture_screenshots is not None:
+            inputs["capture_screenshots"] = capture_screenshots
         with (
             self.shell_transport(),
             patch.object(engine, "_load_integrations", return_value=None),
@@ -1220,6 +1314,7 @@ class WorkflowRuntimeTest(unittest.TestCase):
         run: str = "feature-full",
         cap: int = 3,
         convergence_cap: int = 3,
+        with_observe: bool = False,
     ):
         return self._run_full_workflow(
             "feature-delivery",
@@ -1230,6 +1325,7 @@ class WorkflowRuntimeTest(unittest.TestCase):
                 "integration": "generic",
                 "runtime_python": self.runtime_python(),
                 "with_docs_sync": True,
+                "with_observe": with_observe,
             },
             cap=cap,
             convergence_cap=convergence_cap,
@@ -1242,6 +1338,7 @@ class WorkflowRuntimeTest(unittest.TestCase):
         run: str = "bugfix-full",
         bug_slug: str = "actual-bug",
         cap: int = 3,
+        with_observe: bool = False,
     ):
         fake.bug_slug = bug_slug
         return self._run_full_workflow(
@@ -1253,6 +1350,7 @@ class WorkflowRuntimeTest(unittest.TestCase):
                 "report": "repair bounded fixture defect",
                 "integration": "generic",
                 "runtime_python": self.runtime_python(),
+                "with_observe": with_observe,
             },
             cap=cap,
         )
@@ -1598,6 +1696,40 @@ class WorkflowRuntimeTest(unittest.TestCase):
         self.assertTrue((root / bindings["plan"]).is_file())
         self.assertTrue((root / bindings["tasks"]).is_file())
         self.assertNotIn("- [ ]", (root / bindings["tasks"]).read_text(encoding="utf-8"))
+
+    def test_optional_observe_and_screenshot_choice_reach_evidence_and_handoff(self):
+        for observe, capture in ((None, None), (None, True), (True, None), (True, True)):
+            with self.subTest(observe=observe, capture=capture):
+                fake = FullWorkflowConsumers(Path("."), lane="lightweight")
+                _, root, state = self.run_lightweight(
+                    fake,
+                    run="lightweight-observe",
+                    with_observe=observe,
+                    capture_screenshots=capture,
+                )
+                self.assert_workflow_status(state, "completed")
+                observe_args = [
+                    args
+                    for command, args in fake.dispatches
+                    if command == "speckit.delivery.skill" and fake.token(args, "purpose") == "observe"
+                ]
+                self.assertEqual(len(observe_args), int(bool(observe)))
+                if observe:
+                    self.assertEqual(
+                        fake.token(observe_args[0], "capture_screenshots").lower(),
+                        str(bool(capture)).lower(),
+                    )
+
+                run_dir = root / ".specify" / "delivery" / "lightweight-observe"
+                self.assertEqual((run_dir / "observations" / "result.md").is_file(), bool(observe))
+                status = "observed" if observe else "not-run"
+                screenshots = "unavailable" if observe and capture else "not-requested"
+                for name in ("evidence.md", "pull-request.md"):
+                    text = (run_dir / name).read_text(encoding="utf-8")
+                    self.assertIn(f"`status`: {status}\n", text)
+                    self.assertIn(f"`screenshot_status`: {screenshots}\n", text)
+                handoff = (run_dir / "pull-request.md").read_text(encoding="utf-8")
+                self.assertIn("架构与维护性审查", handoff)
 
     def test_feature_docs_change_refreshes_quality_and_standards_before_review(self):
         fake = FullWorkflowConsumers(Path("."), lane="feature", docs_change=True)

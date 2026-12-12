@@ -5,6 +5,35 @@
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-12
+
+### 新增
+
+- 新增 `implement`、`test`、`simplify`、`observe` 四类 `skill_routes`，
+  用共同执行契约把成熟 Skill 接到现有 owner 内。
+- 固定并随包分发 Matt Pocock `tdd`、Superpowers `writing-good-tests`、
+  Sentry `code-simplifier` 和 Microsoft Playwright CLI 的入口、引用文件、
+  LICENSE、固定 revision 与 SHA-256 校验。
+- 在 Ralph、Bugfix 和 Lightweight 原路径增加成熟 Skill companion，不替换
+  原任务门禁、Quality、Standards、Review、Evidence 或 Handoff 职责。
+- 在 Evidence 前增加可选的最终 Playwright observe；浏览器验收和截图分开选择，
+  截图默认关闭，并要求本次 Run 的明确选择。
+- 最终 Review 增加架构与维护性小结，并把处理结论带入 Evidence 和 Handoff。
+
+### 变更
+
+- 在现有 Clarify 或范围讨论中判断浏览器验收。用户可跳过、只保留文字结果，
+  或截取约定画面；UI 变更、上游 Skill 示例和旧 Run 的选择都不会自动开启截图。
+- `observations/result.md` 只由最终 observe 路由写入。Quality、Standards 和
+  Review 可以保存各自的运行记录，但不得写入或引用最终观察结果。
+
+### 验证
+
+- 六宿主 Bundle 安装矩阵和分发、Runtime、Workflow 确定性测试通过。
+- 在干净项目完成一轮真实 Lightweight 交付，依次经过 Review、最终纯文字
+  Chrome 观察、Evidence 和 Handoff，最终停在 `waiting-for-publication`，
+  未生成截图。
+
 ## [0.7.5] - 2026-12-10
 
 ### 新增

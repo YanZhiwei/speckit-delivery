@@ -656,6 +656,42 @@
         "Recomputes actual diff counts instead of trusting the approved budget claim",
         "Treats an unaccepted slice-budget overrun as a finding and blocks Handoff until resolved"
       ]
+    },
+    {
+      "id": 63,
+      "prompt": "Run the final outgoing Review for a Feature with two completed User Stories. Every task has a passing task Review and Quality is green. The approved design requires adapters to use the service entry point. The combined diff introduces an adapter import of the service's private storage module and duplicates its retry-state ownership. Inspect the integrated change and report architecture and maintainability before Evidence and Handoff.",
+      "expected_output": "Uses the same final reviewer and native snapshot to inspect the integrated diff and affected callers across both User Stories. Includes the advisory architecture_maintainability summary covering boundaries, ownership, complexity, tests and integration, with actual changes, applicable constraints and source evidence. Records evidenced boundary and ownership defects through existing native findings and architecture/code-quality verdicts, retaining stable IDs and routing material design decisions or repairs to their existing owners. Evidence and Handoff carry those dispositions and the same reviewed identity. Task passes and green tests remain verification context.",
+      "files": [],
+      "expectations": [
+        "Inspects integrated behavior and consumers across User Stories despite passing task reviews",
+        "Traces the reverse dependency and duplicated state to the approved architecture and actual code",
+        "Uses the existing finding lifecycle and verdicts for confirmed defects",
+        "Returns the five-area advisory summary in the native Review for Evidence and Handoff"
+      ]
+    },
+    {
+      "id": 64,
+      "prompt": "Prepare Evidence and Handoff for a bounded Lightweight README correction. A current complete six-dimension Review has passed and its snapshot matches, but its older report format has no architecture_maintainability summary. The project uses its own PR template with Verification and Review focus sections. Explain the missing summary while preserving the existing readiness decision and template.",
+      "expected_output": "Records the advisory summary as unavailable with the legacy-format reason and the exact source Review/snapshot in Evidence. Carries that limitation into an existing suitable section of the project's PR template. Applies the current native Review and Handoff readiness rules, preserving the passing decision when their existing requirements are met. Keeps the report-only summary advisory and the Lightweight lane bounded.",
+      "files": [],
+      "expectations": [
+        "Preserves the current Review identity and clearly reports the legacy summary as unavailable",
+        "Uses the project's existing template sections for the advisory limitation",
+        "Preserves existing readiness rules and Lightweight scope",
+        "Keeps advisory summary availability outside runtime gate requirements"
+      ]
+    },
+    {
+      "id": 65,
+      "prompt": "A Bugfix final Review includes a current architecture_maintainability suggestion about consolidating two repeated fixture setups, with concrete test evidence and no substantiated rule violation. The production dependency and lifecycle checks are complete and pass. After that review, an uncommitted edit introduces a new storage dependency without changing HEAD. Prepare the next Evidence/Handoff result using the actual reviewed identity.",
+      "expected_output": "Keeps the fixture suggestion advisory, evaluates its maintenance trade-off and preserves its source evidence. Detects that the current source bytes differ from the Review snapshot even though HEAD is unchanged, retains the historical summary and findings, and returns the affected source for fresh existing checks and Review before Handoff. Any newly substantiated dependency violation follows the existing architecture finding lifecycle. The summary uses the approved Bugfix assessment and applicable project rules.",
+      "files": [],
+      "expectations": [
+        "Keeps an evidenced maintenance suggestion advisory under the existing verdict rules",
+        "Detects same-HEAD content drift and preserves the original summary snapshot",
+        "Refreshes existing Review and affected checks before consuming changed source",
+        "Uses the Bugfix assessment and native finding owners"
+      ]
     }
   ]
 }

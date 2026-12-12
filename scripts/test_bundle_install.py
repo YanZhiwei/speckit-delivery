@@ -90,6 +90,7 @@ def check_delivery_install(
             "commands/speckit.delivery.handoff.md",
             "commands/speckit.delivery.close.md",
             "commands/speckit.delivery.context.md",
+            "commands/speckit.delivery.skill.md",
             "templates/exploration.md",
             "templates/focused-audits.md",
             "templates/slices.md",
@@ -99,6 +100,28 @@ def check_delivery_install(
             "templates/method-design.md",
             "templates/method-diagnose.md",
             "templates/method-review.md",
+            "templates/skill-execution.md",
+            "templates/skill-resources/tdd/LICENSE",
+            "templates/skill-resources/tdd/SKILL.md",
+            "templates/skill-resources/tdd/tests.md",
+            "templates/skill-resources/tdd/mocking.md",
+            "templates/skill-resources/writing-good-tests/LICENSE",
+            "templates/skill-resources/writing-good-tests/writing-good-tests.md",
+            "templates/skill-resources/code-simplifier/LICENSE",
+            "templates/skill-resources/code-simplifier/SKILL.md",
+            "templates/skill-resources/playwright-cli/LICENSE",
+            "templates/skill-resources/playwright-cli/NOTICE",
+            "templates/skill-resources/playwright-cli/SKILL.md",
+            "templates/skill-resources/playwright-cli/references/element-attributes.md",
+            "templates/skill-resources/playwright-cli/references/playwright-tests.md",
+            "templates/skill-resources/playwright-cli/references/pr-attachments.md",
+            "templates/skill-resources/playwright-cli/references/request-mocking.md",
+            "templates/skill-resources/playwright-cli/references/running-code.md",
+            "templates/skill-resources/playwright-cli/references/session-management.md",
+            "templates/skill-resources/playwright-cli/references/storage-state.md",
+            "templates/skill-resources/playwright-cli/references/test-generation.md",
+            "templates/skill-resources/playwright-cli/references/tracing.md",
+            "templates/skill-resources/playwright-cli/references/video-recording.md",
             "templates/pull-request.md",
             "templates/runtime.md",
             "templates/core-adapter.md",
@@ -146,6 +169,10 @@ def check_delivery_install(
     for name, marker in (
         ("speckit.delivery.explore", "EXPLORATION_VERDICT"),
         ("speckit.delivery.method", "METHOD_STATUS"),
+        ("speckit.delivery.skill", "SKILL_ROUTE"),
+        ("speckit.delivery.skill", "only owner that may create or change"),
+        ("speckit.delivery.doctor", "SKILL_ROUTES:"),
+        ("speckit.delivery.lightweight", "skill_routes.simplify"),
         ("speckit.delivery.slice", "SLICE_PLAN_VERDICT"),
         ("speckit.delivery.slice", "user story"),
         ("speckit.delivery.slice", "real entry point"),
@@ -153,22 +180,29 @@ def check_delivery_install(
         ("speckit.delivery.handoff", "Direction check"),
         ("speckit.delivery.handoff", "before/after screenshots"),
         ("speckit.delivery.handoff", "### Bugfix repair history"),
+        ("speckit.delivery.handoff", "architecture_maintainability"),
         ("speckit.delivery.close", "DELIVERY_STATUS"),
         ("speckit.docs-sync.package-readme", "PACKAGE_README_VERDICT"),
         ("speckit.docs-sync.package-readme", "README_STRUCTURE"),
         ("speckit.review.run", "REVIEW_VERDICT"),
+        ("speckit.review.run", "architecture_maintainability"),
+        ("speckit.review.run", "must not create, update, or reference"),
         ("speckit.delivery.review-fix", "REVIEW_FIX_STATUS"),
         ("speckit.ralph.run", "REVIEW_VERDICT=pass"),
+        ("speckit.ralph.run", "skill_routes.implement"),
         ("speckit.ralph.run", "ALL_TASKS_DONE"),
         ("speckit.quality.brief", "QUALITY_BRIEF"),
         ("speckit.quality.brief", "TEST_REUSE:"),
         ("speckit.quality.brief", "ARCHITECTURE_ENTRY:"),
         ("speckit.quality.check", "CHECK_RECEIPTS:"),
+        ("speckit.quality.check", "must not create, update, or reference"),
         ("speckit.review.standards", "POLICY_FINGERPRINT:"),
         ("speckit.review.standards", "ARCHITECTURE_ENTRY"),
+        ("speckit.review.standards", "must not create, update, or reference"),
         ("speckit.evidence.collect", "project's explicit output-language convention first"),
         ("speckit.evidence.collect", "paths, commands, hashes, and original logs/receipts unchanged"),
         ("speckit.evidence.collect", "acceptance_traceability"),
+        ("speckit.evidence.collect", "architecture_maintainability"),
         ("speckit.evidence.collect", "Test decision"),
         ("speckit.evidence.collect", "stale-snapshot"),
     ):
@@ -188,12 +222,15 @@ def check_delivery_install(
     if not reviewer_template.is_file():
         raise RuntimeError("installed review templates/reviewer.md is missing")
     reviewer_text = reviewer_template.read_text(encoding="utf-8")
-    for marker in ("acceptance_traceability", "test_decision", "unrelated-pass", "stale-snapshot"):
+    for marker in (
+        "acceptance_traceability", "test_decision", "unrelated-pass", "stale-snapshot",
+        "Architecture and maintainability closeout", "architecture_maintainability",
+    ):
         if marker not in reviewer_text:
             raise RuntimeError(f"{integration} installed Reviewer template missing: {marker}")
     handoff_template = project / ".specify/extensions/delivery/templates/pull-request.md"
     handoff_text = handoff_template.read_text(encoding="utf-8")
-    for marker in ("User Story /", "Acceptance walkthrough", "Direction check"):
+    for marker in ("User Story /", "Acceptance walkthrough", "Direction check", "架构与维护性审查"):
         if marker not in handoff_text:
             raise RuntimeError(f"{integration} installed Handoff template missing: {marker}")
     text = read_prompt(doctor)
@@ -227,6 +264,14 @@ def check_delivery_install(
         # source contents rather than coupling this check to a naming convention.
         if not any(path.read_text(encoding="utf-8") == expected for path in candidates):
             raise RuntimeError(f"installed workflow missing/stale: {workflow_id}")
+        workflow_markers = {
+            "bugfix-delivery": ("speckit.delivery.skill", "purpose=test"),
+            "lightweight-delivery": ("speckit.delivery.skill", "purpose=simplify"),
+        }.get(workflow_id, ())
+        if any(marker not in expected for marker in workflow_markers):
+            raise RuntimeError(
+                f"source workflow missing mature Skill companion markers: {workflow_id}"
+            )
     print("Explore/Review/Ralph resources, rendering, and all workflows verified.", flush=True)
 
 
@@ -739,6 +784,18 @@ def main() -> int:
         router, alias = check_router_entry(project, args.integration)
         config_path = project / ".specify/extensions/delivery/delivery-config.yml"
         ralph_config = project / ".specify/extensions/ralph/ralph-config.yml"
+        delivery_config_text = config_path.read_text(encoding="utf-8")
+        for marker in (
+            "provider: skill",
+            "4ae2317ddb22b046e26455e4f9c9b3aaaf62212d",
+            "2ce8aa15d05bd57213e6f746f953aafb7ded7a8b",
+            "a582c51ee29d0f35e6ac321340796f77d43da733",
+            "2bd93655b4dbc01b2688bad2ade512482234f3f3",
+        ):
+            if marker not in delivery_config_text:
+                raise RuntimeError(
+                    f"Fresh project Delivery config lost pinned Skill binding: {marker}"
+                )
         for path in (config_path, ralph_config):
             config = path.read_text(encoding="utf-8")
             if not re.search(r"^artifact_policy: ephemeral$", config, re.MULTILINE):

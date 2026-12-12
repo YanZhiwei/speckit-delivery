@@ -248,6 +248,17 @@ the remaining dependency graph, or the configured iteration limit is reached:
    hashes do not prove understanding; the result must explain how applicable
    constraints informed the change and cite the supporting evidence.
 
+   Read the installed `.specify/extensions/delivery/templates/skill-execution.md`
+   contract and resolve `skill_routes.implement` from the project's Delivery
+   configuration. When it selects a verified mature Skill, use that Skill inside
+   this task's existing owner context. Keep the task's approved paths, TEST_REUSE
+   decision, ARCHITECTURE_ENTRY, checks, and task receipt as the source of truth.
+   With `provider: builtin`, use the native implementer instructions. An
+   unavailable external resource may use `fallback: builtin` only when configured.
+   The Skill cannot edit Spec/Plan/Tasks, runtime records, approvals, or Git
+   history. Return the shared `SKILL_ROUTE` block with the worker report so the
+   Ralph task gate can inspect it.
+
    For an SD run, before editing execute the central runtime's `task-start`
    using the selected Task ID, the explicit approved execution branch, and
    repeated `--input <allowed-path>` arguments. Follow the task-close transport

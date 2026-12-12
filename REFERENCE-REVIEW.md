@@ -118,6 +118,15 @@ diagnosis/testing, and review. It validates local resources by digest, defaults 
 builtin, and returns analysis only to the existing owner; it does not adopt the
 source's plan, queue, repair budget, commit, or review closure.
 
+Direct implementation and verification use the separate
+[skill execution contract](extensions/delivery/templates/skill-execution.md).
+The Delivery config template now binds fixed local resources for Matt Pocock
+`tdd`, Superpowers `writing-good-tests`, Sentry `code-simplifier`, and
+Playwright CLI. The resource digests and upstream revisions remain in one
+configuration owner. Spec Kit's Spec/Plan/Tasks and Delivery's scope, task
+gates, receipts, and closure stay authoritative. A Skill's result is evidence
+for its owner, not a standalone approval or verdict.
+
 ### Workflow method references
 
 The optional diagnosis and review profiles use the same provenance rule. Pinned

@@ -15,6 +15,7 @@ existing workflow.
 | Code Review | Independent six-dimensional task/final analysis and finding reconciliation | Source edits, self-approved repairs, task closure |
 | Delivery Review Fix | One verified, lane-owned repair pass and persistent attempt accounting | Review verdicts or a second execution queue |
 | Delivery Method Adapter | Verified selection and provenance for optional design/diagnosis/review methods | Core Plan/Assessment/Review ownership, task closure, approvals, or another execution chain |
+| Direct Skill Route | Run a pinned mature Skill inside an existing implementation, test, simplification, or observation owner | Spec/Plan/Tasks, runtime records, approvals, ADR status, commits, branches, PRs, or release |
 | Delivery Slice | Slice boundaries, task mapping, trunk-safety classification, merge policy, and slice/rollup handoff | Requirements, task generation, source edits, review verdicts, branches, or PR creation |
 | Delivery Close | PR outcome recording and run-workspace retirement | Source edits, remote PR mutation, or another run's records |
 | Delivery Runtime | Run identity, checkpoint/result transport, freshness, approval receipts, and bounded dispatch state | Semantic Quality/Standards/Review judgment, product edits, commits, or remote mutation |
@@ -83,6 +84,20 @@ design/diagnosis/review providers to verified local resources and returns
 analysis-only receipts to the existing owner. Builtin is the default and needs no
 external skill or extra model round. See the
 [pinned method review](REFERENCE-REVIEW.md#architecture-skill-methods).
+
+Direct implementation and verification Skills use a separate
+[skill execution contract](extensions/delivery/templates/skill-execution.md).
+`skill_routes` can select a pinned local Skill for `implement`, `test`,
+`simplify`, or `observe`. Spec Kit still owns Spec/Plan/Tasks and the native
+owner still owns allowed paths, task or lane closure, checks, and receipts. A
+Skill's successful process does not become a Quality, Standards, Review, or
+Evidence verdict.
+
+The optional `observe` companion runs after native closure checks and before
+Evidence. The router uses the existing clarification or scope discussion to
+resolve the run's [browser evidence choice](extensions/delivery/templates/skill-execution.md#browser-observation-and-screenshots).
+The workflow carries observation and screenshot choices independently. Evidence
+and Handoff report the result from the same run.
 
 Delivery Close owns only the durable record's outcome and the run workspace. It
 never publishes, merges, or rewrites another run; `evidence.md` remains the single
@@ -155,6 +170,12 @@ not excuse an evidenced design defect; material redesign returns for approval.
 The [Reviewer template](extensions/review/templates/reviewer.md) owns snapshot,
 coverage, verdict, and finding lifecycle policy. The coordinator persists reports;
 the reviewer remains read-only. Self-review is incomplete unless explicitly accepted.
+
+Every lane's final Review includes an advisory architecture and maintainability
+closeout within that same review. The Reviewer template owns the checks, evidence,
+and native finding references. Evidence and Handoff carry its source snapshot
+and dispositions. Existing six-dimension verdicts govern readiness, including
+when an older report has no advisory summary.
 
 All lanes use guarded `review.run → delivery.review-fix` slots, a final runtime
 requirement, and an aborting gate. The repair command owns lane routing; Feature

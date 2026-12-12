@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -61,6 +62,64 @@ def _list(value: object, label: str, errors: list[str]) -> list[Any]:
     return value
 
 
+def _check_pinned_skill_routes(
+    config_path: Path, config: dict[str, Any], errors: list[str]
+) -> None:
+    routes = _mapping(config.get("skill_routes"), f"{config_path}:skill_routes", errors)
+    if set(routes) != set(PINNED_SKILL_ROUTES):
+        errors.append(
+            f"{config_path}: skill_routes must contain exactly "
+            f"{sorted(PINNED_SKILL_ROUTES)}"
+        )
+        return
+
+    digest_pattern = re.compile(r"^[0-9a-f]{64}$")
+    for purpose, expected in PINNED_SKILL_ROUTES.items():
+        label = f"{config_path}:skill_routes.{purpose}"
+        route = _mapping(routes.get(purpose), label, errors)
+        for key in ("provider", "entrypoint", "origin", "revision", "fallback"):
+            if route.get(key) != expected[key]:
+                errors.append(
+                    f"{label}: {key} must be pinned to {expected[key]!r}"
+                )
+        resources = _list(route.get("resources"), f"{label}.resources", errors)
+        if resources != expected["resources"]:
+            errors.append(
+                f"{label}: resources must match the fixed local resource and digest"
+            )
+        paths: list[str] = []
+        for index, resource in enumerate(resources):
+            resource_label = f"{label}.resources[{index}]"
+            resource_map = _mapping(resource, resource_label, errors)
+            path = resource_map.get("path")
+            digest = resource_map.get("sha256")
+            if isinstance(path, str):
+                paths.append(path)
+            if not isinstance(digest, str) or not digest_pattern.fullmatch(digest):
+                errors.append(f"{resource_label}: sha256 must be 64 lowercase hex characters")
+            if isinstance(path, str):
+                bundled = _bundled_skill_path(config_path, path)
+                if bundled is not None:
+                    if not bundled.is_file():
+                        errors.append(f"{resource_label}: bundled resource is missing at {bundled}")
+                    elif isinstance(digest, str) and digest_pattern.fullmatch(digest):
+                        actual = hashlib.sha256(bundled.read_bytes()).hexdigest()
+                        if actual != digest:
+                            errors.append(
+                                f"{resource_label}: bundled resource digest for {bundled} "
+                                f"{actual!r} != {digest!r}"
+                            )
+        if route.get("entrypoint") not in paths:
+            errors.append(f"{label}: entrypoint must appear in resources")
+
+
+def _bundled_skill_path(config_path: Path, resource_path: str) -> Path | None:
+    prefix = ".specify/extensions/delivery/"
+    if not resource_path.startswith(prefix):
+        return None
+    return config_path.parent / resource_path[len(prefix):]
+
+
 README_MAX_LINES = 220
 # Section sequence is a contract: new content must replace or extend an existing
 # section, not append a new one. Detail belongs in the owning document.
@@ -97,6 +156,129 @@ README_RELEASE_PROSE = re.compile(r"(?:从|since)\s+`?v?\d+\.\d+", re.IGNORECASE
 README_SINGLE_FACTS = ("`>=1.2.3`", "`>=0.16.4`", "`>=3.11`")
 README_PINNED_EXTRA_DOCS = ("快速配置.md", "QUICK-CONFIGURATION.md")
 TOC_ENTRY = re.compile(r"^- \[[^\]]+\]\(#[^)]+\)\r?$", re.MULTILINE)
+
+PINNED_SKILL_ROUTES = {
+    "implement": {
+        "provider": "skill",
+        "entrypoint": ".specify/extensions/delivery/templates/skill-resources/tdd/SKILL.md",
+        "origin": "mattpocock/skills",
+        "revision": "4ae2317ddb22b046e26455e4f9c9b3aaaf62212d",
+        "resources": [
+            {
+                "path": ".specify/extensions/delivery/templates/skill-resources/tdd/SKILL.md",
+                "sha256": "5505d25bbaa8fc14a79e4d20163936958992a2995b7f1dd1d6197edc9ed722e0",
+            },
+            {
+                "path": ".specify/extensions/delivery/templates/skill-resources/tdd/tests.md",
+                "sha256": "859f9e592c188fda4fc7277dd180e4ce9c7a2e13f6efe1f6f29eccc9d28c106a",
+            },
+            {
+                "path": ".specify/extensions/delivery/templates/skill-resources/tdd/mocking.md",
+                "sha256": "3ceb807fdf4a47d6a93d4d9a891e5ba6d362a6247bd08adc451feebfc17361ef",
+            },
+            {
+                "path": ".specify/extensions/delivery/templates/skill-resources/tdd/LICENSE",
+                "sha256": "0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5",
+            },
+        ],
+        "fallback": "block",
+    },
+    "test": {
+        "provider": "skill",
+        "entrypoint": ".specify/extensions/delivery/templates/skill-resources/writing-good-tests/writing-good-tests.md",
+        "origin": "obra/superpowers",
+        "revision": "2ce8aa15d05bd57213e6f746f953aafb7ded7a8b",
+        "resources": [
+            {
+                "path": ".specify/extensions/delivery/templates/skill-resources/writing-good-tests/writing-good-tests.md",
+                "sha256": "51471c853306ff92ca8bb41dcaea05f31c0e46b03651f8f3c99754b7172f4ae1",
+            },
+            {
+                "path": ".specify/extensions/delivery/templates/skill-resources/writing-good-tests/LICENSE",
+                "sha256": "a37e0e9697144819e1d965176ac4ae5bc3fa02d11e7812036bbcadf6dafe2400",
+            },
+        ],
+        "fallback": "block",
+    },
+    "simplify": {
+        "provider": "skill",
+        "entrypoint": ".specify/extensions/delivery/templates/skill-resources/code-simplifier/SKILL.md",
+        "origin": "getsentry/skills",
+        "revision": "a582c51ee29d0f35e6ac321340796f77d43da733",
+        "resources": [
+            {
+                "path": ".specify/extensions/delivery/templates/skill-resources/code-simplifier/SKILL.md",
+                "sha256": "ad4ce00d2759e0773bee88f267f4ae0f52684979d7fbceb14dffd5efefbce141",
+            },
+            {
+                "path": ".specify/extensions/delivery/templates/skill-resources/code-simplifier/LICENSE",
+                "sha256": "96e78a9ce85795b117c8929887bdb78f88bf23f7b85a31f0872cde4dff7e92cd",
+            },
+        ],
+        "fallback": "block",
+    },
+    "observe": {
+        "provider": "skill",
+        "entrypoint": ".specify/extensions/delivery/templates/skill-resources/playwright-cli/SKILL.md",
+        "origin": "microsoft/playwright",
+        "revision": "2bd93655b4dbc01b2688bad2ade512482234f3f3",
+        "resources": [
+            {
+                "path": ".specify/extensions/delivery/templates/skill-resources/playwright-cli/SKILL.md",
+                "sha256": "5496dc89594cae778ee7b06d96a7ad494419e1d6a7cbead885737da4840f683b",
+            },
+            {
+                "path": ".specify/extensions/delivery/templates/skill-resources/playwright-cli/references/element-attributes.md",
+                "sha256": "bf19aa4671e0a50a0fefa9c790f39124e803060eefe395042b723c29fcb7faa2",
+            },
+            {
+                "path": ".specify/extensions/delivery/templates/skill-resources/playwright-cli/references/playwright-tests.md",
+                "sha256": "c5b0719fef2cfdff50bd744051b2f9afc119775db4b48e9b2882c1cf3886797c",
+            },
+            {
+                "path": ".specify/extensions/delivery/templates/skill-resources/playwright-cli/references/pr-attachments.md",
+                "sha256": "24b118e74598be72e73e24fe223d295b9099c85b1860a7c8f6e5690c9038fa2a",
+            },
+            {
+                "path": ".specify/extensions/delivery/templates/skill-resources/playwright-cli/references/request-mocking.md",
+                "sha256": "659d700e0bdf3aab40ae6cdfc2fc79448e442d60314594b68ebc2e80deb3a16c",
+            },
+            {
+                "path": ".specify/extensions/delivery/templates/skill-resources/playwright-cli/references/running-code.md",
+                "sha256": "eac97e0b77e723f8b1d7b64f276f92efa72f74453f45a805352d27ea1853a495",
+            },
+            {
+                "path": ".specify/extensions/delivery/templates/skill-resources/playwright-cli/references/session-management.md",
+                "sha256": "227cb426f0f8aa4421917140dcb7631a621b15181584a38cf5b11ababf895b9e",
+            },
+            {
+                "path": ".specify/extensions/delivery/templates/skill-resources/playwright-cli/references/storage-state.md",
+                "sha256": "71e90f774b5a7d61367f2336940f30be7c5693d43197b63d1154634b99ae5045",
+            },
+            {
+                "path": ".specify/extensions/delivery/templates/skill-resources/playwright-cli/references/test-generation.md",
+                "sha256": "b9c5dda349a469b9abf9f10f3787135e6521f433f5743de399a164e14e76f7ce",
+            },
+            {
+                "path": ".specify/extensions/delivery/templates/skill-resources/playwright-cli/references/tracing.md",
+                "sha256": "4e397e16e6bd92d8696cb815c4ee6dc4ce0be1da9e760e261a9c30b44c7857c7",
+            },
+            {
+                "path": ".specify/extensions/delivery/templates/skill-resources/playwright-cli/references/video-recording.md",
+                "sha256": "3d20658567df37fdb35139a8a855e3d5595247aa5888daadd8635a1f56fcf5cd",
+            },
+            {
+                "path": ".specify/extensions/delivery/templates/skill-resources/playwright-cli/LICENSE",
+                "sha256": "45873d00a0dd243596deb4aa23b2493b3d1f0671921bf2538ea431d7380220eb",
+            },
+            {
+                "path": ".specify/extensions/delivery/templates/skill-resources/playwright-cli/NOTICE",
+                "sha256": "6d602191187b35b9b01d2cffa01c8469c2c8d9de8a96f1bf868e0f264f51c81d",
+            },
+        ],
+        "fallback": "block",
+    },
+}
 
 
 def _readme_sections(text: str) -> list[str]:
@@ -381,6 +563,47 @@ def _check_review_workflow(
             run = str(step.get("run", ""))
             if step.get("type") != "shell" or "--kind approval-provenance" not in run:
                 errors.append(f"{label}: approval-provenance must block unspecified formal approvals")
+
+    for name in ("with_observe", "capture_screenshots"):
+        definition = workflow.get("inputs", {}).get(name, {})
+        if (
+            not isinstance(definition, dict)
+            or definition.get("type") != "boolean"
+            or definition.get("default") is not False
+            or definition.get("required")
+        ):
+            errors.append(f"{label}: {name} must be an optional false-by-default boolean")
+    observe_guard = top_by_id.get("observe-if-requested")
+    observe_nodes = by_id.get("mature-skill-observe", [])
+    if observe_guard is None or len(observe_nodes) != 1:
+        errors.append(f"{label}: expected one optional mature-skill-observe companion")
+    else:
+        guard = observe_guard[1]
+        if guard.get("type") != "if" or str(guard.get("condition")) != "{{ inputs.with_observe }}":
+            errors.append(f"{label}: observe-if-requested must guard with inputs.with_observe")
+        nested = observe_nodes[0]
+        args = str(nested.get("input", {}).get("args", ""))
+        for needle in (
+            "purpose=observe",
+            f"lane={workflow_id.removesuffix('-delivery')}",
+            "delivery_run={{ inputs.delivery_run }}",
+            "capture_screenshots={{ inputs.capture_screenshots }}",
+            "observation=.specify/delivery/{{ inputs.delivery_run }}/observations",
+        ):
+            if needle not in args:
+                errors.append(f"{label}: mature-skill-observe must pass {needle}")
+        if nested.get("command") != "speckit.delivery.skill":
+            errors.append(f"{label}: mature-skill-observe must invoke speckit.delivery.skill")
+        evidence_args = str(top_by_id.get("evidence", (0, {}))[1].get("input", {}).get("args", ""))
+        for needle in (
+            "with_observe={{ inputs.with_observe }}",
+            "capture_screenshots={{ inputs.capture_screenshots }}",
+            "observation=.specify/delivery/{{ inputs.delivery_run }}/observations",
+        ):
+            if needle not in evidence_args:
+                errors.append(f"{label}: evidence must receive {needle}")
+        if top_by_id.get("observe-if-requested", (0, {}))[0] >= top_by_id.get("evidence", (0, {}))[0]:
+            errors.append(f"{label}: observe-if-requested must precede evidence")
 
     repair_guards = top_by_id.get("review-repair-if-needed")
     if repair_guards:
@@ -683,6 +906,8 @@ def _check_runtime_guards(
         task_guards(steps)
         evidence_index = top_ids.index("evidence") if "evidence" in top_ids else -1
         before_evidence = steps[evidence_index - 1] if evidence_index > 0 else {}
+        if isinstance(before_evidence, dict) and before_evidence.get("id") == "observe-if-requested":
+            before_evidence = steps[evidence_index - 2] if evidence_index > 1 else {}
         if not isinstance(before_evidence, dict) or "--kind task-closure" not in str(before_evidence.get("run", "")) or before_evidence.get("continue_on_error"):
             errors.append(f"{label}: Evidence needs an immediately preceding aborting task-closure audit")
         needs_shell("convergence-needs", "convergence")
@@ -1026,6 +1251,7 @@ def validate(root: Path, expected_version: str | None = None) -> list[str]:
                 "method-design.md",
                 "method-diagnose.md",
                 "method-review.md",
+                "skill-execution.md",
             ):
                 if not (
                     manifest_path.parent / "templates" / required_template
@@ -1039,6 +1265,17 @@ def validate(root: Path, expected_version: str | None = None) -> list[str]:
                 and "method_adapters:" not in method_config.read_text(encoding="utf-8")
             ):
                 errors.append(f"{method_config}: missing method_adapters settings")
+            if (
+                method_config.is_file()
+                and "skill_routes:" not in method_config.read_text(encoding="utf-8")
+            ):
+                errors.append(f"{method_config}: missing skill_routes settings")
+            if method_config.is_file():
+                _check_pinned_skill_routes(
+                    method_config,
+                    _load_yaml(method_config),
+                    errors,
+                )
             handoff = manifest_path.parent / "commands" / "speckit.delivery.handoff.md"
             if handoff.is_file():
                 handoff_text = handoff.read_text(encoding="utf-8")
@@ -1069,6 +1306,8 @@ def validate(root: Path, expected_version: str | None = None) -> list[str]:
                     "scripts/delivery_outcome.py",
                     "templates/runtime.md",
                     "templates/core-adapter.md",
+                    "Validate `skill_routes` when present",
+                    "SKILL_ROUTES:",
                 ):
                     if needle not in doctor_text:
                         errors.append(

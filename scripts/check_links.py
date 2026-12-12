@@ -12,8 +12,13 @@ LINK = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
 SKIP_PREFIXES = ("http://", "https://", "mailto:", "#")
 # Unmodified third-party skill copies keep their upstream relative links,
 # including placeholders and references to demo assets this repository does not
-# vendor. Their provenance and exclusions are recorded in each SOURCE.md.
-THIRD_PARTY_SKILL_DIRS = {"skills/archify", "skills/fireworks-tech-graph"}
+# vendor. Delivery records their origin, fixed revision, and required resources
+# in delivery-config.yml.
+THIRD_PARTY_SKILL_DIRS = {
+    "extensions/delivery/templates/skill-resources",
+    "skills/archify",
+    "skills/fireworks-tech-graph",
+}
 
 
 def is_third_party_skill(markdown: Path, root: Path) -> bool:
