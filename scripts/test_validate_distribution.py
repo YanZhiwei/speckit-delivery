@@ -1413,6 +1413,25 @@ class DistributionContractTest(unittest.TestCase):
             any("extension-relative Reviewer path" in error for error in errors), errors
         )
 
+    def test_doctor_exposes_standalone_project_readiness_dimensions(self) -> None:
+        root = self.fixture()
+        path = root / "extensions/delivery/commands/speckit.delivery.doctor.md"
+        text = path.read_text(encoding="utf-8")
+        for marker in (
+            "Standalone project readiness",
+            "PROJECT_READINESS:",
+            "- installed: ready | blocked | unverified",
+            "- configured: ready | blocked | unverified",
+            "- executable: ready | blocked | unverified",
+        ):
+            self.assertIn(marker, text)
+
+        path.write_text(text.replace("PROJECT_READINESS:", "READINESS:"), encoding="utf-8")
+        errors = validator.validate(root)
+        self.assertTrue(
+            any("PROJECT_READINESS:" in error for error in errors), errors
+        )
+
     def test_reviewer_template_must_ship(self) -> None:
         root = self.fixture()
         (root / "extensions/review/templates/reviewer.md").unlink()

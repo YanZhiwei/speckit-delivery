@@ -172,6 +172,7 @@ def check_delivery_install(
         ("speckit.delivery.skill", "SKILL_ROUTE"),
         ("speckit.delivery.skill", "only owner that may create or change"),
         ("speckit.delivery.doctor", "SKILL_ROUTES:"),
+        ("speckit.delivery.doctor", "PROJECT_READINESS:"),
         ("speckit.delivery.lightweight", "skill_routes.simplify"),
         ("speckit.delivery.slice", "SLICE_PLAN_VERDICT"),
         ("speckit.delivery.slice", "user story"),

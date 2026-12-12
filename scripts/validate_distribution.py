@@ -1307,6 +1307,11 @@ def validate(root: Path, expected_version: str | None = None) -> list[str]:
                     "templates/runtime.md",
                     "templates/core-adapter.md",
                     "Validate `skill_routes` when present",
+                    "Standalone project readiness",
+                    "PROJECT_READINESS:",
+                    "- installed: ready | blocked | unverified",
+                    "- configured: ready | blocked | unverified",
+                    "- executable: ready | blocked | unverified",
                     "SKILL_ROUTES:",
                 ):
                     if needle not in doctor_text:

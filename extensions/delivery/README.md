@@ -16,7 +16,9 @@ Invoke commands through the active host, not as shell executables:
 
 - `speckit.delivery.init`: review and initialize agent instructions, the
   Constitution, shared Git rules, and project Quality Profiles.
-- `speckit.delivery.doctor`: detect missing/stale components, profiles, and rule owners.
+- `speckit.delivery.doctor`: run a standalone project readiness check, separating
+  installed, configured, and executable evidence, then detect missing or stale
+  components, profiles, and rule owners.
 - `speckit.delivery.explore`: establish the current implementation baseline; investigate code, history, and references; show candidate scope.
 - `speckit.delivery.method`: apply a configured design, diagnosis/testing, or review method inside the existing phase.
 - `speckit.delivery.skill`: run a pinned mature Skill inside the existing owner scope.
@@ -511,6 +513,13 @@ also recomputes the actual diff against approved slice budgets; an unaccepted
 overrun is a finding, not a reason to trust the plan's budget statement.
 
 ## Outputs, configuration, and safety
+
+`speckit.delivery.doctor` can run outside a Delivery workflow with no
+`delivery_run`. Its read-only report always includes `PROJECT_READINESS` with
+separate `installed`, `configured`, and `executable` rows. Each row is
+`ready`, `blocked`, or `unverified`; an unavailable tool or remote observation
+stays `unverified` and cannot be treated as ready. A standalone check does not
+create a run or repair project configuration.
 
 Explore emits `EXPLORATION_VERDICT: ready | blocked` and
 `SCOPE_APPROVAL: pending`. Ready only permits scope review. The router/workflow

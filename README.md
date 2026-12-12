@@ -43,7 +43,7 @@ Spec Kit 负责把需求变成 `Spec → Plan → Tasks`。Spec Kit Delivery 负
 
 | 能力 | 命令 | 深入阅读 |
 | --- | --- | --- |
-| 路由与预检：三 Lane 选择、Doctor | `speckit.delivery.route`、`.doctor` | [入口说明](skills/README.md) |
+| 路由与预检：三 Lane 选择、独立项目就绪检查 | `speckit.delivery.route`、`.doctor` | [入口说明](skills/README.md) · [Delivery Doctor](extensions/delivery/commands/speckit.delivery.doctor.md) |
 | 取证与影响面：问题定义、现状/候选目录树、历史与外部参考、专项审计 | `speckit.delivery.explore`、`.context` | [交付契约](extensions/delivery/README.md) |
 | 决策记忆：ADR 发现、提案、定稿、一致性检查 | `speckit.decision.context`、`.propose`、`.finalize`、`.check` | [决策契约](extensions/decision/README.md) |
 | 切片与合并：Slice 边界、trunk-safe 分类、PR 分组 | `speckit.delivery.slice` | [交付契约](extensions/delivery/README.md) |
@@ -141,7 +141,7 @@ Bundle 会安装 Delivery、Decision、Ralph、Review、Simplify、Evidence、Qu
 
 在当前宿主运行 `speckit.delivery.init`，Codex Skills 模式使用 `$speckit-delivery-init`。首次配置会读取项目规则、CI 和开发命令，并一起提交供审核的 `AGENTS.md`、项目宪法、Git 忽略规则及 Delivery、Ralph 和 Quality 配置。
 
-新项目默认使用 `ephemeral`，也可在首次配置时指定 `artifact_policy=tracked`。已有项目沿用原配置。通过 Doctor 后再开始 Feature。每种源码目录的 Quality Profile 使用项目根目录下已验证的命令。见[首次配置](快速配置.md#2-初始化项目治理)和[质量闸门](QUALITY-GATE.zh-CN.md)。
+新项目默认使用 `ephemeral`，也可在首次配置时指定 `artifact_policy=tracked`。已有项目沿用原配置。通过 Doctor 后再开始 Feature。Doctor 也可以独立运行，不带 `delivery_run`，并分别报告 `installed`、`configured`、`executable` 三层就绪状态。每种源码目录的 Quality Profile 使用项目根目录下已验证的命令。见[首次配置](快速配置.md#2-初始化项目治理)和[质量闸门](QUALITY-GATE.zh-CN.md)。
 
 ### 5. 开始第一次交付
 
@@ -206,7 +206,7 @@ specify bundle build --path ./bundle --output ./dist   # 分发仓库 checkout
 ## 状态与路线图
 
 - 当前线：`0.8.x` 增加固定版本成熟 Skill、最终 Playwright observe 与显式截图选择，并继续提供引导安装、阶段阅读复核、审批来源、持久运行时检查点、条件调度与恢复，以及 guarded Review／Converge。
-- 下一步：Provider 级并行 Ralph、跨宿主语义 Gate。
+- `0.9.x` 团队级工程能力正在建设，先从可独立执行并区分已安装、已配置、可执行的项目就绪检查开始。后续切片覆盖运行状态跨目录接力、可配置的需求到测试强制门禁、下游 GitHub Actions 校验模板、流程效率统计和 Lightweight 成本优化；现有 Slice 保持 User Story 绑定、验收 walkthrough 和发布交接逻辑不变。
 - `1.0.0`：完成多宿主真实模型交付、修复与恢复验证；安装矩阵只证明分发与本地运行时契约。
 
 逐版本变化见[变更日志](CHANGELOG.zh-CN.md)。

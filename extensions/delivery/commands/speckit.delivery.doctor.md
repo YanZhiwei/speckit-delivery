@@ -16,6 +16,25 @@ invocation without `delivery_run` may inspect project-wide installation and
 policy, but returns its findings inline and must not infer an active Feature or
 create a run record. A missing run in a direct workflow is a recovery blocker.
 
+## Standalone project readiness
+
+When `delivery_run` is omitted, treat the command as an independent project
+readiness check. Keep the three dimensions separate and report each one even
+when an earlier dimension is blocked.
+
+- **installed** means the required extension, workflow, template, script, and
+  host entry files are present at the expected paths and match their manifests.
+- **configured** means the project-local Delivery, Ralph, Quality, Git, and
+  Constitution settings exist, are valid, and agree with the selected lane.
+- **executable** means the required Python, Git, Spec Kit, host command, and
+  configured quality commands can be invoked as written. A readable file or a
+  successful static check is not execution evidence.
+
+Use `ready`, `blocked`, or `unverified` for each dimension. `unverified` keeps
+an unavailable tool or remote observation visible and cannot be promoted to
+`ready`. Standalone checks are read-only, do not create a run, and do not
+silently repair configuration.
+
 The canonical run artifacts remain at the run root, including
 `exploration.md`, `slices.md`, `decision-context.md`, `code-context.md`,
 `simplifications.md`, and `evidence.md`. Per-run operational state and command
@@ -247,6 +266,10 @@ RUN_ROOT: <.specify/delivery/<id>/ or inline>
 RUNTIME_ROOT: <.specify/delivery/<id>/runtime/ or not-applicable>
 PHASE: <runtime phase or unknown>
 INTEGRATION: <active integration>
+PROJECT_READINESS:
+- installed: ready | blocked | unverified — <required files and manifest evidence>
+- configured: ready | blocked | unverified — <project policy and configuration evidence>
+- executable: ready | blocked | unverified — <invoked tools and command evidence>
 COMPONENTS:
 - <component>: installed | missing | stale — <evidence>
 WORKFLOWS:

@@ -8,6 +8,9 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 - Dispatch public Release verification explicitly after publishing and retry
   briefly while public assets and Catalogs propagate.
+- Make standalone Doctor reports separate project readiness into installed,
+  configured, and executable evidence without changing Delivery Run or Slice
+  behavior.
 
 ## [0.8.2] - 2026-12-12
 
