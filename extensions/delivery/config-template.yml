@@ -11,6 +11,16 @@ adr_directories: [docs/architecture/decisions]
 max_convergence_rounds: 3
 max_review_fix_rounds: 3
 docs_sync: auto
+# Feature Review requirement-to-test coverage gate. Existing project
+# configurations that omit this block keep the `required` behavior below.
+# `id_prefixes` controls which numbered requirement/scenario IDs are mandatory.
+# Set `mode: off` only when the project has a separately governed acceptance
+# contract. `allow_not_applicable: false` requires a concrete test decision for
+# every identified requirement.
+requirement_test_gate:
+  mode: required # required | off
+  id_prefixes: [FR, NFR, AC, SC, US]
+  allow_not_applicable: true
 # Optional methods inside existing phases. Builtin requires no external skills or
 # extra model round. Explicit skill providers use reviewed local resources only;
 # templates/method-adapter.md owns the source/hash/fallback contract.

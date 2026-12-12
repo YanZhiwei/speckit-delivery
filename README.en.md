@@ -43,7 +43,7 @@ It builds on Spec Kit's Extension, Workflow, and Bundle mechanisms. It **does no
 
 | Capability | Commands | Read more |
 | --- | --- | --- |
-| Routing and preflight: three lanes, Doctor | `speckit.delivery.route`, `.doctor` | [Host entry points](skills/README.md) |
+| Routing and preflight: three lanes, standalone project readiness | `speckit.delivery.route`, `.doctor` | [Host entry points](skills/README.md) · [Delivery Doctor](extensions/delivery/commands/speckit.delivery.doctor.md) |
 | Evidence-first context: problem framing, current/candidate trees, history, prior art, focused audits | `speckit.delivery.explore`, `.context` | [Delivery contract](extensions/delivery/README.md) |
 | Decision memory: ADR discovery, proposal, finalization, check | `speckit.decision.context`, `.propose`, `.finalize`, `.check` | [Decision contract](extensions/decision/README.md) |
 | Slicing and merge policy: boundaries, trunk safety, PR grouping | `speckit.delivery.slice` | [Delivery contract](extensions/delivery/README.md) |
@@ -141,7 +141,7 @@ Bundle, use the instructions at its release tag.
 
 Invoke `speckit.delivery.init` through the active host, for example `$speckit-delivery-init` in Codex Skills mode. First-time setup reads project rules, CI, and developer commands and proposes any needed updates to `AGENTS.md`, the project Constitution, shared Git ignore rules, and the Delivery, Ralph, and Quality configurations in one review.
 
-New projects default to `ephemeral` and can request `artifact_policy=tracked` during setup. Existing projects keep their configured policy. Start a Feature after Doctor passes. Each source family needs a Quality Profile whose commands have been verified from the project root. See [first-time setup](QUICK-CONFIGURATION.md#2-initialize-project-governance) and the [Quality Gate guide](QUALITY-GATE.md).
+New projects default to `ephemeral` and can request `artifact_policy=tracked` during setup. Existing projects keep their configured policy. Start a Feature after Doctor passes. Doctor can also run independently without `delivery_run` and reports separate `installed`, `configured`, and `executable` readiness states. Each source family needs a Quality Profile whose commands have been verified from the project root. See [first-time setup](QUICK-CONFIGURATION.md#2-initialize-project-governance) and the [Quality Gate guide](QUALITY-GATE.md).
 
 ### 5. Start the first delivery
 
@@ -206,7 +206,7 @@ Releasing is two steps: run **Prepare release PR** to stamp versions and catalog
 ## Status and roadmap
 
 - Current line: `0.8.x` adds fixed mature Skill routes, final Playwright observation, and explicit optional screenshots alongside the guided bootstrap, stage reading reviews, approval provenance, persistent runtime checkpoints, conditional dispatch and recovery, and guarded Review/Converge.
-- Next: provider-level parallel Ralph and cross-host semantic gates.
+- `0.9.x` team engineering capabilities are starting with an independently runnable project readiness check that separates installed, configured, and executable evidence. Follow-up slices cover cross-directory run handoff, configurable requirement-to-test enforcement, a downstream GitHub Actions verification template, delivery efficiency metrics, and Lightweight cost optimization; existing Slice User Story binding, acceptance walkthrough, and publication handoff behavior remain unchanged.
 - `1.0.0`: live-model delivery, repair, and resume validation across hosts; the installation matrix proves distribution and local runtime contracts only.
 
 See the [changelog](CHANGELOG.md) for per-release changes.

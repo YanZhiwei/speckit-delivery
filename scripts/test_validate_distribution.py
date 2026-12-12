@@ -328,12 +328,42 @@ class DistributionContractTest(unittest.TestCase):
                 for purpose in validator.PINNED_SKILL_ROUTES
             },
         )
+        self.assertEqual(
+            config["requirement_test_gate"],
+            {
+                "mode": "required",
+                "id_prefixes": ["FR", "NFR", "AC", "SC", "US"],
+                "allow_not_applicable": True,
+            },
+        )
         path.write_text(
             path.read_text(encoding="utf-8").replace("method_adapters:", "methods:"),
             encoding="utf-8",
         )
         errors = validator.validate(root)
         self.assertTrue(any("method_adapters" in error for error in errors), errors)
+
+    def test_requirement_test_gate_configuration_is_validated(self) -> None:
+        for mutation in ("mode", "prefixes", "allow"):
+            with self.subTest(mutation=mutation):
+                root = self.fixture()
+                path = root / "extensions/delivery/config-template.yml"
+                config = yaml.safe_load(path.read_text(encoding="utf-8"))
+                if mutation == "mode":
+                    config["requirement_test_gate"]["mode"] = "advisory"
+                elif mutation == "prefixes":
+                    config["requirement_test_gate"]["id_prefixes"] = []
+                else:
+                    config["requirement_test_gate"]["allow_not_applicable"] = "yes"
+                path.write_text(
+                    yaml.safe_dump(config, sort_keys=False),
+                    encoding="utf-8",
+                )
+                errors = validator.validate(root)
+                self.assertTrue(
+                    any("requirement_test_gate" in error for error in errors),
+                    errors,
+                )
 
     def test_pinned_skill_route_digest_or_revision_cannot_drift(self) -> None:
         for mutation, needle, replacement in (
@@ -1411,6 +1441,26 @@ class DistributionContractTest(unittest.TestCase):
         errors = validator.validate(root)
         self.assertTrue(
             any("extension-relative Reviewer path" in error for error in errors), errors
+        )
+
+    def test_doctor_exposes_standalone_project_readiness_dimensions(self) -> None:
+        root = self.fixture()
+        path = root / "extensions/delivery/commands/speckit.delivery.doctor.md"
+        text = path.read_text(encoding="utf-8")
+        for marker in (
+            "Standalone project readiness",
+            "PROJECT_READINESS:",
+            "- installed: ready | blocked | unverified",
+            "- configured: ready | blocked | unverified",
+            "- executable: ready | blocked | unverified",
+            "REQUIREMENT_TEST_GATE:",
+        ):
+            self.assertIn(marker, text)
+
+        path.write_text(text.replace("PROJECT_READINESS:", "READINESS:"), encoding="utf-8")
+        errors = validator.validate(root)
+        self.assertTrue(
+            any("PROJECT_READINESS:" in error for error in errors), errors
         )
 
     def test_reviewer_template_must_ship(self) -> None:

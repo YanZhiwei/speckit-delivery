@@ -239,6 +239,12 @@ Run `speckit.delivery.init` through the active host, for example
 `AGENTS.md`, the project Constitution, shared Git rules, and Delivery, Ralph,
 and Quality configuration together. Setup applies approved changes and verifies
 Git, Quality Profiles, and Doctor before reporting `PROJECT_SETUP: ready`.
+Doctor can also run without a `delivery_run` as an independent, read-only
+project check. It reports separate `installed`, `configured`, and `executable`
+readiness states and does not create a Run or repair configuration.
+The `requirement_test_gate` block in `delivery-config.yml` defaults to requiring
+current test and evidence coverage for every numbered Feature requirement. A
+project can adjust its ID prefixes or turn the gate off under its own policy.
 
 New projects default to `ephemeral`. Request `artifact_policy=tracked` during
 setup to share Spec, Plan, Tasks, and run working files in Git. Existing projects

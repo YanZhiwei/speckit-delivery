@@ -8,6 +8,10 @@
 ### 新增
 
 - 发布 Release 后显式调度公开验收，并在公开资产和 Catalog 传播期间短暂重试。
+- 让独立运行的 Doctor 分别报告项目的已安装、已配置和可执行证据，不改变
+  Delivery Run 或 Slice 行为。
+- 通过 `requirement_test_gate` 配置 Feature 需求到测试的覆盖门禁，同时保持现有
+  User Story Slice 契约。
 
 ## [0.8.2] - 2026-12-12
 
