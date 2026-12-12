@@ -85,10 +85,12 @@ a new protocol run; do not give interrupted work a new run ID to reset budgets.
    rewrites the local root binding, records migration provenance, preserves the
    run ID and attempt counters, and refuses to overwrite an existing run or a
    conflicting Workflow ledger.
-7. `metrics --run <id>` returns stable counters for CI or local telemetry. The
-   result describes status, phase, stage verdicts, blockers, approvals, attempts,
-   acceptance rows, and migration provenance. It is observational and makes no
-   semantic readiness decision.
+7. `metrics --run <id>` returns stable counters for CI or local telemetry when
+   the caller has the local Run state. The result describes status, phase, stage
+   verdicts, blockers, approvals, attempts, acceptance rows, and migration
+   provenance. It is observational and makes no semantic readiness decision.
+   A clean publication checkout should use the JSON result from
+   `verify-publication`, which does not require local Run state.
 
 For Core Tasks/Analyze/Converge, also read the installed
 `.specify/extensions/delivery/templates/core-adapter.md`.

@@ -30,6 +30,13 @@ Use `--require-executed` only for a release or support claim that requires a
 real host result. A `not-executed` record is valid planning evidence and is
 reported as missing live execution.
 
+Each executed command must use a result such as `passed`, `failed`, `blocked`, or
+`skipped`. A record with outcome `passed` must have zero exit codes for every
+command, a passing result for every command, and at least one command or record
+Evidence entry. A failed record must include a failing result or nonzero exit
+code. The validator rejects combinations that could turn a failed command into a
+passing Smoke claim.
+
 The native Spec Kit comparison flow uses the same input manifest for baseline and
 updated runs:
 

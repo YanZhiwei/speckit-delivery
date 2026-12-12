@@ -106,18 +106,9 @@ jobs:
             --lane "$DELIVERY_LANE" \
             --base "$BASE_SHA" \
             --head "$HEAD_SHA" \
-            --reviewed-head "$REVIEWED_HEAD"
-
-      - name: Export Delivery metrics
-        env:
-          DELIVERY_RUN: ${{ steps.delivery.outputs.delivery_run }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          python ".specify/extensions/delivery/scripts/delivery_runtime.py" \
-            metrics --run "$DELIVERY_RUN" > delivery-metrics.json
+            --reviewed-head "$REVIEWED_HEAD" > delivery-publication.json
 
       - uses: actions/upload-artifact@v4
         with:
-          name: delivery-metrics
-          path: delivery-metrics.json
+          name: delivery-publication
+          path: delivery-publication.json

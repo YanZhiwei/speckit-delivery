@@ -22,6 +22,22 @@ HOSTS = {"codex", "claude", "opencode", "copilot", "gemini", "cursor-agent"}
 SCENARIOS = {"lightweight", "bugfix", "feature", "resume-repair"}
 STATUSES = {"not-executed", "executed", "blocked"}
 OUTCOMES = {"not-executed", "passed", "failed", "blocked"}
+COMMAND_RESULTS = {
+    "pass": "passed",
+    "passed": "passed",
+    "success": "passed",
+    "succeeded": "passed",
+    "ok": "passed",
+    "fail": "failed",
+    "failed": "failed",
+    "failure": "failed",
+    "error": "failed",
+    "block": "blocked",
+    "blocked": "blocked",
+    "skip": "skipped",
+    "skipped": "skipped",
+    "not-executed": "skipped",
+}
 SHA = re.compile(r"^[0-9a-fA-F]{40,64}$")
 SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
 HASH = re.compile(r"^[0-9a-f]{64}$")
@@ -56,6 +72,15 @@ def _evidence_list(value: Any, name: str) -> None:
             raise SmokeRecordError(f"{name} paths must stay repository-relative.")
         if not HASH.fullmatch(str(item["sha256"])):
             raise SmokeRecordError(f"{name} sha256 must be lowercase SHA-256.")
+
+
+def _command_result(value: Any, name: str) -> str:
+    result = _text(value, name).lower().replace("_", "-")
+    normalized = COMMAND_RESULTS.get(result)
+    if normalized is None:
+        allowed = ", ".join(sorted(COMMAND_RESULTS))
+        raise SmokeRecordError(f"{name} must describe a command result ({allowed}).")
+    return normalized
 
 
 def validate_record(record: dict[str, Any], *, require_executed: bool = False) -> dict[str, Any]:
@@ -95,11 +120,13 @@ def validate_record(record: dict[str, Any], *, require_executed: bool = False) -
     commands = record["commands"]
     if not isinstance(commands, list):
         raise SmokeRecordError("commands must be a list.")
+    command_states: list[str] = []
     for command in commands:
         if not isinstance(command, dict):
             raise SmokeRecordError("Each command record must be an object.")
-        for name in ("command", "cwd", "result"):
+        for name in ("command", "cwd"):
             _text(command.get(name), f"command.{name}")
+        command_states.append(_command_result(command.get("result"), "command.result"))
         if type(command.get("exit_code")) is not int:
             raise SmokeRecordError("command.exit_code must be an integer.")
         _evidence_list(command.get("evidence", []), "command.evidence")
@@ -136,6 +163,20 @@ def validate_record(record: dict[str, Any], *, require_executed: bool = False) -
             raise SmokeRecordError("executed records need finished_at.")
         if str(record["source_sha"]).lower() == "0" * 40 or str(record["bundle_version"]) == "0.0.0" or str(record["specify_version"]) == "0.0.0":
             raise SmokeRecordError("executed records need real source, Bundle, and Spec Kit versions.")
+        exit_codes = [command["exit_code"] for command in commands]
+        if outcome == "passed":
+            if any(exit_code != 0 for exit_code in exit_codes):
+                raise SmokeRecordError("passed records require every command to exit with code 0.")
+            if any(state != "passed" for state in command_states):
+                raise SmokeRecordError("passed records require every command result to be passed.")
+            if not record["evidence"] and not any(command.get("evidence") for command in commands):
+                raise SmokeRecordError("passed records require command or record evidence.")
+        elif outcome == "failed":
+            if not any(exit_code != 0 or state == "failed" for exit_code, state in zip(exit_codes, command_states)):
+                raise SmokeRecordError("failed records require a failing command result or nonzero exit code.")
+        elif outcome == "blocked":
+            if not limitations and not any(state == "blocked" for state in command_states):
+                raise SmokeRecordError("blocked records require a limitation or blocked command result.")
     if require_executed and status != "executed":
         raise SmokeRecordError("This check requires an actually executed real-host Smoke record.")
     return {

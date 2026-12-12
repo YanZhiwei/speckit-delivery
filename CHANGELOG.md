@@ -4,6 +4,22 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## [Unreleased]
 
+### Fixed
+
+- Reject executed Smoke records whose command exit codes, normalized results, or
+  Evidence cannot support the declared outcome.
+- Promote imported Delivery Run and Workflow ledger directories as complete
+  trees, rolling back a failed promotion so an interrupted import can be retried.
+- Keep local-Run `metrics --run` out of the clean-checkout publication template;
+  downstream CI now uploads the JSON result from `verify-publication`.
+
+### Added
+
+- Add public Release verification for Tag-pinned Catalogs, Release asset sizes
+  and SHA-256 digests, clean-project installation, and installed registries.
+- Run the public Release verifier after a published Release and retain its
+  machine-readable report as an Actions artifact.
+
 ## [0.8.1] - 2026-12-12
 
 ### Added

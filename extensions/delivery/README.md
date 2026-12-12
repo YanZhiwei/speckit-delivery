@@ -302,7 +302,9 @@ The installed helper also supports cross-worktree and telemetry operations:
   worktree only when its HEAD and resulting snapshot match exactly. It never
   overwrites an existing run or a conflicting Workflow ledger.
 - `metrics --run <id>` returns stable status, phase, stage, blocker, approval,
-  attempt, acceptance, and migration counters for CI artifacts.
+  attempt, acceptance, and migration counters for the environment that owns
+  the local Run. A clean publication checkout should consume the JSON output
+  from `verify-publication` instead of invoking local-Run metrics.
 
 Shell conditions consume newline-free `needs` booleans. A false need skips the
 conditional owner/model branch entirely; there are no fixed no-op model slots. A

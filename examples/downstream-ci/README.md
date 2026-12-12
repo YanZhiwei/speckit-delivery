@@ -3,7 +3,7 @@
 Copy `.github/workflows/speckit-delivery.yml` into a consumer repository after
 installing the Delivery Bundle. The workflow checks the PR's actual source
 tree with the installed `verify-publication` contract and uploads the stable
-`metrics` output as a CI artifact.
+publication verification packet as a CI artifact.
 
 The PR body must contain these machine fields. Handoff should render them from
 the same run:
@@ -22,5 +22,7 @@ source commits and fails when the Evidence blob is missing, stale, or not
 equivalent to the reviewed content.
 
 This template proves the recorded PR content and machine evidence. It does not
-perform a model run or claim live-host semantic validation. Use the
-`evals/smoke-records` framework for that evidence.
+perform a model run or claim live-host semantic validation. It also does not
+invoke `metrics --run`, because that command reads the local Delivery Run state
+and is intended for the environment that owns the Run. Use the
+`evals/smoke-records` framework for live-host evidence.

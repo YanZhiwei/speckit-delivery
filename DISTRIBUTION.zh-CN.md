@@ -25,6 +25,9 @@ Catalog URL 必须指向与发布版本相同的 Tag，发布不能依赖可变�
 4. 审查并合并 PR。准备 Workflow 不会打 Tag，也不会发布。
 5. 对合并后的提交手动运行 **Release distribution**，使用同一版本。发布 Workflow
    还会执行 `stamp_release.py --version <version> --check`，未 stamp 的源码不能发布。
+6. 发布完成后运行 **Verify published release**。它从公开 Release 和 Tag 固定的三份
+   Catalog 下载数据，核对每个资产的大小和 SHA-256，再从公开 Catalog 在干净项目中
+   安装 Bundle，并上传机器可读的验收报告。
 
 不要在发布后回写 `bundles.json`：已经创建的 Tag 不能安全改写，而安装器读取的是该
 Tag 下的 Catalog。版本准备必须在创建 Tag 之前完成。
@@ -60,6 +63,7 @@ python scripts/test_bootstrap_sd.py
 python scripts/test_delivery_runtime.py
 python scripts/test_workflow_runtime.py
 python scripts/test_smoke_records.py
+python scripts/test_public_release.py
 python scripts/test_bundle_install.py --integration all
 # 单宿主：--integration codex|claude|opencode|copilot|gemini|cursor-agent
 cp -R /path/to/speckit-delivery/bundle /tmp/speckit-bundle-check/bundle
@@ -115,7 +119,13 @@ Smoke 记录都存在时，工具才允许标记对照已执行。仓库内
 面向下游项目的 CI 示例位于
 `examples/downstream-ci/.github/workflows/speckit-delivery.yml`。它读取 Handoff PR
 正文中的机器字段，使用实际 base/source/reviewed Commit 运行 `verify-publication`，
-并上传 `metrics` 输出。该模板校验已记录的内容和运行时传输，不声称执行了模型。
+并上传发布校验包。`metrics --run` 仍然只在拥有本地 Run 状态的环境中执行，
+因为它读取 `.specify/delivery/<run>/runtime/state.json`。该模板校验已记录的内容和
+运行时传输，不声称执行了模型。
+
+发布后 Workflow 位于 `.github/workflows/post-release-verify.yml`。它会在 Release
+发布事件后运行，也可以手动指定 Tag，最终把 `public-release-verification.json`
+作为 CI artifact 保存。发布收尾应保留这份报告以及资产和干净安装证据。
 
 ## README 归属
 

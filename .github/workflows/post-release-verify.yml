@@ -1,0 +1,67 @@
+name: Verify published release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Published semantic version, for example 0.8.2"
+        required: true
+        type: string
+      ref:
+        description: "Published Tag or commit to check out"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Public Catalog and clean-project verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: utf-8
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.ref }}
+          fetch-depth: 1
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Install the supported validation CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          uv tool install specify-cli==1.2.3
+          uv tool dir --bin >> "$GITHUB_PATH"
+
+      - name: Verify public Release assets and clean installation
+        shell: bash
+        env:
+          VERSION_INPUT: ${{ github.event.release.tag_name || inputs.version }}
+        run: |
+          set -euo pipefail
+          version="${VERSION_INPUT#v}"
+          mkdir -p dist
+          python scripts/verify_public_release.py \
+            --version "$version" \
+            --repository "$GITHUB_REPOSITORY" \
+            --root "$GITHUB_WORKSPACE" \
+            --specify specify \
+            --integration codex \
+            --output dist/public-release-verification.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: public-release-verification
+          path: dist/public-release-verification.json

@@ -29,6 +29,10 @@ A release has two separate pipeline steps:
 5. Run **Release distribution** against the merged commit with the same version.
    The release workflow also checks `stamp_release.py --version <version> --check`
    so an unstamped source cannot be published.
+6. After publication, **Verify published release** fetches the public Release and
+   all three Tag-pinned Catalogs, checks every asset size and SHA-256, installs the
+   Bundle from those public Catalogs in a clean project, and uploads the
+   machine-readable verification report.
 
 Do not write `bundles.json` back after publishing: an already-created Tag cannot
 be changed safely, and the installers read the catalog at that Tag. Preparation
@@ -70,6 +74,7 @@ python scripts/test_task_closure.py
 python scripts/test_delivery_outcome.py
 python scripts/test_workflow_runtime.py
 python scripts/test_smoke_records.py
+python scripts/test_public_release.py
 python scripts/test_bundle_install.py --integration all
 # One host: --integration codex|claude|opencode|copilot|gemini|cursor-agent
 cp -R /path/to/speckit-delivery/bundle /tmp/speckit-bundle-check/bundle
@@ -152,8 +157,16 @@ intentionally `not-executed`.
 The consumer-facing downstream CI example is
 `examples/downstream-ci/.github/workflows/speckit-delivery.yml`. It reads the
 machine fields in the Handoff PR body, runs `verify-publication` against the
-actual base/source/reviewed commits, and uploads `metrics` output. It validates
+actual base/source/reviewed commits, and uploads the resulting publication
+verification packet. `metrics --run` remains a local-Run operation because it
+reads `.specify/delivery/<run>/runtime/state.json`. The template validates
 recorded content and runtime transport without claiming a model run.
+
+The post-release workflow is
+`.github/workflows/post-release-verify.yml`. It is triggered by a published
+Release or manually with an exact Tag and writes
+`public-release-verification.json` as a CI artifact. A release handoff should
+retain that report with the asset and clean-install evidence.
 
 ## README contract
 
