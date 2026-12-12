@@ -261,6 +261,11 @@ scope/design, and ask one explicit continue/revise question. Stop and wait for
 the actual reply before starting the next stage. A revision reopens that stage
 and every downstream gate whose inputs changed.
 
+Feature Workflows capture each stage-review command and immediately require one
+complete `STAGE_REVIEW: pending` result before presenting the reading gate.
+`STAGE_REVIEW: blocked`, a missing result, or truncated output stops the
+Workflow. The gate choice cannot override that machine blocker.
+
 These are mandatory **reading reviews**, not new Delivery approvals. The three
 formal gates remain scope (before Specify), design (after Plan), and
 execution/slice (after Analyze). A stage review confirms that the user has seen

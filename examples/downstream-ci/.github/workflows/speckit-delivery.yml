@@ -1,0 +1,123 @@
+name: Spec Kit Delivery contract
+
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      delivery_run:
+        description: Delivery run ID when checking outside a PR
+        required: true
+        type: string
+      delivery_lane:
+        description: Delivery lane
+        required: true
+        type: choice
+        options: [feature, bugfix, lightweight]
+      reviewed_head:
+        description: Historical reviewed commit SHA
+        required: true
+        type: string
+      base_sha:
+        description: PR/base commit SHA
+        required: true
+        type: string
+      head_sha:
+        description: PR/source commit SHA
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  delivery-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Resolve Delivery identity
+        id: delivery
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          INPUT_RUN: ${{ inputs.delivery_run }}
+          INPUT_LANE: ${{ inputs.delivery_lane }}
+          INPUT_REVIEWED: ${{ inputs.reviewed_head }}
+          INPUT_BASE: ${{ inputs.base_sha }}
+          INPUT_HEAD: ${{ inputs.head_sha }}
+          VAR_RUN: ${{ vars.DELIVERY_RUN }}
+          VAR_LANE: ${{ vars.DELIVERY_LANE }}
+          VAR_REVIEWED: ${{ vars.DELIVERY_REVIEWED_HEAD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            body="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" --jq .body)"
+            run_id="$(printf '%s\n' "$body" | sed -n 's/^Delivery-Run:[[:space:]]*//p' | head -n 1)"
+            lane="$(printf '%s\n' "$body" | sed -n 's/^Delivery-Lane:[[:space:]]*//p' | head -n 1)"
+            reviewed="$(printf '%s\n' "$body" | sed -n 's/^Delivery-Reviewed-Head:[[:space:]]*//p' | head -n 1)"
+            base="${{ github.event.pull_request.base.sha }}"
+            head="${{ github.event.pull_request.head.sha }}"
+          else
+            run_id="${INPUT_RUN:-${VAR_RUN:-}}"
+            lane="${INPUT_LANE:-${VAR_LANE:-}}"
+            reviewed="${INPUT_REVIEWED:-${VAR_REVIEWED:-}}"
+            base="$INPUT_BASE"
+            head="$INPUT_HEAD"
+          fi
+          for pair in \
+            "delivery_run=$run_id" \
+            "delivery_lane=$lane" \
+            "reviewed_head=$reviewed" \
+            "base_sha=$base" \
+            "head_sha=$head"; do
+            key="${pair%%=*}"
+            value="${pair#*=}"
+            if [[ -z "$value" ]]; then
+              echo "::error::$key is missing from the PR body, repository variables, or dispatch inputs"
+              exit 1
+            fi
+            printf '%s=%s\n' "$key" "$value" >> "$GITHUB_OUTPUT"
+          done
+
+      - name: Verify published content and Evidence
+        env:
+          DELIVERY_RUN: ${{ steps.delivery.outputs.delivery_run }}
+          DELIVERY_LANE: ${{ steps.delivery.outputs.delivery_lane }}
+          REVIEWED_HEAD: ${{ steps.delivery.outputs.reviewed_head }}
+          BASE_SHA: ${{ steps.delivery.outputs.base_sha }}
+          HEAD_SHA: ${{ steps.delivery.outputs.head_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          helper=".specify/extensions/delivery/scripts/delivery_runtime.py"
+          test -f "$helper"
+          python "$helper" verify-publication \
+            --run "$DELIVERY_RUN" \
+            --lane "$DELIVERY_LANE" \
+            --base "$BASE_SHA" \
+            --head "$HEAD_SHA" \
+            --reviewed-head "$REVIEWED_HEAD"
+
+      - name: Export Delivery metrics
+        env:
+          DELIVERY_RUN: ${{ steps.delivery.outputs.delivery_run }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python ".specify/extensions/delivery/scripts/delivery_runtime.py" \
+            metrics --run "$DELIVERY_RUN" > delivery-metrics.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: delivery-metrics
+          path: delivery-metrics.json

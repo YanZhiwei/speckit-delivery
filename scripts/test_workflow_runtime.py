@@ -247,10 +247,16 @@ class FakeConsumers:
             run = self.token(args, "delivery_run")
             evidence = self.root / ".specify" / "delivery" / str(run) / "evidence.md"
             evidence.parent.mkdir(parents=True, exist_ok=True)
+            reviewed_head = self._runtime().git("rev-parse", "HEAD").decode().strip()
             evidence.write_text(
                 f"- **delivery_run**: {run}\n"
                 "- **lane**: lightweight\n"
                 f"- **evidence_path**: .specify/delivery/{run}/evidence.md\n"
+                f"- **reviewed_head**: {reviewed_head}\n"
+                "- **original_pr_head**: pending\n"
+                f"- **content_fingerprint**: {RUNTIME.digest(b'fixture-content')}\n"
+                f"- **requirements_fingerprint**: {RUNTIME.digest(b'fixture-requirements')}\n"
+                "- **repository_checks**: not-run (fixture)\n"
                 "- **pull_request**: pending\n",
                 encoding="utf-8",
             )
@@ -935,6 +941,7 @@ class FullWorkflowConsumers(FakeConsumers):
                 self._apply_simplification(args)
             elif action == "stage-review":
                 self._expect(self.token(args, "stage") in {"specify", "clarify", "plan", "tasks", "analyze", "converge"}, "stage review lost its stage")
+                return {"exit_code": 0, "stdout": "STAGE_REVIEW: pending\n", "stderr": ""}
             else:
                 raise AssertionError(f"unexpected route action: {args}")
         elif command == "speckit.ralph.run":
@@ -995,10 +1002,16 @@ class FullWorkflowConsumers(FakeConsumers):
         elif command == "speckit.evidence.collect":
             run = self._run_id(args)
             evidence = self._run_dir(args) / "evidence.md"
+            reviewed_head = self._git("rev-parse", "HEAD").stdout.strip()
             text = (
                 f"- **delivery_run**: {run}\n"
                 f"- **lane**: {self.lane}\n"
                 f"- **evidence_path**: .specify/delivery/{run}/evidence.md\n"
+                f"- **reviewed_head**: {reviewed_head}\n"
+                "- **original_pr_head**: pending\n"
+                f"- **content_fingerprint**: {RUNTIME.digest(b'fixture-content')}\n"
+                f"- **requirements_fingerprint**: {RUNTIME.digest(b'fixture-requirements')}\n"
+                "- **repository_checks**: not-run (fixture)\n"
                 "## Architecture and maintainability\n\n"
                 "| area | disposition |\n| --- | --- |\n"
                 "| boundaries | aligned |\n"
@@ -1421,6 +1434,24 @@ class WorkflowRuntimeTest(unittest.TestCase):
                 _, _, state = self.run_lightweight(fake, run=f"doctor-missing-{index}")
                 self.assert_failed_at(state, "doctor-require")
                 self.assertEqual(fake.calls, ["speckit.delivery.doctor"])
+
+    def test_blocked_stage_review_stops_before_the_next_core_stage(self):
+        class BlockedStageReview(FullWorkflowConsumers):
+            def dispatch(self, command, integration, model, args, context, *extra, **kwargs):
+                if command == "speckit.delivery.route" and "stage=specify" in args:
+                    self.calls.append(command)
+                    return {
+                        "exit_code": 0,
+                        "stdout": "STAGE_REVIEW: blocked\nMissing current spec.\n",
+                        "stderr": "",
+                    }
+                return super().dispatch(command, integration, model, args, context, *extra, **kwargs)
+
+        fake = BlockedStageReview(Path("."), lane="feature")
+        _, _, state = self.run_feature(fake, run="blocked-stage-review")
+        self.assert_workflow_status(state, "failed")
+        self.assert_failed_at(state, "specify-review-require")
+        self.assertNotIn("speckit.clarify", fake.calls)
 
     def test_changed_contract_at_design_gate_blocks_tasks(self):
         class ConsumerWithContract(FullWorkflowConsumers):

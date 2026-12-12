@@ -4,6 +4,33 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-12
+
+### Added
+
+- Add digest-bound Delivery run export/import for moving active coordinator
+  state between Git worktrees without changing run identity, snapshots, or
+  attempt counters.
+- Add stable `delivery_runtime.py metrics` output for downstream CI and local
+  operational telemetry.
+- Add a downstream `verify-publication` CI template and machine-readable
+  live-host Smoke and native Spec Kit comparison record tools.
+
+### Changed
+
+- Make Feature acceptance traceability rows machine-validated. Review passes
+  now require every identified criterion to be `verified` or explicitly
+  `not-applicable`, with current relevant evidence.
+- Keep real-host/model execution separate from installation and deterministic
+  contract checks. The shipped Smoke template is explicitly `not-executed`.
+
+### Verification
+
+- Runtime, Workflow Engine, Workflow Handoff, Distribution, Task Closure,
+  Delivery Outcome, Smoke record, documentation, and Bootstrap checks passed.
+- The six-host Bundle installation matrix passed on the current source.
+- No live model or native-host Smoke run is claimed by this release preparation.
+
 ## [0.8.0] - 2026-12-12
 
 ### Added

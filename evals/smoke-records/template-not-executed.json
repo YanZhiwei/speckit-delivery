@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "record_id": "template-not-executed",
+  "source_sha": "0000000000000000000000000000000000000000",
+  "bundle_version": "0.0.0",
+  "specify_version": "0.0.0",
+  "host": "codex",
+  "host_version": "unknown",
+  "os": "unknown",
+  "shell": "unknown",
+  "python": "unknown",
+  "scenario": "lightweight",
+  "status": "not-executed",
+  "outcome": "not-executed",
+  "executed": false,
+  "entrypoint": "not-executed",
+  "commands": [],
+  "observations": [],
+  "approvals": {},
+  "runtime": {},
+  "input_manifest": {
+    "path": "not-executed",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "evidence": [],
+  "limitations": [
+    "Real host/model execution has not been performed."
+  ],
+  "created_at": "1970-01-01T00:00:00Z"
+}

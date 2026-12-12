@@ -59,6 +59,7 @@ python scripts/test_docs_readme_structure.py
 python scripts/test_bootstrap_sd.py
 python scripts/test_delivery_runtime.py
 python scripts/test_workflow_runtime.py
+python scripts/test_smoke_records.py
 python scripts/test_bundle_install.py --integration all
 # 单宿主：--integration codex|claude|opencode|copilot|gemini|cursor-agent
 cp -R /path/to/speckit-delivery/bundle /tmp/speckit-bundle-check/bundle
@@ -103,6 +104,18 @@ Spec Kit `>=1.2.3`。它不是实际模型调用、语义评估、性能验证�
 检查点关联以及持久尝试记账。`scripts/test_workflow_runtime.py` 使用真实 Shell／Runtime
 传输、假 Consumer 和确定性的 Spec Kit `WorkflowEngine`，检查条件派发、恢复、修复上限
 和最终守门。这些都是确定性的契约探针，不是实际模型或语义质量验证。
+
+`scripts/validate_smoke_record.py` 负责真实宿主 Smoke 记录格式。
+`not-executed` 是尚未运行某个宿主／场景时的有效明确状态，不能被报告为通过。
+`scripts/native_spec_kit_compare.py` 创建并校验可重复的原生 Spec Kit 基线／更新对照
+清单，要求两次运行使用相同源码、宿主、Spec Kit 版本、场景和输入清单。只有两份真实
+Smoke 记录都存在时，工具才允许标记对照已执行。仓库内
+`evals/smoke-records/` 的模板故意保持为 `not-executed`。
+
+面向下游项目的 CI 示例位于
+`examples/downstream-ci/.github/workflows/speckit-delivery.yml`。它读取 Handoff PR
+正文中的机器字段，使用实际 base/source/reviewed Commit 运行 `verify-publication`，
+并上传 `metrics` 输出。该模板校验已记录的内容和运行时传输，不声称执行了模型。
 
 ## README 归属
 

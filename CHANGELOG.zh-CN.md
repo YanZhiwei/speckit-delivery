@@ -5,6 +5,30 @@
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-12
+
+### 新增
+
+- 增加带摘要绑定的 Delivery Run 导出／导入，可在 Git Worktree 之间迁移活动
+  编排状态，同时保留 Run 身份、快照和尝试计数。
+- 增加稳定的 `delivery_runtime.py metrics` 输出，供下游 CI 和本地运维遥测使用。
+- 增加下游 `verify-publication` CI 模板，以及机器可读的真实宿主 Smoke 和原生
+  Spec Kit 对照记录工具。
+
+### 变更
+
+- 对 Feature 验收追踪行增加机器校验。Review 通过时，每个已识别的验收条件必须
+  是 `verified` 或明确的 `not-applicable`，并绑定当前相关证据。
+- 将真实宿主／模型执行与安装检查、确定性契约检查分开。随包 Smoke 模板明确保持
+  为 `not-executed`。
+
+### 验证
+
+- Runtime、Workflow Engine、Workflow Handoff、Distribution、Task Closure、
+  Delivery Outcome、Smoke 记录、文档和 Bootstrap 检查通过。
+- 当前源码的六宿主 Bundle 安装矩阵通过。
+- 本次制版准备没有声称执行真实模型或原生宿主 Smoke。
+
 ## [0.8.0] - 2026-12-12
 
 ### 新增

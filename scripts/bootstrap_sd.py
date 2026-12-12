@@ -23,7 +23,7 @@ import subprocess
 import sys
 from typing import Any
 
-DEFAULT_VERSION = "0.8.0"
+DEFAULT_VERSION = "0.8.1"
 MIN_SPECIFY = (1, 2, 3)
 REPOSITORY = "YanZhiwei/speckit-delivery"
 INTEGRATIONS = (

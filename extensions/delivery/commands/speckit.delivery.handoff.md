@@ -177,6 +177,19 @@ Always include:
   verdict or its snapshot/coverage contract.
 - **Review focus**, **rollback**, and a short **submission checklist**.
 
+When the body will be used by a downstream CI template, keep these literal
+machine fields at the top of the body and bind them to the same run:
+
+```text
+Delivery-Run: <delivery_run>
+Delivery-Lane: <lane>
+Delivery-Reviewed-Head: <reviewed_head>
+Delivery-Evidence: .specify/delivery/<delivery_run>/evidence.md
+```
+
+Do not fill a field from a different run, a later merge commit, or an
+unverified tracker observation.
+
 Include these sections only when applicable:
 
 - **Bugfix**: reproduction, root cause, regression coverage, and the repair

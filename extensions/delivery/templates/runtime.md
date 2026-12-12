@@ -77,6 +77,18 @@ a new protocol run; do not give interrupted work a new run ID to reset budgets.
    `legacy` runs stay visible with their blockers so the caller stops for
    recovery instead of selecting another run. `active` takes no `--run`; use
    `status --run <id>` for a known run.
+6. `export --run <id> --file <archive.zip>` creates a digest-bound transfer
+   packet containing the run workspace, coordinator state, and matching Spec Kit
+   Workflow ledger. It records the source HEAD and complete worktree snapshot.
+   `import --run <id> --file <archive.zip>` only succeeds in a destination
+   worktree at the same HEAD whose resulting snapshot is byte-identical. It
+   rewrites the local root binding, records migration provenance, preserves the
+   run ID and attempt counters, and refuses to overwrite an existing run or a
+   conflicting Workflow ledger.
+7. `metrics --run <id>` returns stable counters for CI or local telemetry. The
+   result describes status, phase, stage verdicts, blockers, approvals, attempts,
+   acceptance rows, and migration provenance. It is observational and makes no
+   semantic readiness decision.
 
 For Core Tasks/Analyze/Converge, also read the installed
 `.specify/extensions/delivery/templates/core-adapter.md`.
@@ -246,7 +258,7 @@ depend on stage:
 
 | Stage | Verdicts | Required data |
 | --- | --- | --- |
-| `quality` | `pass`, `blocked` | `checks`: array of `{command, exit_code, evidence:{path,sha256}}`; a pass requires integer zero for each check. Set `tests_required: true` when an applicable profile requires tests and mark test checks with `kind: test`. Original runner evidence must show positive execution, using an optional `test_report:{path,sha256}` for a separate report. An empty passing list requires `applicability: not-applicable` and a concrete policy-backed `reason`. |
+| `quality` | `pass`, `blocked` | `checks`: array of `{command, exit_code, evidence:{path,sha256}}`; a pass requires integer zero for each check. `required_checks` must list every configured command for every applicable profile, and `tests_required` must match whether those commands include a profile `test` command. Mark test checks with `kind: test`. Original runner evidence must show positive execution, using an optional `test_report:{path,sha256}` for a separate report. An empty passing list requires `applicability: not-applicable` and a concrete policy-backed `reason`. |
 | `standards` | `pass`, `blocked`, `incomplete` | `coverage`: `complete` or `incomplete` |
 | `review` | `pass`, `blocked`, `incomplete` | `dimensions`: all six native dimension keys; `coverage`; `independence`: `independent`, `accepted-self-review`, or `self-review`; `findings`: `{id,status,blocking,evidence?}` array; `repairable`: boolean. Accepted self-review also needs an `acceptance` file reference to the actual user decision. A pass needs current passing Quality/Standards records, full coverage, all axes pass, accepted independence, and no unresolved blocker. Every previously unresolved finding must be explicitly accounted for; resolved/dismissed findings need evidence references. |
 | `converge` | `converged`, `tasks-appended`, `blocked` | `appended_tasks`: exact appended Task IDs. Only append-only changes to the bound `tasks.md` are allowed; converged leaves it byte-identical. |

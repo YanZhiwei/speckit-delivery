@@ -69,6 +69,7 @@ python scripts/test_delivery_runtime.py
 python scripts/test_task_closure.py
 python scripts/test_delivery_outcome.py
 python scripts/test_workflow_runtime.py
+python scripts/test_smoke_records.py
 python scripts/test_bundle_install.py --integration all
 # One host: --integration codex|claude|opencode|copilot|gemini|cursor-agent
 cp -R /path/to/speckit-delivery/bundle /tmp/speckit-bundle-check/bundle
@@ -138,6 +139,21 @@ uses real shell/runtime transport with fake consumers and the deterministic
 Spec Kit `WorkflowEngine` to check conditional dispatch, resume, repair caps,
 and final guards. These are deterministic contract probes, not live model or
 semantic-quality validation.
+
+`scripts/validate_smoke_record.py` owns the recorded live-host Smoke format.
+`not-executed` is a valid explicit state for a host/scenario that has not run,
+and cannot be reported as a pass. `scripts/native_spec_kit_compare.py` creates
+and checks a reproducible baseline/updated native Spec Kit comparison manifest.
+It requires the same source, host, Spec Kit version, scenario, and input
+manifest, and refuses to mark the comparison executed until both real Smoke
+records are present. The checked-in template under `evals/smoke-records/` is
+intentionally `not-executed`.
+
+The consumer-facing downstream CI example is
+`examples/downstream-ci/.github/workflows/speckit-delivery.yml`. It reads the
+machine fields in the Handoff PR body, runs `verify-publication` against the
+actual base/source/reviewed commits, and uploads `metrics` output. It validates
+recorded content and runtime transport without claiming a model run.
 
 ## README contract
 
