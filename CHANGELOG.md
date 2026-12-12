@@ -13,6 +13,10 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
   behavior.
 - Make Feature requirement-to-test coverage configurable through
   `requirement_test_gate`, while keeping the existing User Story Slice contract.
+- Extend local Run Metrics with elapsed stage timing, repeated-check counts,
+  human intervention counts, and bounded repair resolution efficiency.
+- Make the Lightweight mature Skill simplification companion opt-in, keeping
+  the native Simplify scan as the default owner.
 
 ## [0.8.2] - 2026-12-12
 

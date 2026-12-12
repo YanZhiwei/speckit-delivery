@@ -17,6 +17,11 @@ then current Quality/Standards and Review cover the final contents. A candidate
 that expands behavior, compatibility, data, security, or architecture recommends a
 lane change instead of silently growing this one.
 
+The mature Skill simplification companion is opt-in through
+`with_mature_skill_simplify=true`. The native Simplify scan remains the default
+owner, which avoids a duplicate model call for ordinary Lightweight changes while
+preserving the pinned companion when a project explicitly requests it.
+
 Six-dimensional Review is proportional to the bounded request; non-applicable
 surfaces need an explanation, not a full Feature Spec. Review starts with one
 independent native pass; runtime `needs --kind repair` enters a durable bounded

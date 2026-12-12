@@ -1237,6 +1237,7 @@ class WorkflowRuntimeTest(unittest.TestCase):
         run: str = "runtime-run",
         with_observe: bool | None = None,
         capture_screenshots: bool | None = None,
+        with_mature_skill_simplify: bool | None = None,
     ):
         definition = WorkflowDefinition.from_yaml(ROOT / "workflows/lightweight-delivery/workflow.yml")
         temporary, root = self.temporary_project()
@@ -1254,6 +1255,8 @@ class WorkflowRuntimeTest(unittest.TestCase):
             inputs["with_observe"] = with_observe
         if capture_screenshots is not None:
             inputs["capture_screenshots"] = capture_screenshots
+        if with_mature_skill_simplify is not None:
+            inputs["with_mature_skill_simplify"] = with_mature_skill_simplify
         with (
             self.shell_transport(),
             patch.object(engine, "_load_integrations", return_value=None),
@@ -1761,6 +1764,24 @@ class WorkflowRuntimeTest(unittest.TestCase):
                     self.assertIn(f"`screenshot_status`: {screenshots}\n", text)
                 handoff = (run_dir / "pull-request.md").read_text(encoding="utf-8")
                 self.assertIn("架构与维护性审查", handoff)
+
+    def test_lightweight_mature_skill_simplify_is_opt_in(self):
+        for enabled in (False, True):
+            with self.subTest(enabled=enabled):
+                fake = FullWorkflowConsumers(Path("."), lane="lightweight")
+                _, _, state = self.run_lightweight(
+                    fake,
+                    run=f"lightweight-simplify-{enabled}",
+                    with_mature_skill_simplify=enabled,
+                )
+                self.assert_workflow_status(state, "completed")
+                simplify_calls = [
+                    args
+                    for command, args in fake.dispatches
+                    if command == "speckit.delivery.skill"
+                    and fake.token(args, "purpose") == "simplify"
+                ]
+                self.assertEqual(len(simplify_calls), int(enabled))
 
     def test_feature_docs_change_refreshes_quality_and_standards_before_review(self):
         fake = FullWorkflowConsumers(Path("."), lane="feature", docs_change=True)

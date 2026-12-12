@@ -238,10 +238,10 @@ with the same evidence.
 
 Lightweight states relevant paths and runs targeted checks without full
 exploration, external research, or two approval rounds. Its native implementation
-node remains responsible for the change, and the workflow may run the
-`speckit.delivery.skill purpose=simplify` companion before the existing
-simplification scan. Bugfix keeps the official `bug.test` node after the
-optional `purpose=test` companion. Historical `0.1.x`
+node remains responsible for the change. The native Simplify scan is the default
+Lightweight owner; set `with_mature_skill_simplify=true` to opt into the pinned
+`speckit.delivery.skill purpose=simplify` companion before that scan. Bugfix keeps
+the official `bug.test` node after the optional `purpose=test` companion. Historical `0.1.x`
 release notes described gates as guided human checkpoints; current `0.6.x`
 transport is conditional and machine-checked for identity/freshness/completeness,
 while native owners and required user gates retain semantic readiness authority.
@@ -305,8 +305,10 @@ The installed helper also supports cross-worktree and telemetry operations:
   overwrites an existing run or a conflicting Workflow ledger.
 - `metrics --run <id>` returns stable status, phase, stage, blocker, approval,
   attempt, acceptance, and migration counters for the environment that owns
-  the local Run. A clean publication checkout should consume the JSON output
-  from `verify-publication` instead of invoking local-Run metrics.
+  the local Run. Its telemetry block adds elapsed time, repeat checks, human
+  interventions, stage durations, and repair resolution efficiency. A clean
+  publication checkout should consume the JSON output from
+  `verify-publication` instead of invoking local-Run metrics.
 
 Shell conditions consume newline-free `needs` booleans. A false need skips the
 conditional owner/model branch entirely; there are no fixed no-op model slots. A

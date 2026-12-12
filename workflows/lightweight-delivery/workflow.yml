@@ -36,6 +36,10 @@ inputs:
     type: boolean
     default: false
     prompt: "Capture screenshots of the agreed screen when observation is enabled?"
+  with_mature_skill_simplify:
+    type: boolean
+    default: false
+    prompt: "Run the optional mature Skill simplification companion?"
 
 steps:
   - id: runtime-init
@@ -73,19 +77,23 @@ steps:
     integration: "{{ inputs.integration }}"
     input: { args: "lane=lightweight delivery_run={{ inputs.delivery_run }} {{ inputs.change }} Keep the bounded request; do not create Feature artifacts or a second queue. Resolve the artifact language per .specify/extensions/delivery/templates/language.md and write new reader-facing prose in it; keep code, paths, and machine fields literal." }
 
-  - id: mature-skill-simplify
-    command: speckit.delivery.skill
-    capture: true
-    integration: "{{ inputs.integration }}"
-    input:
-      args: >-
-        purpose=simplify lane=lightweight delivery_run={{ inputs.delivery_run }}
-        scope=outgoing-diff {{ inputs.change }} Read the captured
-        quality-brief-before-implement result in
-        .specify/workflows/runs/{{ context.run_id }}/state.json for the exact
-        allowed paths, TEST_REUSE, and ARCHITECTURE_ENTRY. Assess the bounded
-        diff read-only. Return any supported suggestions in SKILL_OBSERVATION
-        for the native Simplify scan and its existing approval.
+  - id: mature-skill-simplify-if-requested
+    type: if
+    condition: "{{ inputs.with_mature_skill_simplify }}"
+    then:
+      - id: mature-skill-simplify
+        command: speckit.delivery.skill
+        capture: true
+        integration: "{{ inputs.integration }}"
+        input:
+          args: >-
+            purpose=simplify lane=lightweight delivery_run={{ inputs.delivery_run }}
+            scope=outgoing-diff {{ inputs.change }} Read the captured
+            quality-brief-before-implement result in
+            .specify/workflows/runs/{{ context.run_id }}/state.json for the exact
+            allowed paths, TEST_REUSE, and ARCHITECTURE_ENTRY. Assess the bounded
+            diff read-only. Return any supported suggestions in SKILL_OBSERVATION
+            for the native Simplify scan and its existing approval.
 
   - id: simplify-runtime-begin
     type: shell
