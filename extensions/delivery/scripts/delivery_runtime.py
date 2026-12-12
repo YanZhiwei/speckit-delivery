@@ -18,7 +18,6 @@ import os
 from pathlib import Path
 from pathlib import PurePosixPath
 import re
-import shutil
 import stat
 import subprocess
 import sys
@@ -742,6 +741,36 @@ class Runtime:
         return selected
 
     @staticmethod
+    def _directory_tree_equal(source: Path, destination: Path) -> bool:
+        """Compare two regular directory trees without following symlinks."""
+
+        if source.is_symlink() or not source.is_dir() or destination.is_symlink() or not destination.is_dir():
+            return False
+
+        def inventory(base: Path) -> tuple[set[str], dict[str, bytes]]:
+            directories: set[str] = set()
+            files: dict[str, bytes] = {}
+            for path in base.rglob("*"):
+                relative = path.relative_to(base).as_posix()
+                if path.is_symlink():
+                    raise ProtocolError(f"Transfer directory contains a symlink: {path}")
+                if path.is_dir():
+                    directories.add(relative)
+                elif path.is_file():
+                    files[relative] = path.read_bytes()
+                else:
+                    raise ProtocolError(f"Transfer directory contains a non-regular entry: {path}")
+            return directories, files
+
+        source_directories, source_files = inventory(source)
+        destination_directories, destination_files = inventory(destination)
+        return (
+            source_directories == destination_directories
+            and set(source_files) == set(destination_files)
+            and all(source_files[path] == destination_files[path] for path in source_files)
+        )
+
+    @staticmethod
     def _archive_files(base: Path, prefix: str) -> list[tuple[str, Path]]:
         if not base.exists():
             return []
@@ -874,7 +903,7 @@ class Runtime:
         archive_path = Path(file).expanduser().resolve()
         if not archive_path.is_file() or archive_path.is_symlink():
             raise ProtocolError("Transfer archive must be an existing regular file.")
-        if self.path.exists() or self.directory.is_symlink() or (self.directory.exists() and any(self.directory.iterdir())):
+        if self.path.exists() or self.directory.is_symlink() or self.directory.exists():
             raise ProtocolError("The destination already contains this Delivery run; inspect it instead of overwriting state.")
         with tempfile.TemporaryDirectory(prefix=f".delivery-import-{self.run}-", dir=self.root.parent) as temporary:
             staging = Path(temporary)
@@ -906,29 +935,34 @@ class Runtime:
             atomic_json(state_path, state)
             run_staging = staging / "run"
             run_staging.parent.mkdir(parents=True, exist_ok=True)
-            self.directory.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copytree(run_staging, self.directory, dirs_exist_ok=True)
-            created_workflow_dirs: list[Path] = []
+            workflow_promotions: list[tuple[Path, Path]] = []
+            workflow_staging = staging / "workflows"
+            if workflow_staging.is_dir():
+                destination_root = self.root / ".specify/workflows/runs"
+                if destination_root.exists() and destination_root.is_symlink():
+                    raise ProtocolError("Destination Workflow ledger root must not be a symlink.")
+                for directory in sorted(workflow_staging.iterdir()):
+                    if not directory.is_dir() or directory.is_symlink():
+                        raise ProtocolError("Transfer Workflow ledger contains an invalid directory.")
+                    destination = destination_root / directory.name
+                    if destination.exists() or destination.is_symlink():
+                        if not self._directory_tree_equal(directory, destination):
+                            raise ProtocolError(f"Destination Workflow ledger conflicts with {destination}.")
+                    else:
+                        workflow_promotions.append((directory, destination))
+
+            promoted: list[tuple[Path, Path]] = []
             try:
-                workflow_staging = staging / "workflows"
-                if workflow_staging.is_dir():
-                    destination_root = self.root / ".specify/workflows/runs"
-                    destination_root.mkdir(parents=True, exist_ok=True)
-                    for directory in sorted(workflow_staging.iterdir()):
-                        if not directory.is_dir() or directory.is_symlink():
-                            raise ProtocolError("Transfer Workflow ledger contains an invalid directory.")
-                        destination = destination_root / directory.name
-                        if destination.exists():
-                            for source_file in directory.rglob("*"):
-                                if source_file.is_symlink() or not source_file.is_file():
-                                    raise ProtocolError("Transfer Workflow ledger contains a non-regular file.")
-                                target_file = destination / source_file.relative_to(directory)
-                                if not target_file.is_file() or target_file.read_bytes() != source_file.read_bytes():
-                                    raise ProtocolError(f"Destination Workflow ledger conflicts with {target_file}.")
-                        else:
-                            shutil.copytree(directory, destination)
-                            created_workflow_dirs.append(destination)
-                self._append_local_excludes()
+                # Promote complete directory trees only. Workflow ledgers move
+                # first so a retry after a process interruption can reuse a
+                # complete ledger before the Run directory is moved.
+                for source, destination in workflow_promotions:
+                    destination.parent.mkdir(parents=True, exist_ok=True)
+                    os.replace(source, destination)
+                    promoted.append((source, destination))
+                self.directory.parent.mkdir(parents=True, exist_ok=True)
+                os.replace(run_staging, self.directory)
+                promoted.append((run_staging, self.directory))
                 imported_state = self.load()
                 imported_snapshot = self.snapshot(imported_state)
                 if imported_snapshot["fingerprint"] != source_snapshot["fingerprint"]:
@@ -941,10 +975,12 @@ class Runtime:
                         f"(source={source_snapshot['fingerprint']}, target={imported_snapshot['fingerprint']}, "
                         f"different_paths={', '.join(differing[:20])}). Transfer product files or checkout the exact reviewed state before retrying."
                     )
+                self._append_local_excludes()
             except Exception:
-                shutil.rmtree(self.directory, ignore_errors=True)
-                for directory in created_workflow_dirs:
-                    shutil.rmtree(directory, ignore_errors=True)
+                for source, destination in reversed(promoted):
+                    if destination.exists() or destination.is_symlink():
+                        source.parent.mkdir(parents=True, exist_ok=True)
+                        os.replace(destination, source)
                 raise
         return {
             "delivery_run": self.run,

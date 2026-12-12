@@ -18,6 +18,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from typing import Any
 
 
@@ -2878,6 +2879,59 @@ checks: []
         self.assertEqual(target.load()["root"], str(destination.resolve()))
         self.assertEqual(target.status()["status"], runtime.status()["status"])
         self.assertEqual(target.metrics()["migration"]["source_head"], exported["source_head"])
+
+    def test_interrupted_import_rolls_back_promotions_and_can_retry(self) -> None:
+        runtime = self.new_runtime("atomic-import")
+        self.write(
+            ".specify/workflows/runs/workflow-atomic/state.json",
+            json.dumps(
+                {
+                    "run_id": "workflow-atomic",
+                    "inputs": {"delivery_run": runtime.run},
+                }
+            ),
+        )
+        archive = self.root.parent / "atomic-import.zip"
+        self.addCleanup(lambda: archive.unlink(missing_ok=True))
+        runtime.export_run(str(archive))
+
+        temporary = tempfile.TemporaryDirectory(prefix="delivery-worktree-", dir=_temporary_parent())
+        self.addCleanup(temporary.cleanup)
+        destination = Path(temporary.name)
+        added = self.git("worktree", "add", "--detach", "--quiet", str(destination), "HEAD")
+        self.assertEqual(added.returncode, 0)
+        self.addCleanup(
+            lambda: subprocess.run(
+                ["git", "-C", str(self.root), "worktree", "remove", "--force", str(destination)],
+                capture_output=True,
+                text=True,
+            )
+        )
+
+        target = RUNTIME.Runtime(destination, runtime.run)
+        original_replace = RUNTIME.os.replace
+        calls = {"count": 0}
+
+        def interrupt_on_run(source: Path, target_path: Path) -> None:
+            calls["count"] += 1
+            if calls["count"] == 2:
+                raise OSError("simulated import interruption")
+            original_replace(source, target_path)
+
+        with mock.patch.object(RUNTIME.os, "replace", side_effect=interrupt_on_run):
+            with self.assertRaisesRegex(OSError, "simulated import interruption"):
+                target.import_run(str(archive))
+
+        self.assertFalse(target.directory.exists())
+        self.assertFalse(
+            (destination / ".specify/workflows/runs/workflow-atomic").exists()
+        )
+        imported = target.import_run(str(archive))
+        self.assertTrue(imported["migration"])
+        self.assertTrue(target.directory.is_dir())
+        self.assertTrue(
+            (destination / ".specify/workflows/runs/workflow-atomic/state.json").is_file()
+        )
 
     def test_acceptance_traceability_requires_current_evidence_for_verified_rows(self) -> None:
         runtime, feature = self.feature_runtime("acceptance-strict")

@@ -5,6 +5,21 @@
 
 ## [Unreleased]
 
+### 修复
+
+- 拒绝命令退出码、归一化结果或 Evidence 无法支持最终 outcome 的已执行
+  Smoke 记录。
+- 将导入的 Delivery Run 和 Workflow ledger 作为完整目录提升；提升失败时回滚，
+  让中断后的导入可以安全重试。
+- 下游干净 Checkout 的发布模板不再调用本地 Run 型 `metrics --run`，改为上传
+  `verify-publication` 的 JSON 结果。
+
+### 新增
+
+- 增加公开 Release 验收，检查 Tag 固定的 Catalog、Release 资产大小和 SHA-256、
+  干净项目安装以及安装后的 Registry。
+- 发布 Release 后自动运行公开验收，并把机器可读报告作为 Actions artifact 保留。
+
 ## [0.8.1] - 2026-12-12
 
 ### 新增

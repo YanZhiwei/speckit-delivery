@@ -50,6 +50,75 @@ class SmokeRecordTest(unittest.TestCase):
         with self.assertRaisesRegex(SMOKE.SmokeRecordError, "not-executed"):
             SMOKE.validate_record(record)
 
+    def _executed_record(self) -> dict:
+        record = SMOKE.template(
+            record_id="executed",
+            host="codex",
+            scenario="feature",
+            source_sha="a" * 40,
+            bundle_version="0.8.1",
+            specify_version="1.2.3",
+        )
+        record.update(
+            {
+                "status": "executed",
+                "outcome": "passed",
+                "executed": True,
+                "entrypoint": "native host",
+                "commands": [
+                    {
+                        "command": "probe",
+                        "cwd": ".",
+                        "result": "passed",
+                        "exit_code": 0,
+                        "evidence": [
+                            {
+                                "path": "evidence/probe.log",
+                                "sha256": "b" * 64,
+                            }
+                        ],
+                    }
+                ],
+                "evidence": [
+                    {
+                        "path": "evidence/probe.log",
+                        "sha256": "b" * 64,
+                    }
+                ],
+                "finished_at": "2026-12-12T00:00:00Z",
+            }
+        )
+        return record
+
+    def test_executed_pass_requires_zero_exit_codes(self) -> None:
+        record = self._executed_record()
+        record["commands"][0]["exit_code"] = 1
+        with self.assertRaisesRegex(SMOKE.SmokeRecordError, "exit with code 0"):
+            SMOKE.validate_record(record)
+
+    def test_executed_pass_requires_passing_command_results(self) -> None:
+        record = self._executed_record()
+        record["commands"][0]["result"] = "failed"
+        with self.assertRaisesRegex(SMOKE.SmokeRecordError, "result to be passed"):
+            SMOKE.validate_record(record)
+
+    def test_executed_pass_requires_evidence(self) -> None:
+        record = self._executed_record()
+        record["evidence"] = []
+        record["commands"][0]["evidence"] = []
+        with self.assertRaisesRegex(SMOKE.SmokeRecordError, "require command or record evidence"):
+            SMOKE.validate_record(record)
+
+    def test_executed_failed_requires_failure_signal(self) -> None:
+        record = self._executed_record()
+        record["outcome"] = "failed"
+        with self.assertRaisesRegex(SMOKE.SmokeRecordError, "failing command result"):
+            SMOKE.validate_record(record)
+
+    def test_executed_pass_with_matching_command_evidence_is_valid(self) -> None:
+        result = SMOKE.validate_record(self._executed_record())
+        self.assertEqual(result["outcome"], "passed")
+
     def test_native_comparison_template_requires_same_input_identity(self) -> None:
         manifest = {
             "schema_version": 1,
@@ -87,10 +156,11 @@ class SmokeRecordTest(unittest.TestCase):
             "Delivery-Lane:",
             "Delivery-Reviewed-Head:",
             "verify-publication",
-            "metrics --run",
+            "delivery-publication.json",
             "upload-artifact",
         ):
             self.assertIn(marker, workflow)
+        self.assertNotIn("metrics --run", workflow)
 
 
 if __name__ == "__main__":
