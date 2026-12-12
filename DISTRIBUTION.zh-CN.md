@@ -124,8 +124,10 @@ Smoke 记录都存在时，工具才允许标记对照已执行。仓库内
 运行时传输，不声称执行了模型。
 
 发布后 Workflow 位于 `.github/workflows/post-release-verify.yml`。它会在 Release
-发布事件后运行，也可以手动指定 Tag，最终把 `public-release-verification.json`
-作为 CI artifact 保存。发布收尾应保留这份报告以及资产和干净安装证据。
+发布事件后运行，也由 **Release distribution** 在发布完成后显式调度，或者手动
+指定 Tag。它会在公开资产传播期间短暂重试，最终把
+`public-release-verification.json` 作为 CI artifact 保存。发布收尾应保留这份报告
+以及资产和干净安装证据。
 
 ## README 归属
 

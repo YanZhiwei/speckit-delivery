@@ -4,6 +4,11 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## [Unreleased]
 
+### Added
+
+- Dispatch public Release verification explicitly after publishing and retry
+  briefly while public assets and Catalogs propagate.
+
 ## [0.8.2] - 2026-12-12
 
 ### Fixed

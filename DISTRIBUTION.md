@@ -164,9 +164,10 @@ recorded content and runtime transport without claiming a model run.
 
 The post-release workflow is
 `.github/workflows/post-release-verify.yml`. It is triggered by a published
-Release or manually with an exact Tag and writes
-`public-release-verification.json` as a CI artifact. A release handoff should
-retain that report with the asset and clean-install evidence.
+Release, explicitly dispatched by **Release distribution** after publishing, or
+manually with an exact Tag. It retries briefly while public assets propagate and
+writes `public-release-verification.json` as a CI artifact. A release handoff
+should retain that report with the asset and clean-install evidence.
 
 ## README contract
 
