@@ -16,6 +16,7 @@
 - 通过 `requirement_test_gate` 配置 Feature 需求到测试的覆盖门禁，同时保持现有
   User Story Slice 契约。
 - 扩展本地 Run Metrics，增加流程耗时、重复检查、人工介入和有界修复效率统计。
+- 发布 Release 后显式调度公开验收，并在公开资产和 Catalog 传播期间短暂重试。
 
 ### 变更
 

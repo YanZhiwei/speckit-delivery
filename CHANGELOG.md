@@ -17,6 +17,8 @@ Changes for the next release will be recorded here.
   `requirement_test_gate`, while keeping the existing User Story Slice contract.
 - Extend local Run Metrics with elapsed stage timing, repeated-check counts,
   human intervention counts, and bounded repair resolution efficiency.
+- Dispatch public Release verification explicitly after publishing and retry
+  briefly while public assets and Catalogs propagate.
 
 ### Changed
 
