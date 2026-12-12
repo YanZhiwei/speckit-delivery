@@ -23,7 +23,6 @@ SPEC.loader.exec_module(VERIFIER)
 
 
 class PublicReleaseTest(unittest.TestCase):
-    version = "0.8.1"
     repository = "YanZhiwei/speckit-delivery"
 
     def setUp(self) -> None:
@@ -33,6 +32,8 @@ class PublicReleaseTest(unittest.TestCase):
             )
             for name in VERIFIER.CATALOG_NAMES
         }
+        bundle = self.catalogs["bundles"].get("bundles", {}).get("speckit-delivery", {})
+        self.version = bundle.get("version")
         self.metadata = VERIFIER.validate_catalogs(
             self.catalogs,
             version=self.version,
