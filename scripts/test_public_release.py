@@ -82,7 +82,7 @@ class PublicReleaseTest(unittest.TestCase):
         catalogs = copy.deepcopy(self.catalogs)
         catalogs["workflows"]["workflows"]["feature-delivery"]["url"] = (
             catalogs["workflows"]["workflows"]["feature-delivery"]["url"].replace(
-                "v0.8.1", "v0.8.0"
+                f"v{self.version}", "v0.0.0"
             )
         )
         with self.assertRaisesRegex(VERIFIER.PublicReleaseError, "feature-delivery.url"):
