@@ -166,3 +166,17 @@ jobs:
           body_path: dist/release-notes.md
           fail_on_unmatched_files: true
           files: dist/*.zip
+
+      - name: Start post-release verification
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.release.outputs.version }}
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          gh workflow run post-release-verify.yml \
+            --repo "$GITHUB_REPOSITORY" \
+            --ref "$TAG" \
+            -f version="$VERSION" \
+            -f ref="$TAG"

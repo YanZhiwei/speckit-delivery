@@ -53,13 +53,23 @@ jobs:
           set -euo pipefail
           version="${VERSION_INPUT#v}"
           mkdir -p dist
-          python scripts/verify_public_release.py \
-            --version "$version" \
-            --repository "$GITHUB_REPOSITORY" \
-            --root "$GITHUB_WORKSPACE" \
-            --specify specify \
-            --integration codex \
-            --output dist/public-release-verification.json
+          for attempt in 1 2 3 4 5; do
+            if python scripts/verify_public_release.py \
+              --version "$version" \
+              --repository "$GITHUB_REPOSITORY" \
+              --root "$GITHUB_WORKSPACE" \
+              --specify specify \
+              --integration codex \
+              --output dist/public-release-verification.json; then
+              exit 0
+            fi
+            if [[ "$attempt" == "5" ]]; then
+              echo "Public Release verification failed after $attempt attempts." >&2
+              exit 1
+            fi
+            echo "Public Release is still propagating. Retrying in 15 seconds (attempt $((attempt + 1))/5)." >&2
+            sleep 15
+          done
 
       - uses: actions/upload-artifact@v4
         with:

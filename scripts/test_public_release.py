@@ -209,6 +209,17 @@ class PublicReleaseTest(unittest.TestCase):
         ):
             self.assertIn(marker, workflow)
 
+    def test_release_workflow_dispatches_post_release_verification(self) -> None:
+        workflow = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        for marker in (
+            "post-release-verify.yml",
+            "gh workflow run",
+            '--ref "$TAG"',
+            '-f version="$VERSION"',
+            '-f ref="$TAG"',
+        ):
+            self.assertIn(marker, workflow)
+
 
 if __name__ == "__main__":
     unittest.main()
