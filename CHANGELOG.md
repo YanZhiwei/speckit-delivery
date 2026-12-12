@@ -4,6 +4,8 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-12
+
 ### Fixed
 
 - Reject executed Smoke records whose command exit codes, normalized results, or
