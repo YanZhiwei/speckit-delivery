@@ -155,13 +155,23 @@ class DeliveryOutcomeTest(unittest.TestCase):
         value.update(overrides)
         self.observed.write_text(json.dumps(value, indent=2) + "\n", encoding="utf-8")
 
-    def call(self, *, outcome: str = "merged", verified: bool = True, pr: str = "31") -> dict[str, Any]:
+    def call(
+        self,
+        *,
+        outcome: str = "merged",
+        verified: bool = True,
+        pr: str = "31",
+        adr_sync: str = "not-applicable",
+        adr_refs: list[str] | None = None,
+    ) -> dict[str, Any]:
         return OUTCOME.close_record(
             self.runtime,
             outcome,
             verified,
             pr,
             "runtime/observed-pr.json",
+            adr_sync,
+            adr_refs,
         )
 
     def test_clean_clone_old_sha_unreachable_uses_verified_tracker_mapping(self) -> None:
@@ -417,6 +427,79 @@ class DeliveryOutcomeTest(unittest.TestCase):
         before = self.evidence.read_bytes()
         with self.assertRaises(OUTCOME.OutcomeError):
             self.call()
+        self.assertEqual(self.evidence.read_bytes(), before)
+
+    def write_adr(self, relative: str, status: str) -> str:
+        self.write(
+            relative,
+            f"# ADR\n\n**Status**: {status}\n**Proposed date**: 2026-12-11\n",
+        )
+        return relative
+
+    def test_adr_sync_records_settled_decision_state(self) -> None:
+        reference = self.write_adr("docs/decisions/0005-body-validation.md", "Accepted")
+
+        result = self.call(adr_sync="synced", adr_refs=[reference])
+
+        self.assertEqual(result["adr_sync"], "synced")
+        self.assertEqual(result["adr_refs"], [reference])
+        self.assertEqual(result["adr_status"], {reference: "accepted"})
+        current = self.evidence.read_text(encoding="utf-8")
+        self.assertIn("- **adr_sync**: synced", current)
+        self.assertIn(f"- **adr_status**: {reference}=accepted", current)
+
+    def test_adr_sync_synced_rejects_an_open_decision(self) -> None:
+        reference = self.write_adr("docs/decisions/0005-body-validation.md", "Proposed")
+        before = self.evidence.read_bytes()
+
+        with self.assertRaisesRegex(OUTCOME.OutcomeError, "still open"):
+            self.call(adr_sync="synced", adr_refs=[reference])
+
+        self.assertEqual(self.evidence.read_bytes(), before)
+
+    def test_adr_sync_pending_records_the_open_decision(self) -> None:
+        reference = self.write_adr("docs/decisions/0005-body-validation.md", "Proposed")
+        reference_en = self.write_adr("docs/decisions/0006-follow-up.md", "Accepted")
+
+        result = self.call(adr_sync="pending", adr_refs=[reference, reference_en])
+
+        self.assertEqual(result["adr_sync"], "pending")
+        current = self.evidence.read_text(encoding="utf-8")
+        self.assertIn("- **adr_sync**: pending", current)
+        self.assertIn(
+            f"- **adr_status**: {reference}=proposed, {reference_en}=accepted",
+            current,
+        )
+
+    def test_adr_sync_acceptance_after_close_updates_only_the_current_block(self) -> None:
+        reference = self.write_adr("docs/decisions/0005-body-validation.md", "Proposed")
+        self.call(adr_sync="pending", adr_refs=[reference])
+        historical = self.evidence.read_text(encoding="utf-8").split("DELIVERY_CURRENT_OUTCOME_END", 1)[1]
+        self.write_adr(reference, "Accepted")
+
+        result = self.call(adr_sync="synced", adr_refs=[reference])
+
+        current = self.evidence.read_text(encoding="utf-8")
+        self.assertTrue(result["changed"])
+        self.assertIn("- **adr_sync**: synced", current)
+        self.assertIn(f"- **adr_status**: {reference}=accepted", current)
+        self.assertEqual(current.split("DELIVERY_CURRENT_OUTCOME_END", 1)[1], historical)
+
+    def test_adr_references_are_contained_and_consistent_with_sync_state(self) -> None:
+        before = self.evidence.read_bytes()
+        outside = self.root.parent / "outside-adr.md"
+        outside.write_text("# ADR\n\n**Status**: Accepted\n", encoding="utf-8")
+        try:
+            with self.assertRaises(OUTCOME.OutcomeError):
+                self.call(adr_sync="synced", adr_refs=["../outside-adr.md"])
+            with self.assertRaises(OUTCOME.OutcomeError):
+                self.call(adr_sync="synced", adr_refs=["docs/decisions/missing.md"])
+            with self.assertRaises(OUTCOME.OutcomeError):
+                self.call(adr_sync="not-applicable", adr_refs=["docs/decisions/missing.md"])
+            with self.assertRaises(OUTCOME.OutcomeError):
+                self.call(adr_sync="synced", adr_refs=[])
+        finally:
+            outside.unlink(missing_ok=True)
         self.assertEqual(self.evidence.read_bytes(), before)
 
 

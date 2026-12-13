@@ -58,6 +58,12 @@ OBSERVED_KEYS = {
 }
 LANES = {"feature", "bugfix", "lightweight"}
 OUTCOMES = {"merged", "closed"}
+ADR_SYNC_STATES = {"synced", "pending", "not-applicable"}
+ADR_STATUS = re.compile(
+    r"^\s*(?:[-*]\s*)?(?:\*\*)?Status(?:\*\*)?\s*:\s*([A-Za-z][A-Za-z-]*)",
+    re.MULTILINE,
+)
+ADR_SETTLED = {"accepted", "rejected", "superseded", "deprecated", "withdrawn"}
 NON_CONCRETE_PR = {
     "",
     "pending",
@@ -250,6 +256,69 @@ def _state(runtime: Any, run: str) -> tuple[dict[str, Any], str]:
     if lane not in LANES:
         _fail("Runtime checkpoint does not provide a valid delivery lane.")
     return state, lane
+
+
+def _adr_reference(root: Path, value: Any) -> tuple[str, Path]:
+    """Validate one project-relative ADR reference used by the current block."""
+
+    if not isinstance(value, str) or not value.strip():
+        _fail("ADR references must be non-empty project-relative paths.")
+    raw = value.strip().replace("\\", "/")
+    path = Path(raw)
+    if path.is_absolute() or ".." in path.parts:
+        _fail(f"ADR reference must stay inside the project root: {raw}")
+    if path.suffix.lower() != ".md":
+        _fail(f"ADR reference must name a Markdown record: {raw}")
+    candidate = root / path
+    try:
+        resolved = candidate.resolve()
+    except OSError as exc:
+        _fail(f"Cannot resolve ADR reference {raw}: {exc}")
+    if not resolved.is_relative_to(root):
+        _fail(f"ADR reference escapes the project root: {raw}")
+    if candidate.is_symlink() or not candidate.is_file():
+        _fail(f"ADR reference must be an existing regular, non-symlink file: {raw}")
+    return path.as_posix(), resolved
+
+
+def _adr_status(path: Path) -> str | None:
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        _fail(f"Cannot read ADR record {path.name}: {exc}")
+    match = ADR_STATUS.search(text)
+    if match is None:
+        return None
+    return match.group(1).lower()
+
+
+def _adr_block(root: Path, adr_sync: str, adr_refs: list[str] | None) -> tuple[list[str], list[str], dict[str, str]]:
+    """Validate ADR sync inputs and render the current-block ADR lines."""
+
+    if adr_sync not in ADR_SYNC_STATES:
+        _fail(f"adr_sync must be one of {', '.join(sorted(ADR_SYNC_STATES))}.")
+    refs: list[str] = []
+    statuses: dict[str, str] = {}
+    for value in adr_refs or []:
+        ref, resolved = _adr_reference(root, value)
+        if ref not in refs:
+            refs.append(ref)
+            statuses[ref] = _adr_status(resolved) or "unknown"
+    if adr_sync == "not-applicable":
+        if refs:
+            _fail("adr_sync=not-applicable cannot name ADR references.")
+        return ["- **adr_sync**: not-applicable", "- **adr_status**: none"], refs, statuses
+    if not refs:
+        _fail("adr_sync=synced or pending requires at least one --adr-ref.")
+    if adr_sync == "synced":
+        pending = [ref for ref, status in statuses.items() if status not in ADR_SETTLED]
+        if pending:
+            _fail(
+                "adr_sync=synced requires every referenced decision to be settled; "
+                f"still open: {', '.join(pending)}. Run Decision Finalize/Check first or record adr_sync=pending."
+            )
+    rendered = ", ".join(f"{ref}={statuses[ref]}" for ref in refs)
+    return [f"- **adr_sync**: {adr_sync}", f"- **adr_status**: {rendered}"], refs, statuses
 
 
 def _canonical_repository(value: Any) -> str:
@@ -606,6 +675,7 @@ def _canonical_current_block(
     reviewed: str,
     publication_proof: str,
     merge_proof: str,
+    adr_lines: list[str],
 ) -> str:
     status = "delivered" if outcome == "merged" else "abandoned"
     merged = observation["merged_revision"]
@@ -634,6 +704,7 @@ def _canonical_current_block(
             f"- **outcome_recorded_at**: {observation['observed_at']}",
             f"- **verification_file**: .specify/delivery/{observation['delivery_run']}/runtime/observed-pr.json",
             f"- **merge_proof**: {merge_proof}",
+            *adr_lines,
             CURRENT_END,
         ]
     )
@@ -703,7 +774,15 @@ def _atomic_write(path: Path, text: str) -> None:
         _fail(f"Atomic Evidence current-block write failed; original Evidence was retained: {exc}")
 
 
-def close_record(runtime: Any, outcome: str, verified: bool, pr: str | None, file: str | None) -> dict[str, Any]:
+def close_record(
+    runtime: Any,
+    outcome: str,
+    verified: bool,
+    pr: str | None,
+    file: str | None,
+    adr_sync: str = "not-applicable",
+    adr_refs: list[str] | None = None,
+) -> dict[str, Any]:
     """Validate one verified PR observation and atomically record Close state.
 
     The function performs all validation before touching ``evidence.md`` and
@@ -789,12 +868,14 @@ def close_record(runtime: Any, outcome: str, verified: bool, pr: str | None, fil
         # requiring the effective merge itself to match the published PR.
         pass
 
+    adr_lines, adr_ref_list, adr_statuses = _adr_block(root, adr_sync, adr_refs)
     block = _canonical_current_block(
         observation,
         outcome,
         reviewed,
         relation,
         merge_proof,
+        adr_lines,
     )
     new_text, changed = _replace_current(evidence_text, block)
     if changed:
@@ -816,6 +897,9 @@ def close_record(runtime: Any, outcome: str, verified: bool, pr: str | None, fil
         "effective_head": observation["merged_revision"],
         "published_head_proof": relation,
         "merge_proof": merge_proof,
+        "adr_sync": adr_sync,
+        "adr_refs": adr_ref_list,
+        "adr_status": adr_statuses,
         "evidence_path": evidence_path.as_posix(),
         "observation_path": observed_path.as_posix(),
     }
@@ -844,10 +928,20 @@ def main(argv: list[str] | None = None) -> int:
     close.add_argument("--pr", required=True)
     close.add_argument("--verified", action="store_true")
     close.add_argument("--file", default="runtime/observed-pr.json")
+    close.add_argument("--adr-sync", choices=sorted(ADR_SYNC_STATES), default="not-applicable")
+    close.add_argument("--adr-ref", action="append", default=[])
     args = parser.parse_args(argv)
     try:
         runtime = _load_runtime(args.root, args.run)
-        result = close_record(runtime, args.outcome, args.verified, args.pr, args.file)
+        result = close_record(
+            runtime,
+            args.outcome,
+            args.verified,
+            args.pr,
+            args.file,
+            args.adr_sync,
+            args.adr_ref,
+        )
         print(json.dumps(result, indent=2, ensure_ascii=False))
         return 0
     except (OutcomeError, OSError, ValueError) as exc:

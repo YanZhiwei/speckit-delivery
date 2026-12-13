@@ -476,6 +476,15 @@ and applies its exact retirement allowlist; the helper never deletes artifacts.
 `--verified` records the native owner's observed fact; it does not query a tracker
 or turn a user assertion into observed evidence.
 
+`close-record` also carries the run's decision state into the current outcome
+block. Pass `--adr-sync synced|pending|not-applicable` and one `--adr-ref
+<project-relative ADR path>` per referenced record. `synced` fails closed unless
+every named record is settled (accepted, rejected, superseded, deprecated, or
+withdrawn) and requires confirming `speckit.decision.check` first; `pending`
+records the exact acceptance follow-up; `not-applicable` is only for a run with
+no architecture decision. History outside the current block stays byte-for-byte
+unchanged.
+
 ### Final publication check
 
 When Git carries the durable Evidence, select the single or final publication
