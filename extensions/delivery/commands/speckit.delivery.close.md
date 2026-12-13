@@ -141,7 +141,7 @@ root using the verified Python invocation. The file path is run-relative to the
 canonical run root:
 
 ```text
-<python> .specify/extensions/delivery/scripts/delivery_runtime.py close-record --run <delivery_run> --outcome merged --pr <number-or-url> --verified --file runtime/observed-pr.json
+<python> .specify/extensions/delivery/scripts/delivery_runtime.py close-record --run <delivery_run> --outcome merged --pr <number-or-url> --verified --file runtime/observed-pr.json --adr-sync <synced|pending|not-applicable> [--adr-ref <project-relative ADR path> ...]
 ```
 
 Use `--outcome closed` for a verified unmerged closure. The operation validates
@@ -211,6 +211,36 @@ an identity conflict and stops before any write; never rewrite the record to mak
 it fit. The same normalization applies when a verified tracker URL and numeric
 input are equivalent.
 
+## Sync architecture decisions before the terminal write
+
+Close is the last point where the run's decisions can be reconciled with the
+archive that will outlive it:
+
+1. Resolve the run's decision references from `decision-context.md`
+   (`## ADR 对照`) and any ADR the approved plan names. A referenced record that
+   no longer exists is a blocker.
+2. Read each record's current `Status` at HEAD. A merged pull request, passing
+   tests, or silence never accepts a decision.
+3. When the maintainer's close instruction does accept the design, run
+   `speckit.decision.finalize` for the same run, then `speckit.decision.check`,
+   and require `pass`. Broken links, stale citations, or a record contradicted by
+   HEAD block Close. Commit the ADR and its indexes as their own reviewable
+   change under the project's normal authorization and report it in
+   `TRACKED_CHANGES`; do not fold it into the Evidence commit.
+4. When acceptance was not granted, leave the record `Proposed` and close with
+   `adr_sync=pending` plus the exact acceptance follow-up. Never rewrite a
+   status to make the close look settled.
+5. When the run created or changed no architecture decision, use
+   `adr_sync=not-applicable`.
+
+Pass the result to the machine writer as `--adr-sync` plus one `--adr-ref` per
+record. `adr_sync=synced` fails closed while any named record is still open, so
+the flag cannot paper over an undecided record. Historical Evidence text stays
+untouched; only the current outcome block states the decision state observed at
+this Close. When a decision is accepted after a merged Close, re-run
+`close-record` with the same verified observation and the new `--adr-sync`/
+`--adr-ref` values; only the current block changes.
+
 ## Update the durable record after verification
 
 When `.specify/delivery/<delivery_run>/runtime/state.json` exists, first run
@@ -246,6 +276,8 @@ field names cannot be mistaken for current authority:
 - **outcome_recorded_at**: <RFC3339 timestamp>
 - **verification_file**: .specify/delivery/<delivery_run>/runtime/observed-pr.json
 - **merge_proof**: diff-equivalent | evidence-archive | tracker-head-mapped | not-applicable
+- **adr_sync**: synced | pending | not-applicable
+- **adr_status**: <ADR path>=<status>, ... | none
 <!-- DELIVERY_CURRENT_OUTCOME_END -->
 ```
 
@@ -311,6 +343,9 @@ ORIGINAL_PR_HEAD: <historical tracker PR head or none>
 MERGED_REVISION: <effective reachable merge SHA or none>
 EFFECTIVE_HEAD: <merged_revision or none>
 MERGE_PROOF: diff-equivalent | evidence-archive | tracker-head-mapped | not-applicable | none
+ADR_SYNC: synced | pending | not-applicable
+ADR_REFS: <project-relative ADR paths or none>
+ADR_FOLLOW_UP: <exact acceptance or reconciliation action, or none>
 RETAINED: <paths or none>
 RETIRED_PATHS: <paths or none>
 TRACKED_CHANGES: <paths or none>

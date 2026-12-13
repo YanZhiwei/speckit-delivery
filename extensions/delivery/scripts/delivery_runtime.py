@@ -589,12 +589,22 @@ class Runtime:
     def audit_task_closure(self, state: dict[str, Any] | None = None) -> dict[str, Any]:
         return self._component("tasks").TaskClosure(self, ProtocolError).audit(state)
 
-    def close_record(self, outcome: str, verified: bool, pr: str | None, file: str | None) -> dict[str, Any]:
+    def close_record(
+        self,
+        outcome: str,
+        verified: bool,
+        pr: str | None,
+        file: str | None,
+        adr_sync: str = "not-applicable",
+        adr_refs: list[str] | None = None,
+    ) -> dict[str, Any]:
         # The Close companion validates everything and writes Evidence first;
         # only after that succeeds may the coordinator refresh its hash-bound
         # observation. A failed validation therefore cannot advance state.
         try:
-            result = self._component("outcome").close_record(self, outcome, verified, pr, file)
+            result = self._component("outcome").close_record(
+                self, outcome, verified, pr, file, adr_sync, adr_refs
+            )
         except ValueError as exc:
             raise ProtocolError(str(exc)) from exc
         state = self.load()
@@ -4009,6 +4019,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--outcome", choices=("merged", "closed", "superseded", "unverified"))
     parser.add_argument("--verified", action="store_true")
     parser.add_argument("--pr")
+    parser.add_argument("--adr-sync", choices=("synced", "pending", "not-applicable"), default="not-applicable",
+                        help="state of the run's architecture decisions written to the Evidence current block")
+    parser.add_argument("--adr-ref", action="append", default=[],
+                        help="project-relative ADR record referenced by the run; repeat per decision")
     parser.add_argument("--base", help="observed PR base commit for final publication verification")
     parser.add_argument("--head", help="observed PR source commit for final publication verification")
     parser.add_argument("--reviewed-head", help="historical commit supplied by the approved Review/Handoff")
@@ -4134,7 +4148,9 @@ def main(argv: list[str] | None = None) -> int:
             elif operation == "verify-publication":
                 result = runtime.verify_publication(args.lane, args.base, args.head, args.reviewed_head)
             elif operation == "close-record":
-                result = runtime.close_record(args.outcome, args.verified, args.pr, args.file)
+                result = runtime.close_record(
+                    args.outcome, args.verified, args.pr, args.file, args.adr_sync, args.adr_ref
+                )
             elif operation == "task-start":
                 result = runtime.task_start(args.task, args.branch, args.input)
             elif operation == "task-gate":

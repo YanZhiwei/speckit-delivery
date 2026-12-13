@@ -6,6 +6,28 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 Changes for the next release will be recorded here.
 
+## [0.9.1] - 2026-12-14
+
+### Added
+
+- Record the run's architecture-decision state in the Delivery Close current
+  outcome block through `close-record --adr-sync` and repeatable `--adr-ref`,
+  failing closed when a decision declared `synced` is still `Proposed`.
+- Make Close resolve the ADR rows in `decision-context.md`, run Decision
+  Finalize/Check when the maintainer accepts the design at closeout, and record
+  an explicit follow-up when acceptance is deferred.
+
+### Changed
+
+- Re-running `close-record` after a merged Close refreshes only the current
+  outcome block, so a decision accepted later no longer leaves the durable
+  record contradicting the repository while historical Evidence stays intact.
+
+### Verification
+
+- Pass the Delivery Close, Delivery Runtime, Distribution contract, distribution
+  validation, and local link checks.
+
 ## [0.9.0] - 2026-12-12
 
 ### Added

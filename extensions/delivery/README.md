@@ -476,7 +476,11 @@ After the PR merges or closes, run
 If the PR, tracker, credentials, or observed outcome is unavailable, Close
 returns `PR_OUTCOME: unverified` and stops before writing terminal status/history
 or deleting any workspace. Absence of `status` means active. A record without an
-accurate status is not a closed delivery. Installation, upgrade, and bootstrap records are operational
+accurate status is not a closed delivery. Close also carries the run's decision
+state: run Decision Finalize/Check when the maintainer accepts the design at
+closeout, then record `--adr-sync synced|pending` with the referenced
+`--adr-ref` records; `synced` fails closed while a referenced record is still
+open. Installation, upgrade, and bootstrap records are operational
 one-offs, not delivery runs; keep their authoritative copy in the project's
 durable evidence root instead of maintaining a second copy under
 `.specify/delivery/`. See the

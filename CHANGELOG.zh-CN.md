@@ -7,6 +7,26 @@
 
 下一版本的变化将在这里记录。
 
+## [0.9.1] - 2026-12-14
+
+### 新增
+
+- 通过 `close-record --adr-sync` 与可重复的 `--adr-ref` 在 Delivery Close
+  当前结果块中记录本次运行的架构决策状态；声明为 `synced` 但决策仍为
+  `Proposed` 时直接失败。
+- 让 Close 解析 `decision-context.md` 的 ADR 对照表，在维护者于收尾时采纳设计
+  的情况下执行 Decision Finalize/Check，并在暂未采纳时记录明确的跟进项。
+
+### 变更
+
+- 已合并 Close 之后重跑 `close-record` 只刷新当前结果块，后续采纳的决策不再
+  让持久记录与仓库状态相互矛盾，同时历史 Evidence 保持不变。
+
+### 验证
+
+- Delivery Close、Delivery Runtime、Distribution 契约、分发校验和本地链接检查
+  通过。
+
 ## [0.9.0] - 2026-12-12
 
 ### 新增
