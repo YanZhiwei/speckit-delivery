@@ -205,8 +205,7 @@ Releasing is two steps: run **Prepare release PR** to stamp versions and catalog
 
 ## Status and roadmap
 
-- Current line: `0.8.x` adds fixed mature Skill routes, final Playwright observation, and explicit optional screenshots alongside the guided bootstrap, stage reading reviews, approval provenance, persistent runtime checkpoints, conditional dispatch and recovery, and guarded Review/Converge.
-- `0.9.x` team engineering capabilities are in progress. Project readiness, cross-directory Run export/import, configurable requirement-to-test enforcement, and a downstream GitHub Actions template now have foundations. The current slice adds delivery timing and repair-efficiency telemetry plus Lightweight cost optimization; existing Slice User Story binding, acceptance walkthrough, and publication handoff behavior remain unchanged.
+- Current line: `0.9.x`. `v0.9.0` ships project readiness, cross-directory Run transfer, configurable requirement-to-test enforcement, a downstream GitHub Actions template, delivery telemetry, and Lightweight cost controls. Existing Slice User Story binding, acceptance walkthrough, and publication handoff behavior remain unchanged.
 - `1.0.0`: live-model delivery, repair, and resume validation across hosts; the installation matrix proves distribution and local runtime contracts only.
 
 See the [changelog](CHANGELOG.md) for per-release changes.
