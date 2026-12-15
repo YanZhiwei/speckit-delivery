@@ -62,6 +62,34 @@ def _list(value: object, label: str, errors: list[str]) -> list[Any]:
     return value
 
 
+def _check_project_governance_template(
+    path: Path, markers: tuple[str, ...], errors: list[str]
+) -> None:
+    """Require reusable initialization templates without copying one project."""
+    label = path.as_posix()
+    if not path.is_file():
+        errors.append(f"{label}: missing project governance template")
+        return
+    text = path.read_text(encoding="utf-8")
+    for marker in markers:
+        if marker not in text:
+            errors.append(
+                f"{label}: project governance template missing contract marker {marker!r}"
+            )
+    for leaked in (
+        "Activa",
+        "SpawnJoin",
+        "Better Auth",
+        "血糖",
+        "健康数据",
+        "backend/src/activa",
+    ):
+        if leaked in text:
+            errors.append(
+                f"{label}: project-specific template content leaked: {leaked!r}"
+            )
+
+
 def _check_pinned_skill_routes(
     config_path: Path, config: dict[str, Any], errors: list[str]
 ) -> None:
@@ -1327,6 +1355,12 @@ def validate(root: Path, expected_version: str | None = None) -> list[str]:
                     "scripts/delivery_outcome.py",
                     "templates/runtime.md",
                     "templates/core-adapter.md",
+                    "readme_structure.py",
+                    "README_STRUCTURE",
+                    "project_readme",
+                    "readme_docs_root",
+                    "templates/project-docs/README.md",
+                    "templates/project-docs/decisions/README.md",
                     "Validate `skill_routes` when present",
                     "Standalone project readiness",
                     "PROJECT_READINESS:",
@@ -1342,6 +1376,69 @@ def validate(root: Path, expected_version: str | None = None) -> list[str]:
                         errors.append(
                             f"{doctor}: Doctor must verify the guarded runtime resource {needle!r}"
                         )
+            init_command = manifest_path.parent / "commands" / "speckit.delivery.init.md"
+            if init_command.is_file():
+                init_text = init_command.read_text(encoding="utf-8")
+                for needle in (
+                    ".specify/extensions/delivery/templates/init/agents.md",
+                    ".specify/extensions/delivery/templates/init/constitution.md",
+                    ".specify/extensions/docs-sync/templates/project-docs/README.md",
+                    ".specify/extensions/docs-sync/templates/project-docs/decisions/README.md",
+                    ".specify/extensions/docs-sync/templates/project-docs/architecture/repository-map.md",
+                    ".specify/extensions/docs-sync/templates/project-docs/development/quality-gates.md",
+                    ".specify/extensions/docs-sync/templates/project-docs/development/",
+                    ".specify/extensions/docs-sync/templates/project-readme.md",
+                    "python-conventions.md",
+                    "typescript-conventions.md",
+                    "csharp-conventions.md",
+                    "go-conventions.md",
+                    "java-conventions.md",
+                    "rust-conventions.md",
+                    "docs/operations/",
+                    "package_readme: required",
+                    "project_readme: required",
+                    "README_STRUCTURE",
+                    "[PROJECT_NAME]",
+                    "docs/decisions",
+                    "PROJECT_SETUP: ready",
+                ):
+                    if needle not in init_text:
+                        errors.append(
+                            f"{init_command}: init must keep the governance/docs default {needle!r}"
+                        )
+            for relative, markers in (
+                (
+                    "templates/init/agents.md",
+                    (
+                        "[PROJECT_NAME]",
+                        "## 0. 当前阶段与治理分层",
+                        "### 0.1 选择交付路线",
+                        "### 0.2 规划、执行与证据",
+                        "## 2. 修改前锁定基准",
+                        "## 4. 代码、数据与文档审查",
+                        "docs/README.md",
+                        "docs/decisions/README.md",
+                        ".specify/memory/constitution.md",
+                        "## 5. 验证与交付",
+                    ),
+                ),
+                (
+                    "templates/init/constitution.md",
+                    (
+                        "## Core Principles",
+                        "### I. Readability First",
+                        "### II. Cohesive Object-Oriented Design",
+                        "### III. DRY with Clear Ownership",
+                        "### IV. Testable Contracts and Precise Types",
+                        "### V. Simplicity, Incremental Delivery, and Evidence",
+                        "## Governance",
+                        "MUST",
+                    ),
+                ),
+            ):
+                _check_project_governance_template(
+                    manifest_path.parent / relative, markers, errors
+                )
             review_fix = manifest_path.parent / "commands" / "speckit.delivery.review-fix.md"
             if review_fix.is_file():
                 text = review_fix.read_text(encoding="utf-8")
@@ -1407,6 +1504,131 @@ def validate(root: Path, expected_version: str | None = None) -> list[str]:
             if not project_template.is_file():
                 errors.append(
                     f"{manifest_path}: missing templates/project-readme.md"
+                )
+            else:
+                project_template_text = project_template.read_text(encoding="utf-8")
+                for needle in (
+                    "docs/README.md",
+                    "docs/architecture/",
+                    "docs/development/",
+                    "docs/decisions/README.md",
+                ):
+                    if needle not in project_template_text:
+                        errors.append(
+                            f"{project_template}: missing governance layout marker {needle!r}"
+                        )
+            for relative, markers in (
+                (
+                    "templates/project-docs/README.md",
+                    (
+                        "[PROJECT_NAME]",
+                        "## 1. 文档布局与职责",
+                        "### 默认目录与命名契约",
+                        "## 2. README 契约",
+                        "docs/architecture/",
+                        "docs/development/",
+                        "docs/decisions/README.md",
+                        "docs/operations/",
+                        "python-conventions.md",
+                        "typescript-conventions.md",
+                        "csharp-conventions.md",
+                        "go-conventions.md",
+                        "java-conventions.md",
+                        "rust-conventions.md",
+                        "NNNN-<slug>.md",
+                        "README_STRUCTURE",
+                        "## 5. 验证",
+                    ),
+                ),
+                (
+                    "templates/project-docs/decisions/README.md",
+                    (
+                        "## 当前索引",
+                        "Proposed",
+                        "Accepted",
+                        "Supersedes",
+                        "Superseded by",
+                        "decision-config.yml",
+                        "[NNNN-<slug>.md]",
+                    ),
+                ),
+                (
+                    "templates/project-docs/architecture/repository-map.md",
+                    (
+                        "# [PROJECT_NAME] 仓库地图",
+                        "## 1. 当前结构与职责",
+                        "## 3. 角色化阅读路径",
+                        "docs/decisions/",
+                    ),
+                ),
+                (
+                    "templates/project-docs/development/quality-gates.md",
+                    (
+                        "# [PROJECT_NAME] 质量门",
+                        "## 1. 本地验收入口",
+                        "## 4. CI 与已知限制",
+                        "未执行",
+                        "docs/development/quality-gates.md",
+                    ),
+                ),
+                (
+                    "templates/project-docs/development/python-conventions.md",
+                    (
+                        "# Python 约定",
+                        "## 类型与接口",
+                        "Protocol",
+                        "docs/development/quality-gates.md",
+                        "[PROJECT_SPECIFIC_PYTHON_RULES_OR_NONE]",
+                    ),
+                ),
+                (
+                    "templates/project-docs/development/typescript-conventions.md",
+                    (
+                        "# TypeScript 与 JavaScript 约定",
+                        "tsconfig",
+                        "docs/development/quality-gates.md",
+                        "[PROJECT_SPECIFIC_TS_RULES_OR_NONE]",
+                    ),
+                ),
+                (
+                    "templates/project-docs/development/csharp-conventions.md",
+                    (
+                        "# C# 与 .NET 约定",
+                        "CancellationToken",
+                        "docs/development/quality-gates.md",
+                        "[PROJECT_SPECIFIC_CSHARP_RULES_OR_NONE]",
+                    ),
+                ),
+                (
+                    "templates/project-docs/development/go-conventions.md",
+                    (
+                        "# Go 约定",
+                        "context.Context",
+                        "docs/development/quality-gates.md",
+                        "[PROJECT_SPECIFIC_GO_RULES_OR_NONE]",
+                    ),
+                ),
+                (
+                    "templates/project-docs/development/java-conventions.md",
+                    (
+                        "# Java 约定",
+                        "try-with-resources",
+                        "docs/development/quality-gates.md",
+                        "[PROJECT_SPECIFIC_JAVA_RULES_OR_NONE]",
+                    ),
+                ),
+                (
+                    "templates/project-docs/development/rust-conventions.md",
+                    (
+                        "# Rust 约定",
+                        "Result",
+                        "docs/development/quality-gates.md",
+                        "[PROJECT_SPECIFIC_RUST_RULES_OR_NONE]",
+                    ),
+                ),
+            ):
+                _check_project_governance_template(
+                    manifest_path.parent / relative, markers, errors
                 )
             config_template = manifest_path.parent / "config-template.yml"
             if config_template.is_file():

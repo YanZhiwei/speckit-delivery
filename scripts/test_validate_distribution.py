@@ -254,6 +254,107 @@ class DistributionContractTest(unittest.TestCase):
                 errors = validator.validate(root)
                 self.assertTrue(any("runtime" in error or "core-adapter" in error for error in errors), errors)
 
+    def test_project_governance_templates_must_ship_and_stay_generic(self) -> None:
+        templates = (
+            "extensions/delivery/templates/init/agents.md",
+            "extensions/delivery/templates/init/constitution.md",
+            "extensions/docs-sync/templates/project-docs/README.md",
+            "extensions/docs-sync/templates/project-docs/decisions/README.md",
+            "extensions/docs-sync/templates/project-docs/architecture/repository-map.md",
+            "extensions/docs-sync/templates/project-docs/development/quality-gates.md",
+            "extensions/docs-sync/templates/project-docs/development/python-conventions.md",
+            "extensions/docs-sync/templates/project-docs/development/typescript-conventions.md",
+            "extensions/docs-sync/templates/project-docs/development/csharp-conventions.md",
+            "extensions/docs-sync/templates/project-docs/development/go-conventions.md",
+            "extensions/docs-sync/templates/project-docs/development/java-conventions.md",
+            "extensions/docs-sync/templates/project-docs/development/rust-conventions.md",
+        )
+        for relative in templates:
+            with self.subTest(relative=relative, mutation="missing"):
+                root = self.fixture()
+                (root / relative).unlink()
+                errors = validator.validate(root)
+                self.assertTrue(
+                    any(
+                        "missing project governance template" in error
+                        and relative.split("/", 1)[1] in error
+                        for error in errors
+                    ),
+                    errors,
+                )
+            with self.subTest(relative=relative, mutation="project-specific"):
+                root = self.fixture()
+                path = root / relative
+                path.write_text(
+                    path.read_text(encoding="utf-8") + "\nActiva\n",
+                    encoding="utf-8",
+                )
+                errors = validator.validate(root)
+                self.assertTrue(
+                    any(
+                        "project-specific template content leaked" in error
+                        and relative.split("/", 1)[1] in error
+                        for error in errors
+                    ),
+                    errors,
+                )
+
+    def test_init_must_wire_governance_and_docs_defaults(self) -> None:
+        for old, new in (
+            (
+                ".specify/extensions/docs-sync/templates/project-docs/README.md",
+                ".specify/extensions/docs-sync/templates/other.md",
+            ),
+            ("package_readme: required", "package_readme: auto"),
+            ("project_readme: required", "project_readme: auto"),
+            ("python-conventions.md", "py-rules.md"),
+            ("README_STRUCTURE", "DOCS_STATUS"),
+        ):
+            with self.subTest(old=old):
+                root = self.fixture()
+                path = (
+                    root
+                    / "extensions/delivery/commands/speckit.delivery.init.md"
+                )
+                path.write_text(
+                    path.read_text(encoding="utf-8").replace(old, new),
+                    encoding="utf-8",
+                )
+                errors = validator.validate(root)
+                self.assertTrue(
+                    any("init must keep the governance/docs default" in error for error in errors),
+                    errors,
+                )
+
+    def test_doctor_must_validate_docs_sync_configuration(self) -> None:
+        root = self.fixture()
+        path = root / "extensions/delivery/commands/speckit.delivery.doctor.md"
+        path.write_text(
+            path.read_text(encoding="utf-8").replace(
+                "readme_structure.py", "docs-tool.mjs"
+            ),
+            encoding="utf-8",
+        )
+        errors = validator.validate(root)
+        self.assertTrue(
+            any("readme_structure.py" in error for error in errors), errors
+        )
+
+    def test_new_project_defaults_align_governance_and_decision_paths(self) -> None:
+        delivery = yaml.safe_load(
+            (ROOT / "extensions/delivery/config-template.yml").read_text(
+                encoding="utf-8"
+            )
+        )
+        decision = yaml.safe_load(
+            (ROOT / "extensions/decision/config-template.yml").read_text(
+                encoding="utf-8"
+            )
+        )
+        self.assertEqual(delivery["adr_directories"], ["docs/decisions"])
+        self.assertEqual(decision["adr_directories"], ["docs/decisions"])
+        self.assertEqual(decision["context_files"], ["AGENTS.md"])
+
     def test_runtime_templates_must_keep_stage_and_handoff_contracts(self) -> None:
         for relative, needle in (
             ("extensions/delivery/templates/runtime.md", "runtime_stage"),

@@ -23,8 +23,10 @@ add a repair round. `with_docs_sync=false` governs projection sync only; it does
 not by itself suppress the package README policy (`package_readme` controls that).
 
 Read `.specify/extensions/docs-sync/docs-sync-config.yml` when present. Honor
-`package_readme: auto | required | off` (default `auto`), `package_roots`,
-`project_readme: auto | required | off` (default `auto`), `readme_paths`,
+`package_readme: auto | required | off` (default `auto` when the key or config
+is absent), `package_roots`,
+`project_readme: auto | required | off` (default `auto` when the key or config
+is absent), `readme_paths`,
 `readme_max_lines`, `readme_sections`, and `readme_docs_root`. `off` reports
 `not-applicable` and stops. `required` turns a missing section or an unresolved
 fact gap into a blocker; `auto` reports it without blocking.

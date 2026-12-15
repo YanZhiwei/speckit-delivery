@@ -10,6 +10,9 @@ source_is_authoritative: true
 # changes, and report gaps without blocking.
 # required: block when a changed package has no README or an unresolved fact gap.
 # off: do not run speckit.docs-sync.package-readme.
+# The shipped template keeps auto for upgrade compatibility; a new project
+# initialized by speckit.delivery.init defaults to required unless its project
+# policy says otherwise.
 package_readme: auto
 # Optional package roots; empty means detect package manifests from the diff.
 package_roots: []
@@ -17,6 +20,8 @@ package_roots: []
 # auto: report structure blockers without blocking.
 # required: block a delivery when the structure guard reports README_STRUCTURE: blocked.
 # off: do not check project entry READMEs.
+# A new project initialized by speckit.delivery.init defaults to required unless
+# its project policy says otherwise; existing explicit values are preserved.
 project_readme: auto
 # Project entry READMEs that stay an index of links.
 readme_paths: [README.md]

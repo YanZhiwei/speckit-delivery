@@ -52,20 +52,13 @@ links. Detail belongs in the documents listed under Documentation map.
 
 | Document | Contents |
 | --- | --- |
-| `docs/architecture.md` | Components, boundaries, ownership |
-| `docs/quality.md` | Commands, gates, and their owners |
-| `docs/operations.md` | Deploy, rollback, and known limits |
+| `docs/README.md` | Documentation rules and map |
+| `docs/architecture/repository-map.md` | Components, boundaries, ownership |
+| `docs/development/quality-gates.md` | Commands, gates, and their owners |
+| `docs/development/<language>-conventions.md` | Language-specific conventions |
+| `docs/decisions/README.md` | Architecture decisions and status |
 
-<!-- Link each path here; every file under docs/ appears exactly once, so a new
-     page is reachable from the entry point. This table is the README's growth
-     surface: a new page adds one row, not one section. -->
-
-## Adding to this README
-
-<!-- Maintainer note; delete once the team knows the rule. -->
-
-1. Change the section that already owns the fact.
-2. If it no longer fits, move it to `docs/<topic>.md` and replace the text with
-   one row in the table above.
-3. Add a section only when nothing owns the fact, register it in Contents in the
-   same edit, and keep the configured line budget.
+<!-- Replace or remove these rows from verified project facts and link each
+     actual page under docs/ exactly once, so every new page is reachable from
+     the entry point. This table is the README's growth surface: a new page adds
+     one row, not one section. The full maintenance rule lives in docs/README.md. -->

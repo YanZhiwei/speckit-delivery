@@ -6,6 +6,44 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 Changes for the next release will be recorded here.
 
+## [0.10.0] - 2026-12-15
+
+### Added
+
+- Package generalized `AGENTS.md` and Constitution initialization baselines
+  with verified-plan precedence, delivery lanes, baseline capture, design and
+  review rules, documentation ownership, quality evidence, and governance
+  amendment rules.
+- Package project documentation and ADR rule baselines, and include Docs Sync
+  configuration, `README_STRUCTURE` verification, and decision paths in
+  `speckit.delivery.init`'s single review proposal. New projects default to
+  `docs/README.md`, `docs/architecture/`, `docs/development/`,
+  `docs/decisions/`, and required README contracts; existing project rules and
+  explicit configuration are preserved.
+- Define the canonical `docs/` directory and filename contract, including
+  `architecture/repository-map.md`, `development/quality-gates.md`, optional
+  `operations/`, and language convention baselines for Python, TypeScript/
+  JavaScript, C#/.NET, Go, Java, and Rust. Initialization adds only language
+  documents detected from verified project facts or confirmed by the user, and
+  keeps installer-owned directories outside project lint and test scopes.
+
+### Changed
+
+- Align fresh Delivery and Decision configuration defaults on `docs/decisions`
+  and drop the unused `CONTEXT.md` stock reference.
+- Make Doctor validate declared Docs Sync paths, required README structure, and
+  documentation-rule references without creating files or assuming a fixed
+  documentation directory.
+
+### Verification
+
+- Pass the distribution contract, Delivery Runtime, Task Closure, Delivery
+  Outcome, README structure, release stamping, bootstrap, and link checks.
+- Pass clean-project Bundle installation on Codex and OpenCode, plus a mock
+  Python repository initialization check covering generated governance and
+  documentation rules, Git policy, Ruff, pytest, configuration alignment, and
+  placeholder cleanup.
+
 ## [0.9.2] - 2026-12-15
 
 ### Added

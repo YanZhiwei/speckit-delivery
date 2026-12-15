@@ -5,7 +5,7 @@ schema_version: "1.0"
 artifact_policy: ephemeral
 issue_tracker: github
 context_files: [AGENTS.md]
-adr_directories: [docs/architecture/decisions]
+adr_directories: [docs/decisions]
 # Both bounds must be integers from 1 through 3. Malformed/out-of-range values
 # block; guarded workflows also cap actual repair/reassessment loops at three.
 max_convergence_rounds: 3

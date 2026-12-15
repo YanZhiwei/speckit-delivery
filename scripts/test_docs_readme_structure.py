@@ -98,6 +98,16 @@ class GuardTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("README_STRUCTURE: pass", result.stdout)
 
+    def test_packaged_readme_and_docs_rule_templates_pass(self) -> None:
+        for relative in (
+            "extensions/docs-sync/templates/project-readme.md",
+            "extensions/docs-sync/templates/project-docs/README.md",
+        ):
+            with self.subTest(relative=relative):
+                result = self.run_guard(relative, cwd=ROOT)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("README_STRUCTURE: pass", result.stdout)
+
     def test_duplicate_heading_blocks(self) -> None:
         text = README + "\n## Quick start\n\nAgain.\n"
         problems = guard.check_structure(Path("README.md"), text, None, None, None)

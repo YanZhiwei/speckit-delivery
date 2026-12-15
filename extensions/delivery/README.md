@@ -15,7 +15,8 @@ in a clean target Spec Kit project, or install the version-pinned distribution.
 Invoke commands through the active host, not as shell executables:
 
 - `speckit.delivery.init`: review and initialize agent instructions, the
-  Constitution, shared Git rules, and project Quality Profiles.
+  Constitution, documentation rules and Docs Sync settings, shared Git rules,
+  and project Quality Profiles from the packaged governance baselines.
 - `speckit.delivery.doctor`: run a standalone project readiness check, separating
   installed, configured, and executable evidence, then detect missing or stale
   components, profiles, and rule owners.

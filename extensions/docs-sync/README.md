@@ -31,7 +31,7 @@ reported (`auto`).
 ## README structure contract
 
 A README is an index, not a log. `project_readme` in `docs-sync-config.yml`
-(default `auto`) extends the same contract to project entry READMEs listed by
+(default `auto` when the key or config is absent) extends the same contract to project entry READMEs listed by
 `readme_paths`, with `readme_max_lines`, `readme_sections`, and
 `readme_docs_root` bounding how much lives in the entry point.
 
@@ -48,3 +48,32 @@ a new document the index never links, and a section appended at the end of the
 file. Its `SECTIONS:` output is the split worklist. The packaged
 [project template](templates/project-readme.md) shows the index shape and the
 `docs/` layout it expects.
+
+## Project governance templates
+
+The packaged project-docs baselines are
+[`templates/project-docs/README.md`](templates/project-docs/README.md) for the
+documentation layout, README, maintenance, and decision-link rules, and
+[`templates/project-docs/decisions/README.md`](templates/project-docs/decisions/README.md)
+for ADR numbering, status, approval, supersession, and index rules.
+`speckit.delivery.init` adapts these target-project templates and
+[`templates/project-readme.md`](templates/project-readme.md) to verified project
+facts instead of copying examples.
+
+The canonical new-project layout is `docs/README.md` for the documentation rules
+and index; `docs/architecture/repository-map.md` for verified structure and
+boundaries; `docs/development/quality-gates.md` and
+`docs/development/<language>-conventions.md` for quality and language rules;
+`docs/decisions/README.md` plus `NNNN-<slug>.md` for ADRs; and optional
+`docs/operations/` only for real operational content. Packaged language
+baselines cover Python (`python-conventions.md`), TypeScript/JavaScript
+(`typescript-conventions.md`), C#/.NET (`csharp-conventions.md`), Go
+(`go-conventions.md`), Java (`java-conventions.md`), and Rust
+(`rust-conventions.md`). `speckit.delivery.init` includes only languages detected
+from verified project facts or explicitly confirmed by the user.
+
+New projects initialized by `speckit.delivery.init` default to
+`package_readme: required` and `project_readme: required` unless their project
+policy says otherwise. Existing projects preserve their explicit configuration;
+the shipped config template keeps `auto` for compatibility when a key or config
+is absent.
