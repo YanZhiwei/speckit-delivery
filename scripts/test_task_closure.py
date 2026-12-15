@@ -35,6 +35,7 @@ class RuntimeFixture:
     native_file = runtime_tests.DeliveryRuntimeTest.native_file
     result_file = runtime_tests.DeliveryRuntimeTest.result_file
     quality_data = runtime_tests.DeliveryRuntimeTest.quality_data
+    governance_row = runtime_tests.DeliveryRuntimeTest.governance_row
     review_data = runtime_tests.DeliveryRuntimeTest.review_data
     assert_blocked = runtime_tests.DeliveryRuntimeTest.assert_blocked
 
