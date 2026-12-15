@@ -265,7 +265,7 @@ depend on stage:
 | --- | --- | --- |
 | `quality` | `pass`, `blocked` | `checks`: array of `{command, exit_code, evidence:{path,sha256}}`; a pass requires integer zero for each check. `required_checks` must list every configured command for every applicable profile, and `tests_required` must match whether those commands include a profile `test` command. Mark test checks with `kind: test`. Original runner evidence must show positive execution, using an optional `test_report:{path,sha256}` for a separate report. An empty passing list requires `applicability: not-applicable` and a concrete policy-backed `reason`. |
 | `standards` | `pass`, `blocked`, `incomplete` | `coverage`: `complete` or `incomplete` |
-| `review` | `pass`, `blocked`, `incomplete` | `dimensions`: all six native dimension keys; `coverage`; `independence`: `independent`, `accepted-self-review`, or `self-review`; `findings`: `{id,status,blocking,evidence?}` array; `repairable`: boolean. Accepted self-review also needs an `acceptance` file reference to the actual user decision. A pass needs current passing Quality/Standards records, full coverage, all axes pass, accepted independence, and no unresolved blocker. Every previously unresolved finding must be explicitly accounted for; resolved/dismissed findings need evidence references. Feature acceptance rows follow `requirement_test_gate` in `delivery-config.yml`, which defaults to `mode: required` with the shipped ID prefixes and may set `mode: off` or disallow `not-applicable`; a required gate blocks a pass until every identified requirement has current relevant test evidence. |
+| `review` | `pass`, `blocked`, `incomplete` | `dimensions`: all six native dimension keys; `coverage`; `independence`: `independent`, `accepted-self-review`, or `self-review`; `findings`: `{id,status,blocking,evidence?}` array; `repairable`: boolean; `governance_traceability`: nonempty row list on new results. Accepted self-review also needs an `acceptance` file reference to the actual user decision. A pass needs current passing Quality/Standards records, full coverage, all axes pass, accepted independence, complete passing governance traceability, and no unresolved blocker. Every previously unresolved finding must be explicitly accounted for; resolved/dismissed findings need evidence references. Feature acceptance rows follow `requirement_test_gate` in `delivery-config.yml`, which defaults to `mode: required` with the shipped ID prefixes and may set `mode: off` or disallow `not-applicable`; a required gate blocks a pass until every identified requirement has current relevant test evidence. |
 | `converge` | `converged`, `tasks-appended`, `blocked` | `appended_tasks`: exact appended Task IDs. Only append-only changes to the bound `tasks.md` are allowed; converged leaves it byte-identical. |
 | `clarify` | `ready`, `blocked` | `needs_approval`: boolean, true only for an actual remaining/material requirements decision; the bound Spec is its only permitted non-workspace mutation |
 | `analyze` | `pass`, `blocked`, `incomplete` | `coverage`: complete/incomplete; actual blocking findings still block execution |
@@ -279,9 +279,22 @@ contract. This transport does not replace the full native report or pretend to
 verify its semantic truth. It makes completeness, identity, freshness, and the
 existing judgments executable instead of equating process success with approval.
 
+Newly recorded Reviews also include `governance_traceability`: an array of rows
+with exact keys `source`, `authority`, `clause`, `requirement`, `dimension`,
+`applies_to`, `assessment`, `evidence`, `finding_ids`, and `note`. The runtime
+checks row shape, allowed values, evidence presence, finding references, and
+verdict consistency: `violation` requires a blocked named dimension and overall
+Review plus an unresolved blocking finding; `unavailable` prevents pass in its
+dimension and overall Review; and `evidence` is required for every assessment
+other than `unavailable`. The runtime does not judge whether the Reviewer read
+or interpreted a project rule correctly. Existing stored Reports recorded
+before this field existed remain readable; when the field is present, it is
+also validated on reuse.
+
 Fingerprints include HEAD, Git-tracked and relevant untracked files (bytes and
-modes), explicitly bound ignored inputs, Constitution, Delivery config, Quality
-config, and these canonical run-root inputs when present: `exploration.md`,
+modes), explicitly bound ignored inputs, root `AGENTS.md`, applicable nested
+`AGENTS.md` when tracked/nonignored or bound, Constitution, Delivery config,
+Quality config, and these canonical run-root inputs when present: `exploration.md`,
 `slices.md`, `decision-context.md`, `code-context.md`, and `simplifications.md`.
 Only `runtime/`, `reviews/`, `receipts/`, task/slice verdict files, `evidence.md`,
 and rendered PR bodies are excluded coordinator bookkeeping. For the canonical

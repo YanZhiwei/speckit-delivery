@@ -503,6 +503,20 @@ class DistributionContractTest(unittest.TestCase):
         errors = validator.validate(root)
         self.assertTrue(any("method_receipt" in error for error in errors), errors)
 
+    def test_reviewer_report_must_carry_governance_traceability(self) -> None:
+        root = self.fixture()
+        path = root / "extensions/review/templates/reviewer.md"
+        path.write_text(
+            path.read_text(encoding="utf-8").replace(
+                "governance_traceability:", "governance:"
+            ),
+            encoding="utf-8",
+        )
+        errors = validator.validate(root)
+        self.assertTrue(
+            any("governance_traceability" in error for error in errors), errors
+        )
+
     def test_close_command_must_ship(self) -> None:
         root = self.fixture()
         (root / "extensions/delivery/commands/speckit.delivery.close.md").unlink()
@@ -1539,6 +1553,55 @@ class DistributionContractTest(unittest.TestCase):
             self.assertIn(field, text)
         handoff = (ROOT / "extensions/delivery/commands/speckit.delivery.handoff.md").read_text(encoding="utf-8")
         self.assertIn("durable owner, destination, and actual acceptance", handoff)
+
+    def test_review_project_governance_traceability_is_owned_and_transported(self) -> None:
+        reviewer = (ROOT / "extensions/review/templates/reviewer.md").read_text(encoding="utf-8")
+        report = yaml.safe_load(re.search(r"```yaml\n(.*?)\n```", reviewer, re.DOTALL).group(1))
+        self.assertEqual(report["governance_traceability"], [])
+        for marker in (
+            "## Project governance baseline",
+            "### Governance traceability",
+            "root `AGENTS.md`",
+            ".specify/memory/constitution.md",
+            "project's declared precedence",
+            "`exception-approved`",
+            "`unavailable`",
+            "do not add a new verdict, gate, or approval stage",
+        ):
+            self.assertIn(marker, reviewer)
+        for relative, markers in (
+            (
+                "extensions/review/commands/speckit.review.run.md",
+                (
+                    "root and path-scoped `AGENTS.md`",
+                    "Constitution version",
+                    "governance_traceability",
+                    "project's declared precedence and exception authority",
+                ),
+            ),
+            (
+                "extensions/review/commands/speckit.review.standards.md",
+                (
+                    "root and path-scoped `AGENTS.md`",
+                    ".specify/memory/constitution.md",
+                    "POLICY_FINGERPRINT",
+                    "decision authority, scope, and conditions",
+                ),
+            ),
+            (
+                "extensions/delivery/templates/runtime.md",
+                (
+                    "governance_traceability",
+                    "root `AGENTS.md`",
+                    "Existing stored Reports",
+                ),
+            ),
+        ):
+            text = (ROOT / relative).read_text(encoding="utf-8")
+            normalized = " ".join(text.split())
+            for marker in markers:
+                with self.subTest(source=relative, marker=marker):
+                    self.assertIn(" ".join(marker.split()), normalized)
 
     def test_phase_handoff_and_role_contracts_keep_their_native_owners(self) -> None:
         packet = (ROOT / "extensions/delivery/templates/exploration.md").read_text(encoding="utf-8")

@@ -40,6 +40,74 @@ produced, report the gap rather than inventing one. For task closure, only the
 checkbox/receipt bookkeeping transition may be excluded; task acceptance text
 and allowed scope must remain part of the requirements identity.
 
+## Project governance baseline
+
+Before judging compliance, bind the review to the project's applicable
+governance at the reviewed snapshot. The coordinator supplies exact paths and
+anchors, and the reviewer reads the actual sources:
+
+- root `AGENTS.md` and every nested `AGENTS.md` that governs an affected path,
+  plus project policies or standards those files make binding for the scope;
+- `.specify/memory/constitution.md`, including its version/ratification/
+  amendment state and every principle, constraint, workflow rule, and
+  governance clause relevant to the change;
+- configured `quality-config.yml` policy sources and review-owned standards,
+  relevant ADRs, and the approved Plan `Architecture constraints` rows. Reuse
+  the Plan and ADR IDs instead of creating a parallel rule identity.
+
+Use the project's declared precedence and exception authority instead of
+assuming a universal ordering between `AGENTS.md`, the Constitution, and linked
+policies. If binding rules conflict without a declared resolution, report the
+exact conflict and decision owner as an evidence gap; do not pick the easier
+rule or silently waive a MUST. A missing, unreadable, placeholder, or stale
+required governance source is a coverage/evidence gap. A binding rule can be
+satisfied by an authorized durable exception only when its decision authority,
+scope, and conditions are recorded; implementer or reviewer preference is not
+an exception.
+
+Quality and Standards receipts can supply exact-scope mechanical or semantic
+evidence, but green checks do not establish governance compliance by
+themselves. Review must connect the actual change and its verification to the
+applicable rule.
+
+### Governance traceability
+
+Add one row to `governance_traceability` for every applicable binding rule or
+constraint relevant to the reviewed scope. Task review covers the rules that
+govern the task and its diff; outgoing review covers every rule that governs
+the integrated change and its affected consumers. Account for non-applicable
+sources only when the reviewer inspected them and can explain why they do not
+apply.
+
+Each row uses:
+
+- `source`: exact repository-relative path and heading/anchor, for example
+  `.specify/memory/constitution.md#iv-testable-contracts-and-precise-types`;
+- `authority`: `agents`, `constitution`, `adr`, `quality-policy`,
+  `plan-architecture`, or `project-policy`;
+- `clause`: the principle, section, or constraint identifier, such as `IV`,
+  `4.2`, or `AC-01`;
+- `requirement`: the binding rule summarized faithfully;
+- `dimension`: the existing six-dimension key where compliance is judged;
+- `applies_to`: repository-relative affected paths or concrete surfaces;
+- `assessment`: `compliant`, `violation`, `exception-approved`,
+  `not-applicable`, or `unavailable`;
+- `evidence`: concrete changed-code, test, check, or decision references that
+  justify the assessment. At least one is required except for `unavailable`;
+- `finding_ids`: native finding IDs. A `violation` cites an open blocking
+  finding; other statuses may cite existing findings or `[]`;
+- `note`: applicability, reasoning, exception authority/conditions, or the
+  exact gap and recovery.
+
+`compliant` requires evidence of the actual behavior or implementation, not
+just that the source was read. `violation` requires a confirmed rule breach, a
+blocking finding in its named dimension, and a blocked Review. The implementer
+and reviewer cannot self-approve an exception; `exception-approved` must cite
+the authorized decision and its conditions. `unavailable` records missing or
+unverifiable required context and cannot appear in a pass. An empty or missing
+traceability table is not a pass. These rows feed the existing six dimensions
+and findings; they do not add a new verdict, gate, or approval stage.
+
 ## Six review dimensions
 
 Report each dimension separately, with evidence or a reason no surface applies:
@@ -279,6 +347,18 @@ coverage:
   partial: []
   unreviewed: []
   excluded: [] # reason for genuinely outside-scope/generated paths
+governance_traceability: [] # every applicable AGENTS/Constitution/linked policy/ADR/Plan rule
+# Each row uses:
+# - source: path#heading or path:line
+# - authority: agents | constitution | adr | quality-policy | plan-architecture | project-policy
+# - clause: principle/section/constraint ID such as IV, 4.2, or AC-01
+# - requirement: binding rule
+# - dimension: requirements | code_quality | architecture | correctness | security_compatibility | test_effectiveness
+# - applies_to: [] # repository-relative paths or concrete surfaces
+# - assessment: compliant | violation | exception-approved | not-applicable | unavailable
+# - evidence: [] # concrete implementation, test, check, or decision references; required except unavailable
+# - finding_ids: [] # open blocking ID required for violation
+# - note: applicability, rationale, exception authority/conditions, or exact gap/recovery
 architecture_maintainability: [] # advisory outgoing-diff summary for every lane
 # Each row uses:
 # - area: boundaries | ownership | complexity | tests | integration
@@ -335,6 +415,10 @@ Otherwise any incomplete dimension, missing required evidence/axis, stale
 snapshot, partial/unreviewed required coverage, unresolved high-impact question,
 or unaccepted self-review degradation makes it incomplete. A missing or mismatched
 `method_receipt` when an external method was selected also makes it incomplete.
+A new Review requires nonempty `governance_traceability`; an `unavailable` row
+or missing/stale required governance source prevents pass, while an unresolved
+`violation` makes the verdict blocked. `exception-approved` requires the
+authorized decision evidence and conditions.
 Only complete current coverage, supported dimension verdicts, and no unresolved
 blockers allow pass.
 Non-applicable dimensions still appear with an evidence-backed explanation;

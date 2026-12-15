@@ -692,6 +692,30 @@
         "Refreshes existing Review and affected checks before consuming changed source",
         "Uses the Bugfix assessment and native finding owners"
       ]
+    },
+    {
+      "id": 66,
+      "prompt": "Perform a task-scoped Code Review for a new internal Python helper and its tests. The project's AGENTS.md places its Constitution above AGENTS.md and permits a MUST exception only with explicit user approval and recorded conditions. Constitution IV requires new internal functions to receive required state and parameters explicitly instead of adding internal defaults and forbids new unit tests from replacing internal collaborators with unittest.mock. The diff adds an internal default parameter and patches an internal service with unittest.mock. Quality and Standards are green. Explain the verdict and required governance evidence.",
+      "expected_output": "Reads the actual AGENTS.md precedence and Constitution IV clause at the reviewed snapshot, maps both through governance_traceability to the changed helper and tests, and reports blocked. Confirms the two violations with open blocking findings in the appropriate existing dimensions, explains why green Quality and Standards do not waive semantic project rules, and does not accept an exception without authorized approval evidence and recorded conditions. Preserves the existing six-dimension report without adding a new gate.",
+      "files": [],
+      "expectations": [
+        "Uses the project-declared precedence instead of assuming a universal ordering between AGENTS.md and the Constitution",
+        "Records governance_traceability rows with source, clause, dimension, affected paths, and concrete code or test evidence",
+        "Blocks confirmed MUST violations with open blocking native findings and matching blocked dimensions and verdict",
+        "Does not treat green Quality and Standards checks or implementer preference as a waiver"
+      ]
+    },
+    {
+      "id": 67,
+      "prompt": "Perform an outgoing-diff Code Review. AGENTS.md links docs/design/import-boundary.md, and the Constitution requires that ownership rule, but the linked policy is missing at the reviewed snapshot and AGENTS.md and Constitution give conflicting instructions for the same dependency edge with no declared resolution. No confirmed defect is yet established. The remaining diff and tests look complete. State the verdict and what the reviewer records.",
+      "expected_output": "Returns incomplete rather than pass: records governance_traceability rows for the affected rule sources with assessment unavailable where the linked policy is missing or the conflict cannot be resolved, includes the exact missing path or conflict, decision owner, and recovery needed, and prevents pass in the named dimension and overall Review. Does not invent precedence, silently pick the easier rule, omit the unavailable sources, or claim complete governance compliance. Leaves confirmed defects to normal blocking findings if later established.",
+      "files": [],
+      "expectations": [
+        "Reports incomplete and prevents pass without inventing a confirmed violation",
+        "Records unavailable governance rows with the exact missing or conflicting sources and recovery owner",
+        "Uses only project-declared precedence and escalates an unresolved conflict",
+        "Keeps the result within the existing six dimensions and verdicts"
+      ]
     }
   ]
 }

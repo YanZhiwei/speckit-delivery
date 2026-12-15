@@ -7,6 +7,31 @@
 
 下一版本的变化将在这里记录。
 
+## [0.9.2] - 2026-12-15
+
+### 新增
+
+- 每次新记录的 Review 必须提供 `governance_traceability`，将适用的根级／
+  路径级 `AGENTS.md`、Constitution 原则与治理条款、已配置策略来源、ADR 和
+  已批准 Plan 架构约束映射到实际代码、测试、检查或决策证据。
+- 支持 `compliant`、`violation`、`exception-approved`、`not-applicable` 和
+  `unavailable` 治理评估。确认的违规沿用现有阻塞问题和维度判定；必需的治理
+  上下文不可用时不得 pass；获批例外必须记录授权来源、范围和条件。
+
+### 变更
+
+- 运行时将根 `AGENTS.md` 纳入 Review 快照，并校验新治理追踪行的字段、证据、
+  问题引用和判定一致性。升级前已存在且没有该字段的 Review 报告仍可读取。
+- Standards Review 直接读取 `AGENTS.md` 与 Constitution，将其锚点绑定到
+  `POLICY_SOURCES` 和 `POLICY_FINGERPRINT`，并将规则冲突或缺失的必需来源
+  报告为 blocked 或 incomplete。
+
+### 验证
+
+- Delivery Runtime、Workflow Runtime、Distribution 契约、六宿主干净项目
+  Bundle 安装矩阵、Workflow Handoff、发布版本戳记、分发校验、文档和本地链接
+  检查通过。
+
 ## [0.9.1] - 2026-12-14
 
 ### 新增

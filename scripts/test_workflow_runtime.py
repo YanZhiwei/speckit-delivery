@@ -46,6 +46,27 @@ DIMENSIONS = {
 }
 
 
+def governance_traceability(
+    dimension: str = "requirements",
+    assessment: str = "compliant",
+    finding_ids: list[str] | None = None,
+) -> list[dict[str, Any]]:
+    return [
+        {
+            "source": ".specify/memory/constitution.md#project-governance",
+            "authority": "constitution",
+            "clause": "Governance",
+            "requirement": "Workflow fixture preserves project rules and evidence.",
+            "dimension": dimension,
+            "applies_to": ["src/app.py"],
+            "assessment": assessment,
+            "evidence": ["src/app.py", ".specify/memory/constitution.md"],
+            "finding_ids": finding_ids or [],
+            "note": "Synthetic workflow fixture row.",
+        }
+    ]
+
+
 class FakeConsumers:
     def __init__(
         self,
@@ -198,6 +219,7 @@ class FakeConsumers:
                             }
                         ]
                     ),
+                    "governance_traceability": governance_traceability(),
                 }
                 verdict = "pass"
             else:
@@ -212,6 +234,11 @@ class FakeConsumers:
                     "findings": [
                         {"id": "F-1", "status": "open", "blocking": True}
                     ],
+                    "governance_traceability": governance_traceability(
+                        dimension="correctness",
+                        assessment="violation",
+                        finding_ids=["F-1"],
+                    ),
                 }
                 verdict = "blocked"
         else:  # pragma: no cover - the fixture intentionally covers every stage
@@ -556,6 +583,7 @@ class FullWorkflowConsumers(FakeConsumers):
                     "independence": "independent",
                     "repairable": False,
                     "findings": findings,
+                    "governance_traceability": governance_traceability(),
                 }
                 verdict = "pass"
             else:
@@ -569,6 +597,11 @@ class FullWorkflowConsumers(FakeConsumers):
                     "independence": "independent",
                     "repairable": True,
                     "findings": [{"id": "F-1", "status": "open", "blocking": True}],
+                    "governance_traceability": governance_traceability(
+                        dimension="correctness",
+                        assessment="violation",
+                        finding_ids=["F-1"],
+                    ),
                 }
                 verdict = "blocked"
         else:
@@ -767,7 +800,14 @@ class FullWorkflowConsumers(FakeConsumers):
             elif stage == "standards":
                 data = {"coverage": "complete"}
             else:
-                data = {"coverage": "complete", "dimensions": {key: "pass" for key in RUNTIME.DIMENSIONS}, "independence": "independent", "findings": [], "repairable": False}
+                data = {
+                    "coverage": "complete",
+                    "dimensions": {key: "pass" for key in RUNTIME.DIMENSIONS},
+                    "independence": "independent",
+                    "findings": [],
+                    "repairable": False,
+                    "governance_traceability": governance_traceability(),
+                }
             self._save_result(runtime, pending, report, "pass", data, runtime.local / f"result-{stage}.json")
             runtime.record(stage)
 

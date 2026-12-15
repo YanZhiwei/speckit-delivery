@@ -54,8 +54,14 @@ an implementer's self-review or a checklist of test successes.
    scope report and repair checkpoint there across processes; do not silently
    switch to a Feature path or forget previous findings when resuming.
 2. The coordinator prepares the template's evidence packet, including approved
-   requirements/design/exploration, applicable governance/ADRs, real diff and
-   caller context, verification evidence, and previous finding state. A Bugfix
+   requirements/design/exploration; exact applicable governance sources and
+   reading anchors (root and path-scoped `AGENTS.md`, Constitution version and
+   relevant principles/sections, configured Quality policy sources/standards,
+   relevant ADRs, and approved Plan `Architecture constraints`) plus the
+   project's declared precedence and exception authority; real diff and caller
+   context; verification evidence; and previous finding state. A missing,
+   unreadable, or stale required governance source is an evidence gap to state
+   explicitly, not a source to skip or replace with generic advice. A Bugfix
    uses its assessment; Lightweight uses its bounded request, not a forced Spec.
    An absent `method_adapters.review` or builtin selection uses this native
    contract directly, with no additional review/model round or Delivery dependency.
@@ -88,6 +94,13 @@ an implementer's self-review or a checklist of test successes.
    closeout within this same review for every lane. Return its advisory
    `architecture_maintainability` summary with the native report and carry it
    unchanged in runtime data when runtime transport is used.
+   Return the native `governance_traceability` rows required by the template for
+   every applicable project rule or constraint, and carry those rows unchanged
+   into runtime `data.governance_traceability`. A confirmed unresolved violation
+   requires a blocked verdict and an open blocking native finding in its named
+   dimension; an `unavailable` row or missing traceability prevents pass. Use
+   `exception-approved` only with the authorized decision evidence and
+   conditions.
    When a repair affected any README-affecting surface defined by package-readme
    (public API/CLI/config/default, compatibility, dependencies, error behavior,
    development/test commands, release/versioning, ownership), verify its
@@ -98,6 +111,11 @@ an implementer's self-review or a checklist of test successes.
    per-dimension verdicts to the user, including the outgoing architecture and
    maintainability summary. An older report without that summary is presented
    as unavailable with its reason. Apply the existing verdict and coverage rules.
+   Verify that `governance_traceability` covers the applicable `AGENTS.md`,
+   Constitution, linked policy, ADR, and Plan constraints, that each assessment
+   has the required evidence, and that violations and unavailable gaps match
+   native findings and verdicts. Do not collapse an unresolved rule conflict or
+   missing source into generic prose or a passing summary.
    Validate the `method_receipt` when an
    external method was selected: status/provider, entrypoint, origin/revision,
    resource hashes, fallback reason, restrictions, and input identity must match

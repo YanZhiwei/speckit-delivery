@@ -6,6 +6,37 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 Changes for the next release will be recorded here.
 
+## [0.9.2] - 2026-12-15
+
+### Added
+
+- Require `governance_traceability` in every newly recorded Review so applicable
+  root/path-scoped `AGENTS.md`, Constitution principles and governance clauses,
+  configured policy sources, ADRs, and approved Plan architecture constraints
+  are mapped to concrete code, test, check, or decision evidence.
+- Support explicit `compliant`, `violation`, `exception-approved`,
+  `not-applicable`, and `unavailable` governance assessments. Confirmed
+  violations use the existing blocking-finding and dimension verdicts;
+  unavailable required context cannot pass; approved exceptions must record
+  their authority, scope, and conditions.
+
+### Changed
+
+- Make the runtime include root `AGENTS.md` in Review snapshots and validate new
+  governance traceability rows for exact shape, evidence, finding references,
+  and verdict consistency. Existing stored Review reports without the field
+  remain readable for upgrade compatibility.
+- Make Standards Review read `AGENTS.md` and the Constitution directly, bind
+  their anchors in `POLICY_SOURCES` and `POLICY_FINGERPRINT`, and report
+  unresolved rule conflicts or missing required sources as blocked or
+  incomplete.
+
+### Verification
+
+- Pass the Delivery Runtime, Workflow Runtime, and Distribution contract suites,
+  the six-host clean-project Bundle installation matrix, Workflow Handoff,
+  release stamping, distribution, documentation, and local link checks.
+
 ## [0.9.1] - 2026-12-14
 
 ### Added

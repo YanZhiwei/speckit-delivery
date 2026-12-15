@@ -30,10 +30,17 @@ acceptance observation belongs to `speckit.delivery.skill` after Review.
 Standards must not create, update, or reference `observations/result.md`.
 
 Resolve the live base, HEAD, task or batch scope, and changed paths. Read only
-the applicable policy sources configured in
-`.specify/extensions/quality/quality-config.yml`, relevant ADRs, and the
-changed code's owning-module documentation. Do not repeat executable checks
-owned by `speckit.quality.check`.
+the applicable sources for that scope: root and path-scoped `AGENTS.md` plus
+project rules they make binding, `.specify/memory/constitution.md` principles
+and governance clauses, `.specify/extensions/quality/quality-config.yml`
+`policy_sources` and review-owned `standards`, relevant ADRs, and the changed
+code's owning-module documentation. Follow the project's declared precedence
+and exception authority. Report an unresolved rule conflict or a missing,
+unreadable, placeholder, or stale required source as blocked/incomplete
+evidence rather than silently choosing the easier rule. Bind these inputs and
+their anchors in `POLICY_FINGERPRINT` and list the exact sources read in
+`POLICY_SOURCES`. Do not repeat executable checks owned by
+`speckit.quality.check`.
 
 Honor the supplied lane and run; do not infer Feature from unrelated files or
 branch state. For an explicitly identified Feature, resolve the exact plan from
@@ -84,10 +91,11 @@ that is `blocked`, missing, or covers different contents is a blocking evidence
 gap; a not-applicable result needs a concrete reason. Do not
 claim documentation correctness from an internal-only or stale result.
 
-Treat a documented project rule as blocking unless an approved, durable
-exception applies. Treat a heuristic finding as blocking only when its impact
-and remediation are evidenced; otherwise return it as a follow-up rather than
-inventing a violation.
+Treat a documented project rule, including a Constitution or `AGENTS.md` MUST,
+as blocking unless an approved, durable exception applies with its decision
+authority, scope, and conditions recorded. Treat a heuristic finding as
+blocking only when its impact and remediation are evidenced; otherwise return
+it as a follow-up rather than inventing a violation.
 
 Return this exact report:
 
@@ -99,9 +107,9 @@ PATHS: <repository-relative paths>
 CONTENT_FINGERPRINT: <hash/method and reviewed-input manifest reference>
 POLICY_FINGERPRINT: <hash/method for applicable policy inputs>
 EXCLUDED_PATHS: <paths or none>
-POLICY_SOURCES: <paths read>
+POLICY_SOURCES: <path#anchor read, including applicable AGENTS.md and Constitution sections>
 FINDINGS:
-- <id>: pass | blocked | follow-up — <rule, evidence, impact, remediation>
+- <id>: pass | blocked | follow-up — <authority + rule/clause, evidence, impact, remediation>
 ADR_IMPACT: none | revise-proposed | propose | supersede
 BLOCKERS:
 - <id or none>: <reason>
