@@ -7,6 +7,36 @@
 
 下一版本的变化将在这里记录。
 
+## [0.10.0] - 2026-12-15
+
+### 新增
+
+- 随包提供通用 `AGENTS.md` 与 Constitution 初始化基线，覆盖优先级、交付路线、
+  基准记录、设计与审查、文档拥有者、质量证据和治理修订规则。
+- 随包提供项目文档规则与 ADR 规则基线；`speckit.delivery.init` 的同一份审核提案
+  纳入 Docs Sync 配置、`README_STRUCTURE` 验证和 Decision 路径。新项目默认使用
+  `docs/README.md`、`docs/architecture/`、`docs/development/`、
+  `docs/decisions/` 及 required 级 README 契约；已有项目规则与显式配置保留。
+- 约定统一的 `docs/` 目录与命名规则，包括
+  `architecture/repository-map.md`、`development/quality-gates.md`、可选的
+  `operations/`，以及 Python、TypeScript/JavaScript、C#/.NET、Go、Java、Rust
+  的语言约定基线。初始化只为从已核实项目事实检测到或用户确认的语言创建文档，
+  并确保安装器拥有的目录不进入项目 lint 和测试范围。
+
+### 变更
+
+- 将新安装 Delivery 与 Decision 配置默认 ADR 根统一为 `docs/decisions`，并移除
+  无对应库存路径的 `CONTEXT.md` 引用。
+- 让 Doctor 校验已声明的 Docs Sync 路径、required 级 README 结构和文档规则引用，
+  不创建文件，也不假定固定的文档目录。
+
+### 验证
+
+- Distribution 契约、Delivery Runtime、Task Closure、Delivery Outcome、
+  README 结构、发布戳记、Bootstrap 和本地链接检查通过。
+- Codex 与 OpenCode 干净项目 Bundle 安装通过；临时 Python 仓库初始化验证通过，
+  覆盖治理与文档规则生成、Git 策略、Ruff、pytest、配置一致性和占位符清理。
+
 ## [0.9.2] - 2026-12-15
 
 ### 新增

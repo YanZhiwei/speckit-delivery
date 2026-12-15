@@ -122,7 +122,7 @@ specify init . --integration opencode --script sh
 ### 3. 安装 Bundle
 
 ```bash
-base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.9.2/catalogs
+base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.10.0/catalogs
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
 specify workflow catalog add "$base/workflows.json" --name speckit-delivery
 specify bundle catalog add "$base/bundles.json" --id speckit-delivery --policy install-allowed
@@ -139,7 +139,7 @@ Bundle 会安装 Delivery、Decision、Ralph、Review、Simplify、Evidence、Qu
 
 本节描述当前源码里的首次配置流程。安装已发布的 Bundle 时，请参照对应 tag 的说明。
 
-在当前宿主运行 `speckit.delivery.init`，Codex Skills 模式使用 `$speckit-delivery-init`。首次配置会读取项目规则、CI 和开发命令，并一起提交供审核的 `AGENTS.md`、项目宪法、Git 忽略规则及 Delivery、Ralph 和 Quality 配置。
+在当前宿主运行 `speckit.delivery.init`，Codex Skills 模式使用 `$speckit-delivery-init`。首次配置会读取项目规则、CI 和开发命令，并一起提交供审核的 `AGENTS.md`、项目宪法、文档规则与 Docs Sync 配置、Git 忽略规则及 Delivery、Decision、Ralph 和 Quality 配置；新项目使用随包治理与文档基线，已有文件和显式配置保留。
 
 新项目默认使用 `ephemeral`，也可在首次配置时指定 `artifact_policy=tracked`。已有项目沿用原配置。通过 Doctor 后再开始 Feature。Doctor 也可以独立运行，不带 `delivery_run`，并分别报告 `installed`、`configured`、`executable` 三层就绪状态。每种源码目录的 Quality Profile 使用项目根目录下已验证的命令。见[首次配置](快速配置.md#2-初始化项目治理)和[质量闸门](QUALITY-GATE.zh-CN.md)。
 

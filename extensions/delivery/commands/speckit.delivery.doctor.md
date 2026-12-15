@@ -24,8 +24,9 @@ when an earlier dimension is blocked.
 
 - **installed** means the required extension, workflow, template, script, and
   host entry files are present at the expected paths and match their manifests.
-- **configured** means the project-local Delivery, Ralph, Quality, Git, and
-  Constitution settings exist, are valid, and agree with the selected lane.
+- **configured** means the project-local Delivery, Ralph, Decision, Quality,
+  Docs Sync, Git, and Constitution settings exist, are valid, and agree with the
+  selected lane.
 - **executable** means the required Python, Git, Spec Kit, host command, and
   configured quality commands can be invoked as written. A readable file or a
   successful static check is not execution evidence.
@@ -122,8 +123,25 @@ Verify Docs Sync ships `speckit.docs-sync.run`,
 `.specify/extensions/docs-sync/templates/package-readme.md`, and that
 all three lane workflows place `package-readme` after the final code-affecting
 step and before `review-loop`. A workflow without it is stale for package
-changes. Check `package_readme` is `auto`, `required`, or `off`; a configured
-package README rule with no command or template is a blocker.
+changes. Verify the project-docs baselines
+`.specify/extensions/docs-sync/templates/project-docs/README.md` and
+`.specify/extensions/docs-sync/templates/project-docs/decisions/README.md` are
+installed. Check `package_readme` and `project_readme` are `auto`, `required`,
+or `off`; a configured README rule with no command or template is a blocker.
+Read `.specify/extensions/docs-sync/docs-sync-config.yml` when present. When
+`project_readme` is not `off`, verify `readme_docs_root` is a nonempty
+project-relative directory and `readme_paths` is a nonempty list of
+project-relative entry READMEs. A configured path that does not resolve is a
+setup blocker when its policy is `required` and a reported gap when `auto`.
+When the configured README files exist, run the installed
+`.specify/extensions/docs-sync/scripts/readme_structure.py` with the configured
+docs root and report its literal `README_STRUCTURE` result; under `required`,
+blocked structure is a setup blocker, and under `auto` it is a gap. When
+documentation rules are referenced from `AGENTS.md`, Delivery context,
+Quality policy sources, or Docs Sync configuration, verify those files resolve
+and are not hidden by Git ignore rules. Validate the project's declared layout;
+do not require a fixed docs directory name, create missing files, or repair the
+configuration.
 
 Verify the configured `pull_request_template` exists when non-null. If
 `install_pull_request_template` is true, require the approved static template at

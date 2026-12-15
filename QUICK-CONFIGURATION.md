@@ -66,7 +66,7 @@ Do not make SD infer these facts:
 | Architecture rules        | Routers do not contain business rules; dependencies point inward | Architecture docs / ADRs          |
 | Complexity rule           | Python C901 ≤ 10                                                 | Ruff config, never Markdown alone |
 | Comment rule              | Explain non-obvious intent, not implementation history           | Style docs + Standards Review     |
-| Durable decision location | `docs/architecture/adr/`                                         | Delivery / Decision config        |
+| Durable decision location | `docs/decisions/`                                                | Delivery / Decision config        |
 
 If a rule has no executable mechanism, record a gap; never configure it as a
 pass. Ruff's `max-complexity = 10`, for example, is inert unless `C90` is also
@@ -74,22 +74,27 @@ enabled.
 
 ## 0.1 Recommended governance layout
 
-SD does not impose a directory layout. Keep durable, human-and-agent-readable
-rules in `docs/engineering/` and `docs/architecture/`; keep executable rules
-in native language tools.
+New projects initialized by `speckit.delivery.init` start from the packaged
+`AGENTS.md`, Constitution, and documentation-rule baselines. Keep durable,
+human-and-agent-readable rules in `docs/`; keep executable rules in native
+language tools. Existing projects preserve their own verified paths and
+configurations.
 
 ```text
-AGENT_GUIDE.md                         # entry point, module map, daily quality commands
+AGENTS.md                              # entry, scope, workflow, docs and quality links
+.specify/memory/constitution.md        # cross-feature principles and governance
 docs/
-├── engineering/
-│   ├── quality.md                      # quality commands and CI / Hook responsibilities
-│   ├── code-style.md                   # cross-language: DRY, comments, responsibilities
-│   ├── code-style-typescript.md        # TypeScript / React conventions
-│   └── code-style-python.md            # Python / FastAPI conventions
-└── architecture/
-    ├── boundaries.md                   # ownership, layers, dependency direction
-    ├── testing-policy.md               # test directories, naming, and exceptions
-    └── adr/                            # accepted and Proposed decisions
+├── README.md                          # documentation rules and index
+├── architecture/
+│   └── repository-map.md              # ownership, layers, dependency direction
+├── development/
+│   ├── quality-gates.md               # commands, gates, and their owners
+│   ├── python-conventions.md          # language rules; only for present languages
+│   └── ...                            # typescript, csharp, go, java, rust conventions
+├── decisions/
+│   ├── README.md                      # ADR rules and index
+│   └── 0001-<slug>.md                 # Proposed and Accepted decisions
+└── operations/                        # optional; only with real operational content
 
 eslint.config.* / tsconfig*.json        # executable TypeScript rules
 pyproject.toml / ruff.toml              # executable Python rules
@@ -100,15 +105,20 @@ pyproject.toml / ruff.toml              # executable Python rules
 | Rule                                            | Put it in                                   | Why                                                       |
 | ----------------------------------------------- | ------------------------------------------- | --------------------------------------------------------- |
 | Format, lint, types, tests, complexity          | Native configuration and CI                 | Machines must run and fail it                             |
-| Quality commands and Hook/CI ownership          | `docs/engineering/quality.md`               | Humans and SD need the evidence level                     |
-| DRY, responsibilities, comment intent           | `docs/engineering/code-style.md`            | Cross-language semantic rules                             |
-| Framework conventions                           | `docs/engineering/code-style-<language>.md` | Keeps language rules separate                             |
-| Ownership, layers, dependency direction         | `docs/architecture/boundaries.md`           | System structure, not formatting                          |
+| Quality commands and Hook/CI ownership          | `docs/development/quality-gates.md`         | Humans and SD need the evidence level                     |
+| DRY, responsibilities, comment intent           | `docs/development/code-style.md`            | Cross-language semantic rules                             |
+| Framework conventions                           | `docs/development/code-style-<language>.md` | Keeps language rules separate                             |
+| Ownership, layers, dependency direction         | `docs/architecture/repository-map.md`       | System structure, not formatting                          |
 | Test directories, naming, exceptions, migration | `docs/architecture/testing-policy.md`       | State the contract, then enforce it with a narrow checker |
-| Trade-offs and historical context               | `docs/architecture/adr/`                    | Later Spec / ADR retrieval and citation                   |
+| Trade-offs and historical context               | `docs/decisions/`                           | Later Spec / ADR retrieval and citation                   |
+| Documentation rules and entry index             | `docs/README.md`                            | One owner for layout, index, and maintenance rules        |
+| Language semantics                              | `docs/development/<language>-conventions.md`| Only create for languages the project actually uses       |
 
-Keep `AGENT_GUIDE.md` short and link it to these authoritative documents. Do
-not leave mechanical rules only in Markdown: enable them in native tools too.
+Keep `AGENTS.md` concise and link to these authoritative documents.
+`docs/README.md` owns documentation rules and `docs/decisions/README.md` owns
+ADR rules. Do not leave mechanical rules only in Markdown: enable them in
+native tools too. Language convention files cover Python, TypeScript/JavaScript,
+C#/.NET, Go, Java, and Rust; initialization includes only matching languages.
 
 ## 1. Install extensions and workflows
 
@@ -144,7 +154,7 @@ commands), `delivery` (11), and `review` (2). Delivery also installs
 Released versions pin every catalog to a tag; never mix components from different tags:
 
 ```powershell
-$base = 'https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.9.2/catalogs'
+$base = 'https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.10.0/catalogs'
 specify extension catalog remove speckit-delivery
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
 specify workflow catalog remove 0
@@ -236,9 +246,14 @@ workspace artifacts.
 
 Run `speckit.delivery.init` through the active host, for example
 `$speckit-delivery-init` in Codex Skills mode. Review the proposed changes to
-`AGENTS.md`, the project Constitution, shared Git rules, and Delivery, Ralph,
-and Quality configuration together. Setup applies approved changes and verifies
-Git, Quality Profiles, and Doctor before reporting `PROJECT_SETUP: ready`.
+`AGENTS.md`, the project Constitution, documentation rules and Docs Sync
+configuration, shared Git rules, and Delivery, Decision, Ralph, and Quality
+configuration together. New projects start from the packaged governance and
+docs baselines, including only the language conventions for detected or
+confirmed languages; existing project files and explicit configuration are
+preserved.
+Setup applies approved changes and verifies Git, Quality Profiles, README
+structure, and Doctor before reporting `PROJECT_SETUP: ready`.
 Doctor can also run without a `delivery_run` as an independent, read-only
 project check. It reports separate `installed`, `configured`, and `executable`
 readiness states and does not create a Run or repair configuration.
@@ -269,15 +284,17 @@ schema_version: "1.0"
 policy_sources:
   architecture:
     [
-      AGENT_GUIDE.md,
-      docs/architecture/boundaries.md,
+      AGENTS.md,
+      .specify/memory/constitution.md,
+      docs/README.md,
+      docs/architecture/repository-map.md,
       docs/architecture/testing-policy.md,
-      docs/architecture/adr,
+      docs/decisions/README.md,
     ]
   style:
-    - docs/engineering/code-style.md
-    - docs/engineering/code-style-typescript.md
-    - docs/engineering/code-style-python.md
+    - docs/development/code-style.md
+    - docs/development/code-style-typescript.md
+    - docs/development/code-style-python.md
 
 standards:
   - id: typescript-native-checks
@@ -328,12 +345,12 @@ following project-local files consistent:
 
 ```yaml
 # .specify/extensions/decision/decision-config.yml
-adr_directories: [docs/architecture/adr]
-context_files: [AGENT_GUIDE.md, docs/architecture/boundaries.md]
+adr_directories: [docs/decisions]
+context_files: [AGENTS.md, docs/README.md, docs/architecture/repository-map.md]
 
 # .specify/extensions/delivery/delivery-config.yml
-context_files: [AGENT_GUIDE.md, docs/engineering/quality.md]
-adr_directories: [docs/architecture/adr]
+context_files: [AGENTS.md, .specify/memory/constitution.md, docs/README.md, docs/development/quality-gates.md]
+adr_directories: [docs/decisions]
 docs_sync: auto
 # off=one internal slice/one PR; single=multiple internal slices/one PR;
 # auto|stacked|integration resolve protected publication before execution.

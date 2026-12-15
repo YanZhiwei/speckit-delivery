@@ -121,7 +121,7 @@ Initialization creates `.specify/` and the host command surface; SD still needs 
 ### 3. Install the Bundle
 
 ```bash
-base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.9.2/catalogs
+base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.10.0/catalogs
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
 specify workflow catalog add "$base/workflows.json" --name speckit-delivery
 specify bundle catalog add "$base/bundles.json" --id speckit-delivery --policy install-allowed
@@ -139,7 +139,7 @@ Back up project configuration and core template customizations, then follow [upg
 This section describes first-time setup in the current source. For a published
 Bundle, use the instructions at its release tag.
 
-Invoke `speckit.delivery.init` through the active host, for example `$speckit-delivery-init` in Codex Skills mode. First-time setup reads project rules, CI, and developer commands and proposes any needed updates to `AGENTS.md`, the project Constitution, shared Git ignore rules, and the Delivery, Ralph, and Quality configurations in one review.
+Invoke `speckit.delivery.init` through the active host, for example `$speckit-delivery-init` in Codex Skills mode. First-time setup reads project rules, CI, and developer commands and proposes any needed updates to `AGENTS.md`, the project Constitution, documentation rules and Docs Sync configuration, shared Git ignore rules, and the Delivery, Decision, Ralph, and Quality configurations in one review; new projects start from packaged governance and documentation baselines while existing files and explicit configuration are preserved.
 
 New projects default to `ephemeral` and can request `artifact_policy=tracked` during setup. Existing projects keep their configured policy. Start a Feature after Doctor passes. Doctor can also run independently without `delivery_run` and reports separate `installed`, `configured`, and `executable` readiness states. Each source family needs a Quality Profile whose commands have been verified from the project root. See [first-time setup](QUICK-CONFIGURATION.md#2-initialize-project-governance) and the [Quality Gate guide](QUALITY-GATE.md).
 
