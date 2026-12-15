@@ -272,6 +272,22 @@ class DeliveryRuntimeTest(unittest.TestCase):
             ]
         }
 
+    def governance_row(self, **overrides: Any) -> dict[str, Any]:
+        row: dict[str, Any] = {
+            "source": ".specify/memory/constitution.md#project-governance",
+            "authority": "constitution",
+            "clause": "Governance",
+            "requirement": "Deliveries preserve project rules and current evidence.",
+            "dimension": "requirements",
+            "applies_to": ["src/app.py"],
+            "assessment": "compliant",
+            "evidence": [".specify/memory/constitution.md", "src/app.py"],
+            "finding_ids": [],
+            "note": "Synthetic runtime fixture row for the reviewed scope.",
+        }
+        row.update(overrides)
+        return row
+
     def review_data(
         self,
         runtime: Any,
@@ -283,6 +299,7 @@ class DeliveryRuntimeTest(unittest.TestCase):
         independence: str = "independent",
         acceptance: dict[str, str] | None = None,
         acceptance_traceability: list[dict[str, Any]] | None = None,
+        governance_traceability: list[dict[str, Any]] | None = None,
     ) -> dict[str, Any]:
         data: dict[str, Any] = {
             "coverage": coverage,
@@ -291,6 +308,11 @@ class DeliveryRuntimeTest(unittest.TestCase):
             "findings": findings if findings is not None else [],
             "repairable": repairable,
             "independence": independence,
+            "governance_traceability": (
+                governance_traceability
+                if governance_traceability is not None
+                else [self.governance_row()]
+            ),
         }
         if acceptance is not None:
             data["acceptance"] = acceptance
@@ -871,12 +893,13 @@ class DeliveryRuntimeTest(unittest.TestCase):
         stages = [entry["stage"] for entry in conflicted["index"] if entry["path"] == "conflict.txt"]
         self.assertEqual(stages, [1, 2, 3])
 
-    def test_snapshot_includes_untracked_ignored_bound_inputs_config_head_and_constitution(self) -> None:
-        self.write(".gitignore", ".ignored-policy.yml\n")
+    def test_snapshot_includes_untracked_ignored_bound_inputs_config_head_and_governance(self) -> None:
+        self.write(".gitignore", ".ignored-policy.yml\nAGENTS.md\n")
         self.commit("configure ignored policy input")
         runtime, feature = self.feature_runtime("snapshot-run")
         ignored_input = self.write(".ignored-policy.yml", "ignored but bound\n")
         untracked = self.write("src/new_untracked.py", "VALUE = 2\n")
+        agents = self.write("AGENTS.md", "project agent instructions\n")
         constitution = self.write(
             ".specify/memory/constitution.md", "project constitution\n"
         )
@@ -895,7 +918,9 @@ class DeliveryRuntimeTest(unittest.TestCase):
 
         snapshot = runtime.snapshot()
         self.assertEqual(snapshot["head"], self.git("rev-parse", "HEAD").stdout.strip())
-        for path in (ignored_input, untracked, constitution, delivery_config, quality_config):
+        for path in (
+            ignored_input, untracked, agents, constitution, delivery_config, quality_config
+        ):
             self.assertIn(self.relative(path), snapshot["files"])
         self.assertNotIn(
             ".specify/delivery/snapshot-run/runtime/state.json", snapshot["files"]
@@ -1116,6 +1141,127 @@ class DeliveryRuntimeTest(unittest.TestCase):
         needs = self.cli("needs", "review-contract", kind="review")
         self.assertEqual(needs.stdout, "false")
         self.assertEqual(runtime.require("review"), {"required": "review", "ready": True})
+
+    def test_review_requires_consistent_governance_traceability(self) -> None:
+        runtime, _ = self.feature_runtime("governance-traceability")
+        self.record_pass_quality_and_standards(runtime)
+        pending = runtime.begin("review")
+
+        missing = self.review_data(runtime)
+        del missing["governance_traceability"]
+        self.result_file(runtime, pending, "pass", missing)
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "governance_traceability"):
+            runtime.record("review")
+
+        no_evidence = self.review_data(
+            runtime,
+            governance_traceability=[
+                self.governance_row(evidence=[], note="No concrete evidence supplied.")
+            ],
+        )
+        self.result_file(runtime, pending, "pass", no_evidence)
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "concrete evidence"):
+            runtime.record("review")
+
+        unknown_finding = self.review_data(
+            runtime,
+            governance_traceability=[
+                self.governance_row(finding_ids=["R-404"])
+            ],
+        )
+        self.result_file(runtime, pending, "pass", unknown_finding)
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "unknown finding"):
+            runtime.record("review")
+
+        unavailable = self.review_data(
+            runtime,
+            governance_traceability=[
+                self.governance_row(
+                    assessment="unavailable",
+                    evidence=[],
+                    note="Required Constitution clause could not be read.",
+                )
+            ],
+        )
+        self.result_file(runtime, pending, "pass", unavailable)
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "Unavailable governance evidence"):
+            runtime.record("review")
+
+        finding = {"id": "G-1", "status": "open", "blocking": True}
+        violation_on_pass = self.review_data(
+            runtime,
+            findings=[finding],
+            governance_traceability=[
+                self.governance_row(
+                    authority="agents",
+                    clause="4.2",
+                    assessment="violation",
+                    evidence=["src/app.py:handle"],
+                    finding_ids=["G-1"],
+                )
+            ],
+        )
+        self.result_file(runtime, pending, "pass", violation_on_pass)
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "blocked named dimension"):
+            runtime.record("review")
+
+        self.result_file(runtime, pending, "pass", self.review_data(runtime))
+        recorded = runtime.record("review")
+        self.assertEqual(recorded["verdict"], "pass")
+        self.assertEqual(
+            recorded["data"]["governance_traceability"], [self.governance_row()]
+        )
+        self.assertTrue(runtime.current(runtime.load(), "review", "pass"))
+
+    def test_governance_violation_requires_blocked_dimension_and_legacy_review_stays_readable(self) -> None:
+        runtime = self.new_runtime("governance-blocked", "lightweight")
+        self.record_pass_quality_and_standards(runtime)
+        finding = {"id": "G-2", "status": "open", "blocking": True}
+        pending = runtime.begin("review")
+        dimensions = {dimension: "pass" for dimension in DIMENSIONS}
+        dimensions["architecture"] = "blocked"
+        data = self.review_data(
+            runtime,
+            dimensions=dimensions,
+            findings=[finding],
+            repairable=True,
+            governance_traceability=[
+                self.governance_row(
+                    source=".specify/memory/constitution.md#iv-testable-contracts-and-precise-types",
+                    clause="IV",
+                    dimension="architecture",
+                    assessment="violation",
+                    evidence=["src/app.py:bypasses-owner"],
+                    finding_ids=["G-2"],
+                )
+            ],
+        )
+        self.result_file(runtime, pending, "blocked", data)
+        recorded = runtime.record("review")
+        self.assertEqual(recorded["verdict"], "blocked")
+        self.assertEqual(recorded["data"]["governance_traceability"][0]["finding_ids"], ["G-2"])
+
+        legacy = self.new_runtime("legacy-review", "lightweight")
+        self.record_pass_quality_and_standards(legacy)
+        legacy_pending = legacy.begin("review")
+        self.result_file(legacy, legacy_pending, "pass", self.review_data(legacy))
+        legacy.record("review")
+        state = legacy.load()
+        stored_results = [state["stages"]["review"]]
+        outgoing = state.get("outgoing_review")
+        if isinstance(outgoing, dict):
+            stored_results.append(outgoing)
+        receipt_path = legacy.inside(stored_results[0]["native_receipt"]["path"])
+        receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+        for stored in stored_results:
+            stored["data"].pop("governance_traceability")
+        receipt["data"].pop("governance_traceability")
+        receipt_path.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
+        receipt_hash = RUNTIME.digest(receipt_path.read_bytes())
+        for stored in stored_results:
+            stored["native_receipt"]["sha256"] = receipt_hash
+        legacy.path.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+        self.assertTrue(legacy.current(legacy.load(), "review", "pass"))
 
     def test_feature_acceptance_traceability_gaps_block_review_pass(self) -> None:
         runtime, _ = self.feature_runtime("acceptance-traceability")

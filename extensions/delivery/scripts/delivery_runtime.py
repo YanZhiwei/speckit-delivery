@@ -41,6 +41,18 @@ DIMENSIONS = {
     "requirements", "code_quality", "architecture", "correctness",
     "security_compatibility", "test_effectiveness",
 }
+GOVERNANCE_AUTHORITIES = {
+    "agents", "constitution", "adr", "quality-policy",
+    "plan-architecture", "project-policy",
+}
+GOVERNANCE_ASSESSMENTS = {
+    "compliant", "violation", "exception-approved",
+    "not-applicable", "unavailable",
+}
+GOVERNANCE_TRACEABILITY_KEYS = {
+    "source", "authority", "clause", "requirement", "dimension",
+    "applies_to", "assessment", "evidence", "finding_ids", "note",
+}
 VERDICTS = {
     "quality": {"pass", "blocked"},
     "standards": {"pass", "blocked", "incomplete"},
@@ -1467,7 +1479,8 @@ class Runtime:
         names.update(value for key, value in state["bindings"].items() if key != "inputs")
         names.update(state["bindings"].get("inputs", []))
         names.update((
-            ".specify/memory/constitution.md", ".specify/extensions/delivery/delivery-config.yml",
+            "AGENTS.md", ".specify/memory/constitution.md",
+            ".specify/extensions/delivery/delivery-config.yml",
             ".specify/extensions/quality/quality-config.yml",
         ))
         if (self.root / ADR_REVIEW_POLICY).exists():
@@ -1924,7 +1937,15 @@ class Runtime:
             self._planning_manifest(state, manifest_ref)
             if result.get("verdict") == "pass":
                 self._validate_checkpoint_association(result.get("checkpoint_association"), state)
-        self.validate_data(state, stage, result, pending, dynamic=dynamic, structural_only=not dynamic)
+        self.validate_data(
+            state,
+            stage,
+            result,
+            pending,
+            dynamic=dynamic,
+            structural_only=not dynamic,
+            require_governance=not stored and dynamic,
+        )
         self.references_current(result)
 
     def _dependency_receipt(self, result: dict[str, Any]) -> dict[str, Any]:
@@ -2461,6 +2482,90 @@ class Runtime:
         )
         return {match.upper().replace("_", "-") for match in pattern.findall(text)}
 
+    def _validate_governance_traceability(
+        self,
+        data: dict[str, Any],
+        *,
+        verdict: str,
+        findings: dict[str, dict[str, Any]],
+        required: bool,
+    ) -> None:
+        rows = data.get("governance_traceability")
+        if rows is None:
+            if required:
+                raise ProtocolError(
+                    "New Review results need governance_traceability covering applicable "
+                    "AGENTS.md, Constitution, policy, ADR, and Plan constraints."
+                )
+            return
+        if not isinstance(rows, list) or not rows:
+            raise ProtocolError(
+                "Review governance_traceability must be a nonempty row list."
+            )
+        for row in rows:
+            if not isinstance(row, dict) or set(row) != GOVERNANCE_TRACEABILITY_KEYS:
+                raise ProtocolError(
+                    "Every governance_traceability row must contain source, authority, "
+                    "clause, requirement, dimension, applies_to, assessment, evidence, "
+                    "finding_ids, and note."
+                )
+            for field in (
+                "source", "authority", "clause", "requirement", "dimension",
+                "assessment", "note",
+            ):
+                if not isinstance(row[field], str) or not row[field].strip():
+                    raise ProtocolError(
+                        f"Governance traceability field {field} must be a nonempty string."
+                    )
+            if row["authority"] not in GOVERNANCE_AUTHORITIES:
+                raise ProtocolError("Governance traceability authority is unknown.")
+            if row["dimension"] not in DIMENSIONS:
+                raise ProtocolError("Governance traceability dimension is unknown.")
+            if row["assessment"] not in GOVERNANCE_ASSESSMENTS:
+                raise ProtocolError("Governance traceability assessment is unknown.")
+            for field in ("applies_to", "evidence", "finding_ids"):
+                if not isinstance(row[field], list) or any(
+                    not isinstance(item, str) or not item.strip()
+                    for item in row[field]
+                ):
+                    raise ProtocolError(
+                        f"Governance traceability {field} must be a list of nonempty strings."
+                    )
+            if not row["applies_to"]:
+                raise ProtocolError(
+                    "Every governance_traceability row needs at least one affected path or surface."
+                )
+            if row["assessment"] != "unavailable" and not row["evidence"]:
+                raise ProtocolError(
+                    "Governance traceability needs concrete evidence for "
+                    f"{row['assessment']} rows."
+                )
+            for finding_id in row["finding_ids"]:
+                if finding_id not in findings:
+                    raise ProtocolError(
+                        f"Governance traceability references unknown finding {finding_id}."
+                    )
+            dimension = data["dimensions"][row["dimension"]]
+            if row["assessment"] == "violation":
+                unresolved_blocking = any(
+                    findings[finding_id].get("blocking") is True
+                    and findings[finding_id].get("status") in {"open", "fixed-pending-review"}
+                    for finding_id in row["finding_ids"]
+                )
+                if not unresolved_blocking:
+                    raise ProtocolError(
+                        "A governance violation needs an unresolved blocking native finding."
+                    )
+                if verdict != "blocked" or dimension != "blocked":
+                    raise ProtocolError(
+                        "A governance violation requires a blocked named dimension and overall Review."
+                    )
+            elif row["assessment"] == "unavailable":
+                if verdict == "pass" or dimension == "pass":
+                    raise ProtocolError(
+                        "Unavailable governance evidence prevents pass in its dimension and overall Review."
+                    )
+
     def _validate_acceptance_traceability(
         self,
         state: dict[str, Any],
@@ -2583,6 +2688,7 @@ class Runtime:
         *,
         dynamic: bool = True,
         structural_only: bool = False,
+        require_governance: bool = False,
     ) -> None:
         data = result.get("data")
         verdict = result.get("verdict")
@@ -2684,6 +2790,12 @@ class Runtime:
                 raise ProtocolError("Record actual review independence.")
             if independence == "accepted-self-review":
                 self.reference(data.get("acceptance"))
+            self._validate_governance_traceability(
+                data,
+                verdict=verdict,
+                findings=known,
+                required=require_governance,
+            )
             self._validate_adr_review(result, pending, dynamic=dynamic, stored="input_snapshot" in result)
             if verdict == "pass":
                 if independence == "self-review" or any(value != "pass" for value in dimensions.values()):

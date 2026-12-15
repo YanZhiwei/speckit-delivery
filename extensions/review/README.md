@@ -10,6 +10,11 @@
   and relevant untracked files; HEAD alone cannot establish freshness.
 - Per-dimension verdicts, explicit coverage, actual reviewer independence, and
   `REVIEW_VERDICT: pass | blocked | incomplete` aggregation.
+- Project governance traceability from applicable root/path-scoped `AGENTS.md`,
+  Constitution principles and governance clauses, linked policy sources, ADRs,
+  and Plan architecture constraints to actual code/test evidence. Missing rules
+  or sources remain explicit gaps; violations use the existing dimensions and
+  blocking findings, and approved exceptions require recorded authority.
 - Feature acceptance traceability from approved criteria to implementation,
   test reuse or new-regression decisions, concrete test cases, result relevance,
   snapshot freshness, and evidence. The table is advisory and does not add a
@@ -37,10 +42,11 @@ without the user's explicit acceptance it is incomplete, not pass.
 the repair and current coverage. Final review remains necessary after task passes.
 
 `speckit.review.standards` is the task-or-batch closure review used immediately
-after implementation. It reads only relevant policy sources, returns
-`STANDARDS_VERDICT: pass | blocked`, and does not repeat mechanical quality
-commands. It makes DRY, ownership, layer direction, public surface, comment
-intent, and ADR impact explicit before Ralph may close a task.
+after implementation. It reads applicable `AGENTS.md`, Constitution principles,
+configured policy sources, relevant ADRs, and owning-module documentation,
+returns `STANDARDS_VERDICT: pass | blocked`, and does not repeat mechanical
+quality commands. It makes DRY, ownership, layer direction, public surface,
+comment intent, and ADR impact explicit before Ralph may close a task.
 
 Quality owns executable checks; Standards owns documented semantic rules. Reuse
 current exact-scope receipts instead of repeating suites, but green checks cannot

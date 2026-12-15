@@ -11,7 +11,7 @@ Spec Kit Delivery 是 Spec Kit 之上的分发层，不是 Spec Kit 的 Fork，�
 | Bundle | 固定版本的组件组合 | 组件实现和宿主 Integration |
 | Quality Gate | 项目本地可执行检查和关闭判定 | DRY 或架构语义判断 |
 | Standards Review | Task 或批次的语义规范判定 | 重跑机械质量检查 |
-| Code Review | 独立六维 Task／最终评审和问题核对 | 修改代码、自批修复或关闭任务 |
+| Code Review | 独立六维 Task／最终评审、项目治理规则追踪和问题核对 | 修改代码、自批修复或关闭任务 |
 | Delivery Review Fix | 一次已核实、由 Lane 负责人执行的修复及持续轮次记录 | Review 判定或第二套执行队列 |
 | Delivery Method Adapter | 可选设计／诊断／评审方法的受验选择与来源记录 | Core Plan／Assess／Review 所有权、任务关闭、批准或另一套执行链 |
 | Delivery Slice | Slice 边界、Task 映射、trunk-safe 分类、合并策略与 Slice／Rollup 交接 | 需求、Task 生成、代码修改、Review 判定、分支或 PR 创建 |
@@ -135,6 +135,10 @@ Code Review 复用有效检查回执，但独立覆盖需求符合性、代码�
 确认。[Reviewer 模板](extensions/review/templates/reviewer.md) 统一拥有快照、覆盖、
 Verdict 与问题生命周期策略；编排器保存报告，Reviewer 保持只读。未被用户明确接受的
 自审降级属于 incomplete。
+同一契约还要求通过 `governance_traceability` 将适用的根级或路径级 `AGENTS.md`、
+Constitution 原则与条款、链接的策略文件、ADR 和已批准 Plan 架构约束映射到实际代码与
+验证证据。确认的违规沿用现有维度与阻塞问题；必需的治理上下文缺失或不可验证时不得
+pass。规则冲突按项目声明的优先级处理，获批例外必须留下有权限的决定与条件记录。
 
 三条 Lane 均采用有界 `review.run → delivery.review-fix` 槽位、最终 runtime require 与可中止
 Gate。修复命令负责 Lane 路由；Feature 保持 `tasks.md` 唯一队列，Bugfix／Lightweight

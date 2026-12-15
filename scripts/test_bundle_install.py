@@ -188,6 +188,8 @@ def check_delivery_install(
         ("speckit.docs-sync.package-readme", "README_STRUCTURE"),
         ("speckit.review.run", "REVIEW_VERDICT"),
         ("speckit.review.run", "architecture_maintainability"),
+        ("speckit.review.run", "governance_traceability"),
+        ("speckit.review.run", "root and path-scoped `AGENTS.md`"),
         ("speckit.review.run", "must not create, update, or reference"),
         ("speckit.delivery.review-fix", "REVIEW_FIX_STATUS"),
         ("speckit.ralph.run", "REVIEW_VERDICT=pass"),
@@ -200,6 +202,7 @@ def check_delivery_install(
         ("speckit.quality.check", "must not create, update, or reference"),
         ("speckit.review.standards", "POLICY_FINGERPRINT:"),
         ("speckit.review.standards", "ARCHITECTURE_ENTRY"),
+        ("speckit.review.standards", "root and path-scoped `AGENTS.md`"),
         ("speckit.review.standards", "must not create, update, or reference"),
         ("speckit.evidence.collect", "project's explicit output-language convention first"),
         ("speckit.evidence.collect", "paths, commands, hashes, and original logs/receipts unchanged"),
@@ -227,6 +230,7 @@ def check_delivery_install(
     for marker in (
         "acceptance_traceability", "test_decision", "unrelated-pass", "stale-snapshot",
         "Architecture and maintainability closeout", "architecture_maintainability",
+        "Project governance baseline", "governance_traceability", "exception-approved",
     ):
         if marker not in reviewer_text:
             raise RuntimeError(f"{integration} installed Reviewer template missing: {marker}")

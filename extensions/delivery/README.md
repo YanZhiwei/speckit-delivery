@@ -494,6 +494,12 @@ quality, architecture/design standards, correctness, security/compatibility, and
 test effectiveness. The [Reviewer contract](../review/templates/reviewer.md)
 owns snapshot, independence, coverage, and finding policy; Delivery persists its
 reports without making the reviewer a writer or a repair self-approver.
+The same contract requires `governance_traceability` from applicable root or
+scoped `AGENTS.md`, Constitution principles/clauses, linked policy sources,
+ADRs, and approved Plan architecture constraints to concrete code/test evidence.
+Unresolved violations use the existing dimensions and blocking findings;
+missing or unverifiable required context prevents pass. Project-declared
+precedence and approved exceptions are recorded rather than inferred.
 
 The final Review includes an advisory architecture and maintainability closeout
 across the integrated change and affected consumers in every lane.

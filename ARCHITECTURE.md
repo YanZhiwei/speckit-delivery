@@ -12,7 +12,7 @@ existing workflow.
 | Bundle | Pinned component composition | Component implementation or host integration |
 | Quality Gate | Project-local executable checks and closure verdict | DRY or architectural judgment |
 | Standards Review | Task or batch semantic standards verdict | Re-running mechanical quality checks |
-| Code Review | Independent six-dimensional task/final analysis and finding reconciliation | Source edits, self-approved repairs, task closure |
+| Code Review | Independent six-dimensional task/final analysis, project-governance traceability, and finding reconciliation | Source edits, self-approved repairs, task closure |
 | Delivery Review Fix | One verified, lane-owned repair pass and persistent attempt accounting | Review verdicts or a second execution queue |
 | Delivery Method Adapter | Verified selection and provenance for optional design/diagnosis/review methods | Core Plan/Assessment/Review ownership, task closure, approvals, or another execution chain |
 | Direct Skill Route | Run a pinned mature Skill inside an existing implementation, test, simplification, or observation owner | Spec/Plan/Tasks, runtime records, approvals, ADR status, commits, branches, PRs, or release |
@@ -170,6 +170,12 @@ not excuse an evidenced design defect; material redesign returns for approval.
 The [Reviewer template](extensions/review/templates/reviewer.md) owns snapshot,
 coverage, verdict, and finding lifecycle policy. The coordinator persists reports;
 the reviewer remains read-only. Self-review is incomplete unless explicitly accepted.
+The same contract maps applicable project `AGENTS.md`, Constitution principles,
+linked policies, ADRs, and Plan constraints to changed code and verification
+evidence through `governance_traceability`. Confirmed violations use existing
+dimensions and blocking findings; unavailable required rule context prevents a
+pass. Project-declared precedence and approved exceptions are evidence, not
+reviewer discretion.
 
 Every lane's final Review includes an advisory architecture and maintainability
 closeout within that same review. The Reviewer template owns the checks, evidence,

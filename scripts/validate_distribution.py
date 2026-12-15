@@ -1443,8 +1443,11 @@ def validate(root: Path, expected_version: str | None = None) -> list[str]:
             template = manifest_path.parent / "templates" / "reviewer.md"
             if not template.is_file():
                 errors.append(f"{manifest_path}: missing templates/reviewer.md")
-            elif "method_receipt:" not in template.read_text(encoding="utf-8"):
-                errors.append(f"{template}: missing method_receipt report field")
+            else:
+                template_text = template.read_text(encoding="utf-8")
+                for field in ("method_receipt:", "governance_traceability:"):
+                    if field not in template_text:
+                        errors.append(f"{template}: missing {field.rstrip(':')} report field")
 
     workflow_entries = _mapping(
         workflow_catalog.get("workflows"),
