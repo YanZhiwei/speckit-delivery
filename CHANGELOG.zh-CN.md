@@ -7,6 +7,24 @@
 
 下一版本的变化将在这里记录。
 
+## [0.10.1] - 2026-12-16
+
+### 新增
+
+- 为 Feature 增加 `task_closure_mode` 的 `batch` 与 `per-task` 两种模式。
+  `batch` 通过 `task-implement` 记录逐任务实现提交并延后正式验证，在完整候选上
+  统一执行 outgoing Quality、Standards 和独立 Review，再由 `batch-gate` 生成
+  一次正式闭环凭证。
+- 增加实现提交审计和当前候选闭环检查，覆盖任务勾选、队列转换、允许路径、
+  最终负责人快照及修复后的凭证刷新。
+
+### 变更
+
+- 新项目默认使用 `task_closure_mode: batch`；未配置该键的已有项目继续使用
+  `per-task`。`batch` 支持线性的 `single` 与 `stacked` 执行，并把逐切片验证
+  延后到最终闭环；`integration` 仍要求 `per-task`，除非已批准基线包含全部任务
+  提交。
+
 ## [0.10.0] - 2026-12-15
 
 ### 新增

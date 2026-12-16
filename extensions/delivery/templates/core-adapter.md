@@ -322,11 +322,14 @@ transport this evidence, but only the native handoff authorizes its meaning.
 Receipt paths are derived from the explicit Delivery run, never from whichever
 Feature directory happens to be discoverable:
 
-- With `delivery_run=<safe-id>`, use exactly
+- With `delivery_run=<safe-id>` and `per-task` closure, use exactly
   `.specify/delivery/<delivery_run>/task-verdicts.yml` and, for sliced runs,
-  `.specify/delivery/<delivery_run>/slice-verdicts.yml`. Record the run identity
-  in every receipt and nested task/review packet. A supplied Feature slug is
-  metadata only; it must never change either path.
+  `.specify/delivery/<delivery_run>/slice-verdicts.yml`. In `batch` closure,
+  those per-task and per-slice formal receipts stay absent: runtime
+  `task-closures/<TaskID>.json` records implementation commits and
+  `runtime/batch-closure.json` owns the one current final closure. Record the
+  run identity in every native receipt and nested task/review packet. A
+  supplied Feature slug is metadata only; it must never change any path.
 - Without `delivery_run`, the independently installed command has one narrow
   legacy fallback: only a non-sliced standalone Feature may supply an explicit
   `feature=<safe-id>` mapping, and the host/project must already have resolved
@@ -343,8 +346,10 @@ Feature directory happens to be discoverable:
 
 The receipt is evidence of the task/slice state, not a queue. Preserve prior
 receipt history and finding/attempt identity on resume. Runtime bookkeeping stays
-local as described above; it is not a substitute for a required task or slice
-receipt.
+local as described above; in per-task mode it is not a substitute for a required
+native task or slice receipt. In batch mode runtime implementation records and
+`batch-gate` are the explicit protocol records; do not invent parallel native
+task/slice receipts to satisfy the per-task path.
 
 ## Completion boundary
 

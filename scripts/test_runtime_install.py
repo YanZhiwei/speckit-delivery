@@ -430,6 +430,117 @@ def run_lightweight_quality_smoke(
     assert_config_unchanged(config, config_before)
 
 
+def configured_task_closure_mode(config: Path) -> str:
+    if not config.is_file():
+        return "per-task"
+    for raw_line in config.read_text(encoding="utf-8").splitlines():
+        line = raw_line.split("#", 1)[0].strip()
+        if line.startswith("task_closure_mode:"):
+            return line.split(":", 1)[1].strip()
+    return "per-task"
+
+
+def run_batch_task_smoke(
+    helper: Path,
+    project: Path,
+    source: Path,
+    config: Path,
+    config_before: bytes,
+) -> None:
+    mode = configured_task_closure_mode(config)
+    run = "installed-batch-closure"
+    feature = project / ".specify" / "features" / run
+    feature.mkdir(parents=True, exist_ok=True)
+    (feature / "spec.md").write_text("# Spec\n\nInstalled batch closure smoke.\n", encoding="utf-8")
+    (feature / "plan.md").write_text("# Plan\n\nRecord task implementation before final closure.\n", encoding="utf-8")
+    tasks = feature / "tasks.md"
+    tasks.write_text("# Tasks\n\n- [ ] T001 Implement the installed batch smoke\n", encoding="utf-8")
+    commit_if_needed(project, "installed batch closure planning fixture")
+    initialized = json_output(
+        runtime_cli(helper, project, "init", "--run", run, "--lane", "feature", "--json")
+    )
+    if initialized.get("task_closure_mode") != mode:
+        raise RuntimeError("installed Feature init did not freeze the configured task closure mode")
+    runtime_cli(
+        helper,
+        project,
+        "bind",
+        "--run",
+        run,
+        "--feature-dir",
+        relative(project, feature),
+        "--json",
+    )
+    if mode != "batch":
+        assert_config_unchanged(config, config_before)
+        return
+    branch = git(project, "branch", "--show-current").stdout.strip()
+    runtime_cli(
+        helper,
+        project,
+        "task-start",
+        "--run",
+        run,
+        "--task",
+        "T001",
+        "--branch",
+        branch,
+        "--input",
+        relative(project, source),
+        "--json",
+    )
+    source.write_text("VALUE = 2\n", encoding="utf-8")
+    tasks.write_text(
+        tasks.read_text(encoding="utf-8").replace("- [ ] T001", "- [x] T001", 1),
+        encoding="utf-8",
+    )
+    git(project, "add", "--", relative(project, source), relative(project, tasks))
+    git(project, "commit", "--quiet", "-m", "feat(ralph): T001 - installed batch smoke")
+    commit = git(project, "rev-parse", "HEAD").stdout.strip()
+    implemented = json_output(
+        runtime_cli(
+            helper,
+            project,
+            "task-implement",
+            "--run",
+            run,
+            "--task",
+            "T001",
+            "--commit",
+            commit,
+            "--json",
+        )
+    )
+    if implemented.get("status") != "implemented":
+        raise RuntimeError("installed helper did not record the batch implementation commit")
+    required = json_output(
+        runtime_cli(
+            helper,
+            project,
+            "require",
+            "--run",
+            run,
+            "--kind",
+            "task-implementation",
+            "--json",
+        )
+    )
+    if not required.get("ready") or required.get("task_ids") != ["T001"]:
+        raise RuntimeError("installed helper did not audit the batch implementation queue")
+    runtime_cli(
+        helper,
+        project,
+        "require",
+        "--run",
+        run,
+        "--kind",
+        "task-closure",
+        "--json",
+        expected=1,
+    )
+    assert_config_unchanged(config, config_before)
+
+
 def run_runtime_install_smoke(project: Path, helper: Path) -> None:
     project = project.resolve()
     helper = helper.resolve()
@@ -450,6 +561,7 @@ def run_runtime_install_smoke(project: Path, helper: Path) -> None:
         config,
         config_before,
     )
+    run_batch_task_smoke(helper, project, source, config, config_before)
     if config.is_file():
         assert_config_unchanged(config, config_before)
     print("Installed runtime init/resume, nested ADR/approved companion checkpoint, SHA-bound Quality, and freshness smoke passed.", flush=True)

@@ -17,7 +17,7 @@ Spec Kit turns a request into `Spec → Plan → Tasks`. Spec Kit Delivery carri
 It builds on Spec Kit's Extension, Workflow, and Bundle mechanisms. It **does not replace Spec Kit and does not bind the project to a model or host**.
 
 > [!IMPORTANT]
-> The current release line is `0.8.x`. The workflows, gates, and command contracts are usable. The portable Ralph path is sequential, with one verified commit per task. Provider-level parallelism and fully machine-driven semantic branching remain on the roadmap.
+> The current release line is `0.10.x`. The workflows, gates, and command contracts are usable. Feature delivery defaults to batch closure, recording one final Quality/Standards/Review candidate gate after implementation while retaining configurable per-task closure. Provider-level parallelism and fully machine-driven semantic branching remain on the roadmap.
 
 ## Contents
 
@@ -47,7 +47,7 @@ It builds on Spec Kit's Extension, Workflow, and Bundle mechanisms. It **does no
 | Evidence-first context: problem framing, current/candidate trees, history, prior art, focused audits | `speckit.delivery.explore`, `.context` | [Delivery contract](extensions/delivery/README.md) |
 | Decision memory: ADR discovery, proposal, finalization, check | `speckit.decision.context`, `.propose`, `.finalize`, `.check` | [Decision contract](extensions/decision/README.md) |
 | Slicing and merge policy: boundaries, trunk safety, PR grouping | `speckit.delivery.slice` | [Delivery contract](extensions/delivery/README.md) |
-| Task execution: per-task gates, independent review, verified commits | `speckit.ralph.run` | [Ralph](extensions/ralph/README.md) |
+| Task execution: implementation commits and configured per-task or batch closure | `speckit.ralph.run` | [Ralph](extensions/ralph/README.md) |
 | Mature Skill enhancement: fixed revisions, resource digests, execution inside existing nodes | `speckit.delivery.skill` | [Skill execution contract](extensions/delivery/templates/skill-execution.md) |
 | Quality gates: project profiles, standards, six-dimensional review | `speckit.quality.brief`, `.check`, `speckit.review.standards` | [Quality Gate](QUALITY-GATE.md) |
 | Code review and repair: guarded review, convergence, repair | `speckit.review.run`, `speckit.delivery.review-fix` | [Reviewer contract](extensions/review/templates/reviewer.md) |
@@ -66,14 +66,14 @@ route → doctor → decision discovery → explore code/history/references → 
       → tasks → reading review → slice → analyze → reading review → combined execution/slice gate → Ralph → quality → standards → Converge
       → (only when tasks are appended) Slice → Analyze → renewed slice approval → Ralph → reassessment
       → simplify (only accepted candidates are applied/verified) → docs / package README
-      → guarded Review/Repair → optional Playwright observe → ADR/freshness checks → evidence → handoff → (after authorization) PR merges or closes → close
+      → guarded Review/Repair → ADR/freshness checks → batch-gate → optional Playwright observe → evidence → handoff → (after authorization) PR merges or closes → close
 ```
 
 Three gates separate "think it through" from "write code": **scope approval** before the Spec, **design approval** after the Plan, and the **combined execution/slice approval** after Analyze. `tasks.md` is always the only execution queue; `slices.md` supplies review and merge boundaries only. Read-only stage reviews between Spec Kit stages ensure you saw the current process files; they add no Delivery approval gate.
 
 Runtime invariants (state transitions and recovery live in the [delivery contract](extensions/delivery/README.md#runtime-state-resume-and-conditional-dispatch); local coordinator state and artifact retention in the [artifact lifecycle](LIFECYCLE.md#runtime-coordination-and-checkpoints)):
 
-- Every task's owner receipt and actual commit must hold individually; checked boxes or a final integrated review cannot replace missing task evidence. Formal gate receipts record their provenance: `workflow-gate`, `user-reply` with the user's exact quote, migrated `imported`, or legacy `unspecified`; an approve with no actual user reply is not treated as real approval.
+- Feature closure follows `task_closure_mode`: `per-task` binds Quality, Standards, and Review receipts to each task commit before `[X]`; `batch` (new-project default) records task implementations first, then binds outgoing Quality, Standards, and independent Review to the complete candidate with one `batch-gate` receipt. Existing configurations without the key keep `per-task`. Checked boxes alone satisfy neither mode. Formal gate receipts record their provenance: `workflow-gate`, `user-reply` with the user's exact quote, migrated `imported`, or legacy `unspecified`; an approve with no actual user reply is not treated as real approval.
 - `action=status` reports only the same run's local coordinator state and `action=resume` recovers only that run's pending ticket; a current Review pass skips unnecessary Repair, and unresolved work at a repair/convergence cap fails the final machine guard.
 - Quality, Standards, Reviewer, Core, and Ralph remain the semantic owners; the runtime guards only structure, fingerprints, and freshness.
 
@@ -121,7 +121,7 @@ Initialization creates `.specify/` and the host command surface; SD still needs 
 ### 3. Install the Bundle
 
 ```bash
-base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.10.0/catalogs
+base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.10.1/catalogs
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
 specify workflow catalog add "$base/workflows.json" --name speckit-delivery
 specify bundle catalog add "$base/bundles.json" --id speckit-delivery --policy install-allowed
@@ -141,7 +141,7 @@ Bundle, use the instructions at its release tag.
 
 Invoke `speckit.delivery.init` through the active host, for example `$speckit-delivery-init` in Codex Skills mode. First-time setup reads project rules, CI, and developer commands and proposes any needed updates to `AGENTS.md`, the project Constitution, documentation rules and Docs Sync configuration, shared Git ignore rules, and the Delivery, Decision, Ralph, and Quality configurations in one review; new projects start from packaged governance and documentation baselines while existing files and explicit configuration are preserved.
 
-New projects default to `ephemeral` and can request `artifact_policy=tracked` during setup. Existing projects keep their configured policy. Start a Feature after Doctor passes. Doctor can also run independently without `delivery_run` and reports separate `installed`, `configured`, and `executable` readiness states. Each source family needs a Quality Profile whose commands have been verified from the project root. See [first-time setup](QUICK-CONFIGURATION.md#2-initialize-project-governance) and the [Quality Gate guide](QUALITY-GATE.md).
+New projects default to `ephemeral` and `task_closure_mode: batch`; they can request `artifact_policy=tracked` during setup. Existing projects keep their configured policy and closure mode. Start a Feature after Doctor passes. Doctor can also run independently without `delivery_run` and reports separate `installed`, `configured`, and `executable` readiness states. Each source family needs a Quality Profile whose commands have been verified from the project root. See [first-time setup](QUICK-CONFIGURATION.md#2-initialize-project-governance) and the [Quality Gate guide](QUALITY-GATE.md).
 
 ### 5. Start the first delivery
 
@@ -205,7 +205,7 @@ Releasing is two steps: run **Prepare release PR** to stamp versions and catalog
 
 ## Status and roadmap
 
-- Current line: `0.8.x` adds fixed mature Skill routes, final Playwright observation, and explicit optional screenshots alongside the guided bootstrap, stage reading reviews, approval provenance, persistent runtime checkpoints, conditional dispatch and recovery, and guarded Review/Converge.
+- Current line: `0.10.x` includes generalized governance and documentation baselines, recoverable Delivery runtime state, and configurable Feature closure. `0.10.1` makes batch closure the new-project default: implementation commits are recorded first, then final Quality, Standards, independent Review, and one `batch-gate` receipt close the complete candidate; existing projects may keep `per-task`.
 - `0.9.x` team engineering capabilities are in progress. Project readiness, cross-directory Run export/import, configurable requirement-to-test enforcement, and a downstream GitHub Actions template now have foundations. The current slice adds delivery timing and repair-efficiency telemetry plus Lightweight cost optimization; existing Slice User Story binding, acceptance walkthrough, and publication handoff behavior remain unchanged.
 - `1.0.0`: live-model delivery, repair, and resume validation across hosts; the installation matrix proves distribution and local runtime contracts only.
 

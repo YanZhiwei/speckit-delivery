@@ -6,11 +6,11 @@
 | Issue | Tracker | 持久 | 问题、范围、验收和结果 |
 | `.specify/delivery/<run>/exploration.md` | Delivery | 遵循 `artifact_policy` | 讨论类型、当前实现基线与差距、代码／历史／开源参考证据、方案与架构方向、真实范围确认及限制 |
 | `spec.md` / `plan.md` | Feature | 项目配置 | 行为契约和当前实现方案 |
-| `tasks.md` | Feature/Ralph | 项目配置 | 唯一任务队列和完成状态 |
+| `tasks.md` | Feature/Ralph | 项目配置 | 唯一任务队列；batch 模式下勾选框记录实现进度，最终由 `batch-gate` 正式收口 |
 | `.specify/delivery/<run>/slices.md` | Delivery Slice | 遵循 `artifact_policy` | 已确认的 Slice 边界、trunk-safe 证据、合并策略和回滚；绝不是第二执行队列 |
-| `.specify/delivery/<run>/task-verdicts.yml` | Ralph | 遵循 `artifact_policy` | Task 快照、Quality／Standards／Review 回执及已验证提交关联 |
-| `.specify/delivery/<run>/slice-verdicts.yml` | Ralph | 遵循 `artifact_policy` | Slice base/head、Task 范围、prefix／flag／checkpoint 证据和合并方式判定 |
-| `.specify/delivery/<run>/runtime/` | Delivery Runtime | 本地忽略 | 仅保存编排检查点、负责人输入／结果、阶段、批准回执和有界尝试记账；不保存规划或证据内容 |
+| `.specify/delivery/<run>/task-verdicts.yml` | Ralph | 遵循 `artifact_policy` | 仅 `per-task` 模式：Task 快照、Quality／Standards／Review 回执及已验证提交关联 |
+| `.specify/delivery/<run>/slice-verdicts.yml` | Ralph | 遵循 `artifact_policy` | 仅 `per-task` 切片模式：Slice base/head、Task 范围、prefix／flag／checkpoint 证据和合并方式判定 |
+| `.specify/delivery/<run>/runtime/` | Delivery Runtime | 本地忽略 | 保存编排检查点、负责人输入／结果、阶段、批准回执、任务实现关联、批次收口凭证和有界尝试记账；不保存规划或证据内容 |
 | Proposed ADR | 架构 | 跟踪 | 编码前的实现基线 |
 | Accepted ADR | 架构 | 跟踪 | 与 HEAD 对齐的自包含事实 |
 | `.specify/delivery/<run>/reviews/<scope>/review.yml` | 编排器 | 遵循 `artifact_policy` | 快照、六维判定、独立性、覆盖和稳定问题 ID |

@@ -125,9 +125,12 @@ becoming a pass. Quality, Standards, Reviewer, Core, Ralph, Evidence, and Close
 remain the owners of semantic judgments and product/Git/remote mutations.
 The outgoing Review Fix dispatch runs through the Runtime's per-run lock. Spec
 Kit still invokes the native repair owner. Recovery retains its original attempt.
-The packaged task-close companion validates original per-task owner receipts and
-the exact Git commit association before Feature completion; it never selects or
-closes a task. The outcome companion is a Close-owned atomic writer for the
+The packaged task-close companion validates the configured Feature closure
+contract before completion; it never selects tasks or edits product Git history.
+In per-task mode it binds original task owner receipts to each exact commit. In
+batch mode it binds implementation commits to one final `batch-gate` receipt
+whose outgoing Quality, Standards, and Review owners share the complete candidate
+snapshot. The outcome companion is a Close-owned atomic writer for the
 canonical evidence header/current-outcome view, preserving historical review
 identity and using the verified tracker observation supplied by the coordinator.
 
@@ -138,16 +141,22 @@ The portable contract is one dependency-ready task per iteration on a clean
 `ralph/<feature>/<slice>`: stacked slices build on the previous slice, while
 integration slices build on the integration branch. Parallel execution requires
 isolated worktrees and a provider-specific integration contract; it is not valid
-in the shared worktree. Only the orchestrator can mark `[X]`, after checking
-changed paths, evidence, and current `QUALITY_VERDICT: pass`,
-`STANDARDS_VERDICT: pass`, and `REVIEW_VERDICT: pass` for that task's code and
-requirements snapshot, including uncommitted/untracked contents. At a slice
-boundary it also verifies the declared `standalone` prefix build/test,
-`flagged` flag-off/on behavior, or `integration-only` checkpoint. It then creates
-the task commit and stores the task and slice receipts under
-`.specify/delivery`. The runtime verifies Ralph's boundary evidence and
-serializes the slice receipt before Ralph reports readiness. Ralph retains
-ownership of verification and Git operations.
+in the shared worktree. Only the orchestrator marks `[X]` and creates task
+commits. Feature runs freeze `task_closure_mode` at init: new projects default
+to `batch`, while existing configurations without the key retain `per-task`.
+In `per-task` mode each task requires current task-scoped `QUALITY_VERDICT:
+pass`, `STANDARDS_VERDICT: pass`, and `REVIEW_VERDICT: pass` over its exact
+snapshot, `task-gate`/`task-record`, and the declared slice-boundary check
+(`standalone` prefix build/test, `flagged` flag-off/on, or `integration-only`
+checkpoint). In `batch` mode `[X]` and `task-implement` track verified
+implementation commits only; intermediate slice boundaries are clean
+implementation transitions and write no per-slice receipts. After all code is
+complete, final outgoing Quality, Standards, independent Review, and `batch-gate`
+bind one closure receipt to the complete candidate before Evidence/Handoff.
+Batch supports linear `single`/`stacked` execution; `integration` requires
+`per-task` unless the approved base already contains every task commit. Ralph
+retains ownership of implementation checks and Git operations, while the runtime
+validates protocol structure, commits, snapshots, and freshness.
 
 Delivery Slice runs after task generation so it binds real task IDs. It derives
 `single`, `stacked`, or `integration` from evidence rather than preference:

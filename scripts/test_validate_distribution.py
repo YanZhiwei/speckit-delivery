@@ -46,21 +46,31 @@ class DistributionContractTest(unittest.TestCase):
         self.assertEqual(validator.validate(ROOT), [])
 
     def test_feature_task_closure_guards_cannot_be_omitted_or_waived(self) -> None:
-        for action in ("remove-after-ralph", "waive-before-evidence", "remove-convergence-guard"):
+        for action, expected in (
+            ("remove-after-ralph", "task-implementation audit"),
+            ("waive-before-evidence", "task-closure audit"),
+            ("remove-convergence-guard", "task-implementation audit"),
+            ("remove-batch-gate", "batch-gate"),
+            ("waive-batch-gate", "batch-gate"),
+        ):
             with self.subTest(action=action):
                 root = self.fixture()
                 path = root / "workflows/feature-delivery/workflow.yml"
                 workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
                 if action == "remove-after-ralph":
-                    workflow["steps"] = [step for step in workflow["steps"] if step["id"] != "task-closure-after-ralph"]
+                    workflow["steps"] = [step for step in workflow["steps"] if step["id"] != "task-implementation-after-ralph"]
                 elif action == "waive-before-evidence":
                     next(step for step in workflow["steps"] if step["id"] == "task-closure-before-evidence")["continue_on_error"] = True
-                else:
+                elif action == "remove-convergence-guard":
                     loop = next(step for step in workflow["steps"] if step["id"] == "convergence-if-needed")["then"][0]
-                    loop["steps"] = [step for step in loop["steps"] if step["id"] != "convergence-task-closure"]
+                    loop["steps"] = [step for step in loop["steps"] if step["id"] != "convergence-task-implementation"]
+                elif action == "remove-batch-gate":
+                    workflow["steps"] = [step for step in workflow["steps"] if step["id"] != "batch-gate"]
+                else:
+                    next(step for step in workflow["steps"] if step["id"] == "batch-gate")["continue_on_error"] = True
                 path.write_text(yaml.safe_dump(workflow, sort_keys=False), encoding="utf-8")
                 errors = validator.validate(root)
-                self.assertTrue(any("task-closure audit" in error for error in errors), errors)
+                self.assertTrue(any(expected in error for error in errors), errors)
 
     def test_workflow_catalog_requires_must_match_yaml(self) -> None:
         root = self.fixture()

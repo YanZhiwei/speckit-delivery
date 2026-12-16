@@ -34,6 +34,13 @@ Existing Delivery run workspace receipts remain the durable execution records;
 coordinator-only runtime bookkeeping stays local and is never staged as a task
 or planning change.
 
+Resolve the SD Feature run's frozen `task_closure_mode` (`per-task` or `batch`;
+legacy state without it is `per-task`). The per-task sections below preserve
+task-scoped Quality/Standards/Review and per-slice receipts. Batch mode replaces
+those steps with implementation-only checkpoints and defers formal verification
+to the final outgoing checks and `batch-gate`; keep the same queue, branch,
+allowed-path, and clean-worktree rules.
+
 ## Resolve the sliced invocation
 
 The Feature workflow passes these control arguments:
@@ -51,11 +58,14 @@ For a sliced invocation:
    exactly `.specify/delivery/<delivery_run>/slices.md`; when `exploration` is
    supplied, require the matching `.specify/delivery/<delivery_run>/exploration.md`.
    Do not fall back to a Feature-derived or most-recent run path.
-2. Resolve the canonical receipts before task selection: use exactly
-   `.specify/delivery/<delivery_run>/task-verdicts.yml` and
-   `.specify/delivery/<delivery_run>/slice-verdicts.yml`. A sliced invocation
-   never uses the legacy standalone Feature mapping, and no receipt may leak a
-   Feature-derived path when this run id is supplied.
+2. Resolve the canonical receipts before task selection. In `per-task` mode,
+   use exactly `.specify/delivery/<delivery_run>/task-verdicts.yml` and
+   `.specify/delivery/<delivery_run>/slice-verdicts.yml`. In `batch` mode, do
+   not create either formal receipt; task implementation progress lives under
+   `.specify/delivery/<delivery_run>/runtime/task-closures/`, and only
+   `batch-gate` writes `runtime/batch-closure.json` after final owners pass. A
+   sliced invocation never uses the legacy standalone Feature mapping, and no
+   receipt may leak a Feature-derived path when this run id is supplied.
 3. Read exactly
    `.specify/delivery/<delivery_run>/runtime/core-handoff.md`, or read the
    current `.specify/delivery/<delivery_run>/runtime/result-checkpoint.json`
@@ -91,12 +101,17 @@ For a sliced invocation:
    execution. A `single` plan may contain one or more internal review slices,
    but all use the ordinary Ralph branch/queue contract and one approved
    publication group. Do not infer remote PR count from slice count or amend the
-   grouping at final handoff.
+   grouping at final handoff. Batch closure supports `single` and `stacked`
+   execution. If `task_closure_mode` is `batch` and `Execution mode` is
+   `integration`, stop before edits unless the approved base is already one
+   candidate checkout containing every task commit; otherwise use `per-task`.
 
 When `slices` is absent, preserve the existing non-sliced Ralph behavior: the
 ordinary feature branch, the active Feature's `tasks.md`, one ready task per
-iteration, task-scoped Quality/Standards/Review, and per-task commits. Do not
-invent a slice plan or receipt for that path.
+iteration, and per-task commits. In `per-task` mode, require task-scoped
+Quality/Standards/Review; in `batch` mode, use `task-implement` and defer formal
+verification to the final candidate. Do not invent a slice plan or receipt for
+that path.
 
 ## Slice branch and clean preflight
 
@@ -123,7 +138,8 @@ and compose branches as follows:
 
 Preserve the target/integration branch and the exact `branch_prefix` declared by
 the slice plan. The first stacked slice has the approved target as its declared
-base; each later stacked slice has the previous verified slice `HEAD` as its
+base; each later stacked slice has the previous verified slice `HEAD` in
+`per-task` mode or the previous implemented slice `HEAD` in `batch` mode as its
 declared base. An integration slice has the declared integration-branch `HEAD`,
 never the target merely because it is convenient. The Core adapter's
 `planning_commit` must be carried into the chosen `execution_base`; the
@@ -147,11 +163,13 @@ For `single`, keep the existing ordinary feature branch and target-base behavior
 do not add a slice suffix, even when the approved plan has multiple internal
 review slices, and still require the planning baseline transfer. Execute those
 slices sequentially on that branch and stop at each approved boundary; a single
-branch does not remove per-slice classification or checkpoint evidence. For
-every sliced mode, record the selected slice, execution mode, publication mode,
-publication group, prefix, branch, declared base, execution base, planning
-commit, and approved snapshot before task selection. Publication remains
-pending separate user authorization.
+branch does not remove per-slice classification or required checkpoint
+evidence. In batch mode, execute those slices sequentially on that branch and
+treat each boundary as an implementation checkpoint only. For every sliced
+mode, record the selected slice, execution mode, publication mode, publication
+group, prefix, branch, declared base, execution base, planning commit, and
+approved snapshot before task selection. Publication remains pending separate
+user authorization.
 
 ## Queue and task sequence
 
@@ -176,7 +194,9 @@ assigned to an existing slice requires the adapter's renewed Delivery Slice
 mapping, Analyze result, combined gate, approval writer, and planning
 checkpoint; a same-slice label does not preserve stale approval.
 
-Within the current slice, repeatedly use the command's normal one-task sequence:
+### Per-task sequence
+
+In `per-task` mode, repeatedly use the command's normal one-task sequence:
 
 1. Re-read the Spec/Plan/ADR context, the exact run-scoped task receipt,
    and `tasks.md`. Confirm that the approved task IDs/order and slice mapping
@@ -211,16 +231,39 @@ Within the current slice, repeatedly use the command's normal one-task sequence:
 
 If the current slice still has incomplete tasks, begin another iteration only
 from that clean committed state. If its tasks are complete, stop task selection
-and execute the boundary below before considering any later slice.
+and execute the per-task boundary below before considering any later slice.
 
 The configured Ralph iteration/retry limits and Delivery review-repair budget
 remain in force. Slice handling does not create another closure loop or waive
 Quality, Standards, independent six-dimensional Review, task receipts, or
 per-task Git semantics.
 
-## Slice boundary verification
+### Batch sequence
 
-Run this only after every task mapped to the current slice has a passing,
+In `batch` mode, follow the same selection, dependency, allowed-path, and task-
+commit rules, with these substitutions:
+
+1. Before editing, run `task-start` with the exact branch and allowed paths.
+2. Implement only the selected task and run its meaningful targeted development
+   checks. Do not invoke formal task-scoped `speckit.quality.check`,
+   `speckit.review.standards`, or `speckit.review.run`, and do not create
+   `task-verdicts.yml`, `slice-verdicts.yml`, or formal docs-refresh receipts.
+3. Mark the selected task `[X]`, stage only allowed task paths and declared
+   task-state/progress files, commit with the task ID, verify the clean
+   worktree, and run `task-implement --run <delivery_run> --task <TaskID>
+   --commit <SHA>`. The runtime verifies the implementation commit, allowed
+   paths, and checkbox-only queue transition; it does not claim formal closure.
+4. If the slice has more tasks, continue from the clean committed state. Once
+   every task mapped to the slice has an `implemented` runtime record, use the
+   batch boundary transition below before another slice.
+5. After the final task, the Feature workflow runs formal outgoing Quality,
+   Standards, and independent Review once on the complete candidate, then
+   `batch-gate` binds every implementation record and the final owners. Never
+   claim formal closure from a task commit or targeted check alone.
+
+## Per-task slice boundary verification
+
+In `per-task` mode, run this only after every task mapped to the current slice has a passing,
 commit-associated task receipt and the worktree is clean of execution-relevant
 paths (declared run operational records excepted). Re-read the canonical
 slice plan and approval before checking it; a changed plan or snapshot blocks.
@@ -311,3 +354,42 @@ area and is not appended to this receipt merely to record a transition.
 Ralph does not create, push, or merge a PR, mutate a remote, or silently extend
 the approved slice/publication plan. Handoff consumes the approved publication
 groups, and the separately authorized PR outcome owns remote transitions.
+
+## Batch slice boundary and next-slice transition
+
+In `batch` mode, do not run the standalone, flagged, or integration-only
+classification checks at an intermediate slice boundary, do not write a
+`slice-verdicts.yml` receipt, and do not call `slice-record` or `slice-check`.
+The runtime rejects those per-slice receipt operations in batch mode. The
+serializer freezes the whole Feature candidate for final outgoing Quality,
+Standards, and independent Review; `batch-gate` then verifies every task
+implementation commit is reachable and all formal owners bind the same final
+snapshot. Classification-specific behavior remains part of the final review
+and acceptance checks rather than disappearing.
+
+After every task mapped to the current slice has an `implemented` runtime record:
+
+1. Re-read the approved slice plan and verify its snapshot is unchanged.
+2. Require a clean worktree (declared run operational records excepted) and
+   confirm `require --kind task-implementation` still holds for completed work
+   when the final slice is reached; at intermediate boundaries, verify the
+   runtime task records for this slice directly rather than treating a later
+   slice's unchecked tasks as failure.
+3. For `single`, remain on the ordinary Ralph branch and continue with the next
+   slice mapped to that branch.
+4. For `stacked`, obtain and verify the next slice branch from the current
+   implemented `HEAD` using the approved prefix, slice base, planning baseline,
+   and execution-mode rules above. Do not switch to a stale branch, rebase,
+   merge a convenient target, or cherry-pick. The next slice starts from this
+   clean implementation head; every later stacked slice remains an ancestor of
+   the final candidate.
+5. Continue task selection only after the next slice preflight passes. Do not
+   emit `SLICE_READY`, because the slice is implemented but not yet formally
+   verified. If the current slice was the final slice, stop Ralph and emit
+   `ALL_TASKS_DONE` only after `require --kind task-implementation` succeeds.
+
+For `integration` execution in batch mode, block unless the approved base is
+already one candidate checkout containing every task commit; otherwise require
+`per-task` closure or an approved re-plan. At final completion, the Feature
+workflow runs outgoing Quality/Standards/Review, `batch-gate`, and
+`require --kind task-closure` before Evidence/Handoff.

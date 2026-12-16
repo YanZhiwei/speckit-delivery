@@ -44,7 +44,9 @@ existing report/checkpoint is a recovery blocker, not permission to reset state.
    malformed, zero, negative, or out-of-range value returns `blocked` rather than
    silently using 3. The portable YAML supplies `repair_slots=<n>`: use the lower
    bound of configured rounds and that actual slot ceiling, not an assumed 3.
-   Task-scoped Ralph repair uses the configured bound.
+   Task-scoped Ralph repair uses the configured bound. The same attempt cap
+   applies to final outgoing repair in batch closure; batch mode does not add a
+   second per-task repair loop.
    A round is one attempted repair pass, not one finding or one no-op call.
    Preserve attempts across resume and reviewer reruns for the same run/scope;
    a new HEAD does not reset the budget. With `attempt=<n>`, read the canonical
@@ -92,7 +94,12 @@ existing report/checkpoint is a recovery blocker, not permission to reset state.
      the design/slice identity actually changed. Preserve Ralph's clean preflight:
      unrelated work, missing authorization, or a wrong checkpoint base stops with
      recovery; never stash/reset, auto-commit production code, or stage pre-existing
-     changes to bypass it.
+      changes to bypass it. In SD batch closure, queue-added repair tasks use the
+      same `task-start`/implementation-commit/`task-implement` path and do not
+      require per-task Quality/Standards/Review or task-verdict receipts. Never
+      reopen an implemented task record or edit `runtime/batch-closure.json`.
+      After repair, refresh final outgoing Quality/Standards/Review and let
+      `batch-gate` bind the new candidate.
    - **Bugfix:** follow the installed
      `.specify/extensions/delivery/templates/bugfix-review-repair.md` continuation
      adapter. The initial official fix/test commands refuse automated overwrite
@@ -102,10 +109,13 @@ existing report/checkpoint is a recovery blocker, not permission to reset state.
      re-review. Do not require Feature spec/tasks to track review findings.
    - **Lightweight:** use `speckit.delivery.lightweight` for the same mechanical
      scope. Escalate rather than silently changing behavior or architecture.
-6. After repairs, have the lane owner refresh the affected task/lane verification
-   plus Quality and Standards for the new contents (Ralph for a Feature task;
-   the Bugfix continuation/Lightweight owner otherwise). Reuse unchanged evidence
-   only when exact contents/scope/requirements match. Update findings to `fixed-pending-review`,
+6. After repairs, have the lane owner refresh the affected verification plus
+   Quality and Standards for the new contents: in Feature per-task scope, Ralph
+   refreshes that task; in Feature batch scope, refresh the final outgoing
+   Quality/Standards/Review and rerun `batch-gate` after the repaired candidate
+   is complete; Bugfix/Lightweight use their continuation owners. Reuse
+   unchanged evidence only when exact contents/scope/requirements match. Update
+   findings to `fixed-pending-review`,
    preserve unresolved IDs, and return control for independent `review.run`.
    A fixer cannot mark its own changes resolved or return REVIEW_VERDICT: pass.
    Keep the documentation refresh inside the same reserved attempt and existing
