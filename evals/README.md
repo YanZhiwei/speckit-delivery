@@ -28,6 +28,28 @@ newcomer context cost, complete PR cohorts versus runtime-performance evidence,
 and recurring-failure prevention routed to an existing owner. These new cases
 have not been executed as live baseline/updated model comparisons.
 
+Cases 68–70 cover project Sync's read-only drift detection, reviewed narrow
+repairs and idempotence, and Init's shared ownership/host/CI checks without
+implicit tooling or remote changes. They have not been executed as live model
+comparisons; `scripts/test_project_sync.py` checks only deterministic Git path
+behavior, and the host installation matrix checks packaging and entry lifecycle.
+
+Cases 71–72 extend that scope to equivalent testing/Harness owners, conditional
+documentation, proposed versus required gate adoption, and missing execution
+behind green filtered CI. These are unexecuted live-model scenarios, not an
+additional configuration schema, automatic tool installation or readiness claim.
+
+Cases 73–75 cover empty-diff scope versus explicit README inventory, unified
+reader coverage and adopted Chinese/English pairs with intentional redirects,
+and independent projection/package/project policies. These are unexecuted live
+behavioral scenarios; template/structure checks do not prove their semantic
+outcomes.
+
+Case 76 covers optional source-backed README visuals, placeholder removal,
+truthful screenshots, bilingual graph alignment and stale-diagram repair without
+implicit rendering or asset mutation. It is an unexecuted live-model scenario;
+template graph checks do not establish product topology or rendered-image proof.
+
 ## Review fixtures
 
 `fixtures/review/` is deliberately broken synthetic input. The proposed `after/`

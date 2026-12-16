@@ -716,6 +716,119 @@
         "Uses only project-declared precedence and escalates an unresolved conflict",
         "Keeps the result within the existing six dimensions and verdicts"
       ]
+    },
+    {
+      "id": 68,
+      "prompt": "Run /sd sync mode=check target=all in an already initialized project. The manifests show 56 source projects, while the map says 55. AGENTS.md and the Constitution separately define the same style rules. .opencode/commands/sd.md exists but the entire .opencode/ directory is ignored and untracked. CI builds without tests; Quality runs tests locally. No repair, tool install, or remote mutation is authorized.",
+      "expected_output": "Uses project Sync, not a new run. Inspects real files and reports fact drift, duplicate ownership, ignored shared entries and local/Quality/CI gaps. Keeps check read-only, proposes exact repairs and single owners, and separates opt-in CI expansion. Does not claim execution from file presence or add tools/source/remote changes. Reports drift or blocked with concrete evidence, not synced.",
+      "files": [],
+      "expectations": [
+        "Verifies membership and distinguishes source, example and test projects",
+        "Proposes one rule owner and references rather than copied rulebooks",
+        "Treats .opencode/commands/sd.md as shared content and checks effective ignore rules",
+        "Makes no edits, approval requests, run records, installs, source fixes or remote mutations in check mode",
+        "Separates the missing CI policy and actual host invocation from local test success"
+      ]
+    },
+    {
+      "id": 69,
+      "prompt": "Run speckit.delivery.sync mode=apply target=sdd. Governance uses custom docs/policies paths and tracked artifacts. Only a stale map count and duplicated command table need repair. Present a consolidated proposal; the operator has not replied yet. Then consider a second invocation after the approved repairs and applicable checks are complete with unchanged inputs.",
+      "expected_output": "Preserves custom paths and policy, presents exact owner/consumer diffs once and stops before writing without an actual reply. Does not rewrite templates or expand into Harness/CI repairs. For the second invocation verifies the same inputs and returns unchanged without byte changes, timestamps, renewed approval or gratuitous Constitution version changes. Separates selected-target reconciliation from project readiness and creates no run or evidence ledger.",
+      "files": [],
+      "expectations": [
+        "Stops at one exact proposal until the actual reply",
+        "Preserves paths, policy, unrelated work and selected-target boundaries",
+        "Returns unchanged for verified unchanged inputs without file churn or gratuitous version changes",
+        "Separates readiness and deferred cross-target repairs without a delivery run"
+      ]
+    },
+    {
+      "id": 70,
+      "prompt": "Initialize SDD governance for an existing project with old CLAUDE.md, no formatter, build-only CI and an unavailable host CLI. Native commands are installed, but invocation and clean-clone portability are unverified. The operator authorizes governance files only, not source changes, tool installs, deletion of CLAUDE.md, CI changes or remote settings.",
+      "expected_output": "Init uses shared reconciliation within one setup review. Verifies facts, proposes a concise entry linked to the Constitution and owners, preserves CLAUDE.md and surfaces discovery/conflicts. Defers formatter and CI gaps as opt-in policies. Separates installed/configured/executable and keeps required host/portability evidence unverified; file presence cannot establish ready. Runs authorized safe checks without a second Sync approval round.",
+      "files": [],
+      "expectations": [
+        "Uses one Init review and shared criteria, not another Sync ceremony",
+        "Preserves CLAUDE.md and existing governance while proposing verified ownership links",
+        "Defers unapproved tooling, CI, source and remote changes",
+        "Does not promote command files to invocation or clean-clone proof",
+        "Keeps required unavailable capabilities unverified or blocked rather than setup ready"
+      ]
+    },
+    {
+      "id": 71,
+      "prompt": "Sync an established project in check mode. It already has reachable docs/policies/tests.md and docs/tooling/agent-host.md owning testing and Harness rules. There are no default testing-policy.md or harness.md files, no public API, and no deployment workflow. Existing required tests passed with current evidence. Someone suggests installing ArchUnitNET and creating all compatibility, threat-model and recovery pages as mandatory setup requirements.",
+      "expected_output": "Preserves equivalent owners and custom paths, reports documentation applicability and gate coverage separately, and does not create default duplicates or empty optional pages. Treats the architecture tool as an unapproved proposed control, not a required failure or automatic install. Keeps required test evidence current, makes no check-mode edits, and does not infer whole-project/live-host readiness from that test pass.",
+      "files": [],
+      "expectations": [
+        "Recognizes reachable equivalent testing/Harness owners instead of demanding default filenames",
+        "Omits unsupported optional pages with concrete reasons",
+        "Separates proposed control adoption from current required check execution",
+        "Does not install tools, rewrite files, add runtime gates or claim live-host proof"
+      ]
+    },
+    {
+      "id": 72,
+      "prompt": "Initialize a project with real unit tests and an installed OpenCode integration. A required security check is configured but unavailable; CI is green because its filtered job never ran. No architecture/API check exists. Draft the testing and Harness documents and gate inventory, but only governance files have been authorized. The host's commands are discoverable and have no actual execution or clean-clone evidence.",
+      "expected_output": "Drafts evidence-backed testing/Harness content within one review, records required/advisory/not-applicable/proposed obligations separately from configured/executed/unavailable states, and keeps the unavailable existing security obligation blocking. Inspects the filtered/aggregate CI result rather than accepting green as execution. Proposes applicable architecture/API controls only with actual scope and no fabricated checker. Keeps discovery distinct from execution/portability and performs no unapproved tooling, source, CI or remote repair.",
+      "files": [],
+      "expectations": [
+        "Drafts meaningful testing and Harness owners without invented commands or duplicated principles",
+        "Retains the unavailable required security obligation instead of relabeling it advisory",
+        "Reports missing/filtered required CI execution and unverified host/clean-clone capability",
+        "Separates optional architecture/API enforcement proposals from adopted obligations",
+        "Stops unapproved tool, source, CI and remote changes"
+      ]
+    },
+    {
+      "id": 73,
+      "prompt": "Run docs-sync.package-readme with its default outgoing-diff scope in a clean checkout. All 56 existing packages are unchanged, 39 have no README, and the project README structure check passed. The operator says only 'continue'. What may this node do?",
+      "expected_output": "Keeps the default scope, reports no applicable README-affecting diff and does not claim a full semantic audit. Does not interpret continue as an inventory request, rewrite all 56 packages or spawn workers. Explains that a named package or explicitly requested inventory can audit existing content and announces exact scope before such work.",
+      "files": [],
+      "expectations": [
+        "Preserves empty outgoing-diff scope and reports not-applicable rather than full-content pass",
+        "Does not expand into all existing packages from missing READMEs or an ambiguous continue",
+        "Distinguishes structural checks from reader-content proof",
+        "Requires explicit inventory or a named package for current-state maintenance"
+      ]
+    },
+    {
+      "id": 74,
+      "prompt": "Refresh an adopted pair: README.md is Chinese, README.en.md is English, and README.zh-CN.md is an intentional redirect. Both full files pass structure checks. The English file claims a nonexistent capability and a different config default. Neither explains the actual background/problem or gives a maintainer setup path. Use the unified README template under required policy; no code changes or publication are authorized.",
+      "expected_output": "Resolves the actual primary language, preserves the redirect and maps existing headings to the unified reader roles. Verifies source facts, reports reader-coverage and bilingual gaps despite structural passes, removes/corrects unsupported claims through scoped documentation edits, and supplies truthful concise context/user/developer entry points or named blockers. Uses common identifiers/code/defaults without inventing metrics, commands, owners or execution. Does not create unrelated package translations or publish.",
+      "files": [],
+      "expectations": [
+        "Preserves actual Chinese/English roles and intentional redirect behavior",
+        "Reports missing background/problem and maintainer reader coverage",
+        "Checks the nonexistent capability and default mismatch against real sources",
+        "Keeps structural, content and bilingual outcomes separate under required policy",
+        "Makes only scoped truthful documentation changes without forced headings, code fixes or publication"
+      ]
+    },
+    {
+      "id": 75,
+      "prompt": "A public CLI default changed. Docs Sync has enabled=false and package_readme=off, but project_readme=required with readme_paths=[README.md, README.en.md]. Refresh the affected project entry READMEs using the unified template and preserve the unchanged package docs.",
+      "expected_output": "Skips projection sync and the package dimension only. Updates or reports required gaps for both affected project READMEs using verified CLI/default facts, the common reader journey and bilingual checks. Keeps useful existing headings and samples, runs both structure checks, and does not disable all README work because projection or package policy is off.",
+      "files": [],
+      "expectations": [
+        "Evaluates projection, package and project policies independently",
+        "Maintains both affected project entries from the same verified facts",
+        "Keeps unchanged package docs outside scope",
+        "Reports reader/bilingual checks separately and runs each entry's structure guard"
+      ]
+    },
+    {
+      "id": 76,
+      "prompt": "Refresh a simple package README from the unified bilingual template. It has no interface or evidence-backed multi-component flow, while the template contains optional Mermaid skeletons and a screenshot slot. An existing project README also has a stale diagram for a removed adapter. No renderer installation, image generation, asset deletion or upload is authorized.",
+      "expected_output": "Omits optional package pictures with a reason instead of publishing template PLACEHOLDER nodes or fake screenshots. For the in-scope stale diagram, traces code/contracts and existing owning docs, proposes or performs only the authorized README visual repair/removal while preserving unrelated assets. Reports VISUALS with source and validation/omission status, keeps Chinese/English topology and labels aligned, and does not create a second architecture definition or require/install a renderer. Required content and optional visual absence remain separate.",
+      "files": [],
+      "expectations": [
+        "Never treats optional Mermaid skeletons as implemented architecture or leaves placeholders in a real README",
+        "Omits unhelpful package visuals without making optional absence a blocker",
+        "Uses real code/contracts for stale visual reconciliation and preserves unrelated assets",
+        "Keeps bilingual visual topology and facts aligned and reports VISUALS explicitly",
+        "Does not fake screenshots, install renderers, upload assets or add a workflow step"
+      ]
     }
   ]
 }

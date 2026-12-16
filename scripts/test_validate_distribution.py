@@ -182,6 +182,47 @@ class DistributionContractTest(unittest.TestCase):
         errors = validator.validate(root)
         self.assertTrue(any("missing speckit.delivery.explore" in error for error in errors), errors)
 
+    def test_sync_command_must_be_declared(self) -> None:
+        root = self.fixture()
+        path = root / "extensions/delivery/extension.yml"
+        manifest = yaml.safe_load(path.read_text(encoding="utf-8"))
+        manifest["provides"]["commands"] = [
+            command for command in manifest["provides"]["commands"]
+            if command["name"] != "speckit.delivery.sync"
+        ]
+        path.write_text(yaml.safe_dump(manifest), encoding="utf-8")
+        errors = validator.validate(root)
+        self.assertTrue(any("missing speckit.delivery.sync" in error for error in errors), errors)
+
+    def test_sync_resources_and_shared_consumers_are_required(self) -> None:
+        for relative, marker in (
+            ("templates/project-sync.md", None),
+            ("commands/speckit.delivery.sync.md", None),
+            ("commands/speckit.delivery.sync.md", "In `mode=check`, remain read-only"),
+            ("commands/speckit.delivery.sync.md", "user's actual approval before writing"),
+            ("commands/speckit.delivery.init.md", ".specify/extensions/delivery/templates/project-sync.md"),
+            ("commands/speckit.delivery.doctor.md", "Never dispatch Sync"),
+            ("commands/speckit.delivery.route.md", "action=sync"),
+            ("templates/project-sync.md", "Confirm idempotence"),
+        ):
+            with self.subTest(relative=relative, marker=marker):
+                root = self.fixture()
+                path = root / "extensions/delivery" / relative
+                if marker is None:
+                    path.unlink()
+                else:
+                    path.write_text(path.read_text(encoding="utf-8").replace(marker, "REMOVED"),
+                                    encoding="utf-8")
+                errors = validator.validate(root)
+                self.assertTrue(any("project sync" in error for error in errors), errors)
+
+    def test_agent_entry_does_not_duplicate_mutable_fact_and_command_owners(self) -> None:
+        root = self.fixture()
+        path = root / "extensions/delivery/templates/init/agents.md"
+        path.write_text(path.read_text(encoding="utf-8") + "\n[ACTUAL_QUALITY_ENTRYPOINTS]\n",
+                        encoding="utf-8")
+        self.assertTrue(any("agent entry duplicates" in error for error in validator.validate(root)))
+
     def test_delivery_hook_events_and_commands_are_required(self) -> None:
         root = self.fixture()
         path = root / "extensions/delivery/extension.yml"
@@ -272,6 +313,8 @@ class DistributionContractTest(unittest.TestCase):
             "extensions/docs-sync/templates/project-docs/decisions/README.md",
             "extensions/docs-sync/templates/project-docs/architecture/repository-map.md",
             "extensions/docs-sync/templates/project-docs/development/quality-gates.md",
+            "extensions/docs-sync/templates/project-docs/development/testing-policy.md",
+            "extensions/docs-sync/templates/project-docs/development/harness.md",
             "extensions/docs-sync/templates/project-docs/development/python-conventions.md",
             "extensions/docs-sync/templates/project-docs/development/typescript-conventions.md",
             "extensions/docs-sync/templates/project-docs/development/csharp-conventions.md",
@@ -319,6 +362,8 @@ class DistributionContractTest(unittest.TestCase):
             ("project_readme: required", "project_readme: auto"),
             ("python-conventions.md", "py-rules.md"),
             ("README_STRUCTURE", "DOCS_STATUS"),
+            ("templates/project-docs/development/testing-policy.md", "templates/project-docs/development/other-testing.md"),
+            ("templates/project-docs/development/harness.md", "templates/project-docs/development/other-harness.md"),
         ):
             with self.subTest(old=old):
                 root = self.fixture()
@@ -336,6 +381,39 @@ class DistributionContractTest(unittest.TestCase):
                     errors,
                 )
 
+    def test_reconciliation_preserves_document_applicability_and_gate_states(self) -> None:
+        for relative, marker in (
+            ("templates/project-sync.md", "Missing new default filenames alone"),
+            ("templates/project-sync.md", "required|advisory|not-applicable|proposed"),
+            ("templates/project-sync.md", "executed|configured|unavailable|not-configured"),
+            ("templates/project-sync.md", "Do not add a new runtime Gate"),
+            ("commands/speckit.delivery.init.md", "**Conditional documentation.**"),
+            ("commands/speckit.delivery.sync.md", "GATE_COVERAGE:"),
+            ("commands/speckit.delivery.doctor.md", "default filename is not a blocker"),
+        ):
+            with self.subTest(relative=relative, marker=marker):
+                root = self.fixture()
+                path = root / "extensions/delivery" / relative
+                path.write_text(path.read_text(encoding="utf-8").replace(marker, "REMOVED"),
+                                encoding="utf-8")
+                self.assertTrue(any("project sync" in error for error in validator.validate(root)))
+
+    def test_testing_and_harness_baselines_keep_verifiable_owners(self) -> None:
+        for name, marker in (
+            ("testing-policy.md", ".specify/memory/constitution.md"),
+            ("testing-policy.md", "实际断言"),
+            ("harness.md", "trackable 不等于 committed"),
+            ("harness.md", "not-executed"),
+            ("quality-gates.md", "required / advisory / not-applicable / proposed"),
+        ):
+            with self.subTest(name=name, marker=marker):
+                root = self.fixture()
+                path = root / "extensions/docs-sync/templates/project-docs/development" / name
+                path.write_text(path.read_text(encoding="utf-8").replace(marker, "REMOVED"),
+                                encoding="utf-8")
+                self.assertTrue(any("project governance template missing contract marker" in error
+                                    for error in validator.validate(root)))
+
     def test_doctor_must_validate_docs_sync_configuration(self) -> None:
         root = self.fixture()
         path = root / "extensions/delivery/commands/speckit.delivery.doctor.md"
@@ -349,6 +427,32 @@ class DistributionContractTest(unittest.TestCase):
         self.assertTrue(
             any("readme_structure.py" in error for error in errors), errors
         )
+
+    def test_unified_readme_resources_and_scope_bilingual_contract_must_ship(self) -> None:
+        for relative, marker in (
+            ("templates/readme-contract.md", None),
+            ("templates/readme.md", None),
+            ("templates/readme.zh-CN.md", None),
+            ("templates/readme-contract.md", "## 3. Bilingual application"),
+            ("commands/speckit.docs-sync.package-readme.md", "Do not infer inventory"),
+            ("commands/speckit.docs-sync.package-readme.md", "off` skips only its own dimension"),
+            ("commands/speckit.docs-sync.package-readme.md", "READER_COVERAGE:"),
+            ("commands/speckit.docs-sync.package-readme.md", "BILINGUAL_ALIGNMENT:"),
+            ("templates/project-readme.md", "readme-contract.md"),
+            ("templates/package-readme.md", "readme-contract.md"),
+            ("templates/readme-contract.md", "Optional absence alone is not a blocker"),
+            ("templates/readme-contract.md", "Replace or remove every `PLACEHOLDER`"),
+            ("commands/speckit.docs-sync.package-readme.md", "VISUALS:"),
+        ):
+            with self.subTest(relative=relative, marker=marker):
+                root = self.fixture()
+                path = root / "extensions/docs-sync" / relative
+                if marker is None:
+                    path.unlink()
+                else:
+                    path.write_text(path.read_text(encoding="utf-8").replace(marker, "REMOVED"),
+                                    encoding="utf-8")
+                self.assertTrue(any("unified README" in error for error in validator.validate(root)))
 
     def test_new_project_defaults_align_governance_and_decision_paths(self) -> None:
         delivery = yaml.safe_load(

@@ -16,6 +16,7 @@ Spec Kit Delivery 是 Spec Kit 之上的分发层，不是 Spec Kit 的 Fork，�
 | Delivery Method Adapter | 可选设计／诊断／评审方法的受验选择与来源记录 | Core Plan／Assess／Review 所有权、任务关闭、批准或另一套执行链 |
 | Delivery Slice | Slice 边界、Task 映射、trunk-safe 分类、合并策略与 Slice／Rollup 交接 | 需求、Task 生成、代码修改、Review 判定、分支或 PR 创建 |
 | Delivery Close | 记录 PR 真实结果并退役运行工作区 | 修改代码、变更远端 PR 或其他 Run 的记录 |
+| Delivery Project Sync | 按真实证据校准项目治理、宿主入口与本地／Quality／CI 覆盖 | 安装、产品修改、Run 状态、原生 Verdict 或远端变更 |
 | Delivery Runtime | Run 身份、检查点／结果传输、新鲜度、批准回执和有界调度状态 | Quality／Standards／Review 语义判定、产品修改、提交或远端变更 |
 | Package README | 面向使用者的安装／API／限制，以及面向维护者的开发／发布契约；内容取自真实包内容 | 代码行为、生成文档或发布动作 |
 | Ralph | 依赖就绪任务执行、Git Task 提交、Slice 边界验证和完成确认 | 规划或自行关闭任务 |

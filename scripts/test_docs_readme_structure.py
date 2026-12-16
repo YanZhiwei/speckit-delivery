@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import importlib.util
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -101,12 +102,85 @@ class GuardTest(unittest.TestCase):
     def test_packaged_readme_and_docs_rule_templates_pass(self) -> None:
         for relative in (
             "extensions/docs-sync/templates/project-readme.md",
+            "extensions/docs-sync/templates/package-readme.md",
+            "extensions/docs-sync/templates/readme.md",
+            "extensions/docs-sync/templates/readme.zh-CN.md",
             "extensions/docs-sync/templates/project-docs/README.md",
         ):
             with self.subTest(relative=relative):
                 result = self.run_guard(relative, cwd=ROOT)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertIn("README_STRUCTURE: pass", result.stdout)
+
+    def test_unified_templates_follow_the_same_localized_reader_roles(self) -> None:
+        templates = ROOT / "extensions/docs-sync/templates"
+        contract = (templates / "readme-contract.md").read_text(encoding="utf-8")
+        roles = []
+        for line in contract.splitlines():
+            if not line.startswith("|"):
+                continue
+            columns = [column.strip() for column in line.split("|")[1:-1]]
+            if len(columns) >= 4 and re.fullmatch(r"[a-z]+(?:-[a-z]+)*", columns[0]):
+                roles.append(columns)
+        self.assertEqual(len(roles), 10)
+        for filename, title_column in (("readme.md", 1), ("readme.zh-CN.md", 2)):
+            with self.subTest(filename=filename):
+                text = (templates / filename).read_text(encoding="utf-8")
+                titles = [title for level, title, _ in guard._headings(text.splitlines())
+                          if level == 2 and title.lower() not in guard.TOC_TITLES]
+                self.assertEqual(titles, [role[title_column] for role in roles])
+
+    def test_localized_templates_preserve_literal_command_and_example_blocks(self) -> None:
+        templates = ROOT / "extensions/docs-sync/templates"
+        blocks = [
+            re.findall(r"```text\n(.*?)\n```", (templates / name).read_text(encoding="utf-8"),
+                       flags=re.DOTALL)
+            for name in ("readme.md", "readme.zh-CN.md")
+        ]
+        self.assertEqual(len(blocks[0]), 3)
+        self.assertEqual(blocks[0], blocks[1])
+        self.assertIn("<verified-install-or-setup-command>", blocks[0][0])
+        self.assertIn("<verified-minimal-usage>", blocks[0][1])
+        self.assertIn("<verified-non-fixing-quality-command-if-applicable>", blocks[0][2])
+
+    def test_optional_mermaid_skeletons_share_topology_and_are_not_product_evidence(self) -> None:
+        templates = ROOT / "extensions/docs-sync/templates"
+        texts = [(templates / name).read_text(encoding="utf-8")
+                 for name in ("readme.md", "readme.zh-CN.md")]
+        graphs = [re.findall(r"```mermaid\n(.*?)\n```", text, re.DOTALL) for text in texts]
+        self.assertEqual(len(graphs[0]), 3)
+        self.assertEqual(graphs[0], graphs[1])
+        self.assertEqual([graph.splitlines()[0] for graph in graphs[0]],
+                         ["flowchart LR", "flowchart LR", "sequenceDiagram"])
+        self.assertTrue(all("PLACEHOLDER" in graph for graph in graphs[0]))
+        self.assertIn("Template skeleton only", texts[0])
+        self.assertIn("模板骨架", texts[1])
+        contract = (templates / "readme-contract.md").read_text(encoding="utf-8")
+        self.assertIn("Optional absence alone is not a blocker", contract)
+        self.assertIn("Replace or remove every `PLACEHOLDER`", contract)
+        self.assertIn("never substitute a generated mockup", contract)
+
+    def test_optional_visual_slots_stay_in_their_existing_reader_sections(self) -> None:
+        templates = ROOT / "extensions/docs-sync/templates"
+        for name, placements in (
+            ("readme.md", (
+                ("## Introduction", "### Optional: overall architecture", "## Background and problem"),
+                ("## Quick start", "### Optional: shortest use flow", "## Usage"),
+                ("## Usage", "### Optional: real interface screenshot", "## Compatibility and limits"),
+                ("## Development", "### Optional: developer interaction", "## Contributing"),
+            )),
+            ("readme.zh-CN.md", (
+                ("## 项目介绍", "### 可选：整体架构图", "## 背景与问题"),
+                ("## 快速开始", "### 可选：最短使用流程图", "## 使用指南"),
+                ("## 使用指南", "### 可选：真实界面截图", "## 兼容性与限制"),
+                ("## 开发指南", "### 可选：开发者交互图", "## 参与贡献"),
+            )),
+        ):
+            text = (templates / name).read_text(encoding="utf-8")
+            for start, slot, end in placements:
+                with self.subTest(name=name, slot=slot):
+                    self.assertLess(text.index(start), text.index(slot))
+                    self.assertLess(text.index(slot), text.index(end))
 
     def test_duplicate_heading_blocks(self) -> None:
         text = README + "\n## Quick start\n\nAgain.\n"

@@ -89,6 +89,8 @@ docs/
 │   └── repository-map.md              # ownership, layers, dependency direction
 ├── development/
 │   ├── quality-gates.md               # commands, gates, and their owners
+│   ├── testing-policy.md              # discovery, selection, isolation, acceptance
+│   ├── harness.md                     # host entries, portability, verified capabilities
 │   ├── python-conventions.md          # language rules; only for present languages
 │   └── ...                            # typescript, csharp, go, java, rust conventions
 ├── decisions/
@@ -107,9 +109,10 @@ pyproject.toml / ruff.toml              # executable Python rules
 | Format, lint, types, tests, complexity          | Native configuration and CI                 | Machines must run and fail it                             |
 | Quality commands and Hook/CI ownership          | `docs/development/quality-gates.md`         | Humans and SD need the evidence level                     |
 | DRY, responsibilities, comment intent           | `docs/development/code-style.md`            | Cross-language semantic rules                             |
-| Framework conventions                           | `docs/development/code-style-<language>.md` | Keeps language rules separate                             |
+| Framework conventions                           | `docs/development/<language>-conventions.md` | Keeps language rules separate                             |
 | Ownership, layers, dependency direction         | `docs/architecture/repository-map.md`       | System structure, not formatting                          |
-| Test directories, naming, exceptions, migration | `docs/architecture/testing-policy.md`       | State the contract, then enforce it with a narrow checker |
+| Test layers, discovery, selection, isolation    | `docs/development/testing-policy.md`        | Reference principles and native runner configuration     |
+| Host entries, restoration, verification scope  | `docs/development/harness.md`               | Separate installed/discovered/executed capabilities      |
 | Trade-offs and historical context               | `docs/decisions/`                           | Later Spec / ADR retrieval and citation                   |
 | Documentation rules and entry index             | `docs/README.md`                            | One owner for layout, index, and maintenance rules        |
 | Language semantics                              | `docs/development/<language>-conventions.md`| Only create for languages the project actually uses       |
@@ -144,8 +147,8 @@ specify workflow add --dev "$delivery\workflows\lightweight-delivery\workflow.ym
 ```
 
 When upgrading, add `--force` for changed extensions. Verify with `specify
-extension list` and `specify workflow list`; at minimum, see `quality` (2
-commands), `delivery` (11), and `review` (2). Delivery also installs
+extension list` and `specify workflow list`; verify Quality, Delivery and Review
+commands against their installed manifests rather than a historical count. Delivery also installs
 `extensions/delivery/scripts/delivery_runtime.py` and the `runtime.md` /
 `core-adapter.md` contracts; these are required by the guarded workflows.
 
@@ -154,7 +157,7 @@ commands), `delivery` (11), and `review` (2). Delivery also installs
 Released versions pin every catalog to a tag; never mix components from different tags:
 
 ```powershell
-$base = 'https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.10.1/catalogs'
+$base = 'https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.10.2/catalogs'
 specify extension catalog remove speckit-delivery
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
 specify workflow catalog remove 0
@@ -254,6 +257,35 @@ confirmed languages; existing project files and explicit configuration are
 preserved.
 Setup applies approved changes and verifies Git, Quality Profiles, README
 structure, and Doctor before reporting `PROJECT_SETUP: ready`.
+Init uses the shared [project reconciliation contract](extensions/delivery/templates/project-sync.md)
+within its single review. For existing governance or after a controlled upgrade,
+invoke `speckit.delivery.sync mode=check target=all` (`/sd sync` in OpenCode).
+Use `mode=apply` for exact reviewed repairs; `target=sdd|harness` narrows scope.
+Sync preserves project choices, separates new tooling/CI/remote-policy proposals,
+and does not create a Run. Shared host commands are not caches; verify required
+files with `delivery_git_policy.py check --artifact-policy <policy>` and repeated
+`--shared-path <exact existing file>` arguments. See the
+[Sync contract and outputs](extensions/delivery/README.md#project-governance-and-harness-maintenance).
+`DOCUMENTATION_OWNERS` reports existing/equivalent/adopted pages and omitted
+conditional topics; `GATE_COVERAGE` separates required/advisory/not-applicable/
+proposed controls from actual execution. Preserve existing paths and required
+checks. New architecture/API/security checks need verified native mechanisms and
+approval; no unadopted default page or proposed tool is an automatic blocker.
+
+README authoring uses one [content contract](extensions/docs-sync/templates/readme-contract.md)
+and its [English](extensions/docs-sync/templates/readme.md) /
+[Chinese](extensions/docs-sync/templates/readme.zh-CN.md) template. Keep the
+introduction, background/problem, minimal user path and developer entry useful
+on the page. An adopted pair shares facts, code and defaults, not literal headings.
+`speckit.docs-sync.package-readme` normally uses `scope=outgoing-diff`;
+`package=<path>` targets one existing package and explicit `scope=inventory`
+selects current-state auditing. Empty diffs do not authorize blanket rewrites.
+Project/package policies are independent; `READER_COVERAGE` and
+`BILINGUAL_ALIGNMENT` supplement, not replace, the structure guard.
+Optional visual slots use source-backed Mermaid for architecture/use/developer
+views and real redacted captures for interfaces. Replace/remove template
+placeholders, keep bilingual topology aligned and report `VISUALS`; missing
+optional pictures alone is not a blocker, and rendering is never installed implicitly.
 Doctor can also run without a `delivery_run` as an independent, read-only
 project check. It reports separate `installed`, `configured`, and `executable`
 readiness states and does not create a Run or repair configuration.

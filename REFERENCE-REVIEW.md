@@ -11,6 +11,46 @@ Deliberately excluded: repository-specific paths or commands, one monolithic
 workflow prompt, claims of equivalent parallelism across hosts, direct edits to
 generated projections, and unrelated repository-wide simplification.
 
+## Unified bilingual README references
+
+Inspected on 2026-12-16 at the fixed revisions below. The
+[content contract](extensions/docs-sync/templates/readme-contract.md) owns
+adoption, with [English](extensions/docs-sync/templates/readme.md) and
+[Chinese](extensions/docs-sync/templates/readme.zh-CN.md) forms and scoped profiles.
+
+| Source | Adopted pattern | Deliberately not copied |
+| --- | --- | --- |
+| [uv README](https://github.com/astral-sh/uv/blob/21383005a9f782acf05b574b0b3e6de091d59688/README.md) | Clear product positioning, concrete user jobs, installation and task-oriented examples, navigation to docs/contributing. | Performance claims, badges, platform promises, long command catalogs and external installer conventions. |
+| [HTTPX README](https://github.com/encode/httpx/blob/e347fb5e93b91f7cf63a575f595f33db8d90fe20/README.md) | Small install-to-observable-result path, explicit API capabilities, optional dependencies, advanced/API and contributor navigation. | Repeated install sections, broad compatibility/coverage claims and external-network examples as local verification proof. |
+| [Semantic Kernel README](https://github.com/microsoft/semantic-kernel/blob/bb8903df3d9955651efc59a0ec90ca530a85f7f0/README.md) | Explicit introduction, system requirements, language-aware getting started, usage scenarios, troubleshooting and contributor route. | Long multi-language example dumps, its product-transition/enterprise claims, secrets/service assumptions and community policy. |
+
+SD makes background/problem and maintainer setup explicit, uses one source
+inventory for an adopted language pair, and keeps structure versus semantic
+reader coverage separate. Reference completeness does not prove target facts.
+No default inventory, wholesale rewriting, copied metrics or publication rights
+are inherited from these READMEs.
+
+## Project governance, Harness and gate references
+
+Inspected on 2026-12-16 at fixed commits. These inform the shared
+[project reconciliation contract](extensions/delivery/templates/project-sync.md)
+and the Docs Sync [testing](extensions/docs-sync/templates/project-docs/development/testing-policy.md)
+and [Harness](extensions/docs-sync/templates/project-docs/development/harness.md)
+baselines. They are references, not bundled dependencies or proof that a target
+project has adopted or executed the checks.
+
+| Source | Adopted pattern | Limit |
+| --- | --- | --- |
+| [Spec Kit Constitution](https://github.com/github/spec-kit/blob/a5f53678faceb3264f7c5ebeb62ef6221eefb652/.specify/memory/constitution.md) | Trace binding architecture to tests; check integration parity, safe paths and no-overwrite idempotence. | Its Python/tool/platform choices and governance wording are not universal target-project rules. |
+| Codex [justfile](https://github.com/openai/codex/blob/08155fac27ac00a3cc6248656a44357cb7fbedb8/justfile) and [CI](https://github.com/openai/codex/blob/08155fac27ac00a3cc6248656a44357cb7fbedb8/.github/workflows/rust-ci.yml) | Separate fixing/checking entry points; check a clean worktree and use a stable required result aggregator with path-aware selection. | Do not import its Rust/Bazel commands, contribution policy or advisory-job choices. A required status still needs verified remote enforcement. |
+| Goose [CI](https://github.com/aaif-goose/goose/blob/aef2817a3b4c8262d8eac9ccd93948bebc571a88/.github/workflows/ci.yml) and [review guidance](https://github.com/aaif-goose/goose/blob/aef2817a3b4c8262d8eac9ccd93948bebc571a88/.github/copilot-instructions.md) | Frozen dependencies, generated-protocol checks, platform/install coverage and reviewer attention to semantic risks. | Review guidance and current CI can differ; actual workflow definitions/evidence win. Do not copy its documentation-publication or automatic review assumptions. |
+| [ArchUnitNET](https://github.com/TNG/ArchUnitNET/blob/049123330380c68daa3326eb33399756e1563b50/README.md) | Turn narrow approved .NET dependency/type boundaries into executable architecture tests. | Conditional on real project rules, assemblies and exceptions; do not install it or impose generic layers automatically. |
+| [Pydantic Evals pytest integration](https://github.com/pydantic/pydantic-ai/blob/6e2387547f9c478ea4f796399e025f48d63bc655/docs/evals/how-to/pytest.md) | Require meaningful assertions and explicit evaluation failures; integrate evaluations with ordinary fixtures and native reports. | No automatic framework, hosted telemetry or universal pass-rate threshold. Deterministic/install checks are not live-model evaluation. |
+
+Target configuration and existing required checks remain authoritative. Optional
+compatibility/security/recovery docs and new tooling are evidence-backed proposals,
+not mandatory empty scaffolding or another runtime Gate.
+
 ## Evidence-first planning references
 
 The exploration contract selectively adopts these patterns, not their complete

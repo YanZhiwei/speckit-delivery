@@ -43,7 +43,7 @@ It builds on Spec Kit's Extension, Workflow, and Bundle mechanisms. It **does no
 
 | Capability | Commands | Read more |
 | --- | --- | --- |
-| Routing and preflight: three lanes, standalone project readiness | `speckit.delivery.route`, `.doctor` | [Host entry points](skills/README.md) · [Delivery Doctor](extensions/delivery/commands/speckit.delivery.doctor.md) |
+| Routing and governance: three lanes, setup/reconciliation, standalone readiness | `speckit.delivery.route`, `.init`, `.sync`, `.doctor` | [Host entry points](skills/README.md) · [Project reconciliation](extensions/delivery/README.md#project-governance-and-harness-maintenance) |
 | Evidence-first context: problem framing, current/candidate trees, history, prior art, focused audits | `speckit.delivery.explore`, `.context` | [Delivery contract](extensions/delivery/README.md) |
 | Decision memory: ADR discovery, proposal, finalization, check | `speckit.decision.context`, `.propose`, `.finalize`, `.check` | [Decision contract](extensions/decision/README.md) |
 | Slicing and merge policy: boundaries, trunk safety, PR grouping | `speckit.delivery.slice` | [Delivery contract](extensions/delivery/README.md) |
@@ -53,7 +53,7 @@ It builds on Spec Kit's Extension, Workflow, and Bundle mechanisms. It **does no
 | Code review and repair: guarded review, convergence, repair | `speckit.review.run`, `speckit.delivery.review-fix` | [Reviewer contract](extensions/review/templates/reviewer.md) |
 | Simplification: only accepted candidates are applied | `speckit.simplify.scan`, `.verify` | [Simplify](extensions/simplify/README.md) |
 | Verify the final PR's evidence and record the delivery outcome | `speckit.evidence.collect`, `speckit.delivery.handoff`, `.close` | [Final publication check](extensions/delivery/templates/runtime.md#final-publication-check) · [Artifact lifecycle](LIFECYCLE.md) |
-| Documentation sync: projection sync, project README structure guard, package README judgment | `speckit.docs-sync.run`, `.package-readme` | [Docs Sync](extensions/docs-sync/README.md) |
+| Documentation sync: bilingual README reader contract, structure guard, scoped maintenance and projections | `speckit.docs-sync.run`, `.package-readme` | [Docs Sync](extensions/docs-sync/README.md) |
 | Diagrams: Mermaid by default, optional rendering | `speckit.diagram.render` | [Diagram](extensions/diagram/README.md) |
 | Defect handling: assessment, fix, regression | `speckit.bug.assess`, `.fix`, `.test` | [Spec Kit](https://github.com/github/spec-kit) |
 
@@ -121,7 +121,7 @@ Initialization creates `.specify/` and the host command surface; SD still needs 
 ### 3. Install the Bundle
 
 ```bash
-base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.10.1/catalogs
+base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.10.2/catalogs
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
 specify workflow catalog add "$base/workflows.json" --name speckit-delivery
 specify bundle catalog add "$base/bundles.json" --id speckit-delivery --policy install-allowed

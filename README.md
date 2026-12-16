@@ -43,7 +43,7 @@ Spec Kit 负责把需求变成 `Spec → Plan → Tasks`。Spec Kit Delivery 负
 
 | 能力 | 命令 | 深入阅读 |
 | --- | --- | --- |
-| 路由与预检：三 Lane 选择、独立项目就绪检查 | `speckit.delivery.route`、`.doctor` | [入口说明](skills/README.md) · [Delivery Doctor](extensions/delivery/commands/speckit.delivery.doctor.md) |
+| 路由与治理：三 Lane、初始化／校准、独立就绪检查 | `speckit.delivery.route`、`.init`、`.sync`、`.doctor` | [入口说明](skills/README.md) · [项目校准](extensions/delivery/README.md#project-governance-and-harness-maintenance) |
 | 取证与影响面：问题定义、现状/候选目录树、历史与外部参考、专项审计 | `speckit.delivery.explore`、`.context` | [交付契约](extensions/delivery/README.md) |
 | 决策记忆：ADR 发现、提案、定稿、一致性检查 | `speckit.decision.context`、`.propose`、`.finalize`、`.check` | [决策契约](extensions/decision/README.md) |
 | 切片与合并：Slice 边界、trunk-safe 分类、PR 分组 | `speckit.delivery.slice` | [交付契约](extensions/delivery/README.md) |
@@ -53,7 +53,7 @@ Spec Kit 负责把需求变成 `Spec → Plan → Tasks`。Spec Kit Delivery 负
 | 代码评审与修复：guarded Review、收敛、Repair | `speckit.review.run`、`speckit.delivery.review-fix` | [评审契约](extensions/review/templates/reviewer.md) |
 | 简化审查：只处理已接受的候选 | `speckit.simplify.scan`、`.verify` | [Simplify](extensions/simplify/README.md) |
 | 核验最终 PR 的验收记录，记录交付结果 | `speckit.evidence.collect`、`speckit.delivery.handoff`、`.close` | [发布前证据校验](extensions/delivery/templates/runtime.md#final-publication-check) · [产物生命周期](LIFECYCLE.zh-CN.md) |
-| 文档同步：投影同步、项目 README 结构门禁、包 README 漂移判断 | `speckit.docs-sync.run`、`.package-readme` | [Docs Sync](extensions/docs-sync/README.md) |
+| 文档同步：双语 README 读者契约、结构门禁、按范围同步与投影 | `speckit.docs-sync.run`、`.package-readme` | [Docs Sync](extensions/docs-sync/README.md) |
 | 图表：Mermaid 默认、可选渲染 | `speckit.diagram.render` | [Diagram](extensions/diagram/README.md) |
 | 缺陷处理：评估、修复、回归 | `speckit.bug.assess`、`.fix`、`.test` | [Spec Kit](https://github.com/github/spec-kit) |
 
@@ -122,7 +122,7 @@ specify init . --integration opencode --script sh
 ### 3. 安装 Bundle
 
 ```bash
-base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.10.1/catalogs
+base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.10.2/catalogs
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
 specify workflow catalog add "$base/workflows.json" --name speckit-delivery
 specify bundle catalog add "$base/bundles.json" --id speckit-delivery --policy install-allowed
