@@ -815,6 +815,7 @@ class FullWorkflowConsumers(FakeConsumers):
         self._expect(self.lane == "feature", "Ralph must run only for a Feature fixture")
         runtime = self._runtime()
         state = runtime.load()
+        mode = runtime.closure_mode(state)
         self._expect(self._git("status", "--porcelain").stdout == "", "Ralph entry was dirty")
         self._expect(state.get("execution_head") == self._git("rev-parse", "HEAD").stdout.strip(), "Ralph bypassed the helper planning gate")
         runtime.require("analyze")
@@ -831,16 +832,23 @@ class FullWorkflowConsumers(FakeConsumers):
                 source.read_text(encoding="utf-8") + f"# green Ralph task {task_id}\n",
                 encoding="utf-8",
             )
-            self._task_owners(runtime, task_id)
-            applicability = runtime.local / f"docs-refresh-{task_id}.json"
-            applicability.write_text(json.dumps({"required": False, "reason": "Fixture changes only internal behavior."}), encoding="utf-8")
-            runtime.task_gate(task_id, runtime.relative(applicability))
+            if mode == "per-task":
+                self._task_owners(runtime, task_id)
+                applicability = runtime.local / f"docs-refresh-{task_id}.json"
+                applicability.write_text(json.dumps({"required": False, "reason": "Fixture changes only internal behavior."}), encoding="utf-8")
+                runtime.task_gate(task_id, runtime.relative(applicability))
             text = re.sub(rf"(- \[) (\]\s+{re.escape(task_id)}\b)", r"\g<1>x\g<2>", tasks.read_text(encoding="utf-8"))
             tasks.write_text(text, encoding="utf-8")
             self._git("add", "--", self._relative(source), runtime.relative(tasks))
             self._git("commit", "--quiet", "-m", f"feat(ralph): {task_id} green task")
-            runtime.task_record(task_id, self._git("rev-parse", "HEAD").stdout.strip())
-        runtime.require("task-closure")
+            commit = self._git("rev-parse", "HEAD").stdout.strip()
+            if mode == "batch":
+                runtime.task_implement(task_id, commit)
+            else:
+                runtime.task_record(task_id, commit)
+        runtime.require("task-implementation")
+        if mode == "per-task":
+            runtime.require("task-closure")
         self.ralph_calls += 1
         self._expect("- [ ]" not in tasks.read_text(encoding="utf-8"), "fake Ralph left an unchecked task")
 
@@ -1157,7 +1165,10 @@ class FullWorkflowConsumers(FakeConsumers):
 
 class WorkflowRuntimeTest(unittest.TestCase):
     def temporary_project(
-        self, cap: int = 3, convergence_cap: int = 3
+        self,
+        cap: int = 3,
+        convergence_cap: int = 3,
+        task_closure_mode: str | None = "per-task",
     ) -> tuple[tempfile.TemporaryDirectory[str], Path]:
         temporary = tempfile.TemporaryDirectory(
             prefix="workflow-runtime-",
@@ -1181,12 +1192,14 @@ class WorkflowRuntimeTest(unittest.TestCase):
         for helper in HELPER_SOURCE.parent.glob("delivery_*.py"):
             shutil.copy2(helper, root / ".specify/extensions/delivery/scripts" / helper.name)
         config = root / ".specify/extensions/delivery/delivery-config.yml"
-        config.write_text(
+        config_text = (
             "schema_version: \"1.0\"\n"
             f"max_review_fix_rounds: {cap}\n"
-            f"max_convergence_rounds: {convergence_cap}\n",
-            encoding="utf-8",
+            f"max_convergence_rounds: {convergence_cap}\n"
         )
+        if task_closure_mode is not None:
+            config_text += f"task_closure_mode: {task_closure_mode}\n"
+        config.write_text(config_text, encoding="utf-8")
         (root / "src").mkdir(parents=True)
         (root / "src/app.py").write_text("VALUE = 1\n", encoding="utf-8")
         self.git(root, "add", ".")
@@ -1315,13 +1328,16 @@ class WorkflowRuntimeTest(unittest.TestCase):
         *,
         cap: int = 3,
         convergence_cap: int = 3,
+        task_closure_mode: str | None = "per-task",
         gate_prompt=None,
     ):
         definition = WorkflowDefinition.from_yaml(
             ROOT / "workflows" / workflow_id / "workflow.yml"
         )
         temporary, root = self.temporary_project(
-            cap=cap, convergence_cap=convergence_cap
+            cap=cap,
+            convergence_cap=convergence_cap,
+            task_closure_mode=task_closure_mode,
         )
         fake.root = root
         if fake.lane == "feature":
@@ -1371,6 +1387,7 @@ class WorkflowRuntimeTest(unittest.TestCase):
         cap: int = 3,
         convergence_cap: int = 3,
         with_observe: bool = False,
+        task_closure_mode: str | None = "per-task",
     ):
         return self._run_full_workflow(
             "feature-delivery",
@@ -1385,6 +1402,7 @@ class WorkflowRuntimeTest(unittest.TestCase):
             },
             cap=cap,
             convergence_cap=convergence_cap,
+            task_closure_mode=task_closure_mode,
         )
 
     def run_bugfix(
@@ -1770,6 +1788,74 @@ class WorkflowRuntimeTest(unittest.TestCase):
         self.assertTrue((root / bindings["plan"]).is_file())
         self.assertTrue((root / bindings["tasks"]).is_file())
         self.assertNotIn("- [ ]", (root / bindings["tasks"]).read_text(encoding="utf-8"))
+
+    def test_full_feature_batch_mode_records_one_final_candidate_closure(self):
+        fake = FullWorkflowConsumers(
+            Path("."),
+            lane="feature",
+            append_convergence=True,
+        )
+        _, root, state = self.run_feature(
+            fake,
+            run="feature-batch",
+            task_closure_mode="batch",
+            with_observe=True,
+        )
+        self.assert_workflow_status(state, "completed")
+        runtime_state = self.assert_runtime_finished(root, "feature-batch")
+        self.assertEqual(runtime_state["task_closure_mode"], "batch")
+        run_dir = root / ".specify/delivery/feature-batch"
+        closure = json.loads(
+            (run_dir / "runtime/batch-closure.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(closure["status"], "closed")
+        self.assertEqual(closure["closure_mode"], "batch")
+        self.assertEqual(
+            [item["task"] for item in closure["tasks"]],
+            ["T001", "T002"],
+        )
+        for stage in ("quality", "standards", "review"):
+            self.assertEqual(closure["owners"][stage]["scope"], "outgoing-diff")
+            self.assertEqual(runtime_state["stages"][stage]["scope"], "outgoing-diff")
+        for task in ("T001", "T002"):
+            task_record = json.loads(
+                (run_dir / f"runtime/task-closures/{task}.json").read_text(
+                    encoding="utf-8"
+                )
+            )
+            self.assertEqual(task_record["status"], "implemented")
+            self.assertNotIn("owners", task_record)
+        self.assertFalse((run_dir / "task-verdicts.yml").exists())
+        self.assertFalse((run_dir / "slice-verdicts.yml").exists())
+        self.assertEqual(fake.ralph_tasks, [["T001"], ["T002"]])
+        self.assertEqual(fake.review_calls, 1)
+        self.assertEqual(fake.stage_counts.get("quality"), 2)
+        self.assertEqual(fake.stage_counts.get("standards"), 2)
+
+    def test_full_feature_batch_mode_refreshes_final_owners_after_repair(self):
+        fake = FullWorkflowConsumers(
+            Path("."),
+            lane="feature",
+            repairs_to_resolve=1,
+        )
+        _, root, state = self.run_feature(
+            fake,
+            run="feature-batch-repair",
+            task_closure_mode="batch",
+        )
+        self.assert_workflow_status(state, "completed")
+        runtime_state = self.assert_runtime_finished(root, "feature-batch-repair")
+        self.assertEqual(fake.repair_calls, 1)
+        run_dir = root / ".specify/delivery/feature-batch-repair"
+        closure = json.loads(
+            (run_dir / "runtime/batch-closure.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual([item["task"] for item in closure["tasks"]], ["T001"])
+        for stage in ("quality", "standards", "review"):
+            self.assertEqual(closure["owners"][stage]["scope"], "outgoing-diff")
+            self.assertEqual(runtime_state["stages"][stage]["scope"], "outgoing-diff")
+        self.assertFalse((run_dir / "task-verdicts.yml").exists())
+        self.assertFalse((run_dir / "slice-verdicts.yml").exists())
 
     def test_optional_observe_and_screenshot_choice_reach_evidence_and_handoff(self):
         for observe, capture in ((None, None), (None, True), (True, None), (True, True)):

@@ -6,11 +6,11 @@
 | Issue | Tracker | Durable | Problem, scope, acceptance, outcome |
 | `.specify/delivery/<run>/exploration.md` | Delivery | Follows `artifact_policy` | Discussion type, current implementation baseline and gaps, code/history/reference evidence, options/architecture direction, actual scope approval and limitations |
 | `spec.md` / `plan.md` | Feature | Project-configurable | Behavior contract and current approach |
-| `tasks.md` | Feature/Ralph | Project-configurable | Single execution queue; closure requires current verdict receipts |
+| `tasks.md` | Feature/Ralph | Project-configurable | Single execution queue; in batch mode boxes track implementation until final `batch-gate` closure |
 | `.specify/delivery/<run>/slices.md` | Delivery Slice | Follows `artifact_policy` | Approved slice boundaries, trunk-safety evidence, merge policy, and rollback; never a second execution queue |
-| `.specify/delivery/<run>/task-verdicts.yml` | Ralph | Follows `artifact_policy` | Task snapshot, Quality/Standards/Review receipts, and verified commit association |
-| `.specify/delivery/<run>/slice-verdicts.yml` | Ralph | Follows `artifact_policy` | Slice base/head, task range, prefix/flag/checkpoint evidence, and merge-mode verdict |
-| `.specify/delivery/<run>/runtime/` | Delivery Runtime | Local ignored | Coordinator-only checkpoints, owner inputs/results, phase, approvals, and bounded-attempt bookkeeping; never planning or evidence content |
+| `.specify/delivery/<run>/task-verdicts.yml` | Ralph | Follows `artifact_policy` | Per-task mode only: task snapshot, Quality/Standards/Review receipts, and verified commit association |
+| `.specify/delivery/<run>/slice-verdicts.yml` | Ralph | Follows `artifact_policy` | Per-task sliced mode only: slice base/head, task range, prefix/flag/checkpoint evidence, and merge-mode verdict |
+| `.specify/delivery/<run>/runtime/` | Delivery Runtime | Local ignored | Coordinator checkpoints, owner inputs/results, phase, approvals, task implementation associations, batch closure receipt, and bounded-attempt bookkeeping; never planning or evidence content |
 | Proposed ADR | Architecture | Tracked | Implementation baseline before coding |
 | Accepted ADR | Architecture | Tracked | Self-contained truth reconciled with HEAD |
 | `.specify/delivery/<run>/reviews/<scope>/review.yml` | Coordinator | Follows `artifact_policy` | Snapshot, six verdicts, independence, coverage, stable finding IDs |

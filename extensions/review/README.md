@@ -47,6 +47,9 @@ configured policy sources, relevant ADRs, and owning-module documentation,
 returns `STANDARDS_VERDICT: pass | blocked`, and does not repeat mechanical
 quality commands. It makes DRY, ownership, layer direction, public surface,
 comment intent, and ADR impact explicit before Ralph may close a task.
+In SD batch closure mode it runs with Quality and independent outgoing Review
+once on the complete delivery candidate before `batch-gate`; in per-task mode it
+runs before each task checkpoint.
 
 Quality owns executable checks; Standards owns documented semantic rules. Reuse
 current exact-scope receipts instead of repeating suites, but green checks cannot

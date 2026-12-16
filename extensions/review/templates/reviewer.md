@@ -36,9 +36,12 @@ design, and policy inputs. Use available Git/hash tools; no new runtime is
 implicitly authorized. Record the exact evidence/bookkeeping exclusions. Never
 exclude production paths, tests, or changed requirements to make a verdict match.
 HEAD alone is not snapshot identity. If a trustworthy fingerprint cannot be
-produced, report the gap rather than inventing one. For task closure, only the
-checkbox/receipt bookkeeping transition may be excluded; task acceptance text
-and allowed scope must remain part of the requirements identity.
+produced, report the gap rather than inventing one. For per-task closure, only
+the checkbox/receipt bookkeeping transition may be excluded; task acceptance
+text and allowed scope must remain part of the requirements identity. A batch
+closure review covers the complete integrated candidate before Evidence/Handoff
+and must keep every production file, test, requirement, and policy input in
+scope.
 
 ## Project governance baseline
 

@@ -6,6 +6,26 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 Changes for the next release will be recorded here.
 
+## [0.10.1] - 2026-12-16
+
+### Added
+
+- Add Feature `task_closure_mode` with `batch` and `per-task` modes. Batch mode
+  records per-task implementation commits through `task-implement`, defers
+  formal verification, runs outgoing Quality, Standards, and independent Review
+  once on the final candidate, and writes one `batch-gate` closure receipt.
+- Add runtime implementation-commit auditing and current-candidate closure
+  checks for task boxes, queue transitions, allowed paths, final owner
+  snapshots, and repair refreshes.
+
+### Changed
+
+- New projects default to `task_closure_mode: batch`; existing configurations
+  that omit the setting retain `per-task`. Batch mode supports linear `single`
+  and `stacked` execution and defers per-slice verification to final closure;
+  `integration` requires `per-task` unless the approved base already contains
+  every task commit.
+
 ## [0.10.0] - 2026-12-15
 
 ### Added

@@ -416,6 +416,14 @@ checkpoint. Applicable assembly, concurrency, and recovery probes run with the
 behavior-changing task/slice; a final rollup is not their first execution. A
 failed check returns to slice planning for reclassification.
 
+In `task_closure_mode: batch`, internal slice boundaries are implementation
+checkpoints: Ralph commits each task with `task-implement` and does not record
+per-slice verification receipts. Final outgoing Quality, Standards, and Review
+cover the integrated candidate, and `batch-gate` validates all task commits and
+current final owners together. Batch supports linear `single`/`stacked`
+execution; `integration` requires `per-task` unless the approved base is already
+one candidate checkout containing every task commit.
+
 `speckit.delivery.handoff` consumes the approved publication groups and renders
 an internal slice artifact, one PR body, stacked layer bodies, or an integration
 rollup according to that plan. It writes to
@@ -455,10 +463,11 @@ Use `artifact_policy=tracked` in `speckit.delivery.init` to request shared
 planning and run working files. Upgrades preserve existing project settings.
 
 `evidence.md` is the durable, self-contained record. `exploration.md`,
-`decision-context.md`, `slices.md`, `receipts/`, `task-verdicts.yml`,
-`slice-verdicts.yml`, `reviews/`, and `pull-request*.md` are run workspace and
-follow `artifact_policy`; when it is ephemeral, keep them local instead of
-committing them. Bind evidence to the reviewed head the PR publishes plus the PR
+`decision-context.md`, `slices.md`, `receipts/`, per-task `task-verdicts.yml`
+and `slice-verdicts.yml`, `reviews/`, and `pull-request*.md` are run workspace
+and follow `artifact_policy`; when it is ephemeral, keep them local instead of
+committing them. Batch state under `runtime/` remains local. Bind evidence to
+the reviewed head the PR publishes plus the PR
 reference, not to a merge commit that does not exist before publication. A
 successful Handoff reports `HANDOFF_READY: ready` and a waiting-for-publication
 or waiting-for-outcome state; it is not a terminal Delivery result.
@@ -487,10 +496,24 @@ durable evidence root instead of maintaining a second copy under
 `.specify/delivery/`. See the
 [close command](commands/speckit.delivery.close.md).
 
+## Task closure mode
+
+New projects set `task_closure_mode: batch` in `delivery-config.yml`; existing
+configurations that omit it retain `per-task`. Runtime `init` freezes the mode
+for a run. `per-task` keeps task-scoped Quality, Standards, Review, and
+`task-gate`/`task-record` before each task commit. `batch` uses `tasks.md` boxes
+and per-task commits as implementation progress, records them with
+`task-implement`, and performs formal verification once after the code is
+complete. The Feature workflow then runs outgoing Quality, Standards, and Review
+on the complete candidate, executes `batch-gate`, and requires
+`task-closure` before Evidence and Handoff. The
+[runtime contract](templates/runtime.md#task-close-transport) owns the exact
+state, snapshot, and staleness rules; [Ralph's contract](../ralph/README.md)
+owns implementation execution.
+
 ## Review closure
 
-Ralph requires Quality, Standards, and task-scoped Review before task closure.
-All lanes then use integrated Review across six dimensions: requirements, code
+All lanes use integrated Review across six dimensions: requirements, code
 quality, architecture/design standards, correctness, security/compatibility, and
 test effectiveness. The [Reviewer contract](../review/templates/reviewer.md)
 owns snapshot, independence, coverage, and finding policy; Delivery persists its

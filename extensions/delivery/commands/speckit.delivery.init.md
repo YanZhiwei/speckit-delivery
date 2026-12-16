@@ -120,6 +120,17 @@ Inspect existing agent instructions, Constitution, contribution docs, CI, build/
   `ephemeral` for approval. Record the selected value in both configurations.
   For `ephemeral`, explain local resume and the need to transfer the original
   inputs and runtime state when moving an active run to another worktree.
+- **Task closure mode.** Read `task_closure_mode` from the packaged
+  `config-template.yml` and an existing `delivery-config.yml`. For a new setup
+  use the packaged default `batch`: tasks and commits track implementation,
+  then final outgoing Quality, Standards, Review, and `batch-gate` record one
+  formal closure after code completion. Preserve an existing explicit
+  `batch` or `per-task` choice. If an existing project omits the key, retain
+  legacy `per-task` behavior unless the user explicitly approves changing it.
+  Batch mode supports `single` and `stacked` execution; an `integration` plan
+  requires `per-task` unless its approved base is one candidate checkout
+  containing every task commit. Explain this tradeoff instead of silently
+  switching an active run's mode; runtime `init` freezes the choice per run.
 - **Shared Git rules.** From the project root use a verified Python 3.11+ invocation
   of `.specify/extensions/delivery/scripts/delivery_git_policy.py preview
   --artifact-policy <policy>`. Review the exact change to the SD-managed block in

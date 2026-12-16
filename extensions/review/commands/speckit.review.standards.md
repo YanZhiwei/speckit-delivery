@@ -117,9 +117,11 @@ FOLLOW_UP:
 - <task, ADR action, or none>
 ```
 
-For a task invocation, Ralph may close the task only when the verdict is
-`pass`, the reported HEAD and original content/policy identities remain current,
-and the scope covers every changed path. Never stamp current hashes on an old
-verdict to imply its analysis covered new contents.
+For a task invocation in per-task closure, Ralph may close the task only when
+the verdict is `pass`, the reported HEAD and original content/policy identities
+remain current, and the scope covers every changed path. In batch closure, the
+same rule applies to the final outgoing Standards verdict before `batch-gate`.
+Never stamp current hashes on an old verdict to imply its analysis covered new
+contents.
 This command does not edit `tasks.md`; it reports its verdict to the
 orchestrator.

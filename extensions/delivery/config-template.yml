@@ -10,6 +10,12 @@ adr_directories: [docs/decisions]
 # block; guarded workflows also cap actual repair/reassessment loops at three.
 max_convergence_rounds: 3
 max_review_fix_rounds: 3
+# Feature task closure mode. `batch` keeps tasks.md and per-task implementation
+# commits as progress, then runs final Quality/Standards/Review and batch-gate
+# once after implementation for the delivery candidate. `per-task` preserves
+# task-scoped passes and receipts before each task commit. Existing project
+# configurations that omit this key keep `per-task`; new projects default here.
+task_closure_mode: batch
 docs_sync: auto
 # Feature Review requirement-to-test coverage gate. Existing project
 # configurations that omit this block keep the `required` behavior below.

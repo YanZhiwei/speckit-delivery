@@ -160,6 +160,12 @@ For each slice choose exactly one classification and record concrete evidence:
 A classification is a hypothesis until the slice boundary executes the declared
 check. `standalone` without executable target-branch verification is not
 evidence. Do not invent flags, commands, profiles, or platform capabilities.
+In `task_closure_mode: batch`, those checks execute on the completed candidate
+before `batch-gate` instead of at intermediate task/slice commits. Planning must
+still identify an unsupported `integration` topology up front: batch uses a
+linear `single` or `stacked` candidate unless the approved base already contains
+every task commit. A passing task implementation or clean intermediate commit
+does not mark the classification verified.
 
 ## 4. Resolve execution and publication modes
 

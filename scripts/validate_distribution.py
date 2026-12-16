@@ -948,13 +948,23 @@ def _check_runtime_guards(
                     continue
                 if node.get("command") == "speckit.ralph.run":
                     guard = sequence[index + 1] if index + 1 < len(sequence) else {}
-                    if not isinstance(guard, dict) or guard.get("type") != "shell" or " require " not in str(guard.get("run", "")) or "--kind task-closure" not in str(guard.get("run", "")) or guard.get("continue_on_error"):
-                        errors.append(f"{label}: every Ralph dispatch needs an immediately following aborting task-closure audit")
+                    if not isinstance(guard, dict) or guard.get("type") != "shell" or " require " not in str(guard.get("run", "")) or "--kind task-implementation" not in str(guard.get("run", "")) or guard.get("continue_on_error"):
+                        errors.append(f"{label}: every Ralph dispatch needs an immediately following aborting task-implementation audit")
                 for key in ("steps", "then", "else"):
                     children = node.get(key)
                     if isinstance(children, list):
                         task_guards(children)
         task_guards(steps)
+        batch_gates = by_id.get("batch-gate", [])
+        if len(batch_gates) != 1 or not isinstance(batch_gates[0], dict) or batch_gates[0].get("type") != "shell" or " batch-gate " not in str(batch_gates[0].get("run", "")) or batch_gates[0].get("continue_on_error"):
+            errors.append(f"{label}: Feature needs one aborting batch-gate before final task closure")
+        if (
+            len(batch_gates) == 1
+            and "batch-gate" in top_ids
+            and "task-closure-before-evidence" in top_ids
+            and top_ids.index("batch-gate") > top_ids.index("task-closure-before-evidence")
+        ):
+            errors.append(f"{label}: batch-gate must precede the final task-closure guard")
         evidence_index = top_ids.index("evidence") if "evidence" in top_ids else -1
         before_evidence = steps[evidence_index - 1] if evidence_index > 0 else {}
         if isinstance(before_evidence, dict) and before_evidence.get("id") == "observe-if-requested":

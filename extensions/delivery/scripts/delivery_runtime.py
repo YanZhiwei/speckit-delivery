@@ -65,6 +65,7 @@ VERDICTS = {
     "checkpoint": {"pass", "blocked"},
 }
 TERMINAL = {"delivered", "abandoned", "superseded"}
+TASK_CLOSURE_MODES = {"per-task", "batch"}
 TASK = re.compile(r"^\s*-\s*\[([ xX])\]\s+(T\d+)\b", re.MULTILINE)
 CHECKBOX = re.compile(
     r"^(?P<prefix>\s*(?:[-*+]\s+|\d+[.)]\s+))\[(?P<mark>[ xX])\](?P<suffix>.*?)(?P<newline>\r?\n)?$"
@@ -426,6 +427,8 @@ class Runtime:
             raise ProtocolError("Checkpoint lane/worktree mismatch; inspect the original run binding.")
         if state.get("phase") not in PHASES:
             raise ProtocolError("Checkpoint phase is invalid; recover the original owner transition instead of skipping it.")
+        if "task_closure_mode" in state and state["task_closure_mode"] not in TASK_CLOSURE_MODES:
+            raise ProtocolError("Checkpoint task closure mode must be per-task or batch; recover the original run.")
         if "terminal_status" in state and (
             not isinstance(state["terminal_status"], str) or state["terminal_status"] not in TERMINAL
         ):
@@ -592,6 +595,9 @@ class Runtime:
     def task_start(self, task: str, branch: str, inputs: list[str]) -> dict[str, Any]:
         return self._component("tasks").TaskClosure(self, ProtocolError).start(task, branch, inputs)
 
+    def task_implement(self, task: str, commit: str) -> dict[str, Any]:
+        return self._component("tasks").TaskClosure(self, ProtocolError).implement(task, commit)
+
     def task_gate(self, task: str, file: str | None = None) -> dict[str, Any]:
         return self._component("tasks").TaskClosure(self, ProtocolError).gate(task, file)
 
@@ -600,6 +606,12 @@ class Runtime:
 
     def audit_task_closure(self, state: dict[str, Any] | None = None) -> dict[str, Any]:
         return self._component("tasks").TaskClosure(self, ProtocolError).audit(state)
+
+    def audit_task_implementation(self, state: dict[str, Any] | None = None) -> dict[str, Any]:
+        return self._component("tasks").TaskClosure(self, ProtocolError).audit_implementation(state)
+
+    def batch_gate(self, operation_id: str | None = None) -> dict[str, Any]:
+        return self._component("tasks").TaskClosure(self, ProtocolError).batch_gate(operation_id)
 
     def close_record(
         self,
@@ -799,6 +811,48 @@ class Runtime:
                 raise ProtocolError(f"{field} must be an unquoted integer scalar from 1 through 3; fix the project configuration.")
             output[kind] = int(value)
         return output
+
+    def task_closure_mode(self) -> str:
+        """Read the configured Feature closure mode; legacy missing keys stay per-task."""
+
+        path = self.inside(".specify/extensions/delivery/delivery-config.yml")
+        if path.is_symlink():
+            raise ProtocolError("Delivery configuration must be a regular file before applying task_closure_mode.")
+        if not path.is_file():
+            return "per-task"
+        try:
+            lines = path.read_text(encoding="utf-8").splitlines()
+        except (OSError, UnicodeError) as exc:
+            raise ProtocolError(f"Cannot read delivery configuration; fix it before continuing: {exc}") from exc
+        values: list[str] = []
+        for raw_line in lines:
+            line = raw_line.split("#", 1)[0].rstrip()
+            if not line.strip():
+                continue
+            match = re.match(r"^task_closure_mode\s*:\s*(.*?)\s*$", line)
+            if match:
+                values.append(match[1])
+                continue
+            if re.search(r"(?:^|[-{,\[\"'])\s*task_closure_mode\s*:", line):
+                raise ProtocolError(
+                    "task_closure_mode must use a top-level unquoted block scalar: batch or per-task."
+                )
+        if not values:
+            return "per-task"
+        if len(values) > 1:
+            raise ProtocolError("Duplicate task_closure_mode; select one mode for the run.")
+        value = values[0]
+        if value not in TASK_CLOSURE_MODES:
+            raise ProtocolError(
+                "task_closure_mode must be an unquoted scalar: batch or per-task."
+            )
+        return value
+
+    def closure_mode(self, state: dict[str, Any]) -> str:
+        mode = state.get("task_closure_mode", "per-task")
+        if mode not in TASK_CLOSURE_MODES:
+            raise ProtocolError("Task closure mode must be per-task or batch; recover the original run.")
+        return mode
 
     def requirement_test_gate(self) -> dict[str, Any]:
         """Read the project-configured Feature requirement/test gate.
@@ -1216,6 +1270,7 @@ class Runtime:
             if state["lane"] != lane or state.get("bug_slug") != bug_slug:
                 raise ProtocolError("Run identity already exists with another lane/bug mapping; resume the original run.")
             self.limits()
+            self.closure_mode(state)
             self._operation_store(state, operation_id, "init", request, state)
             if operation_id is not None:
                 self.save(state)
@@ -1230,6 +1285,7 @@ class Runtime:
         state = {
             "schema_version": SCHEMA, "delivery_run": self.run, "lane": lane,
             "root": str(self.root), "bug_slug": bug_slug, "phase": "intake",
+            "task_closure_mode": self.task_closure_mode() if lane == "feature" else "per-task",
             "started_head": head, "revision": 0, "bindings": {}, "stages": {},
             "pending": {}, "attempts": {}, "approvals": {}, "operations": {},
             "telemetry": self._new_telemetry(),
@@ -2856,7 +2912,10 @@ class Runtime:
                         raise ProtocolError("Converged must leave tasks.md byte-equivalent.")
                     if any(mark == " " for mark, _ in TASK.findall(before_text)):
                         raise ProtocolError("Converged requires zero unchecked bound Tasks; run Ralph before convergence can close.")
-                    self.audit_task_closure(state)
+                    if self.closure_mode(state) == "batch":
+                        self.audit_task_implementation(state)
+                    else:
+                        self.audit_task_closure(state)
         if stage == "clarify" and type(data.get("needs_approval")) is not bool:
             raise ProtocolError("Clarify must explicitly identify a real approval decision.")
         if stage == "simplify":
@@ -3507,6 +3566,8 @@ class Runtime:
             self.save(state)
         elif kind == "task-closure":
             return {"required": kind, "ready": True, **self.audit_task_closure(state)}
+        elif kind == "task-implementation":
+            return {"required": kind, "ready": True, **self.audit_task_implementation(state)}
         elif kind == "evidence":
             if state["lane"] == "feature":
                 self.audit_task_closure(state)
@@ -3628,8 +3689,13 @@ class Runtime:
         return evidence
 
     def slice_record(self, file: str) -> dict[str, Any]:
-        if self.load()["lane"] != "feature":
+        state = self.load()
+        if state["lane"] != "feature":
             raise ProtocolError("Only Feature execution records slice boundary checks.")
+        if self.closure_mode(state) == "batch":
+            raise ProtocolError(
+                "Batch closure defers slice verification to final outgoing checks and batch-gate; do not record per-slice receipts."
+            )
         candidate = self.inside(file)
         if not candidate.is_relative_to(self.local):
             raise ProtocolError("A slice receipt candidate must be a JSON file under this run's runtime directory.")
@@ -3653,7 +3719,11 @@ class Runtime:
         return {"path": self.relative(path), "slice": name, "status": receipt["status"]}
 
     def slice_check(self, names: list[str]) -> dict[str, Any]:
-        self.load()
+        state = self.load()
+        if state["lane"] == "feature" and self.closure_mode(state) == "batch":
+            raise ProtocolError(
+                "Batch closure defers slice verification to final outgoing checks and batch-gate; do not check per-slice receipts."
+            )
         if not names or len(names) != len(set(names)):
             raise ProtocolError("Supply the exact approved slice IDs once each using --input.")
         path = self.inside(self.directory / "slice-verdicts.yml")
@@ -4063,13 +4133,17 @@ class Runtime:
             next_action = "Recover the pending owner result or explicitly resume its unchanged input ticket."
         elif pending_tasks:
             task = pending_tasks[0]
-            next_action = f"Recover task {task['task']} ({task['status']}) on {task['branch']}; retain its original HEAD/owner receipts and use task-record for an already-created closure commit."
+            if task.get("mode") == "batch":
+                next_action = f"Recover task {task['task']} ({task['status']}) on {task['branch']}; retain its original task-start HEAD and commit with task-implement."
+            else:
+                next_action = f"Recover task {task['task']} ({task['status']}) on {task['branch']}; retain its original HEAD/owner receipts and use task-record for an already-created closure commit."
         elif status == "handoff-ready":
             next_action = "Await separately authorized publication and the observed PR outcome, then close this run."
         else:
             next_action = f"Continue the {phase} owner using this run's bindings and recorded decisions."
         return {
             "schema_version": SCHEMA, "delivery_run": self.run, "lane": state["lane"],
+            "task_closure_mode": self.closure_mode(state),
             "phase": phase, "status": status, "bindings": state["bindings"],
             "approvals": {key: value["choice"] for key, value in state["approvals"].items()},
             "approval_provenance": {
@@ -4093,7 +4167,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("operation", choices=(
         "init", "bind", "phase", "begin", "record", "owner-result", "needs", "require",
         "reserve", "complete", "present", "decide", "status", "resume", "active", "outcome",
-        "task-start", "task-gate", "task-record", "verify-publication", "close-record",
+        "task-start", "task-implement", "task-gate", "task-record", "batch-gate",
+        "verify-publication", "close-record",
         "slice-record", "slice-check", "handoff-check", "dispatch-review-fix",
         "export", "import", "metrics",
     ))
@@ -4190,7 +4265,7 @@ def main(argv: list[str] | None = None) -> int:
                 raise ProtocolError("active discovers runs without --run; use status --run <id> for one known run.")
             runtime = Runtime(args.root, args.run)
             operation = args.operation
-            mutation_operations = {"init", "bind", "phase", "begin", "record", "owner-result", "reserve", "complete", "present", "decide", "import"}
+            mutation_operations = {"init", "bind", "phase", "begin", "record", "owner-result", "reserve", "complete", "present", "decide", "import", "batch-gate"}
             if args.workflow_run and args.operation_id:
                 raise ProtocolError("Use either --workflow-run for engine occurrence journaling or an explicit --operation-id, not both.")
             operation_id = args.operation_id
@@ -4265,10 +4340,14 @@ def main(argv: list[str] | None = None) -> int:
                 )
             elif operation == "task-start":
                 result = runtime.task_start(args.task, args.branch, args.input)
+            elif operation == "task-implement":
+                result = runtime.task_implement(args.task, args.commit)
             elif operation == "task-gate":
                 result = runtime.task_gate(args.task, args.file)
             elif operation == "task-record":
                 result = runtime.task_record(args.task, args.commit)
+            elif operation == "batch-gate":
+                result = runtime.batch_gate(operation_id)
             elif operation == "slice-record":
                 if not args.file:
                     raise ProtocolError("slice-record requires --file with the native JSON receipt candidate.")

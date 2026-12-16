@@ -50,6 +50,24 @@ class TaskClosureTest(RuntimeFixture, unittest.TestCase):
     ) -> tuple[object, Path]:
         return self.feature_runtime(run, tasks=tasks)
 
+    def batch_fixture(
+        self,
+        run: str,
+        tasks: str = (
+            "# Tasks\n\n"
+            "- [ ] T001 Implement the first change\n"
+            "- [ ] T002 Implement the second change\n"
+        ),
+        *,
+        commit_files: bool = True,
+    ) -> tuple[object, Path]:
+        self.write(
+            ".specify/extensions/delivery/delivery-config.yml",
+            "task_closure_mode: batch\n",
+        )
+        self.commit("configure batch task closure")
+        return self.feature_runtime(run, tasks=tasks, commit_files=commit_files)
+
     def actual_branch(self) -> str:
         return self.git("branch", "--show-current").stdout.strip()
 
@@ -220,6 +238,45 @@ class TaskClosureTest(RuntimeFixture, unittest.TestCase):
         )
         record = self.record_task(runtime, task, commit, via_cli=via_cli)
         return commit, record
+
+    def implement_batch_task(
+        self,
+        runtime: object,
+        feature: Path,
+        *,
+        task: str = "T001",
+        source: str = "src/app.py",
+        value: int = 2,
+        via_cli: bool = False,
+    ) -> tuple[str, dict[str, object]]:
+        self.start_task(runtime, task, (source,), via_cli=via_cli)
+        self.write(source, f"VALUE = {value}\n")
+        tasks = feature / "tasks.md"
+        self.mark_task(tasks, task)
+        staged = [source]
+        tasks_relative = self.relative(tasks)
+        if self.git("ls-files", "--error-unmatch", "--", tasks_relative, check=False).returncode == 0:
+            staged.append(tasks_relative)
+        commit = self.commit_exact(
+            staged,
+            f"feat(ralph): {task} - implement the task",
+        )
+        if via_cli:
+            result = self.cli(
+                "task-implement",
+                runtime.run,
+                task=task,
+                commit=commit,
+            )
+            record = json.loads(result.stdout)
+        else:
+            record = runtime.task_implement(task, commit)
+        return commit, record
+
+    def record_outgoing_owners(self, runtime: object) -> None:
+        self.record_quality(runtime, "outgoing-diff")
+        self.record_standards(runtime, "outgoing-diff")
+        self.record_review(runtime, "outgoing-diff")
 
     def test_successful_cli_closure_audits_multiple_tasks_and_preserves_historical_scopes(
         self,
@@ -734,6 +791,197 @@ class TaskClosureTest(RuntimeFixture, unittest.TestCase):
         self.git("reset", "--quiet", "--mixed", merge_commit)
         with self.assertRaisesRegex(RUNTIME.ProtocolError, "sole parent"):
             runtime.task_record("T001", merge_commit)
+
+    def test_closure_mode_defaults_to_per_task_and_init_freezes_explicit_batch(self) -> None:
+        legacy, _ = self.task_fixture("task-mode-legacy")
+        self.assertEqual(legacy.load()["task_closure_mode"], "per-task")
+        self.assertEqual(legacy.status()["task_closure_mode"], "per-task")
+
+        config = self.write(
+            ".specify/extensions/delivery/delivery-config.yml",
+            "task_closure_mode: batch\n",
+        )
+        batch, _ = self.task_fixture("task-mode-batch")
+        self.assertEqual(batch.closure_mode(batch.load()), "batch")
+        config.write_text("task_closure_mode: per-task\n", encoding="utf-8")
+        self.assertEqual(batch.closure_mode(batch.load()), "batch")
+        self.assertEqual(batch.init("feature")["task_closure_mode"], "batch")
+
+        config.write_text("task_closure_mode: threaded\n", encoding="utf-8")
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "batch or per-task"):
+            self.new_runtime("task-mode-invalid", "feature")
+
+    def test_batch_mode_implements_tasks_then_records_one_final_candidate_gate(self) -> None:
+        runtime, feature = self.batch_fixture("task-batch-success")
+        first_commit, first = self.implement_batch_task(
+            runtime,
+            feature,
+            task="T001",
+            value=2,
+            via_cli=True,
+        )
+        self.assertEqual(first["status"], "implemented")
+        self.assertEqual(first["closure_mode"], "batch")
+        self.assertNotIn("owners", first)
+        self.assertIn("- [x] T001", (feature / "tasks.md").read_text(encoding="utf-8"))
+        self.assertEqual(runtime.status()["pending_tasks"], [])
+
+        second_commit, second = self.implement_batch_task(
+            runtime,
+            feature,
+            task="T002",
+            value=3,
+        )
+        self.assertNotEqual(first_commit, second_commit)
+        self.assertEqual(second["status"], "implemented")
+        implementation = runtime.audit_task_implementation()
+        self.assertTrue(implementation["audited"])
+        self.assertEqual(implementation["task_ids"], ["T001", "T002"])
+        self.assertEqual(implementation["head"], second_commit)
+        self.assertTrue(
+            json.loads(
+                self.cli("require", runtime.run, kind="task-implementation").stdout
+            )["implementation"]
+        )
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "batch-gate"):
+            runtime.require("task-closure")
+
+        self.record_task_owners(runtime, "T001")
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "outgoing-diff"):
+            runtime.batch_gate()
+
+        self.record_outgoing_owners(runtime)
+        gated = json.loads(self.cli("batch-gate", runtime.run).stdout)
+        self.assertEqual(gated["mode"], "batch")
+        self.assertEqual(gated["gate"], "pass")
+        self.assertEqual(gated["task_count"], 2)
+        closure = json.loads(
+            (runtime.local / "batch-closure.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(closure["status"], "closed")
+        self.assertEqual(closure["input_fingerprint"], runtime.snapshot()["fingerprint"])
+        for stage in ("quality", "standards", "review"):
+            self.assertEqual(closure["owners"][stage]["scope"], "outgoing-diff")
+        audited = runtime.audit_task_closure()
+        self.assertTrue(audited["batch_closed"])
+        self.assertEqual(audited["task_count"], 2)
+        required = runtime.require("task-closure")
+        self.assertTrue(required["ready"])
+        self.assertTrue(required["batch_closed"])
+
+    def test_batch_mode_rejects_per_task_gate_and_record_contracts(self) -> None:
+        runtime, feature = self.batch_fixture("task-batch-no-per-task")
+        self.start_task(runtime, "T001")
+        self.write("src/app.py", "VALUE = 2\n")
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "task-implement"):
+            runtime.task_gate("T001", runtime.relative(self.docs_record(runtime)))
+        self.mark_task(feature / "tasks.md", "T001")
+        commit = self.commit_exact(
+            ["src/app.py", self.relative(feature / "tasks.md")],
+            "T001 batch implementation",
+        )
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "task-implement"):
+            runtime.task_record("T001", commit)
+
+    def test_batch_implementation_rejects_rewritten_paths(self) -> None:
+        runtime, feature = self.batch_fixture("task-batch-invalid-commit", tasks="# Tasks\n\n- [ ] T001 Implement the change\n")
+        self.start_task(runtime, "T001", ("src/app.py",))
+        self.write("src/app.py", "VALUE = 2\n")
+        self.write("README.md", "undeclared change\n")
+        self.mark_task(feature / "tasks.md", "T001")
+        bad = self.commit_exact(
+            ["src/app.py", "README.md", self.relative(feature / "tasks.md")],
+            "T001 implements an undeclared path",
+        )
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "undeclared path"):
+            runtime.task_implement("T001", bad)
+        self.assertEqual(
+            json.loads(
+                (runtime.local / "task-closures" / "T001.json").read_text(
+                    encoding="utf-8"
+                )
+            )["status"],
+            "started",
+        )
+
+    def test_batch_implementation_requires_the_exact_task_id_in_its_commit_message(self) -> None:
+        runtime, feature = self.batch_fixture("task-batch-wrong-message", tasks="# Tasks\n\n- [ ] T001 Implement the change\n")
+        self.start_task(runtime, "T001", ("src/app.py",))
+        self.write("src/app.py", "VALUE = 4\n")
+        self.mark_task(feature / "tasks.md", "T001")
+        commit = self.commit_exact(
+            ["src/app.py", self.relative(feature / "tasks.md")],
+            "Implement the change without the task identifier",
+        )
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "exact Task ID"):
+            runtime.task_implement("T001", commit)
+
+    def test_batch_gate_accepts_only_current_outgoing_owners_and_refreshes_after_change(self) -> None:
+        runtime, feature = self.batch_fixture("task-batch-stale", tasks="# Tasks\n\n- [ ] T001 Implement the change\n")
+        self.implement_batch_task(runtime, feature, task="T001")
+        self.record_outgoing_owners(runtime)
+        runtime.batch_gate()
+        self.assertTrue(runtime.audit_task_closure()["batch_closed"])
+
+        source = self.root / "src/app.py"
+        original = source.read_bytes()
+        source.write_text("VALUE = 99\n", encoding="utf-8")
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "stale|differs"):
+            runtime.audit_task_closure()
+        source.write_bytes(original)
+        self.assertTrue(runtime.audit_task_closure()["batch_closed"])
+
+        self.record_outgoing_owners(runtime)
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "differs|batch-gate"):
+            runtime.audit_task_closure()
+        runtime.batch_gate()
+        self.assertTrue(runtime.audit_task_closure()["batch_closed"])
+
+    def test_batch_mode_defers_slice_receipts_to_final_batch_gate(self) -> None:
+        runtime, _ = self.batch_fixture("task-batch-slices")
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "defers slice verification"):
+            runtime.slice_record("missing-slice.json")
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "defers slice verification"):
+            runtime.slice_check(["S1"])
+
+    def test_batch_mode_supports_ignored_ephemeral_task_queue(self) -> None:
+        self.write(".gitignore", "/.specify/features/\n")
+        self.commit("ignore ephemeral Feature planning files")
+        runtime, feature = self.batch_fixture(
+            "task-batch-ephemeral",
+            tasks="# Tasks\n\n- [ ] T001 Implement the change\n",
+            commit_files=False,
+        )
+        commit, record = self.implement_batch_task(
+            runtime,
+            feature,
+            task="T001",
+            via_cli=True,
+        )
+        self.assertEqual(record["status"], "implemented")
+        self.assertIsNone(record["closed_queue"])
+        self.assertEqual(commit, runtime.audit_task_implementation()["head"])
+        self.record_outgoing_owners(runtime)
+        runtime.batch_gate()
+        self.assertTrue(runtime.audit_task_closure()["batch_closed"])
+        self.assertEqual(
+            self.git(
+                "ls-files",
+                "--",
+                self.relative(feature / "tasks.md"),
+            ).stdout,
+            "",
+        )
+
+    def test_batch_mode_accepts_appended_task_after_previous_implementation(self) -> None:
+        runtime, feature = self.batch_fixture("task-batch-append", tasks="# Tasks\n\n- [ ] T001 Implement the change\n")
+        self.implement_batch_task(runtime, feature, task="T001", value=2)
+        tasks = feature / "tasks.md"
+        tasks.write_bytes(tasks.read_bytes() + b"- [ ] T002 Implement the appended change\n")
+        self.commit("append T002 after batch implementation")
+        self.implement_batch_task(runtime, feature, task="T002", value=3)
+        implementation = runtime.audit_task_implementation()
+        self.assertEqual(implementation["task_ids"], ["T001", "T002"])
 
 
 if __name__ == "__main__":

@@ -19,20 +19,28 @@ one Git commit in the shared worktree:
    governance packet.
 4. Read the task's Spec/Plan/ADR context and run `speckit.quality.brief`.
 5. Implement the task and run its checks.
-6. Run `speckit.quality.check`, `speckit.review.standards`, and independent
-   `speckit.review.run scope=task task=<id>` across six dimensions.
-7. Before changing `[ ]` to `[X]`, verify acceptance evidence, all three current
-   passing verdicts, unchanged code/requirements snapshot (not HEAD alone), allowed
-   paths, available required checks, and — when the task changes a README-affecting
-   package surface or a repair requires it — a current non-blocked `DOCS_REFRESH`
-   (otherwise an explicit not-applicable reason).
-8. When the task gate passes, mark `[X]` and write the receipt, then immediately
-   commit the verified task paths with
-   `feat(ralph): <task-id> - <task-title>`.
-9. Verify the new `HEAD` and a clean worktree before starting the next task.
-10. For an SD run, use the [runtime task-close transport](../delivery/templates/runtime.md#task-close-transport): `task-start` before edits, task-scoped owner results, `task-gate` before the checkbox, and `task-record` after the commit. Run `require --kind task-closure` before completion. Workflow repeats the audit after Ralph, at Converge closure, and before Evidence/Handoff.
+6. Apply the Feature run's frozen `task_closure_mode`. In `per-task` mode, run
+   `speckit.quality.check`, `speckit.review.standards`, and independent
+   `speckit.review.run scope=task task=<id>` across six dimensions, then verify
+   acceptance evidence, all three current passing verdicts, unchanged
+   code/requirements snapshot, allowed paths, available required checks, and any
+   required `DOCS_REFRESH` before marking `[X]`. In `batch` mode, run the task's
+   targeted development checks without per-task formal owner receipts; formal
+   Quality, Standards, and outgoing Review run once after all code is complete.
+7. In `per-task` mode, mark `[X]` and write the task receipt only after the task
+   gate passes; in `batch` mode, mark `[X]` as implementation progress after
+   the task checks and allowed-scope verification pass.
+8. Commit the task paths immediately with
+   `feat(ralph): <task-id> - <task-title>`, then verify the new `HEAD` and a
+   clean worktree.
+9. For an SD run, use the [runtime task-close transport](../delivery/templates/runtime.md#task-close-transport): `task-start` before edits; in `per-task` mode, task-scoped owner results, `task-gate`, and `task-record`; in `batch` mode, `task-implement`. `require --kind task-implementation` confirms the implementation queue in either mode; `require --kind task-closure` confirms the final closure after `batch-gate` in batch mode.
+10. In batch mode, final outgoing Quality/Standards/Review, `batch-gate`, and
+   `require --kind task-closure` run after Ralph on the complete candidate;
+   per-task receipts and per-slice verification are not repeated there.
 11. Emit `<promise>ALL_TASKS_DONE</promise>` only when every task is committed
-   and has a passing snapshot-bound receipt associated with its verified commit. Checked boxes or one final outgoing-diff review cannot replace missing task receipts.
+   and confirmed by the mode's implementation/closure audit. In batch mode the
+   signal means the implementation queue is ready for final verification, not
+   that Evidence/Handoff is already authorized.
 
 For a direct sliced invocation, pass the workflow's exact
 `delivery_run`, `exploration`, `slices`, and `slice_approval` arguments. The
@@ -40,11 +48,12 @@ command requires the canonical `.specify/delivery/<delivery_run>/slices.md`, an
 unchanged approved snapshot, and `SLICE_APPROVAL: approved`; `slices.md` remains
 boundary metadata, never another queue. The packaged
 [Slice execution template](templates/slice-execution.md) owns the detailed
-`single`/`stacked`/`integration` branch and boundary sequence. Ralph stops after
-the current slice's task commits, records target-prefix, flag, or integration
-checkpoint evidence in that run's `slice-verdicts.yml`, and starts another slice
-only after `SLICE_READY: <slice-id>`. A failed or unknown check blocks the next
-slice. A no-slice invocation keeps the ordinary task contract above.
+`single`/`stacked`/`integration` branch and boundary sequence. In `per-task`
+mode, Ralph records target-prefix, flag, or integration checkpoint evidence in
+`slice-verdicts.yml` and starts another slice only after `SLICE_READY`. In
+`batch` mode, slice boundaries are clean implementation checkpoints only and
+formal verification is deferred to the final candidate. A no-slice invocation
+keeps the ordinary task contract above.
 
 Workers report their results; the orchestrator owns task closure and commits.
 The [task packet](commands/speckit.ralph.run.md#one-task-iteration) includes a
@@ -92,6 +101,14 @@ orchestrator_marks_completion: true
 Existing projects retain their choice. In an SD project, select `tracked` or
 `ephemeral` through `speckit.delivery.init` so Delivery, Ralph, and shared Git
 rules agree. An ignored queue and its receipts remain local after task closure.
+
+For SD Feature runs, Delivery's `task_closure_mode` selects `batch` (new project
+default) or `per-task`. Ralph resolves the frozen mode from the Delivery runtime;
+existing project configurations that omit the setting retain `per-task`. Batch
+mode supports `single` and `stacked` linear execution and defers formal
+verification to the final outgoing checks and `batch-gate`. Use `per-task` for
+`integration` unless the approved base is already a single candidate checkout
+containing every task commit.
 
 The command is still an agent-host prompt rather than a provider-specific
 shell daemon. Git branch and commit behavior is therefore part of the command

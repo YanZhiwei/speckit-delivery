@@ -1,5 +1,5 @@
 ---
-description: "Run Spec Kit tasks through a bounded Ralph loop with per-task Git commits"
+description: "Run Spec Kit tasks through a bounded Ralph loop with configured per-task or batch closure"
 ---
 
 # Spec Kit + Ralph bridge
@@ -56,6 +56,20 @@ standalone call without a Delivery run. An SD Feature invocation with
 to its nested Quality/Standards/Review owners. Consume the existing run rather
 than initializing a replacement.
 
+For an SD Feature run, resolve the frozen `task_closure_mode` recorded by
+runtime `init` (`per-task` or `batch`; a legacy state without it is `per-task`).
+Read the installed runtime contract's task-close section before the first task.
+New projects default to `batch`; existing project configurations that omit the
+setting remain `per-task`. Never switch modes during a run. In `per-task` mode,
+each task requires its own Quality, Standards, and independent Review before
+`task-record`. In `batch` mode, `tasks.md`, the task commit, and
+`task-implement` track implementation progress without per-task formal receipts;
+the final Feature workflow runs outgoing Quality, Standards, and independent
+Review on the complete candidate and then `batch-gate` closes the tasks
+together. Batch mode is linear (`single` or `stacked` execution); an
+`integration` execution mode requires `per-task` unless the approved base is a
+single candidate checkout containing every task commit before `batch-gate`.
+
 If `slices=<path>` is present, read the installed
 `.specify/extensions/ralph/templates/slice-execution.md` in full. That packaged
 template is the sole detailed owner of slice path/approval, branch,
@@ -77,6 +91,10 @@ bases and the checkpoint's verified planning baseline defined by the template.
 A failed or unknown boundary check stops before the next slice; only its
 recorded receipt, completed receipt-persistence transition, clean preflight,
 and `SLICE_READY: <slice-id>` permit continuation.
+In batch mode, slice boundaries are implementation checkpoints only: do not run
+the formal boundary checks, write `slice-verdicts.yml`, or emit `SLICE_READY`.
+Complete the clean implementation transition defined by the slice template and
+leave all formal verification for the final outgoing checks and `batch-gate`.
 
 ## Preconditions and safety
 
@@ -90,15 +108,19 @@ brief, or editing any file.
    resolve the current slice before selecting a task. Do not parse the full task
    queue until this preflight gate succeeds.
 2. Resolve receipt identity before reading or writing a task result. With
-   `delivery_run=<safe-id>`, use exactly
+   `delivery_run=<safe-id>` and `per-task` mode, use exactly
    `.specify/delivery/<delivery_run>/task-verdicts.yml` and, when sliced,
    `.specify/delivery/<delivery_run>/slice-verdicts.yml`; reject any
-   Feature-derived receipt path. Without a run, allow only a non-sliced legacy
-   standalone Feature with an explicit `feature=<safe-id>` mapping and a
-   matching unambiguous active-Feature record, using the legacy Feature receipt
-   path described by `.specify/extensions/delivery/templates/core-adapter.md`.
-   A bare branch, directory scan, newest record, or inferred Feature is not a
-   mapping. A sliced invocation without `delivery_run` is a blocker.
+   Feature-derived receipt path. In `batch` mode, per-task formal receipts stay
+   absent: runtime task implementation records live under
+   `.specify/delivery/<delivery_run>/runtime/task-closures/`, and the final
+   formal closure is `runtime/batch-closure.json` written only by `batch-gate`.
+   Without a run, allow only a non-sliced legacy standalone Feature with an
+   explicit `feature=<safe-id>` mapping and a matching unambiguous
+   active-Feature record, using the legacy Feature receipt path described by
+   `.specify/extensions/delivery/templates/core-adapter.md`. A bare branch,
+   directory scan, newest record, or inferred Feature is not a mapping. A sliced
+   invocation without `delivery_run` is a blocker.
 3. For an SD Feature invocation (`lane=feature` or a supplied Core-stage
    context), read exactly
    `.specify/delivery/<delivery_run>/runtime/core-handoff.md`, or read the
@@ -180,7 +202,8 @@ policy in full. The summary must include:
 RALPH_RUN_PREFLIGHT: PASS
 feature: <feature-slug>
 delivery_run: <id or none>
-receipt_root: <.specify/delivery/<delivery_run> or explicit legacy Feature mapping>
+task_closure_mode: <per-task | batch>
+receipt_root: <.specify/delivery/<delivery_run> runtime or explicit legacy Feature mapping>
 core_stage: <initial | converge | simplify | outgoing-repair | standalone>
 planning_checkpoint: <SD_CORE_HANDOFF identity and status>
 core_handoff_evidence: <exact .specify/.../runtime/core-handoff.md or current checkpoint report reference>
@@ -193,7 +216,7 @@ planning_commit: <approved planning baseline SHA>
 execution_base: <verified branch creation/reuse SHA>
 native_output_manifest: <exact manifest identity and owners>
 policy_sources: <Constitution, applicable ADRs, quality profile, standards rules>
-required_closure_verdicts: QUALITY_VERDICT=pass; STANDARDS_VERDICT=pass; REVIEW_VERDICT=pass
+required_closure_verdicts: <per-task: task-scoped | batch: outgoing before batch-gate> QUALITY_VERDICT=pass; STANDARDS_VERDICT=pass; REVIEW_VERDICT=pass
 stop_conditions: <dirty baseline, stale approval, missing check, blocked verdict, unsafe scope, commit failure>
 ```
 
@@ -274,41 +297,57 @@ the remaining dependency graph, or the configured iteration limit is reached:
    is configured, include its exact path in the task packet/allowed paths and
    append the iteration intent, Task ID and planned commit subject before the
    checks and owner snapshots. Do not append to it after the task gate.
-5. Run the task's stated, meaningful project checks according to its risk and
-    invoke both `speckit.quality.check` and `speckit.review.standards` for the
-    same task scope. Then invoke `speckit.review.run scope=task task=<id>`
-    using the installed `.specify/extensions/review/templates/reviewer.md`
-    contract. Hand an independent reviewer the task brief/global constraints,
-    approved exploration/Spec/Plan/ADRs, actual diff/caller context, test
-    evidence, and prior finding state; do not send the whole implementation
-    conversation. Capture all three verdicts against current HEAD plus
-    content/requirements fingerprints, including staged, unstaged, and relevant
-    untracked files. Tests/standards success does not replace the
-    six-dimensional task review, and a TDD ordering claim does not replace a
-    green task check.
+5. Verify the selected task in the frozen `task_closure_mode`. In both modes,
+   run the task's stated, meaningful project checks according to its risk and
+   preserve their actual commands and results. A TDD ordering claim does not
+   replace a green check; a missing required check or tool blocks that mode's
+   completion.
 
-    In an SD run, transport each owner result through `begin`/`record` with
-    runtime scope `task-<TaskID>` as defined by the central runtime contract.
-    Use `delivery_runtime.py owner-result` with the native report and a stage
-    data JSON to generate the machine receipt and normalized result instead of
-    hand-writing their identity fields; add `--record-result` only when no
-    adjacent workflow `record` step exists. Preserve immutable native report/
-    check paths per task and ticket. Final `outgoing-diff` reports cannot stand
-    in for a task's pre-commit passes.
+   **Per-task mode.** Invoke both `speckit.quality.check` and
+   `speckit.review.standards` for the same task scope, then
+   `speckit.review.run scope=task task=<id>` using the installed
+   `.specify/extensions/review/templates/reviewer.md` contract. Hand an
+   independent reviewer the task brief/global constraints, approved
+   exploration/Spec/Plan/ADRs, actual diff/caller context, test evidence, and
+   prior finding state; do not send the whole implementation conversation.
+   Capture all three verdicts against current HEAD plus content/requirements
+   fingerprints, including staged, unstaged, and relevant untracked files.
+   Tests/standards success does not replace the six-dimensional task review.
+   In an SD run, transport each owner result through `begin`/`record` with
+   runtime scope `task-<TaskID>` as defined by the central runtime contract.
+   Use `delivery_runtime.py owner-result` with the native report and a stage
+   data JSON to generate the machine receipt and normalized result; add
+   `--record-result` only when no adjacent workflow `record` step exists.
+   Preserve immutable native report/check paths per task and ticket. Final
+   `outgoing-diff` reports cannot stand in for a task's pre-commit passes.
+   For confirmed blockers, invoke `speckit.delivery.review-fix` with
+   `lane=feature scope=task task=<id>`, the supplied `delivery_run`, exact
+   `exploration`/`slices` paths, and `with_docs_sync` value (when supplied) to
+   dispatch a bounded repair of this same open task, not recursive Ralph.
+   Refresh affected checks and independently re-review the repaired task,
+   preserving finding IDs and the configured `max_review_fix_rounds` budget
+   across resume. Carry a returned `DOCS_REFRESH_REQUIRED`/`DOCS_REFRESH` into
+   the task packet/receipt before the closure gate. Missing evidence/coverage
+   calls for investigation, not speculative repairs. At cap exhaustion, blocked
+   or incomplete review, stale snapshot, unsafe scope, or missing tools, leave
+   the task open. The fixer cannot waive blockers or mark its own findings
+   resolved.
 
-    For confirmed blockers, invoke `speckit.delivery.review-fix` with
-    `lane=feature scope=task task=<id>`, the supplied `delivery_run`, exact
-    `exploration`/`slices` paths, and `with_docs_sync` value (when supplied) to
-    dispatch a bounded repair of this same open task, not recursive Ralph.
-    Refresh affected checks and independently re-review the repaired task,
-    preserving finding IDs and the configured
-    `max_review_fix_rounds` budget across resume. Carry a returned
-    `DOCS_REFRESH_REQUIRED`/`DOCS_REFRESH` into the task packet/receipt before the
-    closure gate. Missing evidence/coverage calls for investigation, not
-    speculative repairs. At cap exhaustion, blocked or
-    incomplete review, stale snapshot, unsafe scope, or missing tools, leave the
-    task open. The fixer cannot waive blockers or mark its own findings resolved.
-6. Before changing the task checkbox, run and report this closure checklist:
+   **Batch mode.** The task's targeted checks are implementation confidence
+   only. Do not invoke formal task-scoped `speckit.quality.check`,
+   `speckit.review.standards`, or `speckit.review.run` per task, and do not
+   write per-task `task-verdicts.yml`, formal docs-refresh records, or quality/
+   standards/review owner receipts. After all tasks, the Feature workflow runs
+   outgoing Quality, Standards, and independent Review on the complete
+   candidate; runtime `batch-gate` then binds all task implementations and those
+   final owners to the same snapshot. Confirmed final-review blockers use the
+   existing `review-fix` path and then refresh affected final checks/review and
+   `batch-gate`. A local check result is never a formal closure verdict.
+
+6. Admit the selected task for its checkbox transition.
+
+   **Per-task mode.** Before changing the checkbox, run and report this closure
+   checklist:
    - the exact TaskID is still the selected item from `tasks.md`, with its
      approved task-file position, dependencies, and allowed paths unchanged;
    - the task is one independently verifiable, reviewable vertical outcome and
@@ -335,36 +374,46 @@ the remaining dependency graph, or the configured iteration limit is reached:
    <run>/runtime/docs-refresh-<TaskID>.json` before emitting PASS. The central
    contract defines this explicit docs-refresh applicability record and checks
    current task-scoped Quality/Standards/Review against the unchanged branch,
-   HEAD, queue, allowed paths, and reviewed Git tree.
+   HEAD, queue, allowed paths, and reviewed Git tree. Emit
+   `RALPH_TASK_GATE: PASS` only when every item and the machine gate pass. This
+   gate is separate from the advisory Quality Brief and is mandatory before
+   `[X]`. If the task gate is not `PASS`, persist the blocker, leave `[ ]`
+   unchanged, and stop or continue only with another independent ready task.
+   Never commit a failed task as complete.
 
-   Emit `RALPH_TASK_GATE: PASS` only when every item and the machine gate pass.
-   This gate is separate from the advisory Quality Brief and is mandatory before `[X]`.
-7. If the task gate is not `PASS`, persist the blocker, leave `[ ]` unchanged,
-   and stop or continue only with another independent ready task. Never commit
-   a failed task as complete.
-8. If the task gate passes, verify the diff contains only the task's allowed
-   paths plus declared task-state files. Update the matching task to `[X]` and
-   persist the Quality, Standards, Review, and applicable DOCS_REFRESH
-   references/fingerprints in the exact task receipt resolved during preflight:
-   `.specify/delivery/<delivery_run>/task-verdicts.yml` when a run is supplied,
-   or the explicitly mapped legacy standalone Feature path only when no run is
-   supplied. Never use a Feature-derived path when `delivery_run` is present.
-9. Keep the already-reviewed progress file unchanged. Only the selected
-   checkbox and declared run receipt bookkeeping may change after the gate;
-   resulting commit/check details belong in local runtime association state.
-   Do not stage coordinator/runtime bookkeeping; it remains local under the
-   run's runtime area.
-10. Immediately stop task work and build an exact staging list from the
-    verified task paths and the changed, authorized task-state/progress paths
-    classified as trackable in preflight. Recheck the same tracking/ignore
-    status before staging. Keep the checkbox and receipt writes on ignored
-    paths local, including an ignored `tasks.md` under `ephemeral`. An ignored
-    implementation path is a blocker, not an optional hunk. Do not select the
-    next task or dispatch another worker before committing. Never force-add an
-    ignored file, use `git add -A`, `git add .`, or use a broad wildcard. Inspect
-    the index for unexpected staged paths before changing it and stop if any
-    are present.
-    Execute the equivalent of:
+   **Batch mode.** Do not run `task-gate`, do not emit
+   `RALPH_TASK_GATE: PASS`, and do not create a formal docs-refresh receipt for
+   the task. Continue after the task's local checks pass and every changed path
+   is within its allowed scope. The formal gate is the later outgoing owners
+   plus `batch-gate` on the complete candidate.
+
+7. After admission, verify the diff contains only the task's allowed paths plus
+   declared task-state/progress files. Update the matching task to `[X]`.
+   In per-task mode, persist the Quality, Standards, Review, and applicable
+   DOCS_REFRESH references/fingerprints in the exact task receipt resolved during
+   preflight: `.specify/delivery/<delivery_run>/task-verdicts.yml` when a run is
+   supplied, or the explicitly mapped legacy standalone Feature path only when
+   no run is supplied. Never use a Feature-derived path when `delivery_run` is
+   present. In batch mode, `[X]` records implementation progress only; do not
+   write `task-verdicts.yml` or `slice-verdicts.yml`, because `batch-gate` owns
+   the final receipt.
+8. In per-task mode, keep the already-reviewed progress file unchanged after
+   the gate; only the selected checkbox and declared run receipt bookkeeping
+   may change, and resulting commit/check details belong in local runtime
+   association state. In batch mode, do not alter implementation code after the
+   checks used for the implementation commit unless those checks are rerun. Do
+   not stage coordinator/runtime bookkeeping; it remains local under the run's
+   runtime area.
+9. Immediately stop task work and build an exact staging list from the verified
+   task paths and the changed, authorized task-state/progress paths classified
+   as trackable in preflight. Recheck the same tracking/ignore status before
+   staging. Keep the checkbox and receipt writes on ignored paths local,
+   including an ignored `tasks.md` under `ephemeral`. An ignored implementation
+   path is a blocker, not an optional hunk. Do not select the next task or
+   dispatch another worker before committing. Never force-add an ignored file,
+   use `git add -A`, `git add .`, or use a broad wildcard. Inspect the index for
+   unexpected staged paths before changing it and stop if any are present.
+   Execute the equivalent of:
 
    ```sh
    git --literal-pathspecs add -- <exact-eligible-paths>
@@ -377,74 +426,80 @@ the remaining dependency graph, or the configured iteration limit is reached:
    commit command. If the index contains unrelated staged paths, stop and
    report them without changing that index state.
 
-11. Verify that `HEAD` advanced from the task's pre-commit `HEAD`, the commit
-     contains the reviewed task result and the authorized trackable state,
-     the exact local queue and receipt retain the `[X]`/receipt state, and the worktree is clean of
-    execution-relevant paths using the equivalent of `git show --stat HEAD` and
-    `git status --short --untracked-files=all`; only the declared run operational
-    records from the preflight exception may remain local. Record the resulting commit SHA
-    against the canonical run-scoped task receipt, or the explicitly mapped
-    legacy receipt only when no run was supplied. If the association is
-    coordinator bookkeeping, write it to the local run runtime state and do not
-     modify tracked task state after the clean commit. If no commit was created
-     and the transition failed, reopen the task as `[ ]` and report the exact
-     recovery blocker. If a commit exists but verification failed, retain it
-     and stop for recovery before marking closure recorded.
+10. Verify that `HEAD` advanced from the task's pre-commit `HEAD`, the commit
+    contains the authorized task result/state, the exact local queue retains
+    `[X]`, and the worktree is clean of execution-relevant paths using the
+    equivalent of `git show --stat HEAD` and
+    `git status --short --untracked-files=all`; only the declared run
+    operational records from the preflight exception may remain local. If no
+    commit was created and the transition failed, reopen the task as `[ ]` and
+    report the exact recovery blocker. If a commit exists but verification
+    failed, retain it and stop for recovery before recording the mode's result.
 
-    The pre-commit review receipt must remain identified as such. Associate it
-    with the resulting commit only after verifying identical reviewed production
-    contents and requirement inputs; only declared checkbox/receipt/progress
-    bookkeeping may differ. Do not relabel an old review as a review of new code.
-    Evidence-only records must not create tracked post-commit dirtiness. A
-    Feature run with `delivery_run` must not write this association under a
-    Feature-derived path.
+    **Per-task mode:** the pre-commit review receipt must remain identified as
+    such. Associate it with the resulting commit only after verifying identical
+    reviewed production contents and requirement inputs; only declared
+    checkbox/receipt/progress bookkeeping may differ. Do not relabel an old
+    review as a review of new code. Evidence-only records must not create tracked
+    post-commit dirtiness. For an SD run, execute runtime
+    `task-record --task <TaskID> --commit <SHA>` before selecting another task.
+    It associates the preserved pre-commit owner receipts only after checking
+    the actual commit parent, reviewed Git blobs/modes, selected checkbox
+    transition, and clean execution worktree. A failed association leaves the
+    task unclosed and requires recovery.
 
-    For an SD run, execute runtime `task-record --task <TaskID> --commit <SHA>`
-    before selecting another task. It associates the preserved pre-commit
-    owner receipts only after checking the actual commit parent, reviewed Git
-    blobs/modes, selected checkbox transition, and clean execution worktree.
-    A failed association leaves the task unclosed and requires recovery.
+    **Batch mode:** execute runtime
+    `task-implement --task <TaskID> --commit <SHA>` before selecting another
+    task. It verifies the sole-parent commit, exact Task ID, allowed-path
+    changes, checkbox-only queue transition, and clean worktree, then records
+    implementation status without approving Quality, Standards, or Review.
+    Do not call `task-record` or `task-gate`. A failed implementation record
+    requires recovery; it is never a passing closure.
 
-After a successful commit, begin the next iteration with fresh task focus and
-re-read all durable artifacts. A task is not complete merely because source
-files changed or tests passed; it is complete only after its Git commit and
-receipt exist. When the commit completes the current approved slice, stop before
-selecting any task from another slice and apply the slice-boundary protocol
-in `.specify/extensions/ralph/templates/slice-execution.md`. That protocol
-owns the authorization-aware persistence transition for a tracked
-`slice-verdicts.yml`: if it needs a post-task coordinator commit, that commit
-must contain only the exact run receipt, remain separate from the task closure
-commit, preserve the checks' original execution identity, and be followed by a
-clean-worktree verification. Continue only after its classification-specific
-evidence and receipt transition are complete under the exact
-`.specify/delivery/<delivery_run>/slice-verdicts.yml` and it emits
-`SLICE_READY: <slice-id>`. A failed, stale, unknown, unauthorized, or dirty
-boundary stops the run and never advances to the next slice; a non-sliced
-invocation has no such handoff.
+After a successful commit and mode-specific record, begin the next iteration
+with fresh task focus and re-read all durable artifacts. When the commit
+completes the current approved slice, stop before selecting another slice and
+apply `.specify/extensions/ralph/templates/slice-execution.md`.
+
+- In per-task mode, apply its full boundary verification: classification-
+  specific checks, the authorization-aware `slice-verdicts.yml` transition, and
+  `SLICE_READY: <slice-id>`. A failed, stale, unknown, unauthorized, or dirty
+  boundary stops the run and never advances.
+- In batch mode, apply its implementation-only boundary transition: confirm
+  every task in the slice has a runtime `implemented` record and a clean
+  worktree, then continue `single` on the same branch or create/reuse the next
+  `stacked` slice branch from the current implementation HEAD. Do not run
+  formal boundary checks, write `slice-verdicts.yml`, run `slice-check`, or
+  emit `SLICE_READY`. All formal checks happen on the final candidate after
+  the last task.
 
 ## Completion
 
-For an SD run, run the runtime helper's `require --kind task-closure` before
-claiming completion. Missing task records, stale/tampered native evidence,
-unreachable or mismatched task commits, and checkbox-only completion block
-`ALL_TASKS_DONE`. Workflow repeats this read-only audit after Ralph and before
-Evidence so a missing internal helper call cannot silently pass downstream.
+For an SD run, completion follows the frozen closure mode:
 
-When no incomplete task remains, verify that every task has a passing
-snapshot-bound receipt associated with its verified commit in the canonical
-run-scoped `task-verdicts.yml`, or in the explicitly mapped legacy standalone
-Feature receipt only when no run was supplied. The active branch must be the
-Ralph branch and the worktree must be clean. Never substitute a Feature-derived
-receipt when `delivery_run` is present. For a sliced invocation, run the
-installed runtime `slice-check --run <delivery_run> --input <slice-id>`,
-repeating `--input` for every approved slice in the canonical plan. Require
-passing machine validation as well as the class-specific evidence and
-`SLICE_READY` for each slice.
-Earlier task receipts are not relabeled as reviews of the final HEAD; the later
-outgoing-diff review owns cross-task integration coverage. In an SD Feature run,
-this completion is the implementation-run result consumed by Core Converge; do
-not invoke Core Implement or Converge from inside this command. Only then emit
-this exact machine-readable signal:
+- **Per-task mode:** run `require --kind task-closure` before claiming
+  completion. When no incomplete task remains, verify every task has a passing
+  snapshot-bound receipt associated with its verified commit in the canonical
+  run-scoped `task-verdicts.yml` (or the explicitly mapped legacy standalone
+  Feature receipt only when no run was supplied). For a sliced invocation, run
+  `slice-check --run <delivery_run> --input <slice-id>` for every approved
+  slice and require passing machine validation, class-specific evidence, and
+  `SLICE_READY`.
+- **Batch mode:** run `require --kind task-implementation` before claiming the
+  implementation queue complete. This confirms every task has a verified
+  implementation commit and checkbox transition; it does not claim delivery
+  closure. Do not require or fabricate `task-verdicts.yml`, `slice-verdicts.yml`,
+  `slice-check`, or per-task owner passes. The Feature workflow must still run
+  outgoing Quality/Standards/Review on the complete candidate, execute
+  `batch-gate`, and pass `require --kind task-closure` before Evidence/Handoff.
+
+The active branch must be the Ralph branch and the worktree must be clean.
+Never substitute a Feature-derived receipt when `delivery_run` is present.
+Earlier task receipts or implementation records are not relabeled as reviews of
+the final HEAD; the later outgoing-diff review owns cross-task integration
+coverage. In an SD Feature run, this completion is the implementation-run result
+consumed by Core Converge; do not invoke Core Implement or Converge from inside
+this command. Only then emit this exact machine-readable signal:
 
 ```text
 <promise>ALL_TASKS_DONE</promise>

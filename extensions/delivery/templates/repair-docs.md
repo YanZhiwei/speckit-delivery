@@ -35,18 +35,25 @@ the documentation filename stayed the same.
    structure blocks the repair instead of being recorded as an accepted append.
 4. Keep writes within the authorized lane/task paths. For Feature, include needed
    documentation work in the same repair task/packet and perform it before that
-   task's Quality/Standards/Review/commit gate. At outgoing scope, reconcile those
-   task receipts; remaining documentation changes return to the same task queue,
-   not direct post-commit source edits or a hidden second execution loop. Bugfix
-   preserves original official reports; Lightweight stays within its request.
+   task's Quality/Standards/Review/commit gate in `per-task` closure, or before
+   its implementation commit with `task-implement` in `batch` closure. At
+   outgoing scope in batch mode, update the final candidate through the
+   authorized repair path and rerun final outgoing checks/review plus
+   `batch-gate`; do not create or reconcile per-task formal receipts. In
+   per-task outgoing scope, reconcile the task receipts; remaining documentation
+   changes return to the same task queue, not direct post-commit source edits or
+   a hidden second execution loop. Bugfix preserves original official reports;
+   Lightweight stays within its request.
    If new authorized paths or material scope/design decisions are needed, use the
    existing lane escalation/approval rules instead of silently extending scope.
 5. Refresh checks against the final code and documentation contents. In Feature
-   task scope, the repaired task owns one pre-commit review of the combined
+   per-task scope, the repaired task owns one pre-commit review of the combined
    contents, so a separate whole-diff Review is not required before that commit
-   check. In Bugfix/Lightweight, complete the refresh and hand the combined result
-   to the normal independent review/re-review. Never let the refresh turn an
-   open finding into resolved. Persist the refresh outcome and original input identity
+   check. In Feature batch scope, targeted checks cover the repair locally and
+   the final outgoing owners cover the completed candidate before `batch-gate`.
+   In Bugfix/Lightweight, complete the refresh and hand the combined result to
+   the normal independent review/re-review. Never let the refresh turn an open
+   finding into resolved. Persist the refresh outcome and original input identity
    in the existing task/round checkpoint; no new durable ledger or extra budget.
 
 Report `DOCS_REFRESH: refreshed | unchanged | not-applicable | blocked`, affected

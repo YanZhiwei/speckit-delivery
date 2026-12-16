@@ -203,9 +203,13 @@ reported before execution with its concrete upgrade/recovery action. Version
 registration and an installed `/sd` alias alone are insufficient. Do not upgrade
 an active run by inventing task passes or resetting its repair counters. Preserve
 project configuration and already recorded approvals on a controlled update.
-Feature continuation must run `require --kind task-closure` after Ralph, before
-Converge closes, and before Evidence/Handoff. The central runtime contract owns
-the task-close transport; native Ralph remains its task/commit owner.
+Feature continuation must run `require --kind task-implementation` after Ralph
+and at Converge closure, then run final outgoing Quality/Standards/Review,
+`batch-gate`, and `require --kind task-closure` before Evidence/Handoff. The
+first guard resolves to committed task closures in `per-task` mode and to
+verified implementation commits in `batch` mode; the final guard enforces the
+mode's current formal closure. The central runtime contract owns this
+task-close transport, with native Ralph as the task and commit owner.
 
 When invoking direct YAML workflows, obtain an explicit safe `delivery_run` id
 and pass it unchanged (including resume and lane changes). Their command steps
@@ -342,7 +346,7 @@ reopens scope/design approval; ordinary in-scope test additions do not.
 Run the installed Spec Kit commands in this sequence, honoring the scope,
 clarification, plan, and analysis gates just as the Feature YAML workflow does:
 
-`runtime init → doctor → decision.context (discover) → explore → scope approval → specify/bind → specify review → clarify → clarification approval (only for a real decision) → clarify review → decision.context (resolve) → plan → decision.propose → plan review → plan approval → tasks → tasks review → delivery.slice → analyze → analyze review → combined execution/slice approval → slice approval writer → planning checkpoint → ralph.run (task-scoped quality.brief inside each iteration) → quality.check → review.standards → converge (execute/reassess only if tasks appended) → simplify.scan (approve/apply/verify only if candidates accepted) → docs-sync.run (when configured) → docs-sync.package-readme → current Quality/Standards → guarded Review/repair → final review gate → decision.finalize → decision.check → freshness checks → evidence.collect → delivery.handoff → (after the authorized PR outcome) delivery.close`.
+`runtime init → doctor → decision.context (discover) → explore → scope approval → specify/bind → specify review → clarify → clarification approval (only for a real decision) → clarify review → decision.context (resolve) → plan → decision.propose → plan review → plan approval → tasks → tasks review → delivery.slice → analyze → analyze review → combined execution/slice approval → slice approval writer → planning checkpoint → ralph.run (task-scoped quality.brief inside each iteration) → require task-implementation → (per-task: per-task Quality/Standards/Review; batch: implementation records only) → quality.check → review.standards → converge (execute/reassess only if tasks appended) → simplify.scan (approve/apply/verify only if candidates accepted) → docs-sync.run (when configured) → docs-sync.package-readme → current Quality/Standards → guarded outgoing Review/repair → final review gate → decision.finalize → decision.check → freshness checks → batch-gate → require task-closure → evidence.collect → delivery.handoff → (after the authorized PR outcome) delivery.close`.
 
 Slice planning runs after task generation so it binds real task IDs. It does not
 rewrite or replace `tasks.md`; `tasks.md` remains the only execution queue and
@@ -376,14 +380,16 @@ ADRs must be self-contained and cannot depend on ignored Spec artifacts.
 
 ## Review and repair orchestration
 
-Ralph requires task-scoped `speckit.review.run` before its checkbox/commit gate,
-in addition to Quality and Standards. Slice boundaries add the declared
-prefix/flag/checkpoint verification, but they do not replace final integrated
-review. Final review uses `scope=outgoing-diff` and the installed Review
-template's six dimensions, including cross-slice contracts and end-to-end
-behavior; task or slice approvals do not prove integration correctness. The
-reviewer is read-only and independent where possible; unavailable independence
-must be declared, not silently simulated.
+In `per-task` mode, Ralph requires task-scoped `speckit.review.run` before its
+checkbox/commit gate, in addition to Quality and Standards, and slice boundaries
+add the declared prefix/flag/checkpoint verification. In `batch` mode, Ralph
+records implementation commits only; final outgoing Quality, Standards, and
+independent Review run once on the completed candidate, and `batch-gate` then
+closes the batch. Neither mode allows task or slice approvals to replace final
+integrated review. Final review uses `scope=outgoing-diff` and the installed
+Review template's six dimensions, including cross-slice contracts and
+end-to-end behavior. The reviewer is read-only and independent where possible;
+unavailable independence must be declared, not silently simulated.
 
 Match each lane's YAML: record one initial native Review, then use runtime
 `needs --kind repair` to enter the bounded repair loop only when a current

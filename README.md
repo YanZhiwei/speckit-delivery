@@ -17,7 +17,7 @@ Spec Kit 负责把需求变成 `Spec → Plan → Tasks`。Spec Kit Delivery 负
 它建立在 Spec Kit 的 Extension、Workflow 和 Bundle 机制上，**不替换 Spec Kit，也不绑定模型或宿主**。
 
 > [!IMPORTANT]
-> 当前发布线是 `0.8.x`。Workflow、Gate 和命令契约可直接使用；可移植的 Ralph 路径按 Task 串行，每个 Task 一个已验证提交。Provider 级并行和完全机器化的语义分支仍在路线图中。
+> 当前发布线是 `0.10.x`。Workflow、Gate 和命令契约可直接使用；Feature 默认在实现完成后对完整候选统一执行一次 Quality／Standards／Review 批次门禁，同时保留可配置的逐 Task 收口模式。Provider 级并行和完全机器化的语义分支仍在路线图中。
 
 ## 目录
 
@@ -47,7 +47,7 @@ Spec Kit 负责把需求变成 `Spec → Plan → Tasks`。Spec Kit Delivery 负
 | 取证与影响面：问题定义、现状/候选目录树、历史与外部参考、专项审计 | `speckit.delivery.explore`、`.context` | [交付契约](extensions/delivery/README.md) |
 | 决策记忆：ADR 发现、提案、定稿、一致性检查 | `speckit.decision.context`、`.propose`、`.finalize`、`.check` | [决策契约](extensions/decision/README.md) |
 | 切片与合并：Slice 边界、trunk-safe 分类、PR 分组 | `speckit.delivery.slice` | [交付契约](extensions/delivery/README.md) |
-| 任务执行：逐 Task 门禁、独立评审、已验证提交 | `speckit.ralph.run` | [Ralph](extensions/ralph/README.md) |
+| 任务执行：实现提交、按配置逐 Task 或批次收口 | `speckit.ralph.run` | [Ralph](extensions/ralph/README.md) |
 | 成熟 Skill 增强：固定版本、资源摘要和现有节点内执行 | `speckit.delivery.skill` | [Skill 执行契约](extensions/delivery/templates/skill-execution.md) |
 | 质量门禁：项目 Profile、Standards、六维评审 | `speckit.quality.brief`、`.check`、`speckit.review.standards` | [质量闸门](QUALITY-GATE.zh-CN.md) |
 | 代码评审与修复：guarded Review、收敛、Repair | `speckit.review.run`、`speckit.delivery.review-fix` | [评审契约](extensions/review/templates/reviewer.md) |
@@ -66,14 +66,14 @@ route → doctor → 决策发现 → explore 代码/历史/参考 → 现状 + 
       → tasks → 阅读复核 → slice → analyze → 阅读复核 → 执行／切片确认 → Ralph → quality → standards → Converge
       → (有追加任务时) Slice → Analyze → 切片再确认 → Ralph → 再评估
       → simplify（只处理已接受的候选）→ docs / package README
-      → guarded Review／Repair → 可选 Playwright observe → ADR 定稿／新鲜度检查 → evidence → handoff → （授权后）PR 合并/关闭 → close
+      → guarded Review／Repair → ADR 定稿／新鲜度检查 → batch-gate → 可选 Playwright observe → evidence → handoff → （授权后）PR 合并/关闭 → close
 ```
 
 三道 Gate 把“想清楚”和“写代码”分开：**范围确认**在 Spec 之前，**设计确认**在 Plan 之后，**执行／切片确认**在 Analyze 之后。`tasks.md` 始终是唯一执行队列，`slices.md` 只提供评审与合并边界。Spec Kit 各阶段之间的只读阅读复核只确保你看到了当前过程文件，不新增 Delivery 审批 Gate。
 
 运行时不变量（状态机与恢复细节见[交付契约](extensions/delivery/README.md#runtime-state-resume-and-conditional-dispatch)，本地协调状态与产物留存见[产物生命周期](LIFECYCLE.zh-CN.md#runtime-coordination-and-checkpoints)）：
 
-- 逐 Task 的任务凭证与真实提交必须逐项成立；已勾选的队列或最终总评审不能替代缺失的逐任务证据。正式 Gate 的审批回执记录来源：`workflow-gate`、带用户原话的 `user-reply`、迁移的 `imported` 或旧回执的 `unspecified`；没有真实用户回复的 approve 不应被当作已批准。
+- Feature 收口遵循 `task_closure_mode`：`per-task` 在 `[X]` 前把 Quality、Standards、Review 凭证绑定到每个任务提交；`batch`（新项目默认）先记录任务实现提交，再对完整候选统一执行 outgoing Quality、Standards、独立 Review，并由一次 `batch-gate` 生成正式凭证。未配置该键的已有项目继续使用 `per-task`。只勾选队列在任一模式下都不算完成。正式 Gate 的审批回执记录来源：`workflow-gate`、带用户原话的 `user-reply`、迁移的 `imported` 或旧回执的 `unspecified`；没有真实用户回复的 approve 不应被当作已批准。
 - `action=status` 只反映同一 Run 的本地协调状态，`action=resume` 只恢复该 Run 的 pending ticket；Review 已通过时不重复调用 Repair，达到修复／收敛上限而仍有阻塞时最终机器守门失败。
 - 语义判断由 Quality、Standards、Reviewer、Core 和 Ralph 负责，runtime 只守结构、指纹和新鲜度。
 
@@ -122,7 +122,7 @@ specify init . --integration opencode --script sh
 ### 3. 安装 Bundle
 
 ```bash
-base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.10.0/catalogs
+base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.10.1/catalogs
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
 specify workflow catalog add "$base/workflows.json" --name speckit-delivery
 specify bundle catalog add "$base/bundles.json" --id speckit-delivery --policy install-allowed
@@ -141,7 +141,7 @@ Bundle 会安装 Delivery、Decision、Ralph、Review、Simplify、Evidence、Qu
 
 在当前宿主运行 `speckit.delivery.init`，Codex Skills 模式使用 `$speckit-delivery-init`。首次配置会读取项目规则、CI 和开发命令，并一起提交供审核的 `AGENTS.md`、项目宪法、文档规则与 Docs Sync 配置、Git 忽略规则及 Delivery、Decision、Ralph 和 Quality 配置；新项目使用随包治理与文档基线，已有文件和显式配置保留。
 
-新项目默认使用 `ephemeral`，也可在首次配置时指定 `artifact_policy=tracked`。已有项目沿用原配置。通过 Doctor 后再开始 Feature。Doctor 也可以独立运行，不带 `delivery_run`，并分别报告 `installed`、`configured`、`executable` 三层就绪状态。每种源码目录的 Quality Profile 使用项目根目录下已验证的命令。见[首次配置](快速配置.md#2-初始化项目治理)和[质量闸门](QUALITY-GATE.zh-CN.md)。
+新项目默认使用 `ephemeral` 和 `task_closure_mode: batch`，也可在首次配置时指定 `artifact_policy=tracked`。已有项目沿用原配置与收口模式。通过 Doctor 后再开始 Feature。Doctor 也可以独立运行，不带 `delivery_run`，并分别报告 `installed`、`configured`、`executable` 三层就绪状态。每种源码目录的 Quality Profile 使用项目根目录下已验证的命令。见[首次配置](快速配置.md#2-初始化项目治理)和[质量闸门](QUALITY-GATE.zh-CN.md)。
 
 ### 5. 开始第一次交付
 
@@ -205,7 +205,7 @@ specify bundle build --path ./bundle --output ./dist   # 分发仓库 checkout
 
 ## 状态与路线图
 
-- 当前线：`0.8.x` 增加固定版本成熟 Skill、最终 Playwright observe 与显式截图选择，并继续提供引导安装、阶段阅读复核、审批来源、持久运行时检查点、条件调度与恢复，以及 guarded Review／Converge。
+- 当前线：`0.10.x` 提供通用治理与文档初始化基线、可恢复的 Delivery 运行时状态和可配置的 Feature 收口模式。`0.10.1` 将 `batch` 作为新项目默认：先记录实现提交，再对完整候选统一执行最终 Quality、Standards、独立 Review，并由一次 `batch-gate` 生成闭环凭证；已有项目可继续使用 `per-task`。
 - `0.9.x` 团队级工程能力正在建设。项目就绪检查、跨目录 Run 导出／导入、需求到测试门禁和下游 GitHub Actions 模板已有基础，当前补齐流程耗时与修复效率统计以及 Lightweight 成本优化；现有 Slice 保持 User Story 绑定、验收 walkthrough 和发布交接逻辑不变。
 - `1.0.0`：完成多宿主真实模型交付、修复与恢复验证；安装矩阵只证明分发与本地运行时契约。
 

@@ -82,9 +82,12 @@ central `templates/runtime.md`, `templates/core-adapter.md`, and
 `scripts/delivery_outcome.py`. Verify it also ships `scripts/delivery_git_policy.py`
 for first-time setup and `scripts/delivery_workflow.py` for non-interactive
 direct Workflow dispatch. Verify inline `/sd` also initializes/consumes the
-same-run guards and Feature completion has `require --kind task-closure` after
-Ralph and before Evidence. A checked queue without original task receipts is
-not complete. Confirm the guarded workflows use a verified
+same-run guards, validates `task_closure_mode`, and runs
+`require --kind task-implementation` after Ralph, `batch-gate` after final
+outgoing checks, and `require --kind task-closure` before Evidence. In batch
+mode a checked queue without implementation commits and current `batch-gate`
+is not closed; in per-task mode missing per-task receipts are not complete.
+Confirm the guarded workflows use a verified
 Python 3.11+ invocation and the Spec Kit `>=1.2.3` control-flow surface; a missing
 runtime resource or older host is stale, not compatible by assumption. Verify the
 Feature workflow uses this exact order after plan approval/task generation:
@@ -177,7 +180,9 @@ findings only and must not block the current run or change its identity.
 Verify Review ships `.specify/extensions/review/templates/reviewer.md` and
 supports task/final scopes, six dimension verdicts, independence/coverage, and
 content-bound findings; Delivery ships `speckit.delivery.review-fix`; Ralph
-requires `REVIEW_VERDICT` before closing a task. All three lane workflows need
+requires `REVIEW_VERDICT` before closing a task in `per-task` mode, while
+`batch` mode requires the final outgoing `REVIEW_VERDICT` before `batch-gate`.
+All three lane workflows need
 bounded review/repair slots, a final review,
 and an aborting review gate before delivery. Verify `max_review_fix_rounds` and
 `max_convergence_rounds` are integers from 1 through 3, and explain the portable
