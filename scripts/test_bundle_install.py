@@ -81,6 +81,7 @@ def check_delivery_install(
     resources = {
         "delivery": (
             "commands/speckit.delivery.init.md",
+            "commands/speckit.delivery.sync.md",
             "commands/speckit.delivery.route.md",
             "commands/speckit.delivery.doctor.md",
             "commands/speckit.delivery.explore.md",
@@ -103,6 +104,7 @@ def check_delivery_install(
             "templates/skill-execution.md",
             "templates/init/agents.md",
             "templates/init/constitution.md",
+            "templates/project-sync.md",
             "config-template.yml",
             "templates/skill-resources/tdd/LICENSE",
             "templates/skill-resources/tdd/SKILL.md",
@@ -154,11 +156,16 @@ def check_delivery_install(
             "commands/speckit.docs-sync.run.md",
             "commands/speckit.docs-sync.package-readme.md",
             "templates/package-readme.md",
+            "templates/readme-contract.md",
+            "templates/readme.md",
+            "templates/readme.zh-CN.md",
             "templates/project-readme.md",
             "templates/project-docs/README.md",
             "templates/project-docs/decisions/README.md",
             "templates/project-docs/architecture/repository-map.md",
             "templates/project-docs/development/quality-gates.md",
+            "templates/project-docs/development/testing-policy.md",
+            "templates/project-docs/development/harness.md",
             "templates/project-docs/development/python-conventions.md",
             "templates/project-docs/development/typescript-conventions.md",
             "templates/project-docs/development/csharp-conventions.md",
@@ -180,6 +187,11 @@ def check_delivery_install(
                     raise RuntimeError(f"installed {extension_id} resource missing/stale: {relative}")
 
     for name, marker in (
+        ("speckit.delivery.sync", "PROJECT_SYNC:"),
+        ("speckit.delivery.sync", "In `mode=check`, remain read-only"),
+        ("speckit.delivery.sync", "user's actual approval before writing"),
+        ("speckit.delivery.sync", "DOCUMENTATION_OWNERS:"),
+        ("speckit.delivery.sync", "GATE_COVERAGE:"),
         ("speckit.delivery.explore", "EXPLORATION_VERDICT"),
         ("speckit.delivery.method", "METHOD_STATUS"),
         ("speckit.delivery.skill", "SKILL_ROUTE"),
@@ -198,6 +210,13 @@ def check_delivery_install(
         ("speckit.delivery.close", "DELIVERY_STATUS"),
         ("speckit.docs-sync.package-readme", "PACKAGE_README_VERDICT"),
         ("speckit.docs-sync.package-readme", "README_STRUCTURE"),
+        ("speckit.docs-sync.package-readme", "READER_COVERAGE:"),
+        ("speckit.docs-sync.package-readme", "BILINGUAL_ALIGNMENT:"),
+        ("speckit.docs-sync.package-readme", "VISUALS:"),
+        ("speckit.docs-sync.package-readme", "Missing optional pictures alone"),
+        ("speckit.docs-sync.package-readme", "Do not infer inventory"),
+        ("speckit.docs-sync.package-readme", ".specify/extensions/docs-sync/templates/readme-contract.md"),
+        ("speckit.docs-sync.run", ".specify/extensions/docs-sync/templates/readme-contract.md"),
         ("speckit.review.run", "REVIEW_VERDICT"),
         ("speckit.review.run", "architecture_maintainability"),
         ("speckit.review.run", "governance_traceability"),
@@ -257,14 +276,22 @@ def check_delivery_install(
     if (".specify/extensions/docs-sync/templates/package-readme.md" not in text
             or ".specify/extensions/delivery/templates/package-readme.md" in text):
         raise RuntimeError(f"{integration} Doctor has a stale Docs Sync template path: {doctor}")
+    for resource in ("readme-contract.md", "readme.md", "readme.zh-CN.md"):
+        correct = f".specify/extensions/docs-sync/templates/{resource}"
+        wrong = f".specify/extensions/delivery/templates/{resource}"
+        if correct not in text or wrong in text:
+            raise RuntimeError(f"{integration} Doctor lost the Docs Sync README owner: {resource}")
 
     setup = rendered_command(project, integration, "speckit.delivery.init")
+    sync = rendered_command(project, integration, "speckit.delivery.sync")
     staging = rendered_command(project, integration, "speckit.ralph.run")
     for path, needles in (
         (
             setup,
             (
                 "PROJECT_SETUP: ready",
+                ".specify/extensions/delivery/templates/project-sync.md",
+                "--shared-path",
                 "scripts/delivery_git_policy.py",
                 "[PROJECT_NAME]",
                 ".specify/extensions/delivery/templates/init/agents.md",
@@ -278,14 +305,39 @@ def check_delivery_install(
                 "package_readme: required",
                 "project_readme: required",
                 "README_STRUCTURE",
+                ".specify/extensions/docs-sync/templates/project-docs/development/testing-policy.md",
+                ".specify/extensions/docs-sync/templates/project-docs/development/harness.md",
+                ".specify/extensions/docs-sync/templates/readme-contract.md",
+                ".specify/extensions/docs-sync/templates/readme.md",
+                ".specify/extensions/docs-sync/templates/readme.zh-CN.md",
+                "**Engineering gate inventory.**",
             ),
         ),
         (staging, ("--literal-pathspecs add -- <exact-eligible-paths>",
-                   "For standalone Ralph", "Keep ignored paths local.")),
+                    "For standalone Ralph", "Keep ignored paths local.")),
+        (sync, (".specify/extensions/delivery/templates/project-sync.md",
+                "mode=check|apply", "target=all|sdd|harness",
+                "PROJECT_SYNC: unchanged | drift | synced | blocked",
+                "DOCUMENTATION_OWNERS:",
+                "GATE_COVERAGE:",
+                "does not create a delivery run")),
     ):
         text = " ".join(read_prompt(path).split())
         if any(" ".join(needle.split()) not in text for needle in needles):
             raise RuntimeError(f"{integration} rendered prompt lost the first-setup/staging contract: {path}")
+
+    contract = project / ".specify/extensions/delivery/templates/project-sync.md"
+    contract_text = contract.read_text(encoding="utf-8")
+    for marker in (
+        "### Documentation applicability",
+        "### Gate coverage inventory",
+        "required|advisory|not-applicable|proposed",
+        "executed|configured|unavailable|not-configured",
+        "Missing new default filenames alone",
+        "Do not add a new runtime Gate",
+    ):
+        if marker not in contract_text:
+            raise RuntimeError(f"{integration} installed project-sync contract lost {marker}")
 
     installed_workflows = project / ".specify" / "workflows"
     candidates = [
@@ -587,7 +639,7 @@ def version_from_bundle() -> str:
     return match.group(1)
 
 
-def check_first_setup_git(project: Path) -> bytes:
+def check_first_setup_git(project: Path, integration: str) -> bytes:
     run(["git", "init", "--quiet"], project)
     gitignore = project / ".gitignore"
     project_rules = (gitignore.read_bytes() if gitignore.exists() else b"") + b"\n/custom-local/\n"
@@ -653,6 +705,25 @@ def check_first_setup_git(project: Path) -> bytes:
     if failure.returncode != 1 or "evidence.md" not in failure.stderr or gitignore.read_bytes() != conflicting:
         raise RuntimeError("Git policy did not report the hidden evidence and preserve the original rules")
     gitignore.write_bytes(tracked_rules)
+    entries = [
+        rendered_command(project, integration, name).relative_to(project).as_posix()
+        for name in ("speckit.delivery.route", "speckit.delivery.init",
+                     "speckit.delivery.sync", "speckit.delivery.doctor")
+    ]
+    shared_arguments = [argument for entry in entries for argument in ("--shared-path", entry)]
+    run([*script, "check", "--artifact-policy", "tracked", *shared_arguments], project)
+    before_entries = {entry: (project / entry).read_bytes() for entry in entries}
+    gitignore.write_bytes(tracked_rules + f"/{HOSTS[integration].root}/\n".encode("utf-8"))
+    failure = subprocess.run(
+        [*script, "check", "--artifact-policy", "tracked", *shared_arguments],
+        cwd=project, capture_output=True, text=True, encoding="utf-8",
+    )
+    if failure.returncode != 1 or any(entry not in failure.stderr for entry in entries):
+        raise RuntimeError(f"{integration} Git policy did not detect ignored shared host entries")
+    if any((project / entry).read_bytes() != content for entry, content in before_entries.items()):
+        raise RuntimeError("Shared-path check rewrote a host entry")
+    gitignore.write_bytes(tracked_rules)
+    run([*script, "check", "--artifact-policy", "tracked", *shared_arguments], project)
     return tracked_rules
 
 
@@ -849,7 +920,7 @@ def main() -> int:
             path.write_text(config.replace("artifact_policy: ephemeral", "artifact_policy: tracked"),
                             encoding="utf-8")
         original_ralph_config = ralph_config.read_bytes()
-        original_ignore = check_first_setup_git(project)
+        original_ignore = check_first_setup_git(project, args.integration)
         original_attributes = (project / ".gitattributes").read_bytes()
         custom_config = config_path.read_text(encoding="utf-8").replace(
             "max_review_fix_rounds: 3", "max_review_fix_rounds: 2"
@@ -892,11 +963,14 @@ def main() -> int:
             missing_entry.parent.rmdir()
         run([args.specify, "extension", "add", "delivery", "--force"], project)
         check_router_entry(project, args.integration)
+        sync_entry = rendered_command(project, args.integration, "speckit.delivery.sync")
+        if not sync_entry.is_file() or "PROJECT_SYNC:" not in read_prompt(sync_entry):
+            raise RuntimeError(f"{args.integration} refresh lost the Sync command")
         if config_path.read_bytes() != original_config:
             raise RuntimeError("Reinstalling Delivery overwrote the project configuration")
         run([args.specify, "extension", "remove", "delivery", "--keep-config", "--force"], project)
-        if router.exists() or (alias is not None and alias.exists()):
-            raise RuntimeError(f"{args.integration} removal left a router or sd alias behind")
+        if router.exists() or sync_entry.exists() or (alias is not None and alias.exists()):
+            raise RuntimeError(f"{args.integration} removal left a router, Sync command or sd alias behind")
         if config_path.read_bytes() != original_config:
             raise RuntimeError("Removing Delivery with --keep-config lost the project configuration")
         print(f"{args.integration}: Bundle install, entry refresh/removal, and config preservation passed.", flush=True)

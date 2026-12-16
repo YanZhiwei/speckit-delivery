@@ -9,6 +9,36 @@
 明确不采用：仓库专属路径或命令、包含所有能力的单体 Prompt、宣称所有宿主并行能力
 等价、直接编辑生成投影，以及与当前需求无关的全仓库简化。
 
+## 统一双语 README 参考
+
+2026-12-16 按固定提交读取 uv、HTTPX 与 Semantic Kernel README，源码与采纳/拒绝点见
+[英文参考表](REFERENCE-REVIEW.md#unified-bilingual-readme-references)。采用清晰定位、
+实际用户任务、安装到可观察结果的短路径、接口/依赖边界和使用/贡献分层导航。
+不复制指标、徽章、冗长多语言示例、重复安装章节或产品/社区策略。
+
+融合后的[内容契约](extensions/docs-sync/templates/readme-contract.md)明确介绍、
+背景/问题、使用与开发者入口，提供[英文](extensions/docs-sync/templates/readme.md)和
+[中文](extensions/docs-sync/templates/readme.zh-CN.md)两种形式。双语共用核实事实，
+结构检查与语义覆盖分开；默认 diff 不自动扩展为全量 inventory，也不继承发布授权。
+
+## 项目治理、Harness 与门禁参考
+
+2026-12-16 按固定提交读取 Spec Kit 宪法、Codex justfile/CI、Goose CI/审查指令、
+ArchUnitNET 和 Pydantic Evals。源码与采纳边界见
+[英文调研表](REFERENCE-REVIEW.md#project-governance-harness-and-gate-references)。
+方法归属为[项目校准契约](extensions/delivery/templates/project-sync.md)，以及 Docs Sync
+的[测试策略](extensions/docs-sync/templates/project-docs/development/testing-policy.md)和
+[Harness 基线](extensions/docs-sync/templates/project-docs/development/harness.md)。
+
+借鉴绑定规则到真实测试、非修改检查与修复分离、路径过滤后的稳定必选汇总、固定依赖、
+生成协议检查、安装/平台覆盖与有意义断言。不复制各项目的技术栈、发布/贡献策略，
+不自动安装架构或评估库，也不引入遥测出站。开源项目的审查指令也可能落后于实际 CI，
+因此以真实配置与执行证据核对，而非把文档声明视为运行结果。
+
+已有项目配置和必需检查仍是权威；兼容、安全、恢复文档与新工具按真实能力提出方案，
+不能成为必建空页面、隐式新义务或另一道 Runtime Gate。安装/确定性测试不能证明真实
+模型验收效果。
+
 ## 取证优先的规划参考
 
 本轮选择性借鉴，而非引入完整框架或自动安装外部 Skill：

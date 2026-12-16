@@ -18,6 +18,7 @@ existing workflow.
 | Direct Skill Route | Run a pinned mature Skill inside an existing implementation, test, simplification, or observation owner | Spec/Plan/Tasks, runtime records, approvals, ADR status, commits, branches, PRs, or release |
 | Delivery Slice | Slice boundaries, task mapping, trunk-safety classification, merge policy, and slice/rollup handoff | Requirements, task generation, source edits, review verdicts, branches, or PR creation |
 | Delivery Close | PR outcome recording and run-workspace retirement | Source edits, remote PR mutation, or another run's records |
+| Delivery Project Sync | Evidence-backed reconciliation of project governance, host entries, and local/Quality/CI coverage | Installation, product edits, run state, native verdicts, or remote mutation |
 | Delivery Runtime | Run identity, checkpoint/result transport, freshness, approval receipts, and bounded dispatch state | Semantic Quality/Standards/Review judgment, product edits, commits, or remote mutation |
 | Package README | User install/API/limits and maintainer development/release contract derived from real package contents | Code behavior, generated projections, or release publishing |
 | Ralph | Dependency-ready task execution, Git task commits, slice-boundary verification, and task completion | Planning or self-authorized task closure |

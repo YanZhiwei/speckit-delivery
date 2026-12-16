@@ -39,6 +39,9 @@ provides:
     - name: speckit.delivery.init
       file: commands/speckit.delivery.init.md
       description: "Discover project governance and create a project-local delivery configuration."
+    - name: speckit.delivery.sync
+      file: commands/speckit.delivery.sync.md
+      description: "Reconcile existing SDD governance, host entries, and engineering gates with verified project facts."
     - name: speckit.delivery.handoff
       file: commands/speckit.delivery.handoff.md
       description: "Render a stable PR body from durable requirements, decisions, review, and evidence."

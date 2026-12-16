@@ -38,6 +38,7 @@ jobs:
           uv run --with pyyaml python scripts/test_stamp_release.py
           python scripts/test_docs_readme_structure.py
           python scripts/test_bootstrap_sd.py
+          python scripts/test_project_sync.py
 
       - name: Validate Delivery runtime and real workflow engine
         run: |

@@ -90,6 +90,165 @@ def _check_project_governance_template(
             )
 
 
+def _check_project_sync_contract(delivery: Path, errors: list[str]) -> None:
+    """Keep reconciliation policy shared and its command safe and opt-in."""
+    for relative, markers in (
+        ("templates/project-sync.md", (
+            "## 1. Discover verified inputs",
+            "## 2. Reconcile one owner per rule",
+            "## 3. Reconcile host portability and engineering gates",
+            "## 4. Review, apply and verify",
+            "## 5. Lifecycle triggers",
+            "solution/workspace membership",
+            "`.opencode/commands/` are not caches",
+            "--shared-path",
+            "clean-project",
+            "Core Constitution",
+            "Sync Impact Report",
+            "local/Quality/CI coverage matrix",
+            "Confirm idempotence",
+            "Do not add a fixed Sync/model",
+            "separate authorization",
+            "### Documentation applicability",
+            "### Gate coverage inventory",
+            "required|advisory|not-applicable|proposed",
+            "executed|configured|unavailable|not-configured",
+            "DOCUMENTATION_OWNERS",
+            "GATE_COVERAGE",
+            "Missing new default filenames alone",
+            "Do not add a new runtime Gate",
+        )),
+        ("commands/speckit.delivery.sync.md", (
+            "mode=check|apply",
+            "target=all|sdd|harness",
+            "(default `check`)",
+            "(default `all`)",
+            ".specify/extensions/delivery/templates/project-sync.md",
+            "In `mode=check`, remain read-only",
+            "user's actual approval before writing",
+            "PROJECT_SYNC: unchanged | drift | synced | blocked",
+            "overall project readiness",
+            "does not create a delivery run",
+            "separate authorization",
+            "DOCUMENTATION_OWNERS:",
+            "GATE_COVERAGE:",
+            "Missing new",
+        )),
+        ("commands/speckit.delivery.init.md", (
+            ".specify/extensions/delivery/templates/project-sync.md",
+            "Do not dispatch a second Sync approval round",
+            "--shared-path",
+            "templates/project-docs/development/testing-policy.md",
+            "templates/project-docs/development/harness.md",
+            "**Engineering gate inventory.**",
+            "**Conditional documentation.**",
+            "unadopted",
+        )),
+        ("commands/speckit.delivery.doctor.md", (
+            ".specify/extensions/delivery/templates/project-sync.md",
+            "Never dispatch Sync",
+            "--shared-path",
+            "HARNESS:",
+            "templates/project-docs/development/testing-policy.md",
+            "templates/project-docs/development/harness.md",
+            "default filename is not a blocker",
+        )),
+        ("commands/speckit.delivery.route.md", (
+            "action=sync",
+            "speckit.delivery.sync",
+            ".specify/extensions/delivery/templates/project-sync.md",
+        )),
+    ):
+        path = delivery / relative
+        if not path.is_file():
+            errors.append(f"{path}: missing project sync resource")
+            continue
+        text = path.read_text(encoding="utf-8")
+        for marker in markers:
+            if marker not in text:
+                errors.append(f"{path}: project sync contract missing {marker!r}")
+    agent = delivery / "templates/init/agents.md"
+    if agent.is_file():
+        text = agent.read_text(encoding="utf-8")
+        for duplicated in ("[ACTUAL_QUALITY_ENTRYPOINTS]", "[ACTUAL_SINGLE_CHECKS]",
+                           "[VERIFIED_IMPLEMENTED_SCOPE]", "[VERIFIED_DATA_AND_EXTERNAL_DEPENDENCIES]"):
+            if duplicated in text:
+                errors.append(f"{agent}: agent entry duplicates a detailed rule/fact owner ({duplicated})")
+
+
+def _check_docs_readme_contract(docs: Path, errors: list[str]) -> None:
+    """Require one bilingual editorial owner, scoped profiles and honest reports."""
+    for relative, markers in (
+        ("templates/readme-contract.md", (
+            "## 1. Reader journey and evidence",
+            "## 2. Scope and safe maintenance",
+            "## 3. Bilingual application",
+            "## 4. Research and completion",
+            "Background and problem",
+            "背景与问题",
+            "an evaluator",
+            "a maintainer",
+            'ambiguous "continue"',
+            "off",
+            "only to its own project/package dimension",
+            "Structural pass",
+            "READER_COVERAGE",
+            "BILINGUAL_ALIGNMENT",
+            "### Optional visuals",
+            "GitHub-native Mermaid",
+            "Replace or remove every `PLACEHOLDER`",
+            "Optional absence alone is not a blocker",
+            "native Diagram/renderer owner",
+            "VISUALS",
+        )),
+        ("templates/readme.md", (
+            "## Introduction", "## Background and problem", "## Quick start",
+            "## Usage", "## Development", "## Compatibility and limits",
+            "## Documentation map", "## Release and versioning", "## License",
+            "### Optional: overall architecture",
+            "### Optional: shortest use flow",
+            "### Optional: developer interaction",
+            "### Optional: real interface screenshot",
+            "```mermaid",
+        )),
+        ("templates/readme.zh-CN.md", (
+            "## 项目介绍", "## 背景与问题", "## 快速开始", "## 使用指南",
+            "## 开发指南", "## 兼容性与限制", "## 文档地图", "## 发布与版本", "## 许可证",
+            "### 可选：整体架构图",
+            "### 可选：最短使用流程图",
+            "### 可选：开发者交互图",
+            "### 可选：真实界面截图",
+            "```mermaid",
+        )),
+        ("templates/package-readme.md", ("readme-contract.md", "readme.md", "readme.zh-CN.md")),
+        ("templates/project-readme.md", ("readme-contract.md", "readme.md", "readme.zh-CN.md")),
+        ("commands/speckit.docs-sync.package-readme.md", (
+            ".specify/extensions/docs-sync/templates/readme-contract.md",
+            "templates/readme.md", "templates/readme.zh-CN.md",
+            "scope=outgoing-diff", "scope=inventory", "Reject unknown scope",
+            "Do not infer inventory",
+            "off` skips only its own dimension",
+            "READER_COVERAGE:", "BILINGUAL_ALIGNMENT:",
+            "VISUALS:",
+            "Missing optional pictures alone",
+            "Structural pass does not",
+            "reciprocal links", "source",
+        )),
+        ("commands/speckit.docs-sync.run.md", (
+            ".specify/extensions/docs-sync/templates/readme-contract.md",
+            "independent README policies",
+        )),
+    ):
+        path = docs / relative
+        if not path.is_file():
+            errors.append(f"{path}: missing unified README resource")
+            continue
+        text = path.read_text(encoding="utf-8")
+        for marker in markers:
+            if marker not in text:
+                errors.append(f"{path}: unified README contract missing {marker!r}")
+
+
 def _check_pinned_skill_routes(
     config_path: Path, config: dict[str, Any], errors: list[str]
 ) -> None:
@@ -1193,6 +1352,7 @@ def validate(root: Path, expected_version: str | None = None) -> list[str]:
         if type(catalog_provides.get("hooks")) is not int or catalog_provides["hooks"] != len(hooks):
             errors.append(f"catalogs/extensions.json:{extension_id}: hook count differs from manifest")
         if extension_id == "delivery":
+            _check_project_sync_contract(manifest_path.parent, errors)
             route = next(
                 (command for command in commands if command.get("name") == "speckit.delivery.route"),
                 {},
@@ -1205,6 +1365,7 @@ def validate(root: Path, expected_version: str | None = None) -> list[str]:
                 "speckit.delivery.slice",
                 "speckit.delivery.close",
                 "speckit.delivery.method",
+                "speckit.delivery.sync",
             ):
                 if required not in command_names:
                     errors.append(f"{manifest_path}: missing {required} command")
@@ -1396,6 +1557,8 @@ def validate(root: Path, expected_version: str | None = None) -> list[str]:
                     ".specify/extensions/docs-sync/templates/project-docs/decisions/README.md",
                     ".specify/extensions/docs-sync/templates/project-docs/architecture/repository-map.md",
                     ".specify/extensions/docs-sync/templates/project-docs/development/quality-gates.md",
+                    ".specify/extensions/docs-sync/templates/project-docs/development/testing-policy.md",
+                    ".specify/extensions/docs-sync/templates/project-docs/development/harness.md",
                     ".specify/extensions/docs-sync/templates/project-docs/development/",
                     ".specify/extensions/docs-sync/templates/project-readme.md",
                     "python-conventions.md",
@@ -1480,6 +1643,7 @@ def validate(root: Path, expected_version: str | None = None) -> list[str]:
                             f"{close}: close must define the outcome contract ({needle!r})"
                         )
         if extension_id == "docs-sync":
+            _check_docs_readme_contract(manifest_path.parent, errors)
             if "speckit.docs-sync.package-readme" not in command_names:
                 errors.append(
                     f"{manifest_path}: missing speckit.docs-sync.package-readme command"
@@ -1545,6 +1709,8 @@ def validate(root: Path, expected_version: str | None = None) -> list[str]:
                         "go-conventions.md",
                         "java-conventions.md",
                         "rust-conventions.md",
+                        "testing-policy.md",
+                        "harness.md",
                         "NNNN-<slug>.md",
                         "README_STRUCTURE",
                         "## 5. 验证",
@@ -1579,6 +1745,36 @@ def validate(root: Path, expected_version: str | None = None) -> list[str]:
                         "## 4. CI 与已知限制",
                         "未执行",
                         "docs/development/quality-gates.md",
+                        "## 5. 门禁覆盖与采纳状态",
+                        "required / advisory / not-applicable / proposed",
+                        "executed / configured / unavailable / not-configured",
+                    ),
+                ),
+                (
+                    "templates/project-docs/development/testing-policy.md",
+                    (
+                        "# [PROJECT_NAME] 测试策略",
+                        "## 1. 当前测试边界",
+                        "## 2. 选择与验收",
+                        "## 3. 夹具与外部环境",
+                        "实际断言",
+                        ".specify/memory/constitution.md",
+                        "docs/development/quality-gates.md",
+                        "不保存每次 Run",
+                    ),
+                ),
+                (
+                    "templates/project-docs/development/harness.md",
+                    (
+                        "# [PROJECT_NAME] Harness 使用契约",
+                        "## 1. 实际宿主与指令入口",
+                        "## 2. 安装、共享文件与缓存",
+                        "## 4. 可复现验证",
+                        "trackable 不等于 committed",
+                        "确定性契约测试",
+                        "真实宿主 / 模型验收",
+                        "not-executed",
+                        "docs/development/testing-policy.md",
                     ),
                 ),
                 (

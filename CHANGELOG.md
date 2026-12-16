@@ -6,6 +6,38 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 Changes for the next release will be recorded here.
 
+## [0.10.2] - 2026-12-16
+
+### Added
+
+- Add `speckit.delivery.sync` and `/sd sync` for read-only inspection or
+  approved reconciliation of existing SDD governance, host entries, and
+  local/Quality/CI coverage, without creating a delivery run.
+- Add repeatable `--shared-path` Git policy checks for exact required host
+  entries and governing documents, including effective ignore conflicts.
+- Package evidence-backed testing-policy and Harness documentation baselines,
+  with explicit test discovery/isolation and installed/discovered/executed scopes.
+- Add one unified README template in English and Chinese, covering introduction,
+  background/problem, usage and development with scoped project/package profiles.
+- Add explicit README inventory scope and separate reader-coverage/bilingual
+  outcomes from structural verification.
+- Add optional bilingual README architecture/use-flow/developer Mermaid
+  skeletons and a real-screenshot slot, with source/provenance and omission reporting.
+
+### Changed
+
+- Init and Sync share one project reconciliation contract; governance templates
+  link detailed rule owners instead of duplicating principles, commands and
+  mutable implementation facts. Doctor separates host discovery, portability
+  and actual execution evidence while remaining read-only.
+- Init/Sync report documentation applicability and gate coverage, separating
+  required/advisory/not-applicable/proposed obligations from execution state.
+  Compatibility, security, recovery and new tooling remain conditional proposals.
+- README policies operate independently for project/package dimensions; empty
+  outgoing diffs no longer imply a full audit or authorize blanket rewrites.
+  Adopted language pairs share verified facts while custom layouts and redirects
+  remain intact.
+
 ## [0.10.1] - 2026-12-16
 
 ### Added
