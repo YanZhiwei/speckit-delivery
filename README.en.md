@@ -12,12 +12,9 @@
 
 </div>
 
-Spec Kit turns a request into `Spec → Plan → Tasks`. Spec Kit Delivery carries those artifacts through to a mergeable change: it establishes the affected code, history, and references first, records architectural decisions as ADRs, constrains every task with project-local quality gates and independent review, and produces evidence and a pull-request body bound to the current HEAD.
+Spec Kit turns a request into `Spec → Plan → Tasks`. Spec Kit Delivery carries those artifacts through to a mergeable change. It examines the affected code, history, and references, records architectural decisions as ADRs, verifies the candidate with project-local quality gates and independent review, and produces evidence and a pull-request body bound to the current HEAD.
 
 It builds on Spec Kit's Extension, Workflow, and Bundle mechanisms. It **does not replace Spec Kit and does not bind the project to a model or host**.
-
-> [!IMPORTANT]
-> The current release line is `0.10.x`. The workflows, gates, and command contracts are usable. Feature delivery defaults to batch closure, recording one final Quality/Standards/Review candidate gate after implementation while retaining configurable per-task closure. Provider-level parallelism and fully machine-driven semantic branching remain on the roadmap.
 
 ## Contents
 
@@ -34,10 +31,8 @@ It builds on Spec Kit's Extension, Workflow, and Bundle mechanisms. It **does no
 ## Who it is for
 
 - Teams already using Spec Kit whose implementation and review still depend on ad-hoc prompts after Spec / Plan / Tasks.
-- Projects that need ADRs, quality gates, independent review, and auditable evidence instead of "the tests probably ran".
-- Multi-agent or multi-worktree execution that still needs per-task boundaries and a verified commit.
-- Maintainers who need to reconstruct, from a PR, what changed, what ran, and which risks remain.
-- Changes large enough to need independently reviewable PRs instead of one multi-thousand-line diff.
+- Teams that need ADRs, quality gates, and independent review to produce auditable delivery evidence.
+- Teams that divide work by task or slice and need independently reviewable PRs.
 
 ## Capability map
 
@@ -48,47 +43,63 @@ It builds on Spec Kit's Extension, Workflow, and Bundle mechanisms. It **does no
 | Decision memory: ADR discovery, proposal, finalization, check | `speckit.decision.context`, `.propose`, `.finalize`, `.check` | [Decision contract](extensions/decision/README.md) |
 | Slicing and merge policy: boundaries, trunk safety, PR grouping | `speckit.delivery.slice` | [Delivery contract](extensions/delivery/README.md) |
 | Task execution: implementation commits and configured per-task or batch closure | `speckit.ralph.run` | [Ralph](extensions/ralph/README.md) |
-| Mature Skill enhancement: fixed revisions, resource digests, execution inside existing nodes | `speckit.delivery.skill` | [Skill execution contract](extensions/delivery/templates/skill-execution.md) |
-| Quality gates: project profiles, standards, six-dimensional review | `speckit.quality.brief`, `.check`, `speckit.review.standards` | [Quality Gate](QUALITY-GATE.md) |
-| Code review and repair: guarded review, convergence, repair | `speckit.review.run`, `speckit.delivery.review-fix` | [Reviewer contract](extensions/review/templates/reviewer.md) |
-| Simplification: only accepted candidates are applied | `speckit.simplify.scan`, `.verify` | [Simplify](extensions/simplify/README.md) |
-| Verify the final PR's evidence and record the delivery outcome | `speckit.evidence.collect`, `speckit.delivery.handoff`, `.close` | [Final publication check](extensions/delivery/templates/runtime.md#final-publication-check) · [Artifact lifecycle](LIFECYCLE.md) |
+| Quality gates that select project-native checks by changed path, alongside standards and six-dimensional review | `speckit.quality.brief`, `.check`, `speckit.review.standards` | [Quality Gate](QUALITY-GATE.md) · [Quality Profile](extensions/quality/README.md#configure-a-project) |
+| Code review, repair, and optional simplification | `speckit.review.run`, `speckit.delivery.review-fix`, `speckit.simplify.scan` | [Reviewer contract](extensions/review/templates/reviewer.md) · [Simplify](extensions/simplify/README.md) |
+| Render the PR body, inspect GitHub checks and blockers read-only, and record the delivery outcome | `speckit.evidence.collect`, `speckit.delivery.handoff`, `.pr-status`, `.close` | [PR status](extensions/delivery/commands/speckit.delivery.pr-status.md) · [Final publication check](extensions/delivery/templates/runtime.md#final-publication-check) · [Artifact lifecycle](LIFECYCLE.md) |
 | Documentation sync: bilingual README reader contract, structure guard, scoped maintenance and projections | `speckit.docs-sync.run`, `.package-readme` | [Docs Sync](extensions/docs-sync/README.md) |
 | Diagrams: Mermaid by default, optional rendering | `speckit.diagram.render` | [Diagram](extensions/diagram/README.md) |
 | Defect handling: assessment, fix, regression | `speckit.bug.assess`, `.fix`, `.test` | [Spec Kit](https://github.com/github/spec-kit) |
 
 ## How a delivery closes
 
-```text
-route → doctor → decision discovery → explore code/history/references → current + candidate trees → scope approval
-      → specify → reading review → clarify → reading review
-      → ADR resolution → plan (architecture constraints + verification) → reading review → design approval
-      → tasks → reading review → slice → analyze → reading review → combined execution/slice gate → Ralph → quality → standards → Converge
-      → (only when tasks are appended) Slice → Analyze → renewed slice approval → Ralph → reassessment
-      → simplify (only accepted candidates are applied/verified) → docs / package README
-      → guarded Review/Repair → ADR/freshness checks → batch-gate → optional Playwright observe → evidence → handoff → (after authorization) PR merges or closes → close
+The Feature lane has three approval gates. Publishing and merging a PR require separate authorization. See the [Feature workflow](workflows/feature-delivery/README.md) for stage reviews, follow-up tasks, and review repairs.
+
+```mermaid
+flowchart TD
+    explore["Doctor → Find existing ADRs → Explore"] -->|Scope approval| design["Spec → Clarify → Plan<br/>Propose ADRs as needed"]
+    design -->|Design approval| tasks["Tasks → Slice → Analyze"]
+    tasks -->|Execution and slice approval| verify["Ralph implementation → Docs sync → Candidate checks"]
+    verify -->|Quality, Standards and Review pass| finalize["Finalize ADRs as needed<br/>Refresh checks if the candidate changes"]
+    finalize --> handoff["Evidence and PR body"]
+    handoff -->|PR merged or closed| close["Close records the outcome"]
+    close -. Next iteration reads merged code and ADRs .-> explore
 ```
 
-Three gates separate "think it through" from "write code": **scope approval** before the Spec, **design approval** after the Plan, and the **combined execution/slice approval** after Analyze. `tasks.md` is always the only execution queue; `slices.md` supplies review and merge boundaries only. Read-only stage reviews between Spec Kit stages ensure you saw the current process files; they add no Delivery approval gate.
+<details>
+<summary>Expand the detailed overview</summary>
 
-Runtime invariants (state transitions and recovery live in the [delivery contract](extensions/delivery/README.md#runtime-state-resume-and-conditional-dispatch); local coordinator state and artifact retention in the [artifact lifecycle](LIFECYCLE.md#runtime-coordination-and-checkpoints)):
+```mermaid
+flowchart TD
+    agents["AGENTS.md · Agent reading entry"] --> constitution[".specify/memory/constitution.md<br/>Cross-feature engineering principles"] & docs["docs/README.md · Documentation index"]
+    docs --> adr["docs/decisions/ · Architecture decisions"] & language["docs/development/ · Language conventions and testing policy"]
+    adr --> explore["Find ADRs → Explore the existing implementation"]
+    explore -->|Scope approval| design["Spec → Clarify → Plan<br/>Reuse ADRs or propose a new decision"]
+    design -->|Design approval| tasks["Tasks → Slice → Analyze"]
+    tasks -->|Execution and slice approval| implement["Ralph implementation → Converge → Sync applicable docs"]
+    language -. References checks .-> native["Project-native lint, type checks, builds and tests"]
+    profile["Quality Profile · Select checks by changed path"] --> quality["Quality · Run checks and block failures"]
+    implement & native --> quality
+    constitution & adr & language --> review["Standards / independent Review · Assess applicable rules"]
+    quality -->|Pass| review
+    review -. Bounded repair and re-verification .-> implement
+    review -->|Pass| finalize["Finalize ADRs as needed<br/>Refresh checks if the candidate changes"]
+    finalize --> handoff["Evidence → Handoff"]
+    handoff -->|Merged| main["Code, ADRs and docs on the main branch"]
+    handoff -->|Verified PR outcome| close["Close · Record the delivery outcome"]
+    main -. Next iteration starts from the main branch .-> explore
+```
 
-- Feature closure follows `task_closure_mode`: `per-task` binds Quality, Standards, and Review receipts to each task commit before `[X]`; `batch` (new-project default) records task implementations first, then binds outgoing Quality, Standards, and independent Review to the complete candidate with one `batch-gate` receipt. Existing configurations without the key keep `per-task`. Checked boxes alone satisfy neither mode. Formal gate receipts record their provenance: `workflow-gate`, `user-reply` with the user's exact quote, migrated `imported`, or legacy `unspecified`; an approve with no actual user reply is not treated as real approval.
-- `action=status` reports only the same run's local coordinator state and `action=resume` recovers only that run's pending ticket; a current Review pass skips unnecessary Repair, and unresolved work at a repair/convergence cap fails the final machine guard.
-- Quality, Standards, Reviewer, Core, and Ralph remain the semantic owners; the runtime guards only structure, fingerprints, and freshness.
+</details>
 
-The Plan records architecture constraint sources, affected paths, design responses, verification owners, and evidence gaps, carrying IDs into Tasks, Brief, and Review. `method_adapters` in `delivery-config.yml` can select design, diagnosis/testing, and review methods separately; the default is `builtin`. An explicit external method must bind a local entrypoint, fixed revision, resource manifest, and SHA-256 digests, and returns analysis only: no second plan, queue, commit, or review-closure authority. See the pinned [method review](REFERENCE-REVIEW.md#architecture-skill-methods) and [method contract](extensions/delivery/templates/method-adapter.md).
-`skill_routes` connects directly executable mature Skills to existing nodes: `tdd` inside Ralph, `writing-good-tests` within a Bugfix test scope, `code-simplifier` for Lightweight simplification, and Playwright CLI for optional final acceptance observation. The Bundle ships each entrypoint, referenced resources, and license files. Every run verifies the fixed revision and SHA-256 digests. The invoking owner still supplies allowed paths, test reuse, and architecture entry decisions, so these Skills do not replace Spec Kit, Ralph, Quality, Standards, Review, Evidence, or Handoff. Browser verification and screenshots are separate choices, and screenshots default to off. During the existing Clarify or scope discussion, SD recommends whether observation helps, and the user chooses to skip, retain text-only results, or capture the agreed screen.
-
-Three lanes keep the process proportional:
+- `tasks.md` is the execution queue. `slices.md` defines review and merge boundaries. New projects default to `batch` closure for the full candidate. Existing configurations without the setting keep `per-task`. See [task closure modes](extensions/delivery/README.md#task-closure-mode).
+- Use `action=status` to inspect a local run and `action=resume` to recover it. See [runtime and recovery](extensions/delivery/README.md#runtime-state-resume-and-conditional-dispatch).
+- Design, diagnosis, and review can use [method adapters](extensions/delivery/templates/method-adapter.md). Implementation, testing, simplification, and browser verification can use [Skill routes](extensions/delivery/templates/skill-execution.md). Browser screenshots default to off.
 
 | Lane | Use it for | Main path |
 | --- | --- | --- |
 | Feature | New behavior, cross-module work, architectural change | Full SDD flow plus slicing |
 | Bugfix | A reported defect expected to have bounded scope | Explore → assessment/red evidence → repair-scope approval → fix → verify |
 | Lightweight | Mechanical, documentation, or behavior-preserving small changes | Scope → change → targeted evidence |
-
-After installation use `/sd` in OpenCode, `$speckit-sd` in Codex Skills mode, or `/speckit-sd` in Claude Code; the shortcut and the full entry render from the same router source and share one lifecycle. See [host entry points](skills/README.md).
 
 ## Quick start
 
@@ -136,12 +147,11 @@ Back up project configuration and core template customizations, then follow [upg
 
 ### 4. Initialize project governance
 
-This section describes first-time setup in the current source. For a published
-Bundle, use the instructions at its release tag.
-
 Invoke `speckit.delivery.init` through the active host, for example `$speckit-delivery-init` in Codex Skills mode. First-time setup reads project rules, CI, and developer commands and proposes any needed updates to `AGENTS.md`, the project Constitution, documentation rules and Docs Sync configuration, shared Git ignore rules, and the Delivery, Decision, Ralph, and Quality configurations in one review; new projects start from packaged governance and documentation baselines while existing files and explicit configuration are preserved.
 
-New projects default to `ephemeral` and `task_closure_mode: batch`; they can request `artifact_policy=tracked` during setup. Existing projects keep their configured policy and closure mode. Start a Feature after Doctor passes. Doctor can also run independently without `delivery_run` and reports separate `installed`, `configured`, and `executable` readiness states. Each source family needs a Quality Profile whose commands have been verified from the project root. See [first-time setup](QUICK-CONFIGURATION.md#2-initialize-project-governance) and the [Quality Gate guide](QUALITY-GATE.md).
+New projects default to `ephemeral` and `task_closure_mode: batch`; they can request `artifact_policy=tracked` during setup. Existing projects keep their configured policy and closure mode. Start a Feature after Doctor passes. Doctor can also run independently without `delivery_run` and reports separate `installed`, `configured`, and `executable` readiness states.
+
+`AGENTS.md` guides readers to the Constitution and project docs. The Constitution holds cross-feature constraints, and `docs/` records specific conventions. Projects can opt in to existing Git hooks and maintain a [verification map](extensions/docs-sync/templates/project-docs/development/verification-map.md) for user-facing entry points. See [first-time setup](QUICK-CONFIGURATION.md#2-initialize-project-governance) and the [Quality Gate guide](QUALITY-GATE.md).
 
 ### 5. Start the first delivery
 
@@ -149,13 +159,7 @@ New projects default to `ephemeral` and `task_closure_mode: batch`; they can req
 /sd Add an audit trail for privileged configuration changes.
 ```
 
-The router inspects the project and selects Feature, Bugfix, or Lightweight; it does not assume every request needs the full workflow. Feature walks the Spec Kit stages one at a time and shows the spec, plan, tasks, and analyze process files at each step before waiting for your confirmation to continue; these reading reviews add no Delivery approval gate. You can also run a workflow directly:
-
-```bash
-specify workflow run feature-delivery \
-  --input delivery_run=audit-trail-01 \
-  --input spec="Add an audit trail for privileged configuration changes"
-```
+The router inspects the project and selects Feature, Bugfix, or Lightweight. Feature shows the Spec Kit stage files and waits for your confirmation at each reading review. You can also run `specify workflow run feature-delivery --input delivery_run=audit-trail-01 --input spec="Add an audit trail for privileged configuration changes"`.
 
 A Windows project using the Python Launcher can pass `--input runtime_python="py -3"`; Linux/macOS projects can select `python3`. Use a verified local interpreter invocation and fix shell startup errors first; the runtime does not alter global shell configuration.
 
@@ -176,12 +180,6 @@ On Windows, replace `--script sh` with `--script ps`. Extension commands are the
 ## Local development and release
 
 The repository publishes individually versioned extension archives, pinned catalogs, and the `speckit-delivery` Bundle; local installation, clean validation, and release checks live in [Distribution](DISTRIBUTION.md). Validate the Bundle in a clean target project: the CLI searches upward from the Bundle directory for the project root, so a checkout-local `.specify` cache must not become the validation context.
-
-```bash
-cp -R /path/to/speckit-delivery/bundle ./bundle   # clean target project
-specify bundle validate --path ./bundle
-specify bundle build --path ./bundle --output ./dist   # distribution checkout
-```
 
 Before submitting, run every check in the distribution guide: `scripts/validate_distribution.py`, the replay suites, the link check, and a clean-project installation check for each changed host and workflow.
 
@@ -205,8 +203,7 @@ Releasing is two steps: run **Prepare release PR** to stamp versions and catalog
 
 ## Status and roadmap
 
-- Current line: `0.10.x` includes generalized governance and documentation baselines, recoverable Delivery runtime state, and configurable Feature closure. `0.10.1` makes batch closure the new-project default: implementation commits are recorded first, then final Quality, Standards, independent Review, and one `batch-gate` receipt close the complete candidate; existing projects may keep `per-task`.
-- `0.9.x` team engineering capabilities are in progress. Project readiness, cross-directory Run export/import, configurable requirement-to-test enforcement, and a downstream GitHub Actions template now have foundations. The current slice adds delivery timing and repair-efficiency telemetry plus Lightweight cost optimization; existing Slice User Story binding, acceptance walkthrough, and publication handoff behavior remain unchanged.
+- The downstream GitHub Actions template verifies publication candidates. The local runtime reports delivery timing and repair efficiency.
 - `1.0.0`: live-model delivery, repair, and resume validation across hosts; the installation matrix proves distribution and local runtime contracts only.
 
 See the [changelog](CHANGELOG.md) for per-release changes.
