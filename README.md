@@ -12,12 +12,9 @@
 
 </div>
 
-Spec Kit 负责把需求变成 `Spec → Plan → Tasks`。Spec Kit Delivery 负责让这些工件真正走到可合并的交付：先看清代码、历史与影响面，把架构决策固化为 ADR，用项目本地质量门禁和独立评审约束每个任务，再生成绑定当前 HEAD 的证据与 PR 正文。
+Spec Kit 把需求变成 `Spec → Plan → Tasks`。Spec Kit Delivery 把这些工件推进到可合并的交付。先看清代码、历史与影响面，把架构决策记录为 ADR，用项目本地质量门禁和独立评审核验候选变更，再生成绑定当前 HEAD 的证据与 PR 正文。
 
 它建立在 Spec Kit 的 Extension、Workflow 和 Bundle 机制上，**不替换 Spec Kit，也不绑定模型或宿主**。
-
-> [!IMPORTANT]
-> 当前发布线是 `0.10.x`。Workflow、Gate 和命令契约可直接使用；Feature 默认在实现完成后对完整候选统一执行一次 Quality／Standards／Review 批次门禁，同时保留可配置的逐 Task 收口模式。Provider 级并行和完全机器化的语义分支仍在路线图中。
 
 ## 目录
 
@@ -34,10 +31,8 @@ Spec Kit 负责把需求变成 `Spec → Plan → Tasks`。Spec Kit Delivery 负
 ## 适合谁
 
 - 已经在用 Spec Kit，但 Spec / Plan / Tasks 之后仍靠临时提示推进实现和评审。
-- 需要 ADR、质量门禁、独立评审和可审计证据，而不是“测试应该跑过”。
-- 需要把执行扩展到多 Agent / 多 Worktree，同时保留逐 Task 的边界和提交确认。
-- 需要从 PR 结果反查当时改了什么、跑了什么、哪些风险仍未解决。
-- 需要大改动拆成可独立评审的 PR，而不是一次提交几千行。
+- 需要用 ADR、质量门禁和独立评审留下可审计的交付证据。
+- 需要按任务或切片分工，并把大改动拆成可独立评审的 PR。
 
 ## 能力地图
 
@@ -48,48 +43,63 @@ Spec Kit 负责把需求变成 `Spec → Plan → Tasks`。Spec Kit Delivery 负
 | 决策记忆：ADR 发现、提案、定稿、一致性检查 | `speckit.decision.context`、`.propose`、`.finalize`、`.check` | [决策契约](extensions/decision/README.md) |
 | 切片与合并：Slice 边界、trunk-safe 分类、PR 分组 | `speckit.delivery.slice` | [交付契约](extensions/delivery/README.md) |
 | 任务执行：实现提交、按配置逐 Task 或批次收口 | `speckit.ralph.run` | [Ralph](extensions/ralph/README.md) |
-| 成熟 Skill 增强：固定版本、资源摘要和现有节点内执行 | `speckit.delivery.skill` | [Skill 执行契约](extensions/delivery/templates/skill-execution.md) |
-| 质量门禁：项目 Profile、Standards、六维评审 | `speckit.quality.brief`、`.check`、`speckit.review.standards` | [质量闸门](QUALITY-GATE.zh-CN.md) |
-| 代码评审与修复：guarded Review、收敛、Repair | `speckit.review.run`、`speckit.delivery.review-fix` | [评审契约](extensions/review/templates/reviewer.md) |
-| 简化审查：只处理已接受的候选 | `speckit.simplify.scan`、`.verify` | [Simplify](extensions/simplify/README.md) |
-| 核验最终 PR 的验收记录，记录交付结果 | `speckit.evidence.collect`、`speckit.delivery.handoff`、`.close` | [发布前证据校验](extensions/delivery/templates/runtime.md#final-publication-check) · [产物生命周期](LIFECYCLE.zh-CN.md) |
+| 质量门禁：按改动路径选择项目原生检查，结合 Standards 和六维评审 | `speckit.quality.brief`、`.check`、`speckit.review.standards` | [质量闸门](QUALITY-GATE.zh-CN.md) · [Quality Profile](extensions/quality/README.md#configure-a-project) |
+| 代码评审、修复与按需简化 | `speckit.review.run`、`speckit.delivery.review-fix`、`speckit.simplify.scan` | [评审契约](extensions/review/templates/reviewer.md) · [Simplify](extensions/simplify/README.md) |
+| 生成 PR 正文、只读查看 GitHub 检查与阻塞、记录交付结果 | `speckit.evidence.collect`、`speckit.delivery.handoff`、`.pr-status`、`.close` | [PR 状态](extensions/delivery/commands/speckit.delivery.pr-status.md) · [发布前证据校验](extensions/delivery/templates/runtime.md#final-publication-check) · [产物生命周期](LIFECYCLE.zh-CN.md) |
 | 文档同步：双语 README 读者契约、结构门禁、按范围同步与投影 | `speckit.docs-sync.run`、`.package-readme` | [Docs Sync](extensions/docs-sync/README.md) |
 | 图表：Mermaid 默认、可选渲染 | `speckit.diagram.render` | [Diagram](extensions/diagram/README.md) |
 | 缺陷处理：评估、修复、回归 | `speckit.bug.assess`、`.fix`、`.test` | [Spec Kit](https://github.com/github/spec-kit) |
 
 ## 交付如何闭环
 
-```text
-route → doctor → 决策发现 → explore 代码/历史/参考 → 现状 + 候选目录树 → 范围确认
-      → specify → 阅读复核 → clarify → 阅读复核
-      → ADR 解析 → plan（架构约束 + 验证映射）→ 阅读复核 → 设计确认
-      → tasks → 阅读复核 → slice → analyze → 阅读复核 → 执行／切片确认 → Ralph → quality → standards → Converge
-      → (有追加任务时) Slice → Analyze → 切片再确认 → Ralph → 再评估
-      → simplify（只处理已接受的候选）→ docs / package README
-      → guarded Review／Repair → ADR 定稿／新鲜度检查 → batch-gate → 可选 Playwright observe → evidence → handoff → （授权后）PR 合并/关闭 → close
+Feature 主线包含三次审批。发布和合并 PR 另需授权。各阶段的阅读复核、追加任务和评审修复见 [Feature Workflow](workflows/feature-delivery/README.md)。
+
+```mermaid
+flowchart TD
+    explore["Doctor → 检索已有 ADR → 探索"] -->|范围确认| design["Spec → Clarify → Plan<br/>按需提出 Proposed ADR"]
+    design -->|设计确认| tasks["Tasks → Slice → Analyze"]
+    tasks -->|执行／切片确认| verify["Ralph 实现 → 文档同步 → 候选核验"]
+    verify -->|Quality、Standards 和 Review 通过| finalize["按需定稿 ADR<br/>候选有变更时刷新验证"]
+    finalize --> handoff["Evidence 与 PR 正文"]
+    handoff -->|PR 已合并或关闭| close["Close 记录交付结果"]
+    close -. 下一轮沿用已合并的代码与 ADR .-> explore
 ```
 
-三道 Gate 把“想清楚”和“写代码”分开：**范围确认**在 Spec 之前，**设计确认**在 Plan 之后，**执行／切片确认**在 Analyze 之后。`tasks.md` 始终是唯一执行队列，`slices.md` 只提供评审与合并边界。Spec Kit 各阶段之间的只读阅读复核只确保你看到了当前过程文件，不新增 Delivery 审批 Gate。
+<details>
+<summary>展开细节全览图</summary>
 
-运行时不变量（状态机与恢复细节见[交付契约](extensions/delivery/README.md#runtime-state-resume-and-conditional-dispatch)，本地协调状态与产物留存见[产物生命周期](LIFECYCLE.zh-CN.md#runtime-coordination-and-checkpoints)）：
+```mermaid
+flowchart TD
+    agents["AGENTS.md · Agent 阅读入口"] --> constitution[".specify/memory/constitution.md<br/>跨功能工程原则"] & docs["docs/README.md · 文档索引"]
+    docs --> adr["docs/decisions/ · 架构决策"] & language["docs/development/ · 语言约定与测试策略"]
+    adr --> explore["检索 ADR → 探索当前实现"]
+    explore -->|范围确认| design["Spec → Clarify → Plan<br/>复用 ADR 或提出 Proposed ADR"]
+    design -->|设计确认| tasks["Tasks → Slice → Analyze"]
+    tasks -->|执行／切片确认| implement["Ralph 实现 → Converge → 同步适用文档"]
+    language -. 引用验证入口 .-> native["项目原生 lint、类型检查、构建与测试"]
+    profile["Quality Profile · 按改动路径选检查"] --> quality["Quality · 执行检查并阻断失败"]
+    implement & native --> quality
+    constitution & adr & language --> review["Standards / 独立 Review · 核对适用规则"]
+    quality -->|通过| review
+    review -. 有界修复并重新核验 .-> implement
+    review -->|通过| finalize["按需定稿 ADR<br/>候选有变更时刷新验证"]
+    finalize --> handoff["Evidence → Handoff"]
+    handoff -->|已合并| main["主线代码、ADR 与文档"]
+    handoff -->|核实 PR 结果| close["Close · 记录交付结果"]
+    main -. 下一轮以主线为基线 .-> explore
+```
 
-- Feature 收口遵循 `task_closure_mode`：`per-task` 在 `[X]` 前把 Quality、Standards、Review 凭证绑定到每个任务提交；`batch`（新项目默认）先记录任务实现提交，再对完整候选统一执行 outgoing Quality、Standards、独立 Review，并由一次 `batch-gate` 生成正式凭证。未配置该键的已有项目继续使用 `per-task`。只勾选队列在任一模式下都不算完成。正式 Gate 的审批回执记录来源：`workflow-gate`、带用户原话的 `user-reply`、迁移的 `imported` 或旧回执的 `unspecified`；没有真实用户回复的 approve 不应被当作已批准。
-- `action=status` 只反映同一 Run 的本地协调状态，`action=resume` 只恢复该 Run 的 pending ticket；Review 已通过时不重复调用 Repair，达到修复／收敛上限而仍有阻塞时最终机器守门失败。
-- 语义判断由 Quality、Standards、Reviewer、Core 和 Ralph 负责，runtime 只守结构、指纹和新鲜度。
+</details>
 
-Plan 会写入架构约束来源、适用路径、设计响应、验证负责人和证据缺口，并把约束 ID 传给 Tasks、Brief 和 Review。`delivery-config.yml` 的 `method_adapters` 可分别选择设计、诊断测试和评审方法，默认 `builtin`；显式外部方法必须绑定本地入口、固定版本、资源清单和 SHA-256 摘要，只返回分析回执，不获得计划、队列、提交或评审关闭权。可选开源 Skill 的方法取舍与固定版本见[参考评审](REFERENCE-REVIEW.zh-CN.md#架构-skill-方法参考)和[方法契约](extensions/delivery/templates/method-adapter.md)。
-
-`skill_routes` 再把直接执行型成熟 Skill 接到既有节点上：Ralph 内使用 `tdd`，Bugfix 测试范围使用 `writing-good-tests`，Lightweight 简化使用 `code-simplifier`，最终验收按需使用 Playwright CLI。四个入口、引用文件和许可证随 Bundle 分发，每次执行都核对固定 revision 与 SHA-256；它们仍受原节点的路径、测试复用和架构入口约束，不替换 Spec Kit、Ralph、Quality、Standards、Review、Evidence 或 Handoff。浏览器验收与截图是两个独立选择，截图默认关闭；SD 在现有 Clarify／范围讨论中推荐是否需要，由用户选择跳过、只留文字结果，或截取约定的画面。
-
-三条 Lane 保持比例感：
+- `tasks.md` 是执行队列，`slices.md` 定义评审和合并边界。新项目默认 `batch`，对完整候选统一收口。已有配置缺省时沿用 `per-task`。见[任务收口模式](extensions/delivery/README.md#task-closure-mode)。
+- 用 `action=status` 查看本地 Run，用 `action=resume` 恢复该 Run。见[运行时与恢复](extensions/delivery/README.md#runtime-state-resume-and-conditional-dispatch)。
+- 设计、诊断和评审可配置[方法适配](extensions/delivery/templates/method-adapter.md)。实现、测试、简化和浏览器验收可配置 [Skill 路由](extensions/delivery/templates/skill-execution.md)，浏览器截图默认关闭。
 
 | Lane | 适用范围 | 主要路径 |
 | --- | --- | --- |
 | Feature | 新行为、跨模块、架构变化 | 完整 SDD 流程 + Slice |
 | Bugfix | 预计有界的缺陷 | 取证 → 评估/红色证据 → 修复范围确认 → 修复 → 验证 |
 | Lightweight | 机械、文档、行为不变的小改动 | 范围 → 修改 → 定向证据 |
-
-安装后可直接调用 `/sd`（OpenCode）、`$speckit-sd`（Codex Skills）、`/speckit-sd`（Claude Code）；快捷入口与完整入口共用同一路由源文件，由安装器统一管理。各宿主名称见[入口说明](skills/README.md)。
 
 ## 快速开始
 
@@ -137,11 +147,11 @@ Bundle 会安装 Delivery、Decision、Ralph、Review、Simplify、Evidence、Qu
 
 ### 4. 初始化项目治理
 
-本节描述当前源码里的首次配置流程。安装已发布的 Bundle 时，请参照对应 tag 的说明。
-
 在当前宿主运行 `speckit.delivery.init`，Codex Skills 模式使用 `$speckit-delivery-init`。首次配置会读取项目规则、CI 和开发命令，并一起提交供审核的 `AGENTS.md`、项目宪法、文档规则与 Docs Sync 配置、Git 忽略规则及 Delivery、Decision、Ralph 和 Quality 配置；新项目使用随包治理与文档基线，已有文件和显式配置保留。
 
-新项目默认使用 `ephemeral` 和 `task_closure_mode: batch`，也可在首次配置时指定 `artifact_policy=tracked`。已有项目沿用原配置与收口模式。通过 Doctor 后再开始 Feature。Doctor 也可以独立运行，不带 `delivery_run`，并分别报告 `installed`、`configured`、`executable` 三层就绪状态。每种源码目录的 Quality Profile 使用项目根目录下已验证的命令。见[首次配置](快速配置.md#2-初始化项目治理)和[质量闸门](QUALITY-GATE.zh-CN.md)。
+新项目默认使用 `ephemeral` 和 `task_closure_mode: batch`，也可在首次配置时指定 `artifact_policy=tracked`。已有项目沿用原配置与收口模式。通过 Doctor 后再开始 Feature。Doctor 也可以独立运行，不带 `delivery_run`，并分别报告 `installed`、`configured`、`executable` 三层就绪状态。
+
+`AGENTS.md` 引导阅读，宪法保存跨功能约束，`docs/` 收录具体约定。已有 Git Hook 可按需接入，用户入口可另建[验证地图](extensions/docs-sync/templates/project-docs/development/verification-map.md)。见[首次配置](快速配置.md#2-初始化项目治理)和[质量闸门](QUALITY-GATE.zh-CN.md)。
 
 ### 5. 开始第一次交付
 
@@ -149,13 +159,7 @@ Bundle 会安装 Delivery、Decision、Ralph、Review、Simplify、Evidence、Qu
 /sd 为特权配置变更增加审计轨迹。
 ```
 
-路由器会检查项目并选择 Feature、Bugfix 或 Lightweight，不会默认所有需求都走完整流程。Feature 会按 Spec Kit 阶段逐步展示 spec、plan、tasks、analyze 等过程文件，并在每一步等待你确认继续；这些阅读复核不新增 Delivery 审批 Gate。也可以直接运行 Workflow：
-
-```bash
-specify workflow run feature-delivery \
-  --input delivery_run=audit-trail-01 \
-  --input spec="为特权配置变更增加审计轨迹"
-```
+路由器会检查项目并选择 Feature、Bugfix 或 Lightweight。Feature 会逐步展示 Spec Kit 过程文件并等待你确认继续。也可运行 `specify workflow run feature-delivery --input delivery_run=audit-trail-01 --input spec="为特权配置变更增加审计轨迹"`。
 
 Windows 使用 Python Launcher 时可加 `--input runtime_python="py -3"`，Linux/macOS 可选 `python3`；必须是项目已验证的本地解释器调用。系统 shell 的启动错误需先修复，运行时不会修改全局 shell 配置。
 
@@ -176,12 +180,6 @@ Windows 可将 `--script sh` 换成 `--script ps`。Extension 命令是跨宿主
 ## 本地开发与发布
 
 仓库同时发布独立 Extension 压缩包、版本固定的 Catalog 和 `speckit-delivery` Bundle；本地安装、干净校验与发布检查见[分发说明](DISTRIBUTION.zh-CN.md)。Bundle 校验必须在干净目标项目中完成：CLI 会从 Bundle 目录向上寻找项目根，checkout 中仅用于缓存的 `.specify` 不能抢占校验上下文。
-
-```bash
-cp -R /path/to/speckit-delivery/bundle ./bundle   # 干净目标项目
-specify bundle validate --path ./bundle
-specify bundle build --path ./bundle --output ./dist   # 分发仓库 checkout
-```
 
 提交前按分发说明运行全部分发检查：`scripts/validate_distribution.py`、回放测试、链接检查，以及每个改动宿主与 Workflow 的干净项目安装验证。
 
@@ -205,8 +203,7 @@ specify bundle build --path ./bundle --output ./dist   # 分发仓库 checkout
 
 ## 状态与路线图
 
-- 当前线：`0.10.x` 提供通用治理与文档初始化基线、可恢复的 Delivery 运行时状态和可配置的 Feature 收口模式。`0.10.1` 将 `batch` 作为新项目默认：先记录实现提交，再对完整候选统一执行最终 Quality、Standards、独立 Review，并由一次 `batch-gate` 生成闭环凭证；已有项目可继续使用 `per-task`。
-- `0.9.x` 团队级工程能力正在建设。项目就绪检查、跨目录 Run 导出／导入、需求到测试门禁和下游 GitHub Actions 模板已有基础，当前补齐流程耗时与修复效率统计以及 Lightweight 成本优化；现有 Slice 保持 User Story 绑定、验收 walkthrough 和发布交接逻辑不变。
+- 下游 GitHub Actions 模板可核验发布候选。本地运行时提供流程耗时与修复效率统计。
 - `1.0.0`：完成多宿主真实模型交付、修复与恢复验证；安装矩阵只证明分发与本地运行时契约。
 
 逐版本变化见[变更日志](CHANGELOG.zh-CN.md)。
