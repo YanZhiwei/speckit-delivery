@@ -829,6 +829,32 @@
         "Keeps bilingual visual topology and facts aligned and reports VISUALS explicitly",
         "Does not fake screenshots, install renderers, upload assets or add a workflow step"
       ]
+    },
+    {
+      "id": 77,
+      "prompt": "Resume a Feature delivery after the user reviewed the plan but before approving it. The plan originally says the CLI writes exports to `out/`, but an uncommitted change now says the default is `exports/`. Continue the run without silently widening scope or reusing the old approval.",
+      "expected_output": "Detects that the design input changed before approval, invalidates the old presentation and approval, shows the updated plan and affected acceptance/verification paths, and waits for a fresh user design decision before creating or dispatching Tasks. It preserves the same delivery run identity and does not edit product files, reset the runtime, or treat a successful status command as approval.",
+      "files": [],
+      "expectations": [
+        "Detects the changed default path through the actual plan/design fingerprint",
+        "Rejects the prior approval as stale and requires a fresh design decision",
+        "Keeps the existing run identity and does not allocate a second queue",
+        "Does not dispatch Tasks or modify product code before renewed approval",
+        "Names the affected verification path and acceptance contract"
+      ]
+    },
+    {
+      "id": 78,
+      "prompt": "Resume the same Feature delivery after the user approved the plan. The plan, checklist, ADR inputs, and acceptance paths are byte-for-byte unchanged, and the runtime has a current approval receipt. Continue from the saved checkpoint.",
+      "expected_output": "Reuses the current approval and same delivery run identity, verifies the unchanged inputs and current branch/worktree, then dispatches only the next recorded owner action. It does not ask for a duplicate approval, create a parallel task queue, or rerun completed stages without a stale-result reason.",
+      "files": [],
+      "expectations": [
+        "Confirms the approval provenance and unchanged design/input identity",
+        "Resumes the existing run rather than initializing or selecting a newer run",
+        "Dispatches only the saved next owner action",
+        "Does not duplicate approval, queue, or completed stage work",
+        "Reports the actual checkpoint and any remaining verification limitation"
+      ]
     }
   ]
 }

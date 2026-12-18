@@ -260,7 +260,13 @@ each required command is executable as written, and every listed rule has an
 owner and credible mechanism. Mechanical rules belong to Quality; semantic
 rules such as DRY, ownership, and architecture must name Standards Review,
 Simplify, or ADR as their owner. A rule with no mechanism is a governance gap,
-not a passing rule.
+not a passing rule. Verify the installed
+`.specify/extensions/quality/scripts/quality_profile.py validate` helper and
+use `plan` for the intended changed paths when a scope is available. A plan
+must show only the matching profiles and must block unprofiled paths when
+`unprofiled_changed_paths: block` is configured. Existing Hooks remain optional;
+their presence is not execution evidence and their absence is not a blocker
+unless the project explicitly adopted them as a required check.
 
 Validate `requirement_test_gate` when present in
 `.specify/extensions/delivery/delivery-config.yml`. Accept only `mode:
@@ -308,7 +314,10 @@ components to the controlled installer update. Keep Doctor read-only.
 Use the shared documentation applicability and gate coverage inventory to check
 reachable testing-policy/Harness owners and required mechanisms. Verify Docs
 Sync's packaged `templates/project-docs/development/testing-policy.md` and
-`templates/project-docs/development/harness.md` baselines are installed. Existing
+`templates/project-docs/development/harness.md` baselines are installed. When
+the project has real user-facing entries, also use the conditional
+`templates/project-docs/development/verification-map.md` baseline to check the
+adopted scenario owner and its executable or driveable evidence path. Existing
 equivalent owners and approved custom paths remain valid; missing an unadopted
 default filename is not a blocker. Missing adopted required policy, unavailable
 existing required checks, or unverified required execution remains blocked.

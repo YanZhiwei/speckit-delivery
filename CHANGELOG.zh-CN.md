@@ -7,6 +7,34 @@
 
 下一版本的变化将在这里记录。
 
+## [0.10.3] - 2026-12-18
+
+### 新增
+
+- 新增通用 Quality Profile 选择与执行器：校验项目自有 Profile，按改动路径匹配，
+  检查发现文件，执行项目声明的命令，并在路径未覆盖或检查失败时阻断；不假设
+  编程语言或包管理器。
+- 新增条件性的项目验证地图，记录用户入口的启动、Doctor、驱动步骤、可观察结果、
+  副作用核对、证据和清理方式。
+- 新增只读 `speckit.delivery.pr-status`，用于读取 GitHub PR 当前 head、必需检查、
+  Review threads、合并状态、阻塞原因和终态结果。
+- 新增行为评估场景，覆盖设计审批过期和有效检查点恢复。
+
+### 变更
+
+- 扩展 Delivery Init、Doctor、Sync、Harness、Quality Brief 和 Quality Check，复用
+  确定性的 Quality Profile 契约，并保留项目已有检查命令和 Hook 配置。
+- 将 pre-commit、Git、CI 和任务运行器 Hook 保持为可选能力。SD 只发现并报告已有
+  Hook 候选，不隐式安装或启用。
+- 新增真实临时仓库覆盖，验证 Python 与 TypeScript Profile 选择、自定义检查、违规
+  阻断、未覆盖路径以及已有配置保留。
+
+### 验证
+
+- 通过分发校验和 `109` 项分发契约测试。
+- 通过双语言与自定义检查 Quality Profile 契约测试。
+- 通过包含新增 Quality helper 和验证资源的 Codex 干净 Bundle 安装。
+
 ## [0.10.2] - 2026-12-16
 
 ### 新增

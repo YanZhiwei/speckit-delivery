@@ -22,8 +22,10 @@ and findings. Include cross-target dependencies even for a narrow target; do not
 silently modify its unselected owners.
 
 Reconcile the adopted or equivalent testing-policy and Harness owners using the
-shared documentation-applicability and gate coverage inventory. Missing new
-default filenames alone does not justify rebuilding an established project.
+shared documentation-applicability and gate coverage inventory. When a project
+has user-facing CLI, API, browser, or desktop paths, reconcile the optional
+verification-map owner and its scenario coverage as well. Missing new default
+filenames alone does not justify rebuilding an established project.
 Check important test/host claims, native rule sources, actual checker coverage,
 CI selection/aggregate status and evidence; do not convert recommended optional
 architecture/API/security/restore controls into newly required checks.

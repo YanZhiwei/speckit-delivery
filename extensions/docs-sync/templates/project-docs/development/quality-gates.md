@@ -46,6 +46,9 @@
   `AGENTS.md`；Spec、Plan、Tasks 与 Evidence 按项目 artifact policy 管理。
 - [INSTALLED_DELIVERY_CONFIG_AND_HOOKS]：记录实际安装的 Delivery 配置、宿主入口、
   必选与可选 Hook，以及未启用能力的限制。
+- [QUALITY_PROFILE_SELECTION]：记录各源码族的 Quality Profile、匹配路径、发现文件、
+  实际命令和 `required / advisory / not-applicable` 状态。配置存在不等于命令已执行；
+  可重用 Hook 必须由 Quality 用当前输入和配置指纹证明。
 - [SLICE_AND_REVIEW_POLICY]：记录本项目实际采用的切片、审查、修复轮次和合并能力；
   未核实的 Stack、Merge Queue 或 Feature Flag 能力保持 manual/未启用。
 
