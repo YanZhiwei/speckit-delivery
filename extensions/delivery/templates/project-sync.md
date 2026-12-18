@@ -51,6 +51,7 @@ Use existing verified paths; the following default layout is not a rename order:
 | `docs/development/quality-gates.md` | Command index, prerequisites, check coverage, CI/hook mapping and limitations | Reference executable definitions rather than duplicate thresholds |
 | `docs/development/testing-policy.md` or an existing equivalent | Test layers, discovery/selection, fixture isolation and regression acceptance | Link Constitution principles and native runner configuration |
 | `docs/development/harness.md` or an existing equivalent | Actual host entry/discovery, shared files, restoration and verification capabilities | Link authorization and native runtime contracts; no second state machine |
+| `docs/development/verification-map.md` or an existing equivalent | User-facing verification scenarios, entry-point coverage, observations and cleanup recipes | Link Harness, Testing Policy and Evidence; no second queue or run ledger |
 | Native tool configuration and CI | Executable checks and thresholds | Quality invokes verified commands; docs describe scope and limitations |
 | Language convention docs | Project-specific language/framework semantics | Reference principles and native mechanical settings |
 | ADR index and records | Decision lifecycle and durable tradeoffs | Preserve existing approvals/status; do not rewrite Accepted history |
@@ -77,7 +78,10 @@ confirmed intended language provide real facts; an absent test baseline is a
 recorded fact, not fabricated commands or directories. Propose Harness content
 from the installed active integration even when invocation is unverified; keep
 installed, discovered and executed separate. Use the packaged Docs Sync
-`templates/project-docs/development/testing-policy.md` and `harness.md` baselines.
+`templates/project-docs/development/testing-policy.md`, `harness.md`, and the
+conditional `verification-map.md` baseline. Preserve existing equivalent owners
+and custom paths rather than creating duplicate pages. When facts are insufficient,
+report the gap without an empty page or unresolved live placeholders.
 Preserve existing equivalent owners and custom paths rather than creating
 duplicate pages. When facts are insufficient, report the gap without an empty
 page or unresolved live placeholders.
@@ -164,10 +168,22 @@ Cover these families proportionately:
   restoration, supported platforms/runtimes, and actual check-mode immutability,
   sync idempotence, path safety, approval/receipt rejection and resume behavior.
   Fake-consumer or installation tests do not establish real model behavior.
+- User-facing acceptance paths: when a real CLI/API/browser/desktop entry exists,
+  map each supported entry to one executable or manually driveable recipe with
+  setup, Doctor, action, observable result, side-effect check, evidence path, and
+  cleanup. A documented route or a healthy process is not execution evidence.
+- Language and code-family quality coverage: for each actual changed-code family,
+  verify the project-owned Quality Profile, discovery files, command strings,
+  path matching and required/advisory status. Use the installed deterministic
+  profile helper for selection when available; do not infer a checker from a
+  filename or add a default language tool.
 
 Use project-owned scripts, manifests or an existing task runner as executable
 sources. Quality and CI should invoke the same verified checks or document an
 intentional environment difference. Keep fixing commands separate from checks.
+Existing Hook managers and CI jobs are optional reuse mechanisms unless the
+project explicitly makes them required. Init and Doctor may discover and verify
+their configuration, but they must not install or enable them implicitly.
 Inspect CI triggers, path filters, supported matrix cells, skip conditions and
 the stable required aggregate status when present. A skipped/missing required
 check cannot become success just because another job is green; remote required

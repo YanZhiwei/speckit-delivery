@@ -6,6 +6,42 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 Changes for the next release will be recorded here.
 
+## [0.10.3] - 2026-12-18
+
+### Added
+
+- Add a portable Quality Profile selector and runner that validates project-owned
+  profiles, matches changed paths, checks discovery files, executes configured
+  commands, and blocks unprofiled or failing paths without assuming a language
+  or package manager.
+- Add a conditional project verification map for user-facing entry points,
+  including startup, Doctor, driving steps, observable results, side-effect
+  checks, evidence, and cleanup.
+- Add read-only `speckit.delivery.pr-status` support for current GitHub PR
+  heads, required checks, review threads, merge state, blockers, and terminal
+  outcome observation.
+- Add behavioral resume scenarios covering stale design approval and safe
+  checkpoint reuse.
+
+### Changed
+
+- Extend Delivery Init, Doctor, Sync, Harness, Quality Brief, and Quality Check
+  to reuse the deterministic Quality Profile contract and preserve existing
+  project commands and Hook configuration.
+- Keep pre-commit, Git, CI, and task-runner Hooks optional. SD discovers and
+  reports existing Hook candidates but does not install or enable them
+  implicitly.
+- Add real temporary-repository coverage for Python and TypeScript profile
+  selection, custom checks, blocking violations, unprofiled paths, and
+  preservation of existing configuration.
+
+### Verification
+
+- Pass distribution validation and `109` distribution contract tests.
+- Pass the dual-language and custom-check Quality Profile contract tests.
+- Pass a clean Codex Bundle installation with the new Quality helper and
+  verification resources.
+
 ## [0.10.2] - 2026-12-16
 
 ### Added

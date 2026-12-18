@@ -106,6 +106,7 @@ def _check_project_sync_contract(delivery: Path, errors: list[str]) -> None:
             "Core Constitution",
             "Sync Impact Report",
             "local/Quality/CI coverage matrix",
+            "verification-map.md",
             "Confirm idempotence",
             "Do not add a fixed Sync/model",
             "separate authorization",
@@ -140,6 +141,7 @@ def _check_project_sync_contract(delivery: Path, errors: list[str]) -> None:
             "--shared-path",
             "templates/project-docs/development/testing-policy.md",
             "templates/project-docs/development/harness.md",
+            "templates/project-docs/development/verification-map.md",
             "**Engineering gate inventory.**",
             "**Conditional documentation.**",
             "unadopted",
@@ -151,12 +153,19 @@ def _check_project_sync_contract(delivery: Path, errors: list[str]) -> None:
             "HARNESS:",
             "templates/project-docs/development/testing-policy.md",
             "templates/project-docs/development/harness.md",
+            "templates/project-docs/development/verification-map.md",
             "default filename is not a blocker",
         )),
         ("commands/speckit.delivery.route.md", (
             "action=sync",
             "speckit.delivery.sync",
             ".specify/extensions/delivery/templates/project-sync.md",
+        )),
+        ("commands/speckit.delivery.pr-status.md", (
+            "read-only",
+            "PR_STATUS:",
+            "speckit.delivery.close",
+            "does not create, push, merge",
         )),
     ):
         path = delivery / relative
@@ -1642,6 +1651,21 @@ def validate(root: Path, expected_version: str | None = None) -> list[str]:
                         errors.append(
                             f"{close}: close must define the outcome contract ({needle!r})"
                         )
+        if extension_id == "quality":
+            helper = manifest_path.parent / "scripts" / "quality_profile.py"
+            if not helper.is_file():
+                errors.append(f"{manifest_path}: missing scripts/quality_profile.py")
+            for command_name in (
+                "commands/speckit.quality.brief.md",
+                "commands/speckit.quality.check.md",
+            ):
+                command_path = manifest_path.parent / command_name
+                if command_path.is_file() and "quality_profile.py plan" not in command_path.read_text(
+                    encoding="utf-8"
+                ):
+                    errors.append(
+                        f"{command_path}: must use the deterministic Quality Profile selector"
+                    )
         if extension_id == "docs-sync":
             _check_docs_readme_contract(manifest_path.parent, errors)
             if "speckit.docs-sync.package-readme" not in command_names:
@@ -1711,6 +1735,7 @@ def validate(root: Path, expected_version: str | None = None) -> list[str]:
                         "rust-conventions.md",
                         "testing-policy.md",
                         "harness.md",
+                        "verification-map.md",
                         "NNNN-<slug>.md",
                         "README_STRUCTURE",
                         "## 5. 验证",
@@ -1770,11 +1795,25 @@ def validate(root: Path, expected_version: str | None = None) -> list[str]:
                         "## 1. 实际宿主与指令入口",
                         "## 2. 安装、共享文件与缓存",
                         "## 4. 可复现验证",
+                        "docs/development/verification-map.md",
                         "trackable 不等于 committed",
                         "确定性契约测试",
                         "真实宿主 / 模型验收",
                         "not-executed",
                         "docs/development/testing-policy.md",
+                    ),
+                ),
+                (
+                    "templates/project-docs/development/verification-map.md",
+                    (
+                        "# [PROJECT_NAME] 可重现验证地图",
+                        "## 1. 范围与边界",
+                        "## 3. 场景索引",
+                        "## 4. 场景配方",
+                        "## 5. 维护",
+                        "只读 Doctor",
+                        "副作用核对",
+                        "不创建第二套任务队列",
                     ),
                 ),
                 (

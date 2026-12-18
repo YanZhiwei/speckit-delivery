@@ -9,7 +9,8 @@ Git 策略及实际验证实例化到 docs/development/harness.md。已有等价
 本文件拥有本项目编码宿主的入口、指令可达性、共享文件、恢复前提与验证能力。
 授权和工程原则分别引用 `AGENTS.md` 与 `.specify/memory/constitution.md`；质量
 命令、CI 和限制见 `docs/development/quality-gates.md`，测试分层与隔离见
-`docs/development/testing-policy.md`。不复制规则或原生 Delivery 状态机。
+`docs/development/testing-policy.md`。如果存在用户路径配方，入口索引见
+`docs/development/verification-map.md`。不复制规则或原生 Delivery 状态机。
 
 ## 1. 实际宿主与指令入口
 
@@ -57,7 +58,15 @@ Git 策略及实际验证实例化到 docs/development/harness.md。已有等价
 执行这些检查，复用已验证的项目命令；缺失检查先列为待批准方案，不自动安装工具。
 真实宿主验收需要原始输入、实际答复和结果；尚未执行时写 `not-executed`。
 
-## 5. 维护
+## 5. 用户路径配方
+
+当项目有实际用户入口时，使用 `docs/development/verification-map.md` 记录每个
+入口的前置条件、启动与就绪判断、只读 Doctor、驱动步骤、可观察结果、副作用核对、
+证据位置和清理方式。这里只记录已核实的宿主与工具能力，不复制场景步骤或每次运行
+结果。缺少稳定入口、隔离方式或观察手段时，明确写出限制，不把端口可访问或进程存活
+当作用户路径通过。
+
+## 6. 维护
 
 宿主入口、指令发现、固定资源、平台或权限变化时，使用项目 Sync 校准本文件与其
 消费者。普通文档更新使用 Docs Sync。具体阶段、审批和收口引用原生契约，不另建

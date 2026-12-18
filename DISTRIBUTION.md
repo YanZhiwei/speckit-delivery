@@ -71,6 +71,8 @@ python scripts/test_docs_readme_structure.py
 python scripts/test_bootstrap_sd.py
 python scripts/test_project_sync.py
 python scripts/test_delivery_runtime.py
+python scripts/test_delivery_pr_status.py
+python scripts/test_quality_profile_contract.py
 python scripts/test_task_closure.py
 python scripts/test_delivery_outcome.py
 python scripts/test_workflow_runtime.py

@@ -31,6 +31,8 @@ Invoke commands through the active host, not as shell executables:
 - `speckit.delivery.lightweight`: perform a bounded mechanical change.
 - `speckit.delivery.review-fix`: coordinate one verified, lane-owned repair pass.
 - `speckit.delivery.handoff`: render an evidence-backed PR body locally.
+- `speckit.delivery.pr-status`: read the current GitHub PR head, checks, review
+  threads, merge state, and blockers without mutating remote state.
 - `speckit.delivery.close`: record the actual PR outcome and retire abandoned
   run-workspace artifacts.
 

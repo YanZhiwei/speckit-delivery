@@ -50,6 +50,12 @@ truthful screenshots, bilingual graph alignment and stale-diagram repair without
 implicit rendering or asset mutation. It is an unexecuted live-model scenario;
 template graph checks do not establish product topology or rendered-image proof.
 
+Cases 77–78 cover the paired Feature resume decision: a changed plan must
+invalidate the pending design approval, while unchanged approved inputs may reuse
+the saved checkpoint and dispatch only the next owner action. They are
+unexecuted live-model scenarios; deterministic runtime tests prove fingerprints,
+approval provenance and reservation behavior, not the full host conversation.
+
 ## Review fixtures
 
 `fixtures/review/` is deliberately broken synthetic input. The proposed `after/`

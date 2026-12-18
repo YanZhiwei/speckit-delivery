@@ -72,6 +72,7 @@ Inspect existing agent instructions, Constitution, contribution docs, CI, build/
   `.specify/extensions/docs-sync/templates/project-docs/development/quality-gates.md`,
   `.specify/extensions/docs-sync/templates/project-docs/development/testing-policy.md`,
   `.specify/extensions/docs-sync/templates/project-docs/development/harness.md`,
+`.specify/extensions/docs-sync/templates/project-docs/development/verification-map.md`,
   the language baselines under
   `.specify/extensions/docs-sync/templates/project-docs/development/`
   (`python-conventions.md`, `typescript-conventions.md`,
@@ -90,6 +91,9 @@ Inspect existing agent instructions, Constitution, contribution docs, CI, build/
   `docs/development/testing-policy.md` when actual tests/code families or a
   confirmed intended language provide evidence; `docs/development/harness.md`
   from the installed active integration; and
+`docs/development/verification-map.md` when the project has at least one
+verified user-facing CLI, API, browser, desktop, or other driveable entry with
+an observable result and a cleanup boundary; and
   `docs/development/<language>-conventions.md` for active or confirmed
   languages. If facts are insufficient, omit the page and report the gap
   instead of leaving placeholders or fake content. For a new setup with no
@@ -102,8 +106,11 @@ Inspect existing agent instructions, Constitution, contribution docs, CI, build/
   `docs/development/quality-gates.md`, and
   `docs/development/<language>-conventions.md` hold durable architecture,
   quality, and language rules; `docs/development/testing-policy.md` owns test
-  layering/selection/isolation while `docs/development/harness.md` owns host
-  discovery/shared entries/restoration and verification capabilities.
+layering/selection/isolation; `docs/development/harness.md` owns host
+discovery/shared entries/restoration and tool capabilities; and the optional
+`docs/development/verification-map.md` owns user-facing entry-point recipes,
+observable outcomes and cleanup boundaries. Evidence remains the owner of each
+run's actual result.
   Preserve reachable equivalent owners in established projects. An absent test
   baseline or unverified host invocation is a recorded limitation, not invented
   code, commands or a pass. `docs/operations/` is optional and only exists
@@ -178,7 +185,17 @@ Inspect existing agent instructions, Constitution, contribution docs, CI, build/
   Quality, while semantic rules name Standards Review, Simplify, or ADR as
   their owner. Leave unresolved commands unset with a reason. Keep
   `unprofiled_changed_paths: block` for new configurations unless explicitly
-  changed by project policy.
+  changed by project policy. Use the installed
+  `.specify/extensions/quality/scripts/quality_profile.py validate` helper to
+  check the saved profile shape and discovery files, then use its `plan`
+  operation with representative real paths to confirm that only applicable
+  profiles are selected. Do not add a language profile from a filename alone.
+- **Hook integration.** Discover existing pre-commit, Git hook, CI, or task-runner
+  checks and record them as optional reuse candidates. Do not install, enable,
+  rewrite, or require a Hook as part of Init. Keep `reuse_passing_hooks` aligned
+  with the project's explicit choice; a Hook result is reusable only when
+  Quality can prove the same checked bytes, command, configuration, scope and
+  repository identity.
 - **Engineering gate inventory.** Apply the shared project-sync gate coverage
   inventory. Show actual required checks, advisory checks, justified
   not-applicable rows and proposed new controls separately from execution state.

@@ -24,7 +24,8 @@
 | `docs/architecture/` 和已存在的架构文档 | 组件边界、依赖方向、设计取舍和实现地图，按主题明确唯一拥有者 | 第二份冲突的架构定义、单次任务流水账、未决推测 |
 | `docs/development/` | 质量命令、CI 与门禁、语言或框架约定、环境与迁移说明 | 仅写在 Markdown 的机械规则、未经验证的假命令 |
 | `docs/development/testing-policy.md` 或已有等价文档 | 测试分层、发现与选择、夹具隔离和回归验收 | 重复的宪法原则、命令表或逐 Run 结果 |
-| `docs/development/harness.md` 或已有等价文档 | 实际宿主入口、指令可达性、共享文件、恢复前提与验证能力 | 第二套授权规则、状态机或未经执行的能力声明 |
+| `docs/development/harness.md` 或已有等价文档 | 实际宿主入口、指令可达性、共享文件、恢复前提与工具能力 | 第二套授权规则、状态机或未经执行的能力声明 |
+| `docs/development/verification-map.md` 或已有等价文档 | 面向用户的可重现验证场景、入口覆盖、观察结果和清理配方 | 第二套测试策略、逐 Run 证据或交付状态机 |
 | `docs/decisions/README.md` 和 `docs/decisions/` | ADR 索引、状态与长期架构决定 | 被本地 `specs/` 或会话替代的临时规划 |
 | `[PROJECT_ADDITIONAL_DOC_PATHS_OR_NONE]` | [按项目实际的文档责任] | [明确不适用的内容] |
 
@@ -47,6 +48,7 @@ docs/
 │   ├── quality-gates.md
 │   ├── testing-policy.md
 │   ├── harness.md
+│   ├── verification-map.md   # 有可核实用户场景时按需创建
 │   ├── python-conventions.md
 │   ├── typescript-conventions.md
 │   ├── csharp-conventions.md
@@ -72,6 +74,10 @@ docs/
   `development/harness.md`。只根据实际测试/代码或已确认语言、已安装 integration
   建立事实与限制；已有等价文档保留原路径，不因默认文件名不同重复创建。
   宿主安装、入口发现、真实执行与未验证能力分别说明。
+- 如果项目存在 CLI、API、Web、Desktop 或其他实际用户入口，并且需要可重跑的用户
+  路径验收，使用 `development/verification-map.md` 维护场景配方。它是条件性页面；
+  没有可核实入口或驱动方式时不创建空页。Harness 记录如何启动和驱动，Verification
+  Map 记录用户路径与可观察结果，Evidence 记录每次运行结果。
 - ADR 使用四位递增编号和描述性 slug：`NNNN-<slug>.md`，编号不复用，历史不改写。
 - `docs/README.md` 与 `docs/decisions/README.md` 是必需的规则和索引入口；
   `repository-map.md`、`quality-gates.md` 与语言约定仅在有可核实项目事实或对应
