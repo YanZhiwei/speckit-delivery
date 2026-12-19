@@ -166,9 +166,12 @@ its own commit.
 
 Ralph uses `slice-record` to write the canonical run-local `slice-verdicts.yml`
 from the native JSON candidate and `slice-check` to validate the persisted
-receipt before announcing slice readiness in `per-task` mode. `batch` mode
-rejects both operations and defers verification to `batch-gate`; use the Ralph
-slice template for the exact arguments and staging contract. Handoff uses `handoff-check` for
+receipt before announcing slice readiness in layered (`stacked`/`integration`)
+`per-task` mode. `batch` mode and `single`-publication plans reject both
+operations: batch defers verification to `batch-gate`, while per-task `single`
+slice boundaries are internal review checkpoints verified once on the combined
+candidate; use the Ralph slice template for the exact arguments and staging
+contract. Handoff uses `handoff-check` for
 the native PR body before emitting readiness, and `phase --name handoff`
 enforces the same byte-level validation when it binds the body to the snapshot.
 
@@ -266,7 +269,7 @@ depend on stage:
 | --- | --- | --- |
 | `quality` | `pass`, `blocked` | `checks`: array of `{command, exit_code, evidence:{path,sha256}}`; a pass requires integer zero for each check. `required_checks` must list every configured command for every applicable profile, and `tests_required` must match whether those commands include a profile `test` command. Mark test checks with `kind: test`. Original runner evidence must show positive execution, using an optional `test_report:{path,sha256}` for a separate report. An empty passing list requires `applicability: not-applicable` and a concrete policy-backed `reason`. |
 | `standards` | `pass`, `blocked`, `incomplete` | `coverage`: `complete` or `incomplete` |
-| `review` | `pass`, `blocked`, `incomplete` | `dimensions`: all six native dimension keys; `coverage`; `independence`: `independent`, `accepted-self-review`, or `self-review`; `findings`: `{id,status,blocking,evidence?}` array; `repairable`: boolean; `governance_traceability`: nonempty row list on new results. Accepted self-review also needs an `acceptance` file reference to the actual user decision. A pass needs current passing Quality/Standards records, full coverage, all axes pass, accepted independence, complete passing governance traceability, and no unresolved blocker. Every previously unresolved finding must be explicitly accounted for; resolved/dismissed findings need evidence references. Feature acceptance rows follow `requirement_test_gate` in `delivery-config.yml`, which defaults to `mode: required` with the shipped ID prefixes and may set `mode: off` or disallow `not-applicable`; a required gate blocks a pass until every identified requirement has current relevant test evidence. |
+| `review` | `pass`, `blocked`, `incomplete` | `dimensions`: all six native dimension keys; `coverage`; `independence`: `independent`, `accepted-self-review`, or `self-review`; `findings`: `{id,status,blocking,evidence?}` array; `repairable`: boolean; `governance_traceability`: nonempty row list on new results. Accepted self-review also needs an `acceptance` file reference to the actual user decision. A pass needs current passing Quality/Standards records, full coverage, all axes pass, accepted independence, complete passing governance traceability, and no unresolved blocker. Every previously unresolved finding must be explicitly accounted for; resolved/dismissed findings need evidence references. Feature acceptance rows follow `requirement_test_gate` in `delivery-config.yml`, which defaults to `mode: required` with the shipped ID prefixes and may set `mode: off` or disallow `not-applicable`; on an `outgoing-diff` Review a required gate blocks a pass until every identified requirement has current relevant test evidence. Task-scoped `scope=task-<id>` Reviews verify only their task scope and do not require the complete Feature acceptance matrix. |
 | `converge` | `converged`, `tasks-appended`, `blocked` | `appended_tasks`: exact appended Task IDs. Only append-only changes to the bound `tasks.md` are allowed; converged leaves it byte-identical. |
 | `clarify` | `ready`, `blocked` | `needs_approval`: boolean, true only for an actual remaining/material requirements decision; the bound Spec is its only permitted non-workspace mutation |
 | `analyze` | `pass`, `blocked`, `incomplete` | `coverage`: complete/incomplete; actual blocking findings still block execution |
@@ -369,9 +372,12 @@ never a second queue.
 completion. `tasks.md` and per-task commits track implementation progress;
 `runtime/batch-closure.json` records the one current formal closure. `per-task`
 preserves task-scoped Quality, Standards, Review, and `task-verdicts.yml`
-before each task commit. The two modes never substitute for one another: batch
-rejects `task-gate`/`task-record` and per-slice receipts, while per-task rejects
-`task-implement` and skips `batch-gate`.
+before each task commit. A per-task `single` publication also treats internal
+slice boundaries as review checkpoints without `slice-verdicts.yml` or
+`slice-check`; only layered `stacked`/`integration` publication creates
+per-slice boundary receipts. The two modes never substitute for one another:
+batch rejects `task-gate`/`task-record` and per-slice receipts, while per-task
+rejects `task-implement` and skips `batch-gate`.
 
 ### Per-task mode
 
@@ -398,7 +404,13 @@ rejects `task-gate`/`task-record` and per-slice receipts, while per-task rejects
    parent, exact Task ID, actual committed blobs/modes, unchanged requirements,
    selected-checkbox-only queue transition and clean execution worktree. It
    associates the original reports with that commit without relabeling them as
-   reviews of a later HEAD. It never commits or marks a task itself.
+   reviews of a later HEAD. It never commits or marks a task itself. In a
+   `single` publication plan, intermediate slice boundaries do not write
+   `slice-verdicts.yml` or call `slice-record`/`slice-check`; they confirm the
+   slice's committed task receipts and clean worktree, then continue on the same
+   branch. Layered `stacked`/`integration` publication keeps the slice template's
+   boundary receipt sequence. Final outgoing checks verify the combined candidate
+   in either case.
 5. Before `ALL_TASKS_DONE`, Converge closure, Evidence and Handoff, run
    `require --run <run> --kind task-closure`. Every checked Task ID must have its
    own complete, reachable, hash-valid committed association in queue order.

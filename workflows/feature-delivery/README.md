@@ -38,10 +38,13 @@ behavioral probes, diff budgets, flags, merge method, publication groups, and
 rollback. The Delivery `action=record-approval` writer records the actual choice
 and unchanged fingerprint. A project-authorized planning checkpoint follows
 before Ralph. `tasks.md` remains the only execution queue; `slices.md` is
-boundary/publication metadata and cannot add, remove, or reorder tasks. Ralph
-stops at each internal boundary for the declared prefix/flag/checkpoint and
-behavioral-probe verification. A failed classification-specific check reopens
-slice planning instead of continuing the plan. `handoff slice=<id>` renders an approved layer
+boundary/publication metadata and cannot add, remove, or reorder tasks. In
+per-task layered (`stacked`/`integration`) publication, Ralph stops at each
+internal boundary for the declared prefix/flag/checkpoint verification; a failed
+classification-specific check reopens slice planning instead of continuing the
+plan. With `Publication mode: single`, internal boundaries are review
+checkpoints without per-slice verification receipts, and final outgoing checks
+verify the combined candidate once. `handoff slice=<id>` renders an approved layer
 or internal boundary artifact; under `Publication mode: single` it does not
 imply a separate PR. The workflow's final `mode=auto` handoff follows the
 approved publication groups. Creating, pushing, or merging a PR still requires

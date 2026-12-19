@@ -2800,12 +2800,13 @@ class Runtime:
             if verdict == "pass" and data["coverage"] != "complete":
                 raise ProtocolError("Incomplete coverage cannot pass.")
         if stage == "review":
-            self._validate_acceptance_traceability(
-                state,
-                data,
-                verdict=verdict,
-                dynamic=dynamic,
-            )
+            if result.get("scope") == "outgoing-diff":
+                self._validate_acceptance_traceability(
+                    state,
+                    data,
+                    verdict=verdict,
+                    dynamic=dynamic,
+                )
             dimensions = data.get("dimensions")
             if not isinstance(dimensions, dict) or set(dimensions) != DIMENSIONS:
                 raise ProtocolError("Review must account for all six dimensions.")
@@ -3634,6 +3635,41 @@ class Runtime:
             raise ProtocolError("slice-verdicts.yml must contain a nonempty slice receipt mapping.")
         return receipts
 
+    def _slice_publication_mode(self) -> str | None:
+        """Read the explicit publication mode for slice boundary policy.
+
+        Legacy slice plans without a resolved Publication mode keep their
+        previous boundary-receipt behavior.
+        """
+        plan = self.inside(self.directory / "slices.md")
+        if not plan.is_file() or plan.is_symlink():
+            return None
+        try:
+            text = plan.read_text(encoding="utf-8-sig")
+        except (OSError, UnicodeDecodeError) as exc:
+            raise ProtocolError("The canonical slices.md must be valid UTF-8.") from exc
+        values: dict[str, set[str]] = {}
+        for raw_line in text.splitlines():
+            line = raw_line.strip()
+            if line.startswith(("- ", "* ")):
+                line = line[2:].strip()
+            match = re.match(
+                r"^(Execution mode|Publication mode|Merge mode)\s*:\s*`?([A-Za-z-]+)`?\s*$",
+                line,
+            )
+            if match:
+                values.setdefault(match.group(1), set()).add(match.group(2))
+        if any(len(found) > 1 for found in values.values()):
+            raise ProtocolError("The canonical slices.md has conflicting slice mode declarations.")
+        execution = next(iter(values.get("Execution mode", set())), None)
+        legacy_execution = next(iter(values.get("Merge mode", set())), None)
+        if execution and legacy_execution and execution != legacy_execution:
+            raise ProtocolError("The canonical slices.md has conflicting Execution mode and Merge mode values.")
+        publication = next(iter(values.get("Publication mode", set())), None)
+        if publication not in {"single", "stacked", "integration"}:
+            return None
+        return publication
+
     def _slice_task_ids(self, name: str) -> list[str]:
         plan = self.inside(self.directory / "slices.md")
         try:
@@ -3696,6 +3732,10 @@ class Runtime:
             raise ProtocolError(
                 "Batch closure defers slice verification to final outgoing checks and batch-gate; do not record per-slice receipts."
             )
+        if self._slice_publication_mode() == "single":
+            raise ProtocolError(
+                "Single publication uses internal review checkpoints; do not record per-slice verification receipts. Final outgoing checks cover the combined candidate."
+            )
         candidate = self.inside(file)
         if not candidate.is_relative_to(self.local):
             raise ProtocolError("A slice receipt candidate must be a JSON file under this run's runtime directory.")
@@ -3723,6 +3763,10 @@ class Runtime:
         if state["lane"] == "feature" and self.closure_mode(state) == "batch":
             raise ProtocolError(
                 "Batch closure defers slice verification to final outgoing checks and batch-gate; do not check per-slice receipts."
+            )
+        if state["lane"] == "feature" and self._slice_publication_mode() == "single":
+            raise ProtocolError(
+                "Single publication uses internal review checkpoints; do not check per-slice receipts. Final outgoing checks cover the combined candidate."
             )
         if not names or len(names) != len(set(names)):
             raise ProtocolError("Supply the exact approved slice IDs once each using --input.")

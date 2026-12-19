@@ -17,8 +17,10 @@
   blocking findings, and approved exceptions require recorded authority.
 - Feature acceptance traceability from approved criteria to implementation,
   test reuse or new-regression decisions, concrete test cases, result relevance,
-  snapshot freshness, and evidence. The table is advisory and does not add a
-  hard gate in the current release.
+  snapshot freshness, and evidence. The outgoing-diff Feature Review owns the
+  complete acceptance matrix; a task-scoped Review checks its task requirements
+  rather than every Feature criterion. The table is advisory and does not add
+  a hard gate in the current release.
 - An advisory architecture and maintainability closeout for every lane's final
   review, covering boundaries, ownership, complexity, test maintenance, and
   integrated behavior. It records evidence and references native finding IDs.

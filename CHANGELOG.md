@@ -6,6 +6,38 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 Changes for the next release will be recorded here.
 
+## [0.10.4] - 2026-12-19
+
+### Fixed
+
+- Scope Feature `acceptance_traceability` enforcement to the final
+  `outgoing-diff` Review. Task-scoped per-task Reviews no longer require the
+  complete Feature acceptance matrix, so multi-User-Story deliveries do not
+  re-verify future acceptance criteria on every task.
+
+### Changed
+
+- In per-task `single` publication plans, internal slice boundaries are review
+  checkpoints rather than separate verification layers: skip per-slice
+  target-branch prefix/flag/integration checks, do not write
+  `slice-verdicts.yml`, and verify the combined candidate once through final
+  outgoing Quality, Standards, and Review. Layered `stacked` and `integration`
+  publication keeps full boundary verification and slice receipts.
+- Update Delivery, Ralph, Review, Evidence, architecture, lifecycle, and quick
+  configuration contracts so multi-User-Story delivery uses `batch` closure and
+  `single` publication boundaries without redundant per-story formal
+  re-verification. Existing configurations without `task_closure_mode` remain
+  legacy `per-task`; Doctor reports the recommendation explicitly.
+- `slice-record` and `slice-check` now reject single-publication boundary
+  receipts with an actionable message instead of accepting redundant receipts.
+
+### Verification
+
+- Pass distribution validation and the distribution, runtime, task-closure,
+  workflow-handoff, and selected real workflow engine regression tests.
+- Pass a clean Codex project installation of all local extensions, workflows,
+  and Bundle validation.
+
 ## [0.10.3] - 2026-12-18
 
 ### Added

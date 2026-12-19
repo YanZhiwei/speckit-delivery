@@ -100,8 +100,18 @@ integration Slice 基于集成分支。并行执行必须使用隔离 Worktree �
 契约，不能在共享 Worktree 中进行。只有编排器检查变更路径、证据，并确认当前代码和需求
 快照的 `QUALITY_VERDICT: pass`、`STANDARDS_VERDICT: pass` 与
 `REVIEW_VERDICT: pass` 后，才能标记 `[X]`；快照包括未提交和相关未跟踪内容，随后创建
-该 Task 的 Git 提交。Slice 边界还要验证 `standalone` 的目标分支 prefix build/test、
-`flagged` 的开关关闭／打开行为，或 `integration-only` 的 checkpoint。
+该 Task 的 Git 提交。Feature Run 在 init 时冻结 `task_closure_mode`：新项目默认
+`batch`，缺少该键的已有配置沿用 `per-task`。`per-task` 中每个 Task 需要其精确快照上的
+`QUALITY_VERDICT: pass`、`STANDARDS_VERDICT: pass`、`REVIEW_VERDICT: pass` 及
+`task-gate`／`task-record`；`stacked`／`integration` 分层发布还在 Slice 边界验证
+`standalone` 目标分支 prefix build/test、`flagged` 开关关闭／打开行为或
+`integration-only` checkpoint。`single` 发布的内部 Slice 边界是评审检查点，不写逐
+Slice 回执，由最终 outgoing 检查对合并候选验证一次。`batch` 模式下 `[X]` 和
+`task-implement` 只记录经验证的实现提交；中间 Slice 边界是干净的实现转换，不写逐
+Slice 回执。全部代码完成后，最终 outgoing Quality、Standards、独立 Review 与
+`batch-gate` 将同一份完整候选绑定到唯一收口回执。`batch` 支持线性 `single`／`stacked`
+执行；`integration` 仍要求 `per-task`，除非批准基线已包含每个 Task 提交。Ralph 保留
+实现检查和 Git 操作所有权，runtime 只校验协议结构、提交、快照和新鲜度。
 
 Delivery Slice 在 Tasks 生成后运行，把真实 Task ID 绑定到可独立评审的 Slice。合并方式
 由证据推导而非偏好：`standalone`／`flagged` 且顺序线性时可用 `stacked`；存在

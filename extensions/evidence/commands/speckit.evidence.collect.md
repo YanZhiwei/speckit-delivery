@@ -268,9 +268,9 @@ validation summary:
 
 Include one row for every key Feature acceptance criterion. Keep rows with
 `skipped`, `unrelated-pass`, `stale-snapshot`, `failed`, `not-run`, or
-`not-applicable` visible and explain the status in the final column. A Feature
-Review pass requires every identified criterion to be `verified` or explicitly
-`not-applicable`.
+`not-applicable` visible and explain the status in the final column. An outgoing
+Feature Review pass requires every identified criterion to be `verified` or
+explicitly `not-applicable`.
 
 Every applicable field above is mandatory; omitting one is an invalid record, not
 an acceptable local shorthand. A green local suite or Quality receipt cannot

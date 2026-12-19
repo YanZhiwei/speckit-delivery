@@ -23,9 +23,9 @@ the final Review. Each row connects a stable criterion to its implementation,
 test reuse or new-regression decision, specific test case or observed
 verification, result relevance, snapshot freshness, and evidence reference.
 Skipped cases, unrelated passing cases, and stale-snapshot results remain
-visible and cannot be upgraded during Evidence collection. A Feature Review
-pass requires every identified criterion to be verified or explicitly
-not-applicable.
+visible and cannot be upgraded during Evidence collection. An outgoing Feature
+Review pass requires every identified criterion to be verified or explicitly
+not-applicable; task-scoped per-task Reviews cover only their task scope.
 
 Every lane also carries the final Review's advisory architecture and
 maintainability summary into the validation snapshot. It preserves evidence,

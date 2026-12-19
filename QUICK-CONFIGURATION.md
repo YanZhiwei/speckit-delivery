@@ -157,7 +157,7 @@ commands against their installed manifests rather than a historical count. Deliv
 Released versions pin every catalog to a tag; never mix components from different tags:
 
 ```powershell
-$base = 'https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.10.3/catalogs'
+$base = 'https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.10.4/catalogs'
 specify extension catalog remove speckit-delivery
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
 specify workflow catalog remove 0
@@ -290,8 +290,14 @@ Doctor can also run without a `delivery_run` as an independent, read-only
 project check. It reports separate `installed`, `configured`, and `executable`
 readiness states and does not create a Run or repair configuration.
 The `requirement_test_gate` block in `delivery-config.yml` defaults to requiring
-current test and evidence coverage for every numbered Feature requirement. A
-project can adjust its ID prefixes or turn the gate off under its own policy.
+current test and evidence coverage for every numbered Feature requirement in the
+final outgoing Review; task-scoped per-task Reviews cover only their task scope.
+A project can adjust its ID prefixes or turn the gate off under its own policy.
+New projects default to `task_closure_mode: batch`; existing configurations
+without the key keep `per-task`. Set `batch` explicitly for multi-story Features
+unless per-task owner receipts are required. A `single` publication plan treats
+internal slice boundaries as review checkpoints without per-slice receipts, and
+final outgoing checks verify the combined candidate once.
 
 New projects default to `ephemeral`. Request `artifact_policy=tracked` during
 setup to share Spec, Plan, Tasks, and run working files in Git. Existing projects

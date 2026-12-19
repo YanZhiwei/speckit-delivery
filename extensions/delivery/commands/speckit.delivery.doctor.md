@@ -106,6 +106,13 @@ same-run guards, validates `task_closure_mode`, and runs
 outgoing checks, and `require --kind task-closure` before Evidence. In batch
 mode a checked queue without implementation commits and current `batch-gate`
 is not closed; in per-task mode missing per-task receipts are not complete.
+Report a configuration that omits `task_closure_mode` as legacy `per-task`, and
+recommend explicit `batch` for multi-story work that does not require per-task
+owner receipts. In per-task `Publication mode: single`, internal slice
+boundaries are review checkpoints without `slice-verdicts.yml`, `slice-record`,
+or `slice-check`; only layered `stacked`/`integration` publication writes those
+per-slice receipts. A task-scoped Feature Review does not require the complete
+Feature acceptance matrix; the final outgoing Review owns it.
 Confirm the guarded workflows use a verified
 Python 3.11+ invocation and the Spec Kit `>=1.2.3` control-flow surface; a missing
 runtime resource or older host is stale, not compatible by assumption. Verify the
@@ -271,8 +278,9 @@ unless the project explicitly adopted them as a required check.
 Validate `requirement_test_gate` when present in
 `.specify/extensions/delivery/delivery-config.yml`. Accept only `mode:
 required|off`, a nonempty unique `id_prefixes` list, and a boolean
-`allow_not_applicable`. In `required` mode, Feature Review must map every
-identified requirement ID to a current relevant test and evidence row. When
+`allow_not_applicable`. In `required` mode, an outgoing Feature Review must
+map every identified requirement ID to a current relevant test and evidence
+row; task-scoped per-task Reviews cover only their task scope. When
 `allow_not_applicable` is false, a requirement cannot pass with a
 `not-applicable` test decision. A missing block keeps the shipped `required`
 defaults for backward compatibility. This gate governs requirement/test
