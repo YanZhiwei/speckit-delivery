@@ -33,19 +33,23 @@ The durable invariants are: use the exact
 `.specify/delivery/<delivery_run>/slices.md` and its persisted approved snapshot;
 accept only resolved `Execution mode` and `Publication mode` values of `single`,
 `stacked`, or `integration`; require the complete publication-group map; keep
-`tasks.md` as the sole queue; select one dependency-ready task at a time;
-require a clean worktree and per-task Quality, Standards, independent
-six-dimensional Review, and Git commit; write the existing run
-`slice-verdicts.yml`; and emit `SLICE_READY` only after classification-specific
-evidence passes. A failed, stale, unknown, or unapproved boundary never advances
-to the next slice. `single` preserves the ordinary Ralph branch contract even
-with multiple internal slices; the installed slice-execution template governs
-its boundaries and the other mode-specific branches. Publication remains a
-separate user-authorized Handoff/remote outcome.
+`tasks.md` as the sole queue; select one dependency-ready task at a time; and
+follow the feature run's frozen `task_closure_mode`. Layered (`stacked`/
+`integration`) per-task publication requires per-task Quality, Standards,
+independent six-dimensional Review, Git commit, `slice-verdicts.yml`, and
+`SLICE_READY` only after classification-specific evidence passes; `single`
+publication treats internal slice boundaries as review checkpoints without
+per-slice receipts, and `batch` closure defers formal verification to final
+outgoing owners plus `batch-gate`. A failed, stale, unknown, or unapproved
+boundary never advances to the next slice. `single` preserves the ordinary
+Ralph branch contract even with multiple internal slices; the installed
+slice-execution template governs its boundaries and the other mode-specific
+branches. Publication remains a separate user-authorized Handoff/remote outcome.
 
-`ALL_TASKS_DONE` is valid only after every task is closed and every approved
-slice is ready. Ralph never creates, pushes, or merges a PR; Handoff and the
-separately authorized PR outcome own that transition.
+`ALL_TASKS_DONE` is valid only after every task is closed and, when layered
+per-task slice receipts apply, every approved slice is ready. Ralph never
+creates, pushes, or merges a PR; Handoff and the separately authorized PR
+outcome own that transition.
 
 After the branch gate, Ralph emits a concise run-level governance summary
 before task selection. It names the active feature, branch, base `HEAD`,

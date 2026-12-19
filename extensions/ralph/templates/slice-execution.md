@@ -36,9 +36,11 @@ or planning change.
 
 Resolve the SD Feature run's frozen `task_closure_mode` (`per-task` or `batch`;
 legacy state without it is `per-task`). The per-task sections below preserve
-task-scoped Quality/Standards/Review and per-slice receipts. Batch mode replaces
-those steps with implementation-only checkpoints and defers formal verification
-to the final outgoing checks and `batch-gate`; keep the same queue, branch,
+task-scoped Quality/Standards/Review and, for layered publication topologies,
+per-slice receipts. A per-task `single` publication uses internal review
+checkpoints instead of per-slice boundary receipts. Batch mode replaces those
+steps with implementation-only checkpoints and defers formal verification to
+the final outgoing checks and `batch-gate`; keep the same queue, branch,
 allowed-path, and clean-worktree rules.
 
 ## Resolve the sliced invocation
@@ -59,8 +61,10 @@ For a sliced invocation:
    supplied, require the matching `.specify/delivery/<delivery_run>/exploration.md`.
    Do not fall back to a Feature-derived or most-recent run path.
 2. Resolve the canonical receipts before task selection. In `per-task` mode,
-   use exactly `.specify/delivery/<delivery_run>/task-verdicts.yml` and
-   `.specify/delivery/<delivery_run>/slice-verdicts.yml`. In `batch` mode, do
+   use exactly `.specify/delivery/<delivery_run>/task-verdicts.yml`; use
+   `.specify/delivery/<delivery_run>/slice-verdicts.yml` only for layered
+   (`stacked` or `integration`) boundary verification. In `single` publication
+   and in `batch` mode, do not create `slice-verdicts.yml`. In `batch` mode, do
    not create either formal receipt; task implementation progress lives under
    `.specify/delivery/<delivery_run>/runtime/task-closures/`, and only
    `batch-gate` writes `runtime/batch-closure.json` after final owners pass. A
@@ -162,10 +166,13 @@ blocker holds.
 For `single`, keep the existing ordinary feature branch and target-base behavior;
 do not add a slice suffix, even when the approved plan has multiple internal
 review slices, and still require the planning baseline transfer. Execute those
-slices sequentially on that branch and stop at each approved boundary; a single
-branch does not remove per-slice classification or required checkpoint
-evidence. In batch mode, execute those slices sequentially on that branch and
-treat each boundary as an implementation checkpoint only. For every sliced
+slices sequentially on that branch and stop at each approved boundary. A single
+branch keeps slice classification and behavioral probes as planning and
+task-level evidence, but in `per-task` mode with `Publication mode: single` it
+does not run classification-specific boundary build/test or write per-slice
+receipts; see the single-publication boundary below. In batch mode, execute
+those slices sequentially on that branch and treat each boundary as an
+implementation checkpoint only. For every sliced
 mode, record the selected slice, execution mode, publication mode, publication
 group, prefix, branch, declared base, execution base, planning commit, and
 approved snapshot before task selection. Publication remains pending separate
@@ -231,12 +238,39 @@ In `per-task` mode, repeatedly use the command's normal one-task sequence:
 
 If the current slice still has incomplete tasks, begin another iteration only
 from that clean committed state. If its tasks are complete, stop task selection
-and execute the per-task boundary below before considering any later slice.
+and apply the matching per-task boundary below before considering any later
+slice.
 
 The configured Ralph iteration/retry limits and Delivery review-repair budget
 remain in force. Slice handling does not create another closure loop or waive
 Quality, Standards, independent six-dimensional Review, task receipts, or
 per-task Git semantics.
+
+### Single-publication per-task boundary
+
+In `per-task` mode, when the approved plan has `Execution mode: single` and
+`Publication mode: single`, each slice boundary is an internal review
+checkpoint on the ordinary Ralph branch. It does not create a merge layer or a
+publication boundary.
+
+After every task mapped to the current slice has a passing commit-associated
+task receipt and the worktree is clean of execution-relevant paths (declared
+run operational records excepted):
+
+1. Re-read the approved slice plan and confirm its snapshot and modes are
+   unchanged and that every task mapped to the slice is closed in queue order.
+2. Do not run the `standalone` target-branch prefix build/test, the `flagged`
+   flag-off/flag-on boundary pass, or the `integration-only` checkpoint at this
+   boundary. Those recorded commands remain planning evidence for the combined
+   candidate; applicable behavioral probes still run with their owning task,
+   and final outgoing Quality/Standards/Review verify the integrated candidate
+   once.
+3. Do not write or update `slice-verdicts.yml` and do not call `slice-record`
+   or `slice-check`.
+4. Continue on the same ordinary branch after a clean preflight. Do not emit
+   `SLICE_READY` for these internal checkpoints; continue selecting tasks in
+   the next approved slice. After the final task, completion follows the
+   command's per-task `require --kind task-closure` contract.
 
 ### Batch sequence
 
@@ -261,12 +295,16 @@ commit rules, with these substitutions:
    `batch-gate` binds every implementation record and the final owners. Never
    claim formal closure from a task commit or targeted check alone.
 
-## Per-task slice boundary verification
+## Per-task layered slice boundary verification
 
-In `per-task` mode, run this only after every task mapped to the current slice has a passing,
-commit-associated task receipt and the worktree is clean of execution-relevant
-paths (declared run operational records excepted). Re-read the canonical
-slice plan and approval before checking it; a changed plan or snapshot blocks.
+In `per-task` mode, run this only when the approved `Publication mode` is
+`stacked` or `integration` (or an equivalent layered topology). Do not run it
+for `Publication mode: single`; use the single-publication boundary above
+instead. Run this only after every task mapped to the current slice has a
+passing, commit-associated task receipt and the worktree is clean of
+execution-relevant paths (declared run operational records excepted). Re-read
+the canonical slice plan and approval before checking it; a changed plan or
+snapshot blocks.
 
 - `standalone`: use an isolated temporary worktree or throwaway branch from the
   slice plan's declared cumulative verification base (the target only when the

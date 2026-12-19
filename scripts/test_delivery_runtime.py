@@ -1368,6 +1368,30 @@ class DeliveryRuntimeTest(unittest.TestCase):
         ):
             runtime.record("review")
 
+    def test_feature_task_review_does_not_require_full_feature_acceptance_matrix(self) -> None:
+        runtime, feature = self.feature_runtime("acceptance-task-scope")
+        self.write(
+            feature / "spec.md",
+            "# Spec\n\nFR-001 The request is accepted.\nFR-002 The request is rejected when invalid.\n",
+        )
+        self.commit("add multi-story acceptance identifiers")
+        for stage in ("quality", "standards"):
+            pending = runtime.begin(stage, scope="task-T001")
+            data = self.quality_data(runtime) if stage == "quality" else {"coverage": "complete"}
+            self.result_file(runtime, pending, "pass", data)
+            runtime.record(stage)
+        pending = runtime.begin("review", scope="task-T001")
+        self.result_file(
+            runtime,
+            pending,
+            "pass",
+            self.review_data(runtime),
+            report_text="REVIEW_VERDICT: pass\n",
+        )
+        recorded = runtime.record("review")
+        self.assertEqual(recorded["verdict"], "pass")
+        self.assertEqual(recorded["scope"], "task-T001")
+
     def test_requirement_test_gate_can_be_disabled_for_feature_review(self) -> None:
         runtime, feature = self.feature_runtime("acceptance-gate-off")
         self.write(
@@ -2846,6 +2870,23 @@ except api['ProtocolError'] as exc:
         canonical.write_text("delivery_run: slice-receipt\nstatus:\npass\n", encoding="utf-8")
         with self.assertRaisesRegex(RUNTIME.ProtocolError, "(?i)(invalid|cannot parse)"):
             runtime.slice_check(["S1", "S2"])
+
+    def test_single_publication_rejects_per_slice_verification_receipts(self) -> None:
+        runtime = self.new_runtime("single-slice-policy", "feature")
+        self.write(
+            runtime.directory / "slices.md",
+            "# Slice plan\n\n"
+            "- Execution mode: single\n"
+            "- Publication mode: single\n\n"
+            "| ID | Goal | Kind | Depends on | Task IDs | Paths | Trunk-safe | Flag | Merge order | Publication group |\n"
+            "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n"
+            "| S1 | First | behavior | - | T001 | src/app.py | standalone | - | 1 | P1 |\n",
+        )
+        candidate = self.write(runtime.local / "receipt.json", "{}")
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "Single publication"):
+            runtime.slice_record(self.relative(candidate))
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "Single publication"):
+            runtime.slice_check(["S1"])
 
     @unittest.skipUnless(importlib.util.find_spec("yaml"), "legacy YAML migration requires PyYAML")
     def test_slice_record_migrates_legacy_yaml_dates_as_authored(self) -> None:

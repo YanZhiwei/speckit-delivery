@@ -100,7 +100,9 @@ an implementer's self-review or a checklist of test successes.
    requires a blocked verdict and an open blocking native finding in its named
    dimension; an `unavailable` row or missing traceability prevents pass. Use
    `exception-approved` only with the authorized decision evidence and
-   conditions.
+   conditions. For a Feature `outgoing-diff` Review, also return the complete
+   `acceptance_traceability` matrix for the approved criteria; a task-scoped
+   Review checks its task requirements and does not need every Feature row.
    When a repair affected any README-affecting surface defined by package-readme
    (public API/CLI/config/default, compatibility, dependencies, error behavior,
    development/test commands, release/versioning, ownership), verify its

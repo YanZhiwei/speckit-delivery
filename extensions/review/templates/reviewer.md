@@ -286,8 +286,11 @@ in the affected modules.
 
 ### Feature acceptance traceability
 
-For `lane: feature`, add one row for each key acceptance criterion from the
-approved Spec, Plan, or acceptance checklist. Use the stable requirement or
+For a Feature `outgoing-diff` Review, add one row for each key acceptance
+criterion from the approved Spec, Plan, or acceptance checklist. A
+`scope=task:<id>` Review verifies the requirements relevant to that task packet
+and does not need rows for every Feature criterion; the final outgoing Review
+owns the complete Feature acceptance matrix. Use the stable requirement or
 scenario ID when one exists. Trace the criterion to the implementation path or
 symbol, the concrete test case or observed verification, and the exact evidence
 reference consumed by this review. Carry the Quality Brief's test decision into
@@ -371,7 +374,7 @@ architecture_maintainability: [] # advisory outgoing-diff summary for every lane
 #   disposition: aligned | suggestion | finding | unavailable | not-applicable
 #   finding_ids: [] # existing native finding IDs when applicable
 #   note: maintenance impact, rationale, or the exact applicability/evidence gap
-acceptance_traceability: [] # Feature only; one row per key acceptance criterion
+acceptance_traceability: [] # Feature outgoing-diff only; one row per key acceptance criterion
 # Each row uses:
 # - id: stable requirement/scenario ID, such as FR-003 or SC-02
 #   source: spec.md:FR-003 or the approved checklist path

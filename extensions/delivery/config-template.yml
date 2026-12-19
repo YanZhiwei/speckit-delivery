@@ -15,6 +15,9 @@ max_review_fix_rounds: 3
 # once after implementation for the delivery candidate. `per-task` preserves
 # task-scoped passes and receipts before each task commit. Existing project
 # configurations that omit this key keep `per-task`; new projects default here.
+# For multi-story Features, prefer `batch` unless per-task owner receipts are
+# specifically required; layered slice verification is unnecessary for a single
+# publication.
 task_closure_mode: batch
 docs_sync: auto
 # Feature Review requirement-to-test coverage gate. Existing project
@@ -124,7 +127,9 @@ skill_routes:
 # Delivery slicing/publication request: off | single | auto | stacked | integration.
 # `off` preserves the legacy one-internal-slice/one-PR path. `single` permits
 # multiple risk-based internal review slices on the ordinary Ralph branch but
-# plans one eventual PR. `auto` resolves the internal boundaries and publication
+# plans one eventual PR; its internal boundaries are review checkpoints rather
+# than per-slice verification receipts, with final outgoing checks covering the
+# combined candidate. `auto` resolves the internal boundaries and publication
 # grouping from verified classification/policy evidence before execution;
 # `stacked` and `integration` request their corresponding publication topology
 # and still require the slice gate. The approved slices.md records the resolved

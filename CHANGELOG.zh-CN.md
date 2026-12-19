@@ -7,6 +7,33 @@
 
 下一版本的变化将在这里记录。
 
+## [0.10.4] - 2026-12-19
+
+### 修复
+
+- 将 Feature 的 `acceptance_traceability` 强制校验限定到最终 `outgoing-diff`
+  Review。`per-task` 的任务级 Review 不再要求完整 Feature 验收矩阵，多 User Story
+  交付不会在每个任务上重复核对尚未实现的后续验收标准。
+
+### 变更
+
+- 在 `per-task` 的 `single` 发布计划中，内部 Slice 边界改为评审检查点，不再作为
+  独立验证层：跳过逐 Slice 的目标分支 prefix/flag/integration 检查，不写
+  `slice-verdicts.yml`，由最终 outgoing Quality、Standards 和 Review 对合并候选统一
+  验证一次。分层 `stacked` 与 `integration` 发布保留完整边界验证和 Slice 回执。
+- 同步更新 Delivery、Ralph、Review、Evidence、架构、生命周期和快速配置契约，使多
+  User Story 交付通过 `batch` 收口和 `single` 发布边界避免逐 Story 重复正式验证。
+  缺少 `task_closure_mode` 的已有配置仍沿用 legacy `per-task`，Doctor 会显式提示
+  建议。
+- `slice-record` 与 `slice-check` 现在会拒绝 `single` 发布的逐 Slice 回执并给出明确
+  提示，不再接受冗余回执。
+
+### 验证
+
+- 通过分发校验，以及分发契约、runtime、task-closure、workflow-handoff 和选定真实
+  workflow engine 回归测试。
+- 通过干净 Codex 项目中的全部本地扩展、Workflow 安装以及 Bundle 校验。
+
 ## [0.10.3] - 2026-12-18
 
 ### 新增

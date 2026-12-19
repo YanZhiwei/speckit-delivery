@@ -49,11 +49,15 @@ unchanged approved snapshot, and `SLICE_APPROVAL: approved`; `slices.md` remains
 boundary metadata, never another queue. The packaged
 [Slice execution template](templates/slice-execution.md) owns the detailed
 `single`/`stacked`/`integration` branch and boundary sequence. In `per-task`
-mode, Ralph records target-prefix, flag, or integration checkpoint evidence in
-`slice-verdicts.yml` and starts another slice only after `SLICE_READY`. In
-`batch` mode, slice boundaries are clean implementation checkpoints only and
-formal verification is deferred to the final candidate. A no-slice invocation
-keeps the ordinary task contract above.
+mode with layered `stacked`/`integration` publication, Ralph records
+target-prefix, flag, or integration checkpoint evidence in `slice-verdicts.yml`
+and starts another slice only after `SLICE_READY`. In `per-task` `single`
+publication, internal slice boundaries are review checkpoints without per-slice
+receipts, checks, or `slice-check`; final outgoing Quality, Standards, and
+Review verify the combined candidate once. In `batch` mode, slice boundaries
+are clean implementation checkpoints only and formal verification is deferred
+to the final candidate. A no-slice invocation keeps the ordinary task contract
+above.
 
 Workers report their results; the orchestrator owns task closure and commits.
 The [task packet](commands/speckit.ralph.run.md#one-task-iteration) includes a

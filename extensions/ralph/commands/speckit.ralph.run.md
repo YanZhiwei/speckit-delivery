@@ -95,6 +95,14 @@ In batch mode, slice boundaries are implementation checkpoints only: do not run
 the formal boundary checks, write `slice-verdicts.yml`, or emit `SLICE_READY`.
 Complete the clean implementation transition defined by the slice template and
 leave all formal verification for the final outgoing checks and `batch-gate`.
+In per-task mode, when the approved `Execution mode` and `Publication mode` are
+both `single`, slice boundaries are internal review checkpoints: after the
+slice's tasks have passing commit-associated receipts and a clean worktree,
+continue on the ordinary branch without classification-specific target-branch
+prefix/flag/integration checks, `slice-verdicts.yml`, `slice-record`, or
+`slice-check`, and do not emit `SLICE_READY`. Final outgoing Quality, Standards,
+and Review verify the combined candidate once. Per-task `stacked`/`integration`
+publication keeps the full layered boundary verification below.
 
 ## Preconditions and safety
 
@@ -109,12 +117,14 @@ brief, or editing any file.
    queue until this preflight gate succeeds.
 2. Resolve receipt identity before reading or writing a task result. With
    `delivery_run=<safe-id>` and `per-task` mode, use exactly
-   `.specify/delivery/<delivery_run>/task-verdicts.yml` and, when sliced,
+   `.specify/delivery/<delivery_run>/task-verdicts.yml` and, when the approved
+   publication is layered (`stacked` or `integration`), the exact
    `.specify/delivery/<delivery_run>/slice-verdicts.yml`; reject any
-   Feature-derived receipt path. In `batch` mode, per-task formal receipts stay
-   absent: runtime task implementation records live under
-   `.specify/delivery/<delivery_run>/runtime/task-closures/`, and the final
-   formal closure is `runtime/batch-closure.json` written only by `batch-gate`.
+   Feature-derived receipt path. In `single` publication and in `batch` mode,
+   `slice-verdicts.yml` stays absent: per-task single boundaries are internal
+   review checkpoints, while batch task implementation records live under
+   `.specify/delivery/<delivery_run>/runtime/task-closures/` and only
+   `batch-gate` writes `runtime/batch-closure.json` after final owners pass.
    Without a run, allow only a non-sliced legacy standalone Feature with an
    explicit `feature=<safe-id>` mapping and a matching unambiguous
    active-Feature record, using the legacy Feature receipt path described by
@@ -461,10 +471,15 @@ with fresh task focus and re-read all durable artifacts. When the commit
 completes the current approved slice, stop before selecting another slice and
 apply `.specify/extensions/ralph/templates/slice-execution.md`.
 
-- In per-task mode, apply its full boundary verification: classification-
-  specific checks, the authorization-aware `slice-verdicts.yml` transition, and
+- In per-task mode, apply the matching boundary contract. Per-task `stacked`
+  or `integration` publication uses the full classification-specific boundary
+  verification, the authorization-aware `slice-verdicts.yml` transition, and
   `SLICE_READY: <slice-id>`. A failed, stale, unknown, unauthorized, or dirty
-  boundary stops the run and never advances.
+  boundary stops the run and never advances. Per-task `single` publication uses
+  the single-publication internal review checkpoint: confirm the slice's
+  committed task receipts and clean worktree, do not run boundary classification
+  checks or write `slice-verdicts.yml`, and continue the next slice on the same
+  branch.
 - In batch mode, apply its implementation-only boundary transition: confirm
   every task in the slice has a runtime `implemented` record and a clean
   worktree, then continue `single` on the same branch or create/reuse the next
@@ -481,10 +496,13 @@ For an SD run, completion follows the frozen closure mode:
   completion. When no incomplete task remains, verify every task has a passing
   snapshot-bound receipt associated with its verified commit in the canonical
   run-scoped `task-verdicts.yml` (or the explicitly mapped legacy standalone
-  Feature receipt only when no run was supplied). For a sliced invocation, run
+  Feature receipt only when no run was supplied). For a sliced invocation with
+  layered `stacked`/`integration` publication, run
   `slice-check --run <delivery_run> --input <slice-id>` for every approved
   slice and require passing machine validation, class-specific evidence, and
-  `SLICE_READY`.
+  `SLICE_READY`. With `single` publication, do not require, create, or fabricate
+  `slice-verdicts.yml` or `slice-check`; internal slice boundaries are reviewed
+  checkpoints and the final outgoing checks cover the combined candidate.
 - **Batch mode:** run `require --kind task-implementation` before claiming the
   implementation queue complete. This confirms every task has a verified
   implementation commit and checkbox transition; it does not claim delivery

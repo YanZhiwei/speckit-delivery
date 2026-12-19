@@ -418,9 +418,11 @@ requirement_test_gate:
 
 `required` is the backward-compatible default when the block is absent. The
 runtime identifies numbered requirements with the configured prefixes and
-requires each one to carry a current relevant test and evidence row before a
-Feature Review can pass. Set `allow_not_applicable: false` when every
-requirement must have a concrete test decision. This policy changes Review
+requires each one to carry a current relevant test and evidence row before an
+outgoing Feature Review can pass. Set `allow_not_applicable: false` when every
+requirement must have a concrete test decision. Task-scoped per-task Reviews
+verify their task scope and do not need the complete Feature acceptance matrix;
+the final `outgoing-diff` Review owns that matrix. This policy changes Review
 coverage only. Slice User Story identity, task mapping, acceptance walkthroughs,
 and publication grouping remain owned by Delivery Slice.
 
@@ -450,20 +452,26 @@ Analyze/execution/Slice gate so blocking task map/coverage findings are resolved
 first. That gate approves boundaries, order, classification, execution/publication
 modes, publication groups, merge method, and accepted risks; a Delivery-owned
 approval writer then records the actual choice and unchanged fingerprint in
-`slices.md`. Ralph stops at each internal boundary and verifies the declaration:
-a standalone slice gets a target-branch prefix build/test, a flagged slice gets
-flag-off and flag-on evidence, and an integration-only slice gets its declared
-checkpoint. Applicable assembly, concurrency, and recovery probes run with the
+`slices.md`. In per-task `stacked`/`integration` publication, Ralph stops at
+each internal boundary and verifies the declaration: a standalone slice gets a
+target-branch prefix build/test, a flagged slice gets flag-off and flag-on
+evidence, and an integration-only slice gets its declared checkpoint.
+Applicable assembly, concurrency, and recovery probes run with the
 behavior-changing task/slice; a final rollup is not their first execution. A
 failed check returns to slice planning for reclassification.
 
-In `task_closure_mode: batch`, internal slice boundaries are implementation
-checkpoints: Ralph commits each task with `task-implement` and does not record
-per-slice verification receipts. Final outgoing Quality, Standards, and Review
-cover the integrated candidate, and `batch-gate` validates all task commits and
-current final owners together. Batch supports linear `single`/`stacked`
-execution; `integration` requires `per-task` unless the approved base is already
-one candidate checkout containing every task commit.
+With `Publication mode: single`, internal slice boundaries are review
+checkpoints rather than separate merge layers. In per-task mode they do not run
+classification-specific target-branch prefix/flag/integration checks or write
+`slice-verdicts.yml`; the combined candidate is verified once by outgoing
+Quality/Standards/Review. In `task_closure_mode: batch`, internal slice
+boundaries are also implementation checkpoints: Ralph commits each task with
+`task-implement` and does not record per-slice verification receipts. Final
+outgoing Quality, Standards, and Review cover the integrated candidate, and
+`batch-gate` validates all task commits and current final owners together.
+Batch supports linear `single`/`stacked` execution; `integration` requires
+`per-task` unless the approved base is already one candidate checkout
+containing every task commit.
 
 `speckit.delivery.handoff` consumes the approved publication groups and renders
 an internal slice artifact, one PR body, stacked layer bodies, or an integration
@@ -542,15 +550,18 @@ durable evidence root instead of maintaining a second copy under
 New projects set `task_closure_mode: batch` in `delivery-config.yml`; existing
 configurations that omit it retain `per-task`. Runtime `init` freezes the mode
 for a run. `per-task` keeps task-scoped Quality, Standards, Review, and
-`task-gate`/`task-record` before each task commit. `batch` uses `tasks.md` boxes
-and per-task commits as implementation progress, records them with
-`task-implement`, and performs formal verification once after the code is
-complete. The Feature workflow then runs outgoing Quality, Standards, and Review
-on the complete candidate, executes `batch-gate`, and requires
-`task-closure` before Evidence and Handoff. The
+`task-gate`/`task-record` before each task commit; layered `stacked`/
+`integration` publication also keeps per-slice boundary receipts, while
+`single` publication treats internal slice boundaries as review checkpoints
+without `slice-verdicts.yml`. `batch` uses `tasks.md` boxes and per-task commits
+as implementation progress, records them with `task-implement`, and performs
+formal verification once after the code is complete. The Feature workflow then
+runs outgoing Quality, Standards, and Review on the complete candidate, executes
+`batch-gate`, and requires `task-closure` before Evidence and Handoff. The
 [runtime contract](templates/runtime.md#task-close-transport) owns the exact
 state, snapshot, and staleness rules; [Ralph's contract](../ralph/README.md)
-owns implementation execution.
+owns implementation execution. Existing projects with multi-story work should
+set `batch` explicitly when they do not need per-task owner receipts.
 
 ## Review closure
 

@@ -323,10 +323,12 @@ Receipt paths are derived from the explicit Delivery run, never from whichever
 Feature directory happens to be discoverable:
 
 - With `delivery_run=<safe-id>` and `per-task` closure, use exactly
-  `.specify/delivery/<delivery_run>/task-verdicts.yml` and, for sliced runs,
-  `.specify/delivery/<delivery_run>/slice-verdicts.yml`. In `batch` closure,
-  those per-task and per-slice formal receipts stay absent: runtime
-  `task-closures/<TaskID>.json` records implementation commits and
+  `.specify/delivery/<delivery_run>/task-verdicts.yml`. Use
+  `.specify/delivery/<delivery_run>/slice-verdicts.yml` only for layered
+  (`stacked`/`integration`) publication; per-task `single` publication treats
+  internal slice boundaries as review checkpoints without per-slice receipts.
+  In `batch` closure, those per-task and per-slice formal receipts stay absent:
+  runtime `task-closures/<TaskID>.json` records implementation commits and
   `runtime/batch-closure.json` owns the one current final closure. Record the
   run identity in every native receipt and nested task/review packet. A
   supplied Feature slug is metadata only; it must never change any path.

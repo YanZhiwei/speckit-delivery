@@ -47,8 +47,10 @@ Resolve `pr_slicing` before deriving slices. The values have these meanings:
   queue, use `Execution mode: single`, and map it to one publication group.
 - `single`: derive multiple internal slices when concern, dependency, or risk
   makes them independently reviewable, but use the ordinary Ralph branch and
-  one publication group containing all approved slices. A one-slice plan is
-  still valid for a small change.
+  one publication group containing all approved slices. Internal slices are
+  review checkpoints; per-slice target-branch verification receipts are not
+  repeated in `single` publication—the completed candidate is verified once in
+  outgoing checks. A one-slice plan is still valid for a small change.
 - `auto`: derive internal slices first, then resolve the publication grouping
   from the verified classifications, branch/merge policy, and provider facts;
   record the result before the gate and before Ralph.
@@ -157,15 +159,22 @@ For each slice choose exactly one classification and record concrete evidence:
 - `unknown`: the evidence is insufficient. Do not approve an execution or
   publication mode from an unknown classification; request a spike/gate decision.
 
-A classification is a hypothesis until the slice boundary executes the declared
-check. `standalone` without executable target-branch verification is not
-evidence. Do not invent flags, commands, profiles, or platform capabilities.
-In `task_closure_mode: batch`, those checks execute on the completed candidate
-before `batch-gate` instead of at intermediate task/slice commits. Planning must
-still identify an unsupported `integration` topology up front: batch uses a
-linear `single` or `stacked` candidate unless the approved base already contains
-every task commit. A passing task implementation or clean intermediate commit
-does not mark the classification verified.
+A classification is a hypothesis until the declared check executes. `standalone`
+without executable target-branch verification is not evidence. Do not invent
+flags, commands, profiles, or platform capabilities. In
+`task_closure_mode: batch`, those checks execute on the completed candidate
+before `batch-gate` instead of at intermediate task/slice commits. In
+`per-task` mode with `Publication mode: single`, the same rule applies to the
+single-publication boundaries: classification and recorded verification remain
+planning/risk metadata, behavioral probes still run with their owning task, and
+the combined-candidate outgoing checks verify the integrated result once
+instead of each slice rerunning target-branch prefix, flag-off/on, or
+integration checkpoints. Layered `stacked`/`integration` publication keeps
+per-slice verification. Planning must still identify an unsupported
+`integration` topology up front: batch uses a linear `single` or `stacked`
+candidate unless the approved base already contains every task commit. A
+passing task implementation or clean intermediate commit does not mark the
+classification verified.
 
 ## 4. Resolve execution and publication modes
 

@@ -147,10 +147,13 @@ commits. Feature runs freeze `task_closure_mode` at init: new projects default
 to `batch`, while existing configurations without the key retain `per-task`.
 In `per-task` mode each task requires current task-scoped `QUALITY_VERDICT:
 pass`, `STANDARDS_VERDICT: pass`, and `REVIEW_VERDICT: pass` over its exact
-snapshot, `task-gate`/`task-record`, and the declared slice-boundary check
-(`standalone` prefix build/test, `flagged` flag-off/on, or `integration-only`
-checkpoint). In `batch` mode `[X]` and `task-implement` track verified
-implementation commits only; intermediate slice boundaries are clean
+snapshot plus `task-gate`/`task-record`. Layered `stacked`/`integration`
+publication also requires the declared slice-boundary check (`standalone`
+prefix build/test, `flagged` flag-off/on, or `integration-only` checkpoint),
+whereas `Publication mode: single` treats internal boundaries as review
+checkpoints without per-slice receipts and verifies the combined candidate once
+through outgoing checks. In `batch` mode `[X]` and `task-implement` track
+verified implementation commits only; intermediate slice boundaries are clean
 implementation transitions and write no per-slice receipts. After all code is
 complete, final outgoing Quality, Standards, independent Review, and `batch-gate`
 bind one closure receipt to the complete candidate before Evidence/Handoff.
