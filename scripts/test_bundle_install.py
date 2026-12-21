@@ -354,7 +354,7 @@ def check_delivery_install(
         *installed_workflows.rglob("*.yml"),
         *installed_workflows.rglob("*.yaml"),
     ]
-    for workflow_id in ("feature-delivery", "bugfix-delivery", "lightweight-delivery"):
+    for workflow_id in ("feature-delivery", "bugfix-delivery", "lightweight-delivery", "performance-audit"):
         expected = (ROOT / "workflows" / workflow_id / "workflow.yml").read_text(
             encoding="utf-8"
         )
