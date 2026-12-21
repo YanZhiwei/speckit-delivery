@@ -23,6 +23,7 @@ Invoke commands through the active host, not as shell executables:
   installed, configured, and executable evidence, then detect missing or stale
   components, profiles, and rule owners.
 - `speckit.delivery.explore`: establish the current implementation baseline; investigate code, history, and references; show candidate scope.
+- `speckit.delivery.audit`: measure CI, Actions, and Delivery-run bottlenecks without creating a run or changing files.
 - `speckit.delivery.method`: apply a configured design, diagnosis/testing, or review method inside the existing phase.
 - `speckit.delivery.skill`: run a pinned mature Skill inside the existing owner scope.
 - `speckit.delivery.slice`: plan internal review slices, classify trunk safety, and resolve execution/publication modes.

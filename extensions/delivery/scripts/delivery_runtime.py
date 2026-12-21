@@ -156,6 +156,23 @@ def atomic_json(path: Path, value: dict[str, Any]) -> None:
             Path(temporary).unlink(missing_ok=True)
 
 
+def atomic_bytes(path: Path, value: bytes) -> None:
+    """Write immutable evidence without exposing a partial destination file."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary: str | None = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="wb", dir=path.parent, delete=False) as stream:
+            temporary = stream.name
+            stream.write(value)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, path)
+        temporary = None
+    finally:
+        if temporary is not None:
+            Path(temporary).unlink(missing_ok=True)
+
+
 def text_fields(text: str) -> dict[str, str]:
     output: dict[str, str] = {}
     for line in text.splitlines():
@@ -1784,6 +1801,57 @@ class Runtime:
             return [self._fill_evidence_hashes(child) for child in value]
         return value
 
+    def _immutable_evidence_copy(self, source: Path, target: Path) -> None:
+        """Copy one owner output into a ticket-scoped immutable archive."""
+        if target.exists():
+            if target.is_file() and target.read_bytes() == source.read_bytes():
+                return
+            raise ProtocolError(
+                f"Immutable evidence destination already exists with different bytes: {self.relative(target)}"
+            )
+        atomic_bytes(target, source.read_bytes())
+
+    def _archive_owner_inputs(
+        self,
+        stage: str,
+        ticket: str,
+        report_path: Path,
+        data: Any,
+    ) -> tuple[dict[str, str], Any]:
+        """Archive a native report and all cited evidence under its ticket.
+
+        Native runners often reuse friendly filenames such as ``junit.xml`` or
+        ``quality-report.md``. Reusing those names across retries can invalidate
+        an older receipt. ``owner-result`` therefore binds every result to a
+        ticket-scoped byte archive and rewrites the normalized references to
+        that archive before recording it.
+        """
+        root = self.local / "evidence" / stage / ticket
+        report_target = root / ("report" + (report_path.suffix or ".txt"))
+        self._immutable_evidence_copy(report_path, report_target)
+        counter = 0
+
+        def archive(value: Any) -> Any:
+            nonlocal counter
+            if isinstance(value, dict):
+                if set(value) == {"path", "sha256"}:
+                    path_value = value.get("path")
+                    if not isinstance(path_value, str):
+                        raise ProtocolError("Evidence reference path must be a string.")
+                    source = self.inside(path_value)
+                    if not source.is_relative_to(self.directory) or not source.is_file() or source.is_symlink():
+                        raise ProtocolError(f"Evidence must be an existing regular file inside this canonical run: {path_value}")
+                    counter += 1
+                    target = root / "evidence" / f"{counter:04d}-{source.name}"
+                    self._immutable_evidence_copy(source, target)
+                    return {"path": self.relative(target), "sha256": digest(target.read_bytes())}
+                return {key: archive(child) for key, child in value.items()}
+            if isinstance(value, list):
+                return [archive(child) for child in value]
+            return value
+
+        return {"path": self.relative(report_target), "sha256": digest(report_target.read_bytes())}, archive(data)
+
     def owner_result(
         self,
         stage: str | None,
@@ -1824,7 +1892,7 @@ class Runtime:
         if not data_path.is_relative_to(self.directory) or not data_path.is_file() or data_path.is_symlink():
             raise ProtocolError("owner-result needs a JSON data file inside this canonical run.")
         data = self._fill_evidence_hashes(read_json(data_path))
-        report_ref = {"path": self.relative(report_path), "sha256": digest(report_path.read_bytes())}
+        report_ref, data = self._archive_owner_inputs(stage, pending["ticket"], report_path, data)
         expected_head = self.snapshot(state)["head"] if stage == "checkpoint" else pending["snapshot"]["head"]
         receipt_value = {
             "schema_version": NATIVE_RECEIPT_SCHEMA,

@@ -151,8 +151,19 @@ provisional, proportional lane; confirm or change it after investigation:
 - **Bugfix** for a reported defect expected to have bounded scope; assessment
   must establish reproduction/red evidence before the correction. Multiple
   affected files alone do not require Feature.
+- **Audit** for a request that asks why CI, Actions, SD, or an existing Delivery
+  run is slow, or asks for optimization options without yet authorizing source
+  changes. Audit is read-only: it creates no run, branch, Feature artifacts,
+  task queue, or review agents, and ends with a measured report plus a
+  recommended next lane.
 - **Lightweight** for a mechanical, documentation-only, or
   behavior-preserving change.
+
+If the request is ambiguous between Audit and implementation, choose Audit
+first. Do not treat a performance hypothesis or an audit-ready result as
+permission to edit. Ask for a new explicit implementation request after the
+report, then route that request independently through Feature, Bugfix, or
+Lightweight.
 
 Before mutation, announce the lane, durable records, Spec artifact policy,
 integration capability, and verification entry points.

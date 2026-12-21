@@ -73,7 +73,7 @@ class PublicReleaseTest(unittest.TestCase):
             repository=self.repository,
             asset_reader=lambda asset: content[asset["name"]],
         )
-        self.assertEqual(report["catalogs"], {"extensions": 9, "workflows": 3, "bundles": 1})
+        self.assertEqual(report["catalogs"], {"extensions": 9, "workflows": 4, "bundles": 1})
         self.assertEqual(len(report["assets"]), 10)
         self.assertTrue(all(item["downloaded"] for item in report["assets"]))
 

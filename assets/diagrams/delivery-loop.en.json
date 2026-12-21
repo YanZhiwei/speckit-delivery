@@ -1,0 +1,220 @@
+{
+  "schema_version": 1,
+  "mode": "flowchart",
+  "style": 1,
+  "quality_profile": "showcase",
+  "width": 1120,
+  "height": 660,
+  "title": "How a delivery closes",
+  "subtitle": "Three approval gates · evidence per stage · close on the actual PR outcome",
+  "nodes": [
+    {
+      "id": "explore",
+      "kind": "rect",
+      "x": 40,
+      "y": 168,
+      "width": 256,
+      "height": 78,
+      "label": "Doctor → Explore",
+      "sublabel": "Find ADRs · current state & impact",
+      "fill": "#eff6ff",
+      "stroke": "#3b82f6",
+      "flat": true
+    },
+    {
+      "id": "design",
+      "kind": "double_rect",
+      "x": 432,
+      "y": 168,
+      "width": 256,
+      "height": 78,
+      "label": "Design",
+      "sublabel": "Spec → Clarify → Plan · ADR proposal",
+      "fill": "#f5f3ff",
+      "stroke": "#8b5cf6",
+      "flat": true
+    },
+    {
+      "id": "tasks",
+      "kind": "rect",
+      "x": 824,
+      "y": 168,
+      "width": 256,
+      "height": 78,
+      "label": "Tasks",
+      "sublabel": "Slice → Analyze · merge boundaries",
+      "fill": "#f8fafc",
+      "stroke": "#64748b",
+      "flat": true
+    },
+    {
+      "id": "ralph",
+      "kind": "rect",
+      "x": 824,
+      "y": 322,
+      "width": 256,
+      "height": 78,
+      "label": "Ralph",
+      "sublabel": "Commits · per-task or batch mode",
+      "fill": "#ecfdf5",
+      "stroke": "#10b981",
+      "flat": true
+    },
+    {
+      "id": "verify",
+      "kind": "rect",
+      "x": 824,
+      "y": 476,
+      "width": 256,
+      "height": 78,
+      "label": "Verify",
+      "sublabel": "Quality · Standards · six-dim Review",
+      "fill": "#fff7ed",
+      "stroke": "#f97316",
+      "flat": true
+    },
+    {
+      "id": "finalize",
+      "kind": "double_rect",
+      "x": 432,
+      "y": 476,
+      "width": 256,
+      "height": 78,
+      "label": "Finalize",
+      "sublabel": "Finalize ADRs as needed · recheck",
+      "fill": "#faf5ff",
+      "stroke": "#8b5cf6",
+      "flat": true
+    },
+    {
+      "id": "handoff",
+      "kind": "rect",
+      "x": 40,
+      "y": 476,
+      "width": 256,
+      "height": 78,
+      "label": "Handoff",
+      "sublabel": "HEAD-bound evidence · PR body",
+      "fill": "#f0fdfa",
+      "stroke": "#14b8a6",
+      "flat": true
+    },
+    {
+      "id": "close",
+      "kind": "rect",
+      "x": 40,
+      "y": 322,
+      "width": 256,
+      "height": 78,
+      "label": "Close",
+      "sublabel": "Record merged or closed PR outcome",
+      "fill": "#f8fafc",
+      "stroke": "#64748b",
+      "flat": true
+    },
+    {
+      "id": "gates",
+      "kind": "review_card",
+      "x": 380,
+      "y": 305,
+      "width": 360,
+      "height": 112,
+      "type_label": "Approval gates",
+      "label": "Three confirmations",
+      "description": "Scope, design, execution and slice. Publishing or merging a PR needs separate authorization.",
+      "fill": "#f8fafc",
+      "stroke": "#94a3b8"
+    }
+  ],
+  "arrows": [
+    {
+      "id": "scope-gate",
+      "source": "explore",
+      "target": "design",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "control",
+      "label": "Scope approval"
+    },
+    {
+      "id": "design-gate",
+      "source": "design",
+      "target": "tasks",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "control",
+      "label": "Design approval"
+    },
+    {
+      "id": "execution-gate",
+      "source": "tasks",
+      "target": "ralph",
+      "source_port": "bottom",
+      "target_port": "top",
+      "flow": "control",
+      "label": "Execution + slice"
+    },
+    {
+      "id": "implement",
+      "source": "ralph",
+      "target": "verify",
+      "source_port": "bottom",
+      "target_port": "top",
+      "flow": "write",
+      "label": "Implementation"
+    },
+    {
+      "id": "checks-pass",
+      "source": "verify",
+      "target": "finalize",
+      "source_port": "left",
+      "target_port": "right",
+      "flow": "read",
+      "label": "Checks pass"
+    },
+    {
+      "id": "finalize-handoff",
+      "source": "finalize",
+      "target": "handoff",
+      "source_port": "left",
+      "target_port": "right",
+      "flow": "write",
+      "label": "ADR + evidence"
+    },
+    {
+      "id": "pr-outcome",
+      "source": "handoff",
+      "target": "close",
+      "source_port": "top",
+      "target_port": "bottom",
+      "flow": "read",
+      "label": "PR outcome"
+    },
+    {
+      "id": "next-iteration",
+      "source": "close",
+      "target": "explore",
+      "source_port": "top",
+      "target_port": "bottom",
+      "flow": "feedback",
+      "label": "Next iteration",
+      "dashed": true
+    }
+  ],
+  "legend_orientation": "horizontal",
+  "legend_x": 48,
+  "legend_y": 602,
+  "legend_locked": true,
+  "legend_box": true,
+  "legend_box_fill": "#f8fafc",
+  "legend_box_opacity": 0.9,
+  "legend": [
+    { "flow": "control", "label": "Approval gates" },
+    { "flow": "write", "label": "Implementation + evidence" },
+    { "flow": "read", "label": "Verification + outcome" },
+    { "flow": "feedback", "label": "Next iteration input" }
+  ],
+  "footer": "fireworks-tech-graph · Style 1",
+  "footer_position": "bottom-right",
+  "footer_y": 638
+}

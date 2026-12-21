@@ -206,8 +206,10 @@ Instead of hand-writing the envelope and receipt, a coordinator may run:
 ```
 
 `owner-result` copies the exact pending ticket, scope, input fingerprint, lane,
-and input HEAD into both files, hashes the real report bytes, and collects
-evidence recursively from `data`. A data evidence value may use
+and input HEAD into both files, then archives the native report and every cited
+evidence file under `runtime/evidence/<stage>/<ticket>/` before hashing them.
+This ticket-scoped archive prevents a retry or later check from overwriting
+bytes referenced by an older receipt. A data evidence value may use
 `{"path": "...", "sha256": ""}` to ask the helper to hash that run-local file;
 nonempty hashes are preserved and still validated. `--record-result` delegates to
 the same `record` validation described below; it is not a bypass. Workflows that

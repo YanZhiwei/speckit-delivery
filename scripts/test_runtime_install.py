@@ -383,13 +383,15 @@ def run_lightweight_quality_smoke(
             }
         ]
     }
-    write_owner_result(
+    result_path = write_owner_result(
         helper,
         project,
         pending,
         data,
         "QUALITY_VERDICT: pass\ninstalled helper quality report\n",
     )
+    stored_result = json.loads(result_path.read_text(encoding="utf-8"))
+    archived_check = project / stored_result["data"]["checks"][0]["evidence"]["path"]
     recorded = json_output(
         runtime_cli(helper, project, "record", "--run", run, "--stage", "quality", "--json")
     )
@@ -400,8 +402,8 @@ def run_lightweight_quality_smoke(
     if needs.stdout.strip() != "false":
         raise RuntimeError("installed helper did not reuse the SHA-bound passing quality result")
 
-    original_check = check.read_bytes()
-    check.write_text("tampered native check\n", encoding="utf-8")
+    original_check = archived_check.read_bytes()
+    archived_check.write_text("tampered native check\n", encoding="utf-8")
     tampered = runtime_cli(
         helper,
         project,
@@ -414,7 +416,7 @@ def run_lightweight_quality_smoke(
     )
     if not tampered.stderr.strip():
         raise RuntimeError("installed helper did not reject tampered SHA-bound check evidence")
-    check.write_bytes(original_check)
+    archived_check.write_bytes(original_check)
     restored = runtime_cli(helper, project, "needs", "--run", run, "--kind", "quality")
     if restored.stdout.strip() != "false":
         raise RuntimeError("restoring the original SHA-bound check did not restore the quality pass")
