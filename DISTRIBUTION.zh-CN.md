@@ -50,7 +50,7 @@ Changelog 段落，或该段落为空，Workflow 会在创建 Tag 前阻止发�
 
 ## 本地验证
 
-在干净的临时 Spec Kit 项目中安装所有本地 Extension 和三个 Workflow，将 Bundle
+在干净的临时 Spec Kit 项目中安装所有本地 Extension 和四个 Workflow，将 Bundle
 复制到该项目后再执行校验；这样 CLI 才会解析临时项目中的已安装组件：
 
 ```bash

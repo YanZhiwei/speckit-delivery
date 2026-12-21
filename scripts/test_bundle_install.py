@@ -92,6 +92,7 @@ def check_delivery_install(
             "commands/speckit.delivery.close.md",
             "commands/speckit.delivery.pr-status.md",
             "commands/speckit.delivery.context.md",
+            "commands/speckit.delivery.audit.md",
             "commands/speckit.delivery.skill.md",
             "templates/exploration.md",
             "templates/focused-audits.md",

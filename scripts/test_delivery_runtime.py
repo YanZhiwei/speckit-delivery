@@ -624,6 +624,60 @@ class DeliveryRuntimeTest(unittest.TestCase):
             (runtime.local / f"native-receipt-quality-{pending['ticket']}.json").is_file()
         )
 
+    def test_owner_result_archives_same_named_outputs_per_ticket(self) -> None:
+        runtime = self.new_runtime("owner-result-archive", "lightweight")
+        pending = runtime.begin("quality")
+        report = self.write(
+            ".specify/delivery/owner-result-archive/runtime/native-report.xml",
+            "first report\n",
+        )
+        evidence = self.write(
+            ".specify/delivery/owner-result-archive/runtime/junit.xml",
+            "first evidence\n",
+        )
+        data_path = self.write(
+            ".specify/delivery/owner-result-archive/runtime/data.json",
+            json.dumps({
+                "checks": [{
+                    "command": "fixture-check",
+                    "exit_code": 0,
+                    "evidence": {"path": self.relative(evidence), "sha256": ""},
+                }]
+            }),
+        )
+
+        first = runtime.owner_result(
+            "quality",
+            self.relative(report),
+            self.relative(data_path),
+            "pass",
+            record_result=True,
+        )
+        first_receipt = json.loads(
+            (self.root / first["generated"]["native_receipt"]).read_text(encoding="utf-8")
+        )
+        first_report = first_receipt["report"]["path"]
+        first_evidence = first_receipt["evidence"][0]["path"]
+        self.assertTrue(first_report.startswith(".specify/delivery/owner-result-archive/runtime/evidence/quality/"))
+        self.assertTrue(first_evidence.startswith(".specify/delivery/owner-result-archive/runtime/evidence/quality/"))
+
+        second_pending = runtime.begin("quality")
+        self.assertNotEqual(pending["ticket"], second_pending["ticket"])
+        report.write_text("second report\n", encoding="utf-8")
+        evidence.write_text("second evidence\n", encoding="utf-8")
+        runtime.owner_result(
+            "quality",
+            self.relative(report),
+            self.relative(data_path),
+            "pass",
+            record_result=True,
+        )
+
+        self.assertEqual((self.root / first_report).read_text(encoding="utf-8"), "first report\n")
+        self.assertEqual((self.root / first_evidence).read_text(encoding="utf-8"), "first evidence\n")
+        self.assertEqual(report.read_text(encoding="utf-8"), "second report\n")
+        self.assertEqual(evidence.read_text(encoding="utf-8"), "second evidence\n")
+
     def test_quality_blocks_zero_case_success_and_accepts_executed_tests(self) -> None:
         runtime = self.new_runtime("quality-test-count")
         pending = runtime.begin("quality")

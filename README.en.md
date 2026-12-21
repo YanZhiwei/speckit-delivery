@@ -38,7 +38,7 @@ It builds on Spec Kit's Extension, Workflow, and Bundle mechanisms. It **does no
 
 | Capability | Commands | Read more |
 | --- | --- | --- |
-| Routing and governance: three lanes, setup/reconciliation, standalone readiness | `speckit.delivery.route`, `.init`, `.sync`, `.doctor` | [Host entry points](skills/README.md) · [Project reconciliation](extensions/delivery/README.md#project-governance-and-harness-maintenance) |
+| Routing and governance: Audit, three lanes, setup/reconciliation, standalone readiness | `speckit.delivery.route`, `.audit`, `.init`, `.sync`, `.doctor` | [Host entry points](skills/README.md) · [Project reconciliation](extensions/delivery/README.md#project-governance-and-harness-maintenance) |
 | Evidence-first context: problem framing, current/candidate trees, history, prior art, focused audits | `speckit.delivery.explore`, `.context` | [Delivery contract](extensions/delivery/README.md) |
 | Decision memory: ADR discovery, proposal, finalization, check | `speckit.decision.context`, `.propose`, `.finalize`, `.check` | [Decision contract](extensions/decision/README.md) |
 | Slicing and merge policy: boundaries, trunk safety, PR grouping | `speckit.delivery.slice` | [Delivery contract](extensions/delivery/README.md) |
@@ -54,16 +54,9 @@ It builds on Spec Kit's Extension, Workflow, and Bundle mechanisms. It **does no
 
 The Feature lane has three approval gates. Publishing and merging a PR require separate authorization. See the [Feature workflow](workflows/feature-delivery/README.md) for stage reviews, follow-up tasks, and review repairs.
 
-```mermaid
-flowchart TD
-    explore["Doctor → Find existing ADRs → Explore"] -->|Scope approval| design["Spec → Clarify → Plan<br/>Propose ADRs as needed"]
-    design -->|Design approval| tasks["Tasks → Slice → Analyze"]
-    tasks -->|Execution and slice approval| verify["Ralph implementation → Docs sync → Candidate checks"]
-    verify -->|Quality, Standards and Review pass| finalize["Finalize ADRs as needed<br/>Refresh checks if the candidate changes"]
-    finalize --> handoff["Evidence and PR body"]
-    handoff -->|PR merged or closed| close["Close records the outcome"]
-    close -. Next iteration reads merged code and ADRs .-> explore
-```
+![Delivery closure loop: Doctor and Explore find ADRs, Design plans, Tasks slices, Ralph implements, Verify checks, Finalize finalizes ADRs, Handoff seals evidence, Close records the PR outcome, then the next iteration begins](assets/diagrams/delivery-loop.en.svg)
+
+*Figure 1: the delivery closure loop with three approval gates, evidence per stage, and closure on the actual PR outcome ([SVG](assets/diagrams/delivery-loop.en.svg) · [JSON source](assets/diagrams/delivery-loop.en.json) · [rendering notes](assets/diagrams/README.md)).*
 
 <details>
 <summary>Expand the detailed overview</summary>
@@ -97,6 +90,7 @@ flowchart TD
 
 | Lane | Use it for | Main path |
 | --- | --- | --- |
+| Audit | Measuring CI, Actions, or SD latency before implementation is authorized | Read-only measurement → bottleneck report → recommended next lane |
 | Feature | New behavior, cross-module work, architectural change | Full SDD flow plus slicing |
 | Bugfix | A reported defect expected to have bounded scope | Explore → assessment/red evidence → repair-scope approval → fix → verify |
 | Lightweight | Mechanical, documentation, or behavior-preserving small changes | Scope → change → targeted evidence |
@@ -132,14 +126,14 @@ Initialization creates `.specify/` and the host command surface; SD still needs 
 ### 3. Install the Bundle
 
 ```bash
-base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.10.4/catalogs
+base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.10.5/catalogs
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
 specify workflow catalog add "$base/workflows.json" --name speckit-delivery
 specify bundle catalog add "$base/bundles.json" --id speckit-delivery --policy install-allowed
 specify bundle install speckit-delivery
 ```
 
-The Bundle installs Delivery, Decision, Ralph, Review, Simplify, Evidence, Quality, Docs Sync, and Diagram, plus Spec Kit's official Bug extension and the Feature, Bugfix, and Lightweight workflows. Do not mix component versions from different tags. New projects can use the guided `scripts/bootstrap-sd.ps1` / `scripts/bootstrap-sd.sh`; every install command is shown first and skipped if declined. See [quick configuration](QUICK-CONFIGURATION.md#guided-bootstrap).
+The Bundle installs Delivery, Decision, Ralph, Review, Simplify, Evidence, Quality, Docs Sync, and Diagram, plus Spec Kit's official Bug extension and the Feature, Bugfix, Lightweight, and Performance Audit workflows. Do not mix component versions from different tags. New projects can use the guided `scripts/bootstrap-sd.ps1` / `scripts/bootstrap-sd.sh`; every install command is shown first and skipped if declined. See [quick configuration](QUICK-CONFIGURATION.md#guided-bootstrap).
 
 #### Upgrade an existing Bundle
 
@@ -159,7 +153,7 @@ New projects default to `ephemeral` and `task_closure_mode: batch`; they can req
 /sd Add an audit trail for privileged configuration changes.
 ```
 
-The router inspects the project and selects Feature, Bugfix, or Lightweight. Feature shows the Spec Kit stage files and waits for your confirmation at each reading review. You can also run `specify workflow run feature-delivery --input delivery_run=audit-trail-01 --input spec="Add an audit trail for privileged configuration changes"`.
+The router inspects the project and selects Audit, Feature, Bugfix, or Lightweight. Feature shows the Spec Kit stage files and waits for your confirmation at each reading review. You can also run `specify workflow run feature-delivery --input delivery_run=audit-trail-01 --input spec="Add an audit trail for privileged configuration changes"`.
 
 A Windows project using the Python Launcher can pass `--input runtime_python="py -3"`; Linux/macOS projects can select `python3`. Use a verified local interpreter invocation and fix shell startup errors first; the runtime does not alter global shell configuration.
 

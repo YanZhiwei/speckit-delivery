@@ -38,7 +38,7 @@ Spec Kit 把需求变成 `Spec → Plan → Tasks`。Spec Kit Delivery 把这些
 
 | 能力 | 命令 | 深入阅读 |
 | --- | --- | --- |
-| 路由与治理：三 Lane、初始化／校准、独立就绪检查 | `speckit.delivery.route`、`.init`、`.sync`、`.doctor` | [入口说明](skills/README.md) · [项目校准](extensions/delivery/README.md#project-governance-and-harness-maintenance) |
+| 路由与治理：Audit、三 Lane、初始化／校准、独立就绪检查 | `speckit.delivery.route`、`.audit`、`.init`、`.sync`、`.doctor` | [入口说明](skills/README.md) · [项目校准](extensions/delivery/README.md#project-governance-and-harness-maintenance) |
 | 取证与影响面：问题定义、现状/候选目录树、历史与外部参考、专项审计 | `speckit.delivery.explore`、`.context` | [交付契约](extensions/delivery/README.md) |
 | 决策记忆：ADR 发现、提案、定稿、一致性检查 | `speckit.decision.context`、`.propose`、`.finalize`、`.check` | [决策契约](extensions/decision/README.md) |
 | 切片与合并：Slice 边界、trunk-safe 分类、PR 分组 | `speckit.delivery.slice` | [交付契约](extensions/delivery/README.md) |
@@ -54,16 +54,9 @@ Spec Kit 把需求变成 `Spec → Plan → Tasks`。Spec Kit Delivery 把这些
 
 Feature 主线包含三次审批。发布和合并 PR 另需授权。各阶段的阅读复核、追加任务和评审修复见 [Feature Workflow](workflows/feature-delivery/README.md)。
 
-```mermaid
-flowchart TD
-    explore["Doctor → 检索已有 ADR → 探索"] -->|范围确认| design["Spec → Clarify → Plan<br/>按需提出 Proposed ADR"]
-    design -->|设计确认| tasks["Tasks → Slice → Analyze"]
-    tasks -->|执行／切片确认| verify["Ralph 实现 → 文档同步 → 候选核验"]
-    verify -->|Quality、Standards 和 Review 通过| finalize["按需定稿 ADR<br/>候选有变更时刷新验证"]
-    finalize --> handoff["Evidence 与 PR 正文"]
-    handoff -->|PR 已合并或关闭| close["Close 记录交付结果"]
-    close -. 下一轮沿用已合并的代码与 ADR .-> explore
-```
+![交付闭环：Doctor → Explore 检索 ADR，Design 规划，Tasks 切片，Ralph 实现，Verify 核验，Finalize 定稿 ADR，Handoff 封存证据，Close 记录 PR 结果，再进入下一轮](assets/diagrams/delivery-loop.zh-CN.svg)
+
+*图 1：三次审批、逐段取证与 PR 结果收口的交付闭环（[SVG](assets/diagrams/delivery-loop.zh-CN.svg) · [JSON 源数据](assets/diagrams/delivery-loop.zh-CN.json) · [渲染说明](assets/diagrams/README.md)）。*
 
 <details>
 <summary>展开细节全览图</summary>
@@ -97,6 +90,7 @@ flowchart TD
 
 | Lane | 适用范围 | 主要路径 |
 | --- | --- | --- |
+| Audit | CI、Actions 或 SD 耗时分析，尚未授权实施 | 只读测量 → 瓶颈报告 → 推荐下一 Lane |
 | Feature | 新行为、跨模块、架构变化 | 完整 SDD 流程 + Slice |
 | Bugfix | 预计有界的缺陷 | 取证 → 评估/红色证据 → 修复范围确认 → 修复 → 验证 |
 | Lightweight | 机械、文档、行为不变的小改动 | 范围 → 修改 → 定向证据 |
@@ -132,14 +126,14 @@ specify init . --integration opencode --script sh
 ### 3. 安装 Bundle
 
 ```bash
-base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.10.4/catalogs
+base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.10.5/catalogs
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
 specify workflow catalog add "$base/workflows.json" --name speckit-delivery
 specify bundle catalog add "$base/bundles.json" --id speckit-delivery --policy install-allowed
 specify bundle install speckit-delivery
 ```
 
-Bundle 会安装 Delivery、Decision、Ralph、Review、Simplify、Evidence、Quality、Docs Sync、Diagram 扩展，以及 Spec Kit 官方的 Bug 扩展和 Feature、Bugfix、Lightweight 三条 Workflow。不要混用不同 Tag 的组件。新项目也可使用 `scripts/bootstrap-sd.ps1` / `scripts/bootstrap-sd.sh` 的引导安装；每条安装命令都会先提示，拒绝则不执行。见[快速配置](快速配置.md#引导安装)。
+Bundle 会安装 Delivery、Decision、Ralph、Review、Simplify、Evidence、Quality、Docs Sync、Diagram 扩展，以及 Spec Kit 官方的 Bug 扩展和 Feature、Bugfix、Lightweight、Performance Audit 四条 Workflow。不要混用不同 Tag 的组件。新项目也可使用 `scripts/bootstrap-sd.ps1` / `scripts/bootstrap-sd.sh` 的引导安装；每条安装命令都会先提示，拒绝则不执行。见[快速配置](快速配置.md#引导安装)。
 
 #### 升级已有 Bundle
 
@@ -159,7 +153,7 @@ Bundle 会安装 Delivery、Decision、Ralph、Review、Simplify、Evidence、Qu
 /sd 为特权配置变更增加审计轨迹。
 ```
 
-路由器会检查项目并选择 Feature、Bugfix 或 Lightweight。Feature 会逐步展示 Spec Kit 过程文件并等待你确认继续。也可运行 `specify workflow run feature-delivery --input delivery_run=audit-trail-01 --input spec="为特权配置变更增加审计轨迹"`。
+路由器会检查项目并选择 Audit、Feature、Bugfix 或 Lightweight。Feature 会逐步展示 Spec Kit 过程文件并等待你确认继续。也可运行 `specify workflow run feature-delivery --input delivery_run=audit-trail-01 --input spec="为特权配置变更增加审计轨迹"`。
 
 Windows 使用 Python Launcher 时可加 `--input runtime_python="py -3"`，Linux/macOS 可选 `python3`；必须是项目已验证的本地解释器调用。系统 shell 的启动错误需先修复，运行时不会修改全局 shell 配置。
 

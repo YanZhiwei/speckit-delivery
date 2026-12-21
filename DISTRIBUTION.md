@@ -60,7 +60,7 @@ blocks release before the Tag is created.
 ## Local verification
 
 Use a clean temporary Spec Kit project, install every local extension and all
-three workflows, copy the bundle into that project, then run:
+four workflows, copy the bundle into that project, then run:
 
 ```bash
 uv run --with pyyaml python scripts/stamp_release.py --version <version> --check

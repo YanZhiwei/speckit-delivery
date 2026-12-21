@@ -6,6 +6,30 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 Changes for the next release will be recorded here.
 
+## [0.10.5] - 2026-12-21
+
+### Added
+
+- Add a read-only Delivery Audit lane and `performance-audit` workflow for measuring CI, Actions, SD, and existing Delivery Run bottlenecks before implementation is authorized.
+- Add machine-readable audit outcomes that separate measured facts, reported records, hypotheses, limitations, and the narrowest recommended follow-up lane.
+- Add bilingual README delivery-closure SVG overviews generated from checked-in JSON sources with `fireworks-tech-graph` Style 1.
+
+### Changed
+
+- Route ambiguous performance and optimization questions to Audit before Feature, Bugfix, or Lightweight implementation.
+- Preserve `batch` as the default for new projects while retaining legacy `per-task` behavior for existing projects without an explicit closure-mode setting.
+- Archive native owner reports and cited evidence under ticket-scoped immutable Runtime paths so retries cannot overwrite bytes referenced by older receipts.
+- Update Bundle, catalogs, extension metadata, bilingual README guidance, and clean-project installation coverage for the new Audit command and workflow.
+
+### Fixed
+
+- Prevent repeated native report and JUnit-style evidence filenames from invalidating earlier receipt bindings during retries.
+
+### Verification
+
+- Pass distribution validation, Runtime, workflow-runtime, task-closure, project-sync, quality-profile, delivery-outcome, PR-status, smoke-record, documentation-link, and README structure checks.
+- Pass six-host clean-project Bundle installation and verify the new `performance-audit` workflow is installed from the local release-shaped catalogs.
+
 ## [0.10.4] - 2026-12-19
 
 ### Fixed

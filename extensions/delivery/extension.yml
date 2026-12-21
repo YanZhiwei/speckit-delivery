@@ -3,7 +3,7 @@ schema_version: "1.0"
 extension:
   id: delivery
   name: Spec Kit Delivery Core
-  version: "0.10.4"
+  version: "0.10.5"
   description: "Bound delivery research, prepare role-aware context and cooperation plans, select methods, slice changes, and orchestrate evidence-backed handoff."
   category: process
   effect: read-write
@@ -20,10 +20,13 @@ provides:
     - name: speckit.delivery.route
       file: commands/speckit.delivery.route.md
       aliases: [sd]
-      description: "Choose and orchestrate the Feature, Bugfix, or Lightweight delivery lane."
+      description: "Choose and orchestrate the Audit, Feature, Bugfix, or Lightweight delivery lane."
     - name: speckit.delivery.explore
       file: commands/speckit.delivery.explore.md
       description: "Establish the current implementation baseline and gaps, investigate code/history/references, and present candidate scope for review."
+    - name: speckit.delivery.audit
+      file: commands/speckit.delivery.audit.md
+      description: "Measure delivery and CI bottlenecks without creating a delivery run or changing project files."
     - name: speckit.delivery.method
       file: commands/speckit.delivery.method.md
       description: "Apply a configured design, diagnosis/testing, or review method within the existing phase and return scope-bound analysis."

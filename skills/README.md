@@ -46,7 +46,7 @@ Keep three kinds of evidence separate:
 
 | Evidence | What it establishes | What it does not establish |
 | --- | --- | --- |
-| Workflow/catalog compatibility | The integration is admitted by the three workflows | Installation, dispatch, or model behavior |
+| Workflow/catalog compatibility | The integration is admitted by the workflows | Installation, dispatch, or model behavior |
 | Clean-project installation probe | Built archives, rendered prompts, native arguments, entry ownership, installed workflows/runtime, upgrade/reinstall/removal, and configuration preservation | Authentication, actual host CLI execution, or semantic delivery quality |
 | Recorded live-host smoke run | The observed host/version completed the recorded scenario | Other hosts, operating systems, or scenarios |
 

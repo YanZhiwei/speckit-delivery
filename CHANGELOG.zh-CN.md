@@ -7,6 +7,30 @@
 
 下一版本的变化将在这里记录。
 
+## [0.10.5] - 2026-12-21
+
+### 新增
+
+- 新增只读 Delivery Audit lane 和 `performance-audit` workflow，在授权实施前测量 CI、Actions、SD 及现有 Delivery Run 的瓶颈。
+- 新增机器可读的审计结果，区分已测事实、已有记录、假设、限制以及范围最窄的后续 Lane 建议。
+- 新增中英文 README 交付闭环 SVG 总览图，使用 `fireworks-tech-graph` Style 1 从仓库内的 JSON 源数据渲染生成。
+
+### 变更
+
+- 对性能分析和优化意图不明确的请求，先路由到 Audit，再进入 Feature、Bugfix 或 Lightweight 实施。
+- 新项目继续默认使用 `batch`，没有显式收口模式的已有项目继续保留 legacy `per-task` 行为。
+- 将 native owner report 和引用的 evidence 归档到按 ticket 隔离的 Runtime 不可变路径，避免重试覆盖旧 receipt 引用的字节。
+- 更新 Bundle、catalog、扩展元数据、中英文 README 说明以及 clean-project 安装覆盖，纳入新的 Audit 命令和 workflow。
+
+### 修复
+
+- 避免重试时重复使用 native report 或 JUnit 风格 evidence 文件名导致历史 receipt 绑定失效。
+
+### 验证
+
+- 通过分发校验、Runtime、workflow-runtime、task-closure、project-sync、quality-profile、delivery-outcome、PR-status、smoke-record、文档链接和 README 结构检查。
+- 通过六宿主 clean-project Bundle 安装，并确认新的 `performance-audit` workflow 从本地 release-shaped catalog 成功安装。
+
 ## [0.10.4] - 2026-12-19
 
 ### 修复
