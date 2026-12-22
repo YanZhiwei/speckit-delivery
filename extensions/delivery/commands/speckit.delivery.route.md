@@ -13,7 +13,10 @@ $ARGUMENTS
 ## Operational actions
 
 The router also owns the small `/sd` control surface. An empty `/sd` or
-`/sd help` maps to `action=help`; `/sd sync` maps to `action=sync`;
+`/sd help` maps to `action=help`; `/sd sync` maps to `action=sync`.
+With an `adr`, `evidence`, or `adr,evidence` selector (case-insensitive, allowing
+spaces around the comma), `/sd sync <selector>` maps to
+`action=sync-artifacts target=<selector>` using the lowercase selector.
 `/sd status [run]`, `/sd resume <run>`,
 `/sd stage-review <run> stage=specify|clarify|plan|tasks|analyze|converge`, and
 `/sd checkpoint <run> stage=initial|converge|simplify|outgoing-repair` map to the
@@ -33,6 +36,50 @@ new delivery routing. They must not start a lane implicitly:
   this project-wide action. Check is read-only; apply needs its actual reviewed
   user approval and may not install/upgrade, repair product code, or change remote
   settings without separate authorization.
+- `action=sync-artifacts target=adr|evidence|adr,evidence mode=check|apply`
+  checks the whole project. Default to `mode=check`; the scan takes no run ID.
+  From the project root, run the installed helper:
+  `<verified-python> .specify/extensions/delivery/scripts/delivery_runtime.py sync-artifacts --kind <target> --json`.
+  Report `ARTIFACT_SYNC` with the scan coverage, scanned/healthy/issue counts, and
+  each issue's exact path/run, diagnosis, `fix_status`, and next owner. An empty
+  scope differs from a clean scan. Use local evidence only for this inventory.
+  Return here in check mode, or when there are no actionable items.
+  In apply mode, save the original check JSON in a temporary scratch file and use
+  the following sequence:
+  1. Present the exact selected paths/runs and proposed changes. Require actual
+     user approval of that scope, or reuse an earlier approval of the exact
+     changes. For each selected item, recheck its identity, current bytes and
+     owning run/source branch. Use `status --run <id>` to preserve any pending
+     owner tickets, attempts or tasks. Recover them through their original owners.
+  2. For ADRs, use Decision Finalize and Decision Check for the selected records
+     with the decision owner's explicit disposition and the matching reviewed
+     implementation. For a decision already in integrated history, follow
+     Decision Check's correction or supersession guidance. A pending or invalid
+     status alone does not authorize acceptance.
+  3. For Evidence with an observed open PR/MR, or a locally verified unpublished
+     candidate, use the exact source checkout. Recheck the approved target and
+     current publication state using available local Git and, when needed and
+     authorized, the project's tracker. Stop if the record is on the target or
+     publication state remains unknown. Restore missing same-run inputs first.
+     Use the existing review gates and publication checkpoint, refreshing any
+     stale Quality, Standards and Review receipts before Evidence Collect,
+     `require --kind evidence`, and Handoff. Preserve prior validation snapshots.
+     Run this step only when Evidence was selected and needs refreshing.
+  4. For a tracked historical run whose Close outcome is missing, use Close only
+     with its required identity and verified terminal proof. Leave Git-integrated
+     Evidence, recorded terminal outcomes, and historical Bug files unchanged.
+  5. Label a selected item `fixable` after the owning command's prerequisites
+     and approval have been established. After the owner finishes, recheck in
+     that item's source checkout before moving to another one:
+     `<verified-python> .specify/extensions/delivery/scripts/delivery_runtime.py sync-artifacts --kind <target> --sync-before <original-json> --sync-completed <adr|refresh|close|blocked>:<exact-path> --json`.
+     Use `blocked` for an attempted item whose owner reports a blocker. Pass
+     `adr`, `refresh`, or `close` only when that owner actually completed its
+     authorized action. Report `fixed` only when the helper verifies the result.
+     Summarize each attempted item once with its before/after status and any
+     remaining owner blocker. List deferred items as `skipped`, preserving the
+     original `approval-required` or `unverified` reason where applicable.
+     End with the inventory counts and the fixed, blocked and skipped totals.
+     Apply does not authorize publication, remote changes, or commits.
 - `action=status delivery_run=<id>` runs the installed standard-library helper
   from the project root:
   `<verified-python> .specify/extensions/delivery/scripts/delivery_runtime.py status --run <id> --json`.
@@ -130,6 +177,15 @@ new delivery routing. They must not start a lane implicitly:
   owns routing through existing lane owners; it does not hand-edit the queue or
   replace their closure checks. After application, return to native Simplify Verify,
   fresh Quality/Standards, and independent Review; never self-approve resolution.
+- `action=publication-checkpoint delivery_run=<id>` prepares the final committed
+  candidate after the review gate and any Decision Finalize/Check. Read the
+  run's effective `outcome_policy` through Runtime `status --run <id> --json`.
+  In Git mode, check the exact review presented at the gate and authorization for any later
+  ADR disposition. Reconcile exact reviewed paths, unrelated
+  work, and project Git authorization. Commit only the intended candidate
+  changes under existing authorization. If authorization or scope is missing,
+  return the blocker and exact action. Tracked mode has no new checkpoint.
+  The lane's existing freshness checks own re-verification after this action.
 - `action=phase delivery_run=<id> name=<phase>` records only the current owner
   phase through `phase`; it does not assert semantic completion. `handoff` is
   accepted only after current Review and same-run Evidence pass.
@@ -206,6 +262,12 @@ inputs changed cannot reuse the old choice. If no actual reply exists, stop with
 the pending question.
 
 ## Runtime admission for new work
+
+For each new delivery request, run the installed Runtime `reconcile --json`
+from the project root before creating the new run. Summarize unresolved Git
+integration checks as maintenance findings; unrelated runs do not block routing.
+The check uses the locally available target refs and performs no fetch or write.
+`status` also checks sealed Git Evidence when reading a run.
 
 For every new delivery run, including inline `/sd` orchestration, verify the
 installed runtime and its task/outcome companion helpers before planning or
@@ -446,13 +508,19 @@ choice and observation directory to Evidence.
 
 ## Outcome and retirement
 
-Handoff ends before publication. Once the user separately authorizes publishing
-and the pull request actually merges or closes, run `speckit.delivery.close` with
-the observed outcome. A merged run becomes `delivered`; a PR closed without
-merging becomes `abandoned` and keeps one self-contained `evidence.md`
-retirement note; a replaced run becomes `superseded` with a resolvable reference.
-Delete only the run-workspace artifacts inside that run, never `evidence.md` or
-another run.
+Handoff ends before publication. In Git mode, use the existing Review gate to obtain explicit confirmation of
+this run's named ADR dispositions. Finalize and check them in Feature and Bugfix
+before Evidence. Commit the authorized final candidate and refresh affected checks
+before `require --kind evidence`. The Lightweight lane returns architecture
+changes to the appropriate lane. Publish the sealed Evidence with the candidate;
+subsequent SD status and startup derive integration from the target history.
+
+For tracked Evidence, once the user separately authorizes publication and the PR
+actually merges or closes, run `speckit.delivery.close` with the observed outcome.
+A merged run becomes `delivered`; a PR closed without merging becomes `abandoned`
+and keeps one self-contained `evidence.md` retirement note. A replaced run
+becomes `superseded` with a resolvable reference. Delete only the run-workspace
+artifacts inside that run, preserving `evidence.md` and other runs.
 
 One-off operational records (installation, upgrade, bootstrap, or manual
 governance action) are not delivery runs. Keep their authoritative record in the
@@ -478,9 +546,9 @@ unresolved fact gap blocks review; `auto` reports it. Internal-only changes no-o
 Run `doctor → decision.context (discover) → explore → bug.assess → assessment/scope
 approval → decision.context (resolve) → quality.brief → bug.fix → bug.test`, then
 the Bugfix workflow's quality, standards, simplification, package README,
-bounded review/fix loop, review gate, decision check, review freshness check,
-evidence, and handoff steps. After the authorized PR outcome, close the run with
-`speckit.delivery.close`. Reuse the assessment as the bounded repair contract;
+bounded review/fix loop, review gate, Decision Finalize/Check, publication
+checkpoint, review freshness check, Evidence, and Handoff steps. Reuse the
+assessment as the bounded repair contract.
 do not require a full Feature spec or a second root-cause report.
 
 ## Lightweight and completion
@@ -488,11 +556,9 @@ do not require a full Feature spec or a second root-cause report.
 For Lightweight, follow its existing YAML sequence:
 `doctor → quality.brief → delivery.lightweight → simplify.scan (apply/verify only
 accepted candidates) → docs-sync.package-readme → quality.check →
-review.standards → bounded review/fix loop → final review gate → evidence.collect
-→ delivery.handoff`, then close the run after the authorized PR outcome. State the relevant paths and intended small scope;
-do not require full exploration, external research, or two approval rounds for a
-mechanical change. The local routing command completes at `HANDOFF_READY` only when the selected
-lane has no blocker, current Review/Quality/Standards and evidence match the
-outgoing contents, and a usable PR body exists. Report the separately authorized
-publication/outcome as the exact pending action. Terminal delivery completion
-requires Close's recorded status to match the observed external outcome.
+review.standards → bounded review/fix loop → final review gate → publication
+checkpoint → refresh stale checks → evidence.collect → delivery.handoff`.
+State the relevant paths and intended small scope. The local routing command
+completes at `HANDOFF_READY` when current Review/Quality/Standards and Evidence
+match the outgoing contents and a usable PR/MR body exists. Report the pending
+publication and follow the configured outcome policy above.

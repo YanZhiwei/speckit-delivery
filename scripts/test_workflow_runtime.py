@@ -292,6 +292,10 @@ class FakeConsumers:
             handoff = self.root / ".specify" / "delivery" / str(run) / "pull-request.md"
             handoff.parent.mkdir(parents=True, exist_ok=True)
             handoff.write_text("# Proposed handoff\n\nVerified bounded fixture change.\n", encoding="utf-8")
+        elif command == "speckit.delivery.route" and self.token(args, "action") == "publication-checkpoint":
+            state = self._runtime().load()
+            if self.token(args, "lane") != state["lane"] or self.token(args, "review_approval") != "approve":
+                raise AssertionError(f"invalid publication checkpoint: {args}")
         elif command == "speckit.delivery.doctor":
             return {"exit_code": 0, "stdout": self.doctor_report, "stderr": ""}
         elif command == "speckit.delivery.skill":
@@ -987,6 +991,11 @@ class FullWorkflowConsumers(FakeConsumers):
                 )
             elif action == "apply-simplification":
                 self._apply_simplification(args)
+            elif action == "publication-checkpoint":
+                self._expect(self.token(args, "review_approval") == "approve", "publication checkpoint bypassed the review gate")
+                if self._runtime().outcome_policy(self._runtime().load()) == "git":
+                    self._git("add", "--", "src/app.py")
+                    self._git("commit", "-m", "authorized candidate checkpoint")
             elif action == "stage-review":
                 self._expect(self.token(args, "stage") in {"specify", "clarify", "plan", "tasks", "analyze", "converge"}, "stage review lost its stage")
                 return {"exit_code": 0, "stdout": "STAGE_REVIEW: pending\n", "stderr": ""}
@@ -1051,6 +1060,10 @@ class FullWorkflowConsumers(FakeConsumers):
             run = self._run_id(args)
             evidence = self._run_dir(args) / "evidence.md"
             reviewed_head = self._git("rev-parse", "HEAD").stdout.strip()
+            target_field = (
+                "- **integration_target**: refs/heads/delivery-target\n"
+                if self._runtime().outcome_policy(self._runtime().load()) == "git" else ""
+            )
             text = (
                 f"- **delivery_run**: {run}\n"
                 f"- **lane**: {self.lane}\n"
@@ -1060,6 +1073,7 @@ class FullWorkflowConsumers(FakeConsumers):
                 f"- **content_fingerprint**: {RUNTIME.digest(b'fixture-content')}\n"
                 f"- **requirements_fingerprint**: {RUNTIME.digest(b'fixture-requirements')}\n"
                 "- **repository_checks**: not-run (fixture)\n"
+                f"{target_field}"
                 "## Architecture and maintainability\n\n"
                 "| area | disposition |\n| --- | --- |\n"
                 "| boundaries | aligned |\n"
@@ -1169,6 +1183,8 @@ class WorkflowRuntimeTest(unittest.TestCase):
         cap: int = 3,
         convergence_cap: int = 3,
         task_closure_mode: str | None = "per-task",
+        *,
+        outcome_policy: str | None = "tracked",
     ) -> tuple[tempfile.TemporaryDirectory[str], Path]:
         temporary = tempfile.TemporaryDirectory(
             prefix="workflow-runtime-",
@@ -1199,6 +1215,8 @@ class WorkflowRuntimeTest(unittest.TestCase):
         )
         if task_closure_mode is not None:
             config_text += f"task_closure_mode: {task_closure_mode}\n"
+        if outcome_policy is not None:
+            config_text += f"outcome_policy: {outcome_policy}\n"
         config.write_text(config_text, encoding="utf-8")
         (root / "src").mkdir(parents=True)
         (root / "src/app.py").write_text("VALUE = 1\n", encoding="utf-8")
@@ -1291,9 +1309,15 @@ class WorkflowRuntimeTest(unittest.TestCase):
         with_observe: bool | None = None,
         capture_screenshots: bool | None = None,
         with_mature_skill_simplify: bool | None = None,
+        git_outcome: bool = False,
     ):
         definition = WorkflowDefinition.from_yaml(ROOT / "workflows/lightweight-delivery/workflow.yml")
-        temporary, root = self.temporary_project()
+        temporary, root = self.temporary_project(outcome_policy=None if git_outcome else "tracked")
+        if git_outcome:
+            self.git(root, "branch", "delivery-target")
+            with (root / ".git/info/exclude").open("a", encoding="utf-8") as stream:
+                stream.write(f"/.specify/delivery/{run}/simplifications.md\n")
+            (root / "src/app.py").write_text("VALUE = 2\n", encoding="utf-8")
         # Move the fake's root binding after the project is known.
         fake.root = root
         engine = WorkflowEngine(root)
@@ -1890,6 +1914,15 @@ class WorkflowRuntimeTest(unittest.TestCase):
                     self.assertIn(f"`screenshot_status`: {screenshots}\n", text)
                 handoff = (run_dir / "pull-request.md").read_text(encoding="utf-8")
                 self.assertIn("架构与维护性审查", handoff)
+
+    def test_lightweight_git_publication_refreshes_review_and_seals_evidence(self):
+        fake = FullWorkflowConsumers(Path("."), lane="lightweight")
+        _, root, state = self.run_lightweight(fake, run="lightweight-git", git_outcome=True)
+        self.assert_workflow_status(state, "completed")
+        self.assertEqual(fake.review_calls, 2)
+        evidence = root / ".specify/delivery/lightweight-git/evidence.md"
+        self.assertIn("- **outcome_policy**: git\n", evidence.read_text(encoding="utf-8"))
+        self.assertEqual(RUNTIME.Runtime(root, "lightweight-git").status()["status"], "handoff-ready")
 
     def test_lightweight_mature_skill_simplify_is_opt_in(self):
         for enabled in (False, True):

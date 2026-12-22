@@ -177,6 +177,16 @@ Always include:
   verdict or its snapshot/coverage contract.
 - **Review focus**, **rollback**, and a short **submission checklist**.
 
+For Git-mode Evidence, include the four machine fields in the final publication
+body and carry the sealed Evidence in this PR/MR. The candidate must already
+have its explicitly approved ADRs and their indexes finalized and committed.
+The authorized publisher runs the [final publication check](../templates/runtime.md#final-publication-check)
+against the actual candidate commit before marking it ready for merge. Provide
+this check as the next action for manual publication. Omit `PR_CLOSE_HINT` for
+Git mode. After integration, `/sd status` or the next SD run verifies the
+locally available target history. Use platform-specific publication hints only
+when that platform has been verified.
+
 When the body will be used by a downstream CI template, keep these literal
 machine fields at the top of the body and bind them to the same run:
 

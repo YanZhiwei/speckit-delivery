@@ -100,10 +100,11 @@ resolve the run's [browser evidence choice](extensions/delivery/templates/skill-
 The workflow carries observation and screenshot choices independently. Evidence
 and Handoff report the result from the same run.
 
-Delivery Close owns only the durable record's outcome and the run workspace. It
-never publishes, merges, or rewrites another run; `evidence.md` remains the single
-durable record. Installation, upgrade, and bootstrap records are operational
-one-offs owned by the project's evidence root, not delivery runs.
+Delivery Close verifies outcomes and owns tracked-mode retirement. With the
+[Git outcome policy](extensions/delivery/templates/runtime.md#git-outcome-policy),
+Runtime seals validation in the original PR/MR and derives integration from
+locally available Git history. Installation, upgrade, and bootstrap records
+remain operational one-offs owned by the project's evidence root.
 
 Package README is owned by Docs Sync and runs before review in every lane. It
 derives content from the package manifest and public surface; comparable-project

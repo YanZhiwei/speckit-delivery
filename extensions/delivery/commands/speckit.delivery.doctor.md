@@ -183,10 +183,10 @@ configuration.
 Verify the configured `pull_request_template` exists when non-null. If
 `install_pull_request_template` is true, require the approved static template at
 `.github/pull_request_template.md` and report a mismatch as stale; if false, do
-not claim GitHub UI will use the extension fallback. Verify Handoff writes a real run-bound
-`PR_BODY_PATH` and prints a `gh pr create --body-file` hint; a standalone
-no-run result may be inline, but must not claim a durable path or fabricate a
-command.
+not claim GitHub UI will use the extension fallback. Verify Handoff writes a real
+run-bound `PR_BODY_PATH` and, when the GitHub publication target is verified,
+prints a `gh pr create --body-file` hint. A standalone no-run result may be
+inline and has no run-bound path or publication command.
 
 Audit `.specify/delivery/*/evidence.md` when the delivery root exists, but
 separate the supplied current run from unrelated-run maintenance. Read the
@@ -202,9 +202,10 @@ an unrecorded final run is healthy.
 For the current run, report as blockers: missing required pre-Evidence
 checkpoint/packet; absent previously recorded or final evidence; a `delivered`
 record with no pull-request or merge reference; an `abandoned` record with no
-reason; a `superseded` record whose `superseded_by` does not resolve; and an
-active record whose reachable tracker shows its PR already merged or closed
-without a recorded outcome. An operational one-off record (installation,
+reason; or a `superseded` record whose `superseded_by` does not resolve. For
+tracked Evidence, also flag an active record whose reachable tracker shows its
+PR already merged or closed without a recorded outcome. For sealed Git Evidence,
+use Runtime `reconcile` and report its integration state. An operational one-off record (installation,
 upgrade, bootstrap) maintained under the delivery root belongs in the project's
 durable evidence root and is a maintenance finding unless it is the requested
 run. Report unavailable remote state as `unverified` with its limitation; never

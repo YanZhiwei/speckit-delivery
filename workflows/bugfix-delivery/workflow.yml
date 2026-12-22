@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: "bugfix-delivery"
   name: "Spec Kit Bugfix Delivery"
-  version: "0.10.7"
+  version: "0.10.8"
   author: "Yan Zhiwei"
   description: "Evidence-first structure/history exploration, bug assessment and scope approval, guarded repair, regression validation, quality, review, and handoff."
 
@@ -449,14 +449,24 @@ steps:
 
   - id: review-gate
     type: gate
-    message: "Approve only a complete current snapshot-bound REVIEW_VERDICT: pass for all six dimensions, verified finding closure, full coverage including applicable ADR verification, accepted actual review independence, and passing regression evidence. Blocked/incomplete or exhausted repairs stop delivery."
+    message: "Approve only a complete current snapshot-bound REVIEW_VERDICT: pass for all six dimensions, verified finding closure, full coverage, accepted independence, and passing regression evidence. Approval also confirms the exact ADR dispositions presented in the same review. Reject if a changed ADR has no agreed disposition or if any blocker remains."
     options: [approve, reject]
     on_reject: abort
+
+  - id: decision-finalize
+    command: speckit.decision.finalize
+    integration: "{{ inputs.integration }}"
+    input: { args: "lane=bugfix delivery_run={{ inputs.delivery_run }} bug_slug={{ inputs.bug_slug }} assessment=.specify/bugs/{{ inputs.bug_slug }}/assessment.md exploration=.specify/delivery/{{ inputs.delivery_run }}/exploration.md {{ inputs.report }} Check the exact Bugfix scope and decisions presented at the preceding review gate. Follow Decision Finalize's Git-mode checkpoint before the freshness checks." }
 
   - id: decision-check
     command: speckit.decision.check
     integration: "{{ inputs.integration }}"
     input: { args: "{{ inputs.report }} delivery_run={{ inputs.delivery_run }} bug_slug={{ inputs.bug_slug }} assessment=.specify/bugs/{{ inputs.bug_slug }}/assessment.md exploration=.specify/delivery/{{ inputs.delivery_run }}/exploration.md Read the actual Bug slug and assessment path from this packet, not the run id." }
+
+  - id: publication-checkpoint
+    command: speckit.delivery.route
+    integration: "{{ inputs.integration }}"
+    input: { args: "action=publication-checkpoint lane=bugfix delivery_run={{ inputs.delivery_run }} review_approval={{ steps.review-gate.output.choice }}" }
 
   - id: review-close-needed
     type: shell

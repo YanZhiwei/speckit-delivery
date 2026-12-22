@@ -819,6 +819,8 @@ def close_record(
     evidence_text = _read_text(evidence_path, "evidence.md")
     current_block, current_values, historical_text = _current_block(evidence_text)
     historical_values = _fields(historical_text)
+    if _first(historical_values, "outcome_policy") == "git":
+        _fail("Git-mode Evidence is immutable. Use Delivery Runtime reconcile to check target integration.")
     identity_values = current_values if current_block is not None else historical_values
     evidence_run = _first(identity_values, "delivery_run")
     evidence_lane = _first(identity_values, "lane")

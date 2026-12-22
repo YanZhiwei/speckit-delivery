@@ -288,6 +288,13 @@ class DeliveryOutcomeTest(unittest.TestCase):
         self.assertIn(f"- **observed_at**: {simultaneous}", self.evidence.read_text(encoding="utf-8"))
         self.assertFalse(self.call()["changed"])
 
+    def test_git_evidence_remains_immutable_when_legacy_close_is_called(self) -> None:
+        before = b"- **outcome_policy**: git\n" + self.evidence.read_bytes()
+        self.evidence.write_bytes(before)
+        with self.assertRaisesRegex(OUTCOME.OutcomeError, "Git-mode Evidence is immutable"):
+            OUTCOME.close_record(self.runtime, "merged", True, "31", None)
+        self.assertEqual(self.evidence.read_bytes(), before)
+
     def test_runtime_close_record_refreshes_observation_after_success(self) -> None:
         run = "runtime-close-run"
         runtime_module_path = ROOT / "extensions/delivery/scripts/delivery_runtime.py"
@@ -296,6 +303,7 @@ class DeliveryOutcomeTest(unittest.TestCase):
             self.fail("Cannot load the Delivery runtime helper")
         runtime_module = importlib.util.module_from_spec(runtime_spec)
         exec(compile(runtime_module_path.read_bytes(), str(runtime_module_path), "exec"), runtime_module.__dict__)
+        self.write(".specify/extensions/delivery/delivery-config.yml", "outcome_policy: tracked\n")
         runtime = runtime_module.Runtime(self.root, run)
         runtime.init("lightweight")
         directory = runtime.directory
@@ -330,8 +338,15 @@ class DeliveryOutcomeTest(unittest.TestCase):
             "url": "https://github.com/owner/repo/pull/31",
         }
         (local / "observed-pr.json").write_text(json.dumps(observed) + "\n", encoding="utf-8")
+        project = runtime_module.Runtime(self.root, None)
+        original_scan = project.sync_artifacts("evidence")
+        evidence_path = evidence.relative_to(self.root).as_posix()
+        self.assertIn(evidence_path, {item["path"] for item in original_scan["evidence"] if item["status"] == "outcome-unverified"})
         result = runtime.close_record("merged", True, "31", "runtime/observed-pr.json")
         self.assertEqual(result["status"], "delivered")
+        recheck = project.sync_artifacts("evidence", original_scan, [f"close:{evidence_path}"])
+        repaired = next(item for item in recheck["repairs"]["items"] if item["path"] == evidence_path)
+        self.assertEqual((repaired["before"], repaired["after"], repaired["fix_status"]), ("outcome-unverified", "delivered", "fixed"))
         state = runtime.load()
         self.assertEqual(
             state["evidence_observation"]["sha256"],

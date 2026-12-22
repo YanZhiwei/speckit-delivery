@@ -392,6 +392,8 @@ def check_router_entry(project: Path, integration: str) -> tuple[Path, Path | No
     runtime_reference = ".specify/extensions/delivery/scripts/delivery_runtime.py"
     if runtime_reference not in router_text or runtime_reference not in alias_text:
         raise RuntimeError(f"{integration} route/alias lost its installed runtime helper reference")
+    if "sync-artifacts --kind <target> --json" not in alias_text:
+        raise RuntimeError(f"{integration} route/alias lost the ADR and Evidence sync entry")
     source_route = (ROOT / "extensions/delivery/commands/speckit.delivery.route.md").read_text(
         encoding="utf-8"
     )
@@ -935,6 +937,10 @@ def main() -> int:
         custom_config = config_path.read_text(encoding="utf-8").replace(
             "max_review_fix_rounds: 3", "max_review_fix_rounds: 2"
         )
+        if not re.search(r"(?m)^outcome_policy: git$", custom_config):
+            raise RuntimeError("Fresh project did not get the Git outcome default")
+        # Model an upgraded project whose preserved configuration predates this key.
+        custom_config = re.sub(r"(?m)^outcome_policy: git\n", "", custom_config)
         config_path.write_text(
             custom_config + "\n# Project-owned setting: preserve this customization.\n",
             encoding="utf-8",

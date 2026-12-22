@@ -34,7 +34,10 @@ adapter receives no `key=value` arguments.
    never presents or records the simplify decision, applies a candidate, edits
    source/`tasks.md`/Bug reports, or starts another verification pass. The
    existing simplify gate and lane-owned application remain with the workflow
-   or `/sd`; rejecting candidates there continues the lane unchanged.
+   or `/sd`; rejecting candidates there continues the lane unchanged. In `NEXT`,
+   point to the lane's remaining Review, ADR disposition (when applicable),
+   Evidence, and Handoff for this same run. The hook is an advisory handoff back
+   to the lane.
 
 ## Completion
 
