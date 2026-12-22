@@ -7,6 +7,7 @@ Usage:
   pwsh -NoProfile -File scripts/bootstrap-sd.ps1 -Integration opencode
   pwsh -NoProfile -File scripts/bootstrap-sd.ps1 -Yes
   pwsh -NoProfile -File scripts/bootstrap-sd.ps1 -DryRun
+  pwsh -NoProfile -File scripts/bootstrap-sd.ps1 -Doctor -Json
 #>
 [CmdletBinding()]
 param(
@@ -21,7 +22,13 @@ param(
     [switch]$InitExisting,
     [string]$Root,
     [string]$Specify,
-    [string]$Uv
+    [string]$Uv,
+    [switch]$Doctor,
+    [switch]$Json,
+    [string]$Config,
+    [string]$Python,
+    [string]$PowerShell,
+    [switch]$SaveEnvironment
 )
 
 $ErrorActionPreference = 'Stop'
@@ -33,6 +40,13 @@ if ($Integration) { $forward += @('--integration', $Integration) }
 if ($Script) { $forward += @('--script', $Script) }
 if ($Yes) { $forward += '--yes' }
 if ($DryRun) { $forward += '--dry-run' }
+if ($Doctor) { $forward += '--doctor' }
+if ($Json) { $forward += '--json' }
+if ($Config) { $forward += @('--config', $Config) }
+if ($Python) { $forward += @('--python', $Python) }
+if ($PowerShell) { $forward += @('--powershell', $PowerShell) }
+if ($SaveEnvironment) { $forward += '--save-environment' }
+if ($IsWindows) { $forward += @('--launcher-powershell', (Join-Path $PSHOME 'pwsh.exe')) }
 if ($NoInit) { $forward += '--no-init' }
 if ($InitExisting) { $forward += '--init-existing' }
 if ($Root) { $forward += @('--root', $Root) }
@@ -55,9 +69,32 @@ foreach ($candidate in $candidates) {
 }
 
 $uvPath = $Uv
+if (-not $uvPath -and $env:SPECKIT_DELIVERY_UV) {
+    $uvPath = $env:SPECKIT_DELIVERY_UV
+    if ($uvPath -match '^~[\\/]') { $uvPath = Join-Path $HOME $uvPath.Substring(2) }
+    if (-not [IO.Path]::IsPathFullyQualified($uvPath)) {
+        Write-Error 'SPECKIT_DELIVERY_UV must be an absolute path or a path starting with ~/.'
+    }
+}
 if (-not $uvPath) {
     $uvCommand = Get-Command uv -CommandType Application -ErrorAction SilentlyContinue
     if ($uvCommand) { $uvPath = $uvCommand.Source }
+}
+if ($Doctor) {
+    if ($uvPath) {
+        $uvCommand = Get-Command $uvPath -CommandType Application -ErrorAction SilentlyContinue
+        if ($uvCommand) { $uvPath = $uvCommand.Source }
+        $request = '>=3.11'
+        # PowerShell passes batch shims through cmd.exe, where > redirects output.
+        if ([IO.Path]::GetExtension($uvPath) -in '.cmd', '.bat') { $request = '"' + $request + '"' }
+        $python = & $uvPath --offline --no-cache python find --no-project --no-python-downloads $request
+        if ($LASTEXITCODE -eq 0 -and $python) {
+            & $python $core @forward
+            exit $LASTEXITCODE
+        }
+    }
+    Write-Error 'Doctor requires an existing Python 3.11+ installation. No interpreter was downloaded.'
+    exit 1
 }
 if ($uvPath) {
     # uv run may download Python. A dry run must not provision an interpreter.
@@ -74,7 +111,7 @@ if ($uvPath) {
 Write-Error @'
 Bootstrap needs Python 3.11+ or uv.
 Install uv first:
-  powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://astral.sh/uv/install.ps1 | iex"
+  pwsh -NoProfile -ExecutionPolicy Bypass -Command "irm https://astral.sh/uv/install.ps1 | iex"
 Then rerun this script.
 '@
 exit 1

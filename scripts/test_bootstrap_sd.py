@@ -27,6 +27,19 @@ SPEC.loader.exec_module(bootstrap)
 
 
 class BootstrapTest(unittest.TestCase):
+    def setUp(self) -> None:
+        home = tempfile.TemporaryDirectory()
+        self.addCleanup(home.cleanup)
+        environment = mock.patch.dict(os.environ)
+        environment.start()
+        self.addCleanup(environment.stop)
+        for key in list(os.environ):
+            if key.startswith("SPECKIT_DELIVERY_") or key in {"UV_TOOL_DIR", "UV_TOOL_BIN_DIR"}:
+                del os.environ[key]
+        home_directory = mock.patch.object(bootstrap.Path, "home", return_value=Path(home.name))
+        home_directory.start()
+        self.addCleanup(home_directory.stop)
+
     def project(self) -> Path:
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
@@ -77,6 +90,195 @@ class BootstrapTest(unittest.TestCase):
         self.assertEqual(bootstrap.version_tuple("specify 1.2.3"), (1, 2, 3))
         self.assertEqual(bootstrap.version_tuple("v1.4.5 (abc)"), (1, 4, 5))
         self.assertIsNone(bootstrap.version_tuple("not a version"))
+
+    def test_powershell_prefers_pwsh_and_can_fall_back_to_windows_powershell(self) -> None:
+        root = self.project()
+        env = {"PATH": "chosen-path"}
+        for modern, expected in (("7.7.1", ("pwsh", "7.7.1")), ("6.2.0", ("powershell", "5.1.0")), (None, ("powershell", "5.1.0"))):
+            with self.subTest(modern=modern), mock.patch.object(
+                bootstrap, "find_executable", side_effect=lambda candidate, _: candidate,
+            ), mock.patch.object(bootstrap, "probe") as probe:
+                legacy = subprocess.CompletedProcess([], 0, stdout="5.1.0\n")
+                probe.side_effect = [
+                    subprocess.CompletedProcess([], 0, stdout=modern) if modern else None,
+                    legacy,
+                ]
+                self.assertEqual(bootstrap.resolve_powershell(None, root, env), expected)
+                self.assertEqual(probe.call_args_list[0].args[0][:3], ["pwsh", "-NoProfile", "-NonInteractive"])
+                self.assertEqual(probe.call_count, 1 if expected[0] == "pwsh" else 2)
+
+    def test_explicit_powershell_failure_does_not_select_another_shell(self) -> None:
+        root = self.project()
+        with mock.patch.object(bootstrap, "find_executable", return_value="custom-pwsh"), \
+                mock.patch.object(bootstrap, "probe", return_value=None) as probe:
+            self.assertIsNone(bootstrap.resolve_powershell("custom-pwsh", root, {}))
+            self.assertEqual(probe.call_count, 1)
+
+    def test_doctor_reports_tool_paths_and_never_enters_installation(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="环境诊断 ") as directory:
+            root = Path(directory)
+            tool_dir = root / "uv tools"
+            bin_dir = root / "uv bin"
+            bin_dir.mkdir()
+            specify = bin_dir / ("specify.exe" if os.name == "nt" else "specify")
+            specify.touch()
+            tool = tool_dir / "specify-cli"
+            scripts = tool / ("Scripts" if os.name == "nt" else "bin")
+            scripts.mkdir(parents=True)
+            (tool / "pyvenv.cfg").touch()
+            python = scripts / ("python.exe" if os.name == "nt" else "python")
+            python.touch()
+            before = set(root.rglob("*"))
+
+            def local_query(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+                if command[0] == "uv":
+                    outputs = {
+                        ("--version",): "uv 0.7.13",
+                        ("--offline", "--no-cache", "tool", "dir"): str(tool_dir),
+                        ("--offline", "--no-cache", "tool", "dir", "--bin"): str(bin_dir),
+                    }
+                    output = outputs[tuple(command[1:])]
+                elif command == [str(specify), "--version"]:
+                    output = "specify 1.5.1"
+                else:
+                    self.assertEqual(command[:4], [str(python), "-I", "-B", "-c"])
+                    output = "6.0.5" if command[4].startswith("import yaml") else "3.13.5"
+                return subprocess.CompletedProcess(command, 0, stdout=output, stderr="")
+
+            output = io.StringIO()
+            with mock.patch.object(bootstrap, "resolve_uv", return_value="uv"), \
+                    mock.patch.object(bootstrap, "resolve_powershell", return_value=None), \
+                    mock.patch.object(bootstrap.subprocess, "run", side_effect=local_query), \
+                    mock.patch.object(bootstrap, "ensure_uv") as install, \
+                    mock.patch("builtins.input") as prompt, contextlib.redirect_stdout(output):
+                code = bootstrap.main(["--doctor", "--json", "--yes", "--root", str(root)])
+            report = json.loads(output.getvalue())
+            self.assertEqual(code, 0, report)
+            self.assertTrue(report["ok"])
+            if os.name == "nt":
+                self.assertEqual(report["checks"]["powershell"]["status"], "warning")
+            self.assertEqual(report["checks"]["uv"]["tool_dir"], str(tool_dir))
+            self.assertEqual(report["checks"]["uv"]["tool_bin_dir"], str(bin_dir))
+            self.assertEqual(report["checks"]["specify_python"]["path"], str(python))
+            self.assertEqual(report["checks"]["specify_python"]["pyyaml_version"], "6.0.5")
+            self.assertEqual(set(root.rglob("*")), before)
+            install.assert_not_called()
+            prompt.assert_not_called()
+
+    def test_doctor_returns_json_and_nonzero_for_missing_uv_and_outdated_specify(self) -> None:
+        output = io.StringIO()
+        with mock.patch.object(bootstrap, "resolve_uv", return_value=None), \
+                mock.patch.object(bootstrap, "resolve_powershell", return_value=("powershell", "5.1.0")), \
+                mock.patch.object(bootstrap, "specify_version", return_value=("specify 1.0.0", 1, 0, 0)), \
+                mock.patch.object(bootstrap, "check_specify_python", return_value={"status": "warning"}), \
+                contextlib.redirect_stdout(output):
+            code = bootstrap.main(["--doctor", "--json", "--specify", "custom-specify"])
+        report = json.loads(output.getvalue())
+        self.assertEqual(code, 1)
+        self.assertFalse(report["ok"])
+        self.assertEqual(report["checks"]["uv"]["status"], "error")
+        self.assertEqual(report["checks"]["specify"]["status"], "error")
+
+    def test_global_paths_use_cli_then_environment_then_config(self) -> None:
+        home = Path.home()
+        default = home / ".speckit-delivery" / "config.toml"
+        default.parent.mkdir()
+        default.write_text("schema_version = '1.0'\n", encoding="utf-8")
+        selected = home / "用户配置.toml"
+        selected.write_text(
+            f"[uv]\nexecutable = '{home / 'uv path'}'\ntool_dir = '{home / 'shared tools'}'\n"
+            f"tool_bin_dir = '{home / 'tool bin'}'\n[python]\nexecutable = '{home / 'python path'}'\n"
+            f"[powershell]\nexecutable = '{home / 'pwsh path'}'\n[specify]\nexecutable = '{home / 'specify path'}'\n",
+            encoding="utf-8",
+        )
+        self.assertEqual(bootstrap.load_config(None, {})[0], default)
+        env = {
+            "SPECKIT_DELIVERY_CONFIG": str(default), "SPECKIT_DELIVERY_UV": str(home / "environment uv"),
+            "UV_TOOL_DIR": str(home / "environment tools"),
+        }
+        self.assertEqual(bootstrap.load_config(None, env)[0], default)
+        path, config = bootstrap.load_config(selected, env)
+        self.assertEqual(path, selected)
+        args = bootstrap.parse_args(["--uv", "command-line-uv"])
+        bootstrap.apply_config(args, env, config)
+        self.assertEqual(args.uv, "command-line-uv")
+        self.assertEqual(args.python, str(home / "python path"))
+        self.assertEqual(args.powershell, str(home / "pwsh path"))
+        self.assertEqual(args.specify, str(home / "specify path"))
+        self.assertEqual(env["UV_TOOL_DIR"], str(home / "environment tools"))
+        self.assertEqual(env["UV_TOOL_BIN_DIR"], str(home / "tool bin"))
+        args = bootstrap.parse_args([])
+        bootstrap.apply_config(args, env, config)
+        self.assertEqual(args.uv, str(home / "environment uv"))
+        bootstrap.apply_config(args := bootstrap.parse_args([]), {}, config)
+        self.assertEqual(args.uv, str(home / "uv path"))
+
+    def test_missing_config_is_optional_but_invalid_config_blocks_bootstrap(self) -> None:
+        default, config = bootstrap.load_config(None, {})
+        self.assertIsNone(config)
+        self.assertFalse(default.exists())
+        invalid_files = (
+            (None, "does not exist"),
+            ("[uv", "Cannot read"),
+            ("schema_version = '2.0'", "schema_version"),
+            ("[uv]\nversion = '1.2.3'", "unknown setting uv.version"),
+            ("[uv]\nexecutable = 'relative/uv'", "absolute path"),
+        )
+        path = Path.home() / "config.toml"
+        for contents, message in invalid_files:
+            with self.subTest(contents=contents):
+                if contents is not None:
+                    path.write_text(contents, encoding="utf-8")
+                output = io.StringIO()
+                with mock.patch.object(bootstrap, "ensure_uv") as install, contextlib.redirect_stderr(output):
+                    code = bootstrap.main(["--config", str(path), "--yes"])
+                self.assertEqual(code, 1)
+                self.assertIn(message, output.getvalue())
+                install.assert_not_called()
+
+    def test_bootstrap_stops_when_configured_specify_cannot_run(self) -> None:
+        root = self.project()
+        tool = Path.home() / "custom specify"
+        config = Path.home() / "config.toml"
+        config.write_text(f"[specify]\nexecutable = '{tool}'\n", encoding="utf-8")
+        output = io.StringIO()
+        with mock.patch.object(bootstrap, "specify_version", return_value=None) as version, \
+                mock.patch.object(bootstrap, "ensure_uv", return_value=("uv", {})), \
+                mock.patch.object(bootstrap, "run") as install, contextlib.redirect_stderr(output):
+            code = bootstrap.main(["--config", str(config), "--root", str(root), "--dry-run"])
+        self.assertEqual(code, 1)
+        self.assertEqual(version.call_args.args[0], str(tool))
+        self.assertIn("Configured specify must run", output.getvalue())
+        install.assert_not_called()
+
+    def test_doctor_rechecks_the_configured_workflow_python_and_saves_only_on_request(self) -> None:
+        config = Path.home() / "config.toml"
+        python = Path(sys.executable)
+        config.write_text(f"[python]\nexecutable = '{python}'\n", encoding="utf-8")
+        snapshot = config.parent / "cache" / "environment.json"
+        snapshot.parent.mkdir()
+        snapshot.write_text('{"checks": {"runtime_python": {"version": "stale"}}}', encoding="utf-8")
+        for save in (False, True):
+            output = io.StringIO()
+            arguments = ["--config", str(config), "--doctor", "--json"]
+            if save:
+                arguments.append("--save-environment")
+            with mock.patch.object(bootstrap, "resolve_uv", return_value=None), \
+                    mock.patch.object(bootstrap, "resolve_powershell", return_value=None), \
+                    mock.patch.object(bootstrap, "find_executable", return_value=None), \
+                    contextlib.redirect_stdout(output):
+                self.assertEqual(bootstrap.main(arguments), 1)
+            report = json.loads(output.getvalue())
+            self.assertEqual(report["config"], {"path": str(config), "loaded": True})
+            runtime = report["checks"]["runtime_python"]
+            self.assertEqual(runtime["path"], str(python))
+            self.assertEqual(runtime["version"], bootstrap.platform.python_version())
+            self.assertIn("checked_at", report)
+            saved = json.loads(snapshot.read_text(encoding="utf-8"))
+            if save:
+                self.assertEqual(saved, report)
+            else:
+                self.assertEqual(saved["checks"]["runtime_python"]["version"], "stale")
 
     def test_catalog_urls_are_version_pinned(self) -> None:
         urls = bootstrap.catalog_urls("0.6.0")
@@ -240,7 +442,8 @@ class BootstrapTest(unittest.TestCase):
 @unittest.skipUnless(os.name == "nt" and shutil.which("pwsh"), "requires Windows PowerShell 7")
 class PowerShellLauncherTest(unittest.TestCase):
     def launch(self, *, python_candidates: list[str] | None = None,
-               uv_fallback: bool = False, dry_run: bool = False) -> subprocess.CompletedProcess[str]:
+               uv_fallback: bool = False, dry_run: bool = False,
+               doctor: bool = False, uv_python: bool = False) -> subprocess.CompletedProcess[str]:
         with tempfile.TemporaryDirectory(prefix="sd launcher ") as directory:
             root = Path(directory)
             shutil.copyfile(ROOT / "scripts/bootstrap-sd.ps1", root / "bootstrap-sd.ps1")
@@ -253,12 +456,22 @@ class PowerShellLauncherTest(unittest.TestCase):
             alias = root / "Microsoft/WindowsApps/python.cmd"
             alias.parent.mkdir(parents=True)
             alias.write_text("@echo ALIAS_WAS_RUN\n@exit /b 0\n", encoding="utf-8")
-            uv = root / "uv.cmd"
-            uv.write_text("@echo UV_WAS_RUN %*\n@exit /b 17\n", encoding="utf-8")
+            quote = lambda value: "'" + str(value).replace("'", "''") + "'"
+            uv = root / ("uv.ps1" if doctor and uv_python else "uv.cmd")
+            if doctor and uv_python:
+                uv.write_text(
+                    "if ($args[0] -ne '--offline') { Write-Output 'UV_WAS_RUN'; exit 17 }\n"
+                    f"Write-Output {quote(sys.executable)}; exit 0\n",
+                    encoding="utf-8-sig",
+                )
+            else:
+                uv.write_text(
+                    '@if "%~7"==">=3.11" exit /b 1\n@echo UV_WAS_RUN %*\n@exit /b 17\n',
+                    encoding="utf-8",
+                )
             candidates = python_candidates if python_candidates is not None else [
                 str(alias), str(root / "missing-python.exe"), str(old), sys.executable
             ]
-            quote = lambda value: "'" + str(value).replace("'", "''") + "'"
             sources = "\n".join(
                 "[pscustomobject]@{ Source = " + quote(path) + " }" for path in candidates
             )
@@ -271,13 +484,16 @@ class PowerShellLauncherTest(unittest.TestCase):
                 "& " + quote(root / "bootstrap-sd.ps1") + " -Integration codex -Root "
                 + quote(root / "target project")
                 + (" -Uv " + quote(uv) if uv_fallback else "")
-                + (" -DryRun" if dry_run else "") + "\nexit $LASTEXITCODE\n",
+                + (" -DryRun" if dry_run else "")
+                + (" -Doctor -Json" if doctor else "") + "\nexit $LASTEXITCODE\n",
                 encoding="utf-8",
             )
-            return subprocess.run(
-                [shutil.which("pwsh"), "-NoProfile", "-File", str(harness)],
-                capture_output=True, text=True, encoding="utf-8", timeout=30,
+            result = subprocess.run(
+                [shutil.which("pwsh"), "-NoProfile", "-File", str(harness)], cwd=root,
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
             )
+            self.assertFalse((root / "3.11").exists(), "uv version argument was redirected to a file")
+            return result
 
     def test_alias_broken_and_old_python_are_skipped_and_arguments_exit_code_preserved(self) -> None:
         result = self.launch()
@@ -298,6 +514,21 @@ class PowerShellLauncherTest(unittest.TestCase):
         self.assertIn("Would run", result.stdout)
         self.assertNotIn("UV_WAS_RUN", result.stdout)
 
+    def test_doctor_uses_only_an_existing_uv_interpreter(self) -> None:
+        result = self.launch(python_candidates=[], uv_fallback=True, doctor=True, uv_python=True)
+        self.assertEqual(result.returncode, 23, result.stdout + result.stderr)
+        self.assertNotIn("UV_WAS_RUN", result.stdout)
+        arguments = json.loads(result.stdout.split("BOOTSTRAP_ARGS=", 1)[1])
+        self.assertIn("--doctor", arguments)
+        self.assertIn("--json", arguments)
+        self.assertTrue(arguments[arguments.index("--launcher-powershell") + 1].lower().endswith("pwsh.exe"))
+
+    def test_doctor_fails_without_an_existing_interpreter(self) -> None:
+        result = self.launch(python_candidates=[], uv_fallback=True, doctor=True)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("Doctor requires an existing Python 3.11+ installation", result.stderr)
+        self.assertNotIn("UV_WAS_RUN", result.stdout)
+
     def test_missing_runtime_reports_actionable_error(self) -> None:
         result = self.launch(python_candidates=[])
         self.assertNotEqual(result.returncode, 0)
@@ -306,8 +537,8 @@ class PowerShellLauncherTest(unittest.TestCase):
 
 @unittest.skipUnless(os.name != "nt" and shutil.which("bash"), "requires POSIX bash")
 class BashLauncherTest(unittest.TestCase):
-    def launch(self, *, usable_python: bool = False,
-               dry_run: bool = False) -> subprocess.CompletedProcess[str]:
+    def launch(self, *, usable_python: bool = False, dry_run: bool = False,
+               doctor: bool = False, uv_python: bool = False) -> subprocess.CompletedProcess[str]:
         with tempfile.TemporaryDirectory(prefix="sd launcher ") as directory:
             root = Path(directory)
             shutil.copyfile(ROOT / "scripts/bootstrap-sd.sh", root / "bootstrap-sd.sh")
@@ -317,7 +548,11 @@ class BashLauncherTest(unittest.TestCase):
             for name, body in {
                 "python3": "exit 1",
                 "python": "exec " + shlex.quote(sys.executable) + ' "$@"' if usable_python else "exit 1",
-                "uv": "echo UV_WAS_RUN\nexit 17",
+                "uv": (
+                    'if [ "$1" = --offline ]; then\n'
+                    + ("printf '%s\\n' " + shlex.quote(sys.executable) + "\nexit 0\n" if uv_python else "exit 1\n")
+                    + 'fi\necho UV_WAS_RUN\nexit 17'
+                ),
             }.items():
                 path = root / name
                 path.write_text("#!/bin/sh\n" + body + "\n", encoding="utf-8")
@@ -325,7 +560,7 @@ class BashLauncherTest(unittest.TestCase):
             (root / "dirname").symlink_to(shutil.which("dirname"))
             return subprocess.run(
                 [shutil.which("bash"), str(root / "bootstrap-sd.sh")]
-                + (["--dry-run"] if dry_run else []),
+                + (["--dry-run"] if dry_run else []) + (["--doctor", "--json"] if doctor else []),
                 env={**os.environ, "PATH": str(root)}, capture_output=True,
                 text=True, encoding="utf-8", timeout=30,
             )
@@ -345,6 +580,18 @@ class BashLauncherTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("Would run", result.stdout)
         self.assertNotIn("UV_WAS_RUN", result.stdout)
+
+
+    def test_doctor_does_not_provision_python(self) -> None:
+        for available, expected in ((True, 23), (False, 1)):
+            with self.subTest(available=available):
+                result = self.launch(doctor=True, uv_python=available)
+                self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
+                self.assertNotIn("UV_WAS_RUN", result.stdout)
+                if available:
+                    self.assertIn("BOOTSTRAP_WAS_RUN", result.stdout)
+                else:
+                    self.assertIn("Doctor requires an existing Python 3.11+ installation", result.stderr)
 
 
 if __name__ == "__main__":
