@@ -47,6 +47,26 @@ version cannot report success.
 On upgrade, only this distribution's pinned catalog URLs are replaced; other
 catalogs and existing source settings are preserved.
 
+Run the read-only environment check before installing. It reports the bootstrap
+Python, the PowerShell executable on Windows (preferring PowerShell 7), the `uv`
+version and tool directories, the `specify` version, and the Spec Kit Python and
+PyYAML versions when they can be located. Doctor only uses existing interpreters.
+Missing or unsupported bootstrap tools return a nonzero exit code. An unverified
+Spec Kit Python or PyYAML produces a warning. Omit the JSON option for terminal output.
+
+```powershell
+pwsh -NoProfile -File .\scripts\bootstrap-sd.ps1 -Doctor -Json
+```
+
+```bash
+bash scripts/bootstrap-sd.sh --doctor --json
+```
+
+The Windows `.ps1` launcher requires PowerShell 7+. With Python 3.11+ and `uv`
+already installed, you can run `python scripts/bootstrap_sd.py --doctor --json`
+or use the same Python entry point to install the Bundle. The SD Workflow runtime
+uses Python 3.11+ and Git. Project commands may have their own dependencies.
+
 Check `specify bundle list --json`, `specify extension list`, and
 `specify workflow list` after installation, then continue with project governance
 below. An existing `.specify/` directory does not establish that SD is installed;
@@ -54,6 +74,45 @@ repeating `specify init` does not add the Bundle. For a non-empty directory
 without a Spec Kit integration, review its contents and pass PowerShell
 `-InitExisting` or bash `--init-existing` to allow Core to merge its files.
 Bootstrap previews the resulting `specify init --force` command for approval.
+
+## User-level tool configuration
+
+Create `~/.speckit-delivery/config.toml` to reuse local tool paths across
+projects. On Windows this is `%USERPROFILE%\.speckit-delivery\config.toml`.
+Use absolute paths or paths starting with `~/`. Single-quoted TOML strings
+preserve backslashes in Windows paths. Every setting below is optional.
+
+```toml
+schema_version = "1.0"
+
+[powershell]
+executable = 'C:\Program Files\PowerShell\7\pwsh.exe'
+
+[uv]
+executable = '~/.local/bin/uv.exe'
+tool_dir = '~/.local/share/specify-uv/tools'
+tool_bin_dir = '~/.local/bin'
+
+[specify]
+executable = '~/.local/bin/specify.exe'
+
+[python]
+executable = '~/.local/share/specify-uv/tools/specify-cli/Scripts/python.exe'
+```
+
+- Select the file with `-Config` / `--config`, or set `SPECKIT_DELIVERY_CONFIG` to an absolute path. The default file is optional. An explicitly selected file must exist and be valid.
+- Executable selection uses command-line arguments, then `SPECKIT_DELIVERY_POWERSHELL` / `SPECKIT_DELIVERY_UV` / `SPECKIT_DELIVERY_SPECIFY` / `SPECKIT_DELIVERY_PYTHON`, then TOML, then discovery. `UV_TOOL_DIR` and `UV_TOOL_BIN_DIR` override the corresponding TOML settings. Bootstrap passes those directories to its child processes. Each project owns its own `.venv`.
+- `powershell.executable` selects the shell checked by doctor and used for the Windows uv installer. The `.ps1` launcher runs in the shell used to start it. A launcher needs Python before it can read TOML. If neither Python nor uv is on `PATH`, use `-Uv` / `--uv` or `SPECKIT_DELIVERY_UV` to find an existing uv.
+- Doctor probes current tool versions. `-SaveEnvironment` / `--save-environment` writes the report to `cache/environment.json` next to the selected config file for later inspection or comparison.
+- The validated `python.executable` is reported under `checks.runtime_python`. Pass that path as `runtime_python` when invoking a Workflow directly, quoting paths with spaces for the Workflow's execution shell. `$sd` continues to use the host's installed entry.
+
+```powershell
+pwsh -NoProfile -File .\scripts\bootstrap-sd.ps1 -Doctor -Json -SaveEnvironment
+```
+
+```bash
+bash scripts/bootstrap-sd.sh --doctor --json --save-environment
+```
 
 ## 0. Establish project facts
 
@@ -157,7 +216,7 @@ commands against their installed manifests rather than a historical count. Deliv
 Released versions pin every catalog to a tag; never mix components from different tags:
 
 ```powershell
-$base = 'https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.10.6/catalogs'
+$base = 'https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.10.7/catalogs'
 specify extension catalog remove speckit-delivery
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
 specify workflow catalog remove 0

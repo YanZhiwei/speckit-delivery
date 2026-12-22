@@ -6,6 +6,24 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 Changes for the next release will be recorded here.
 
+## [0.10.7] - 2026-12-22
+
+### Added
+
+- Add an optional user-level `~/.speckit-delivery/config.toml` for reusable PowerShell, uv, Spec Kit, and Workflow Python executable paths.
+- Add read-only Bootstrap `doctor` reports for resolved tool paths, versions, uv tool directories, Spec Kit Python, and PyYAML, with optional JSON output and an environment snapshot.
+
+### Changed
+
+- Resolve configured tools in the order of command-line arguments, environment variables, user configuration, and automatic discovery; keep project virtual environments project-owned.
+- Prefer PowerShell 7 for Windows uv installation and validate configured executables without silently substituting a broken explicit path.
+- Document global configuration, Workflow `runtime_python` reuse, and cross-platform environment verification in the quick configuration guides.
+
+### Verification
+
+- Pass Windows and Ubuntu Bootstrap regression tests, distribution validation, documentation structure checks, and local Markdown link checks.
+- Verify global TOML loading, command-line and environment-variable overrides, saved environment snapshots, and clean-project Bootstrap preview with real local tools.
+
 ## [0.10.6] - 2026-12-22
 
 ### Added

@@ -7,6 +7,24 @@
 
 下一版本的变化将在这里记录。
 
+## [0.10.7] - 2026-12-22
+
+### 新增
+
+- 新增可选的用户级 `~/.speckit-delivery/config.toml`，用于跨项目复用 PowerShell、uv、Spec Kit 和 Workflow Python 可执行路径。
+- 新增只读 Bootstrap `doctor` 诊断，可报告解析后的工具路径、版本、uv 工具目录、Spec Kit Python 和 PyYAML，并支持 JSON 输出与环境快照。
+
+### 变更
+
+- 工具按命令行参数、环境变量、用户级配置和自动探测的顺序解析；项目虚拟环境仍由项目自行管理。
+- Windows 安装 uv 时优先使用 PowerShell 7，并在显式配置的可执行文件失效时明确报错，不静默替换。
+- 更新快速配置文档，说明全局配置、Workflow `runtime_python` 复用和跨平台环境校验方式。
+
+### 验证
+
+- 通过 Windows 和 Ubuntu Bootstrap 回归测试、分发校验、文档结构检查及本地 Markdown 链接检查。
+- 使用本机真实工具验证全局 TOML 加载、命令行与环境变量覆盖、环境快照保存以及干净项目 Bootstrap 预演。
+
 ## [0.10.6] - 2026-12-22
 
 ### 新增

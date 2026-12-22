@@ -13,6 +13,7 @@ for project initialization, and never changes global shell configuration.
 from __future__ import annotations
 
 import argparse
+from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
@@ -21,9 +22,11 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
+import tomllib
 from typing import Any
 
-DEFAULT_VERSION = "0.10.6"
+DEFAULT_VERSION = "0.10.7"
 MIN_SPECIFY = (1, 2, 3)
 REPOSITORY = "YanZhiwei/speckit-delivery"
 INTEGRATIONS = (
@@ -36,6 +39,71 @@ INTEGRATIONS = (
     "generic",
 )
 VERSION_RE = re.compile(r"(\d+)\.(\d+)\.(\d+)")
+CONFIG_VERSION = "1.0"
+CONFIG_FIELDS = {
+    "powershell": {"executable"},
+    "uv": {"executable", "tool_dir", "tool_bin_dir"},
+    "python": {"executable"},
+    "specify": {"executable"},
+}
+
+
+def absolute_path(value: object, field: str) -> Path:
+    if not isinstance(value, str) or not value.strip() or "\0" in value:
+        raise SystemExit(f"{field} must be an absolute path or a path starting with ~/.")
+    try:
+        path = Path(value).expanduser()
+    except RuntimeError as exc:
+        raise SystemExit(f"Cannot expand the home directory in {field}.") from exc
+    if not path.is_absolute():
+        raise SystemExit(f"{field} must be an absolute path or a path starting with ~/.")
+    return path
+
+
+def load_config(explicit: Path | None, env: dict[str, str]) -> tuple[Path, dict[str, Any] | None]:
+    override = env.get("SPECKIT_DELIVERY_CONFIG")
+    if explicit is not None:
+        path = explicit.expanduser().absolute()
+    elif override:
+        path = absolute_path(override, "SPECKIT_DELIVERY_CONFIG")
+    else:
+        path = Path.home() / ".speckit-delivery" / "config.toml"
+    try:
+        with path.open("rb") as file:
+            config = tomllib.load(file)
+    except FileNotFoundError:
+        if explicit is None and not override:
+            return path, None
+        raise SystemExit(f"Configuration file does not exist: {path}") from None
+    except (OSError, ValueError) as exc:
+        raise SystemExit(f"Cannot read {path}: {exc}") from exc
+
+    if config.get("schema_version", CONFIG_VERSION) != CONFIG_VERSION:
+        raise SystemExit(f'{path}: schema_version must be "{CONFIG_VERSION}".')
+    for section, fields in config.items():
+        if section == "schema_version":
+            continue
+        if section not in CONFIG_FIELDS or not isinstance(fields, dict):
+            raise SystemExit(f"{path}: invalid configuration section {section!r}.")
+        for key, value in fields.items():
+            if key not in CONFIG_FIELDS[section]:
+                raise SystemExit(f"{path}: unknown setting {section}.{key}.")
+            fields[key] = str(absolute_path(value, f"{path} ({section}.{key})"))
+    return path, config
+
+
+def apply_config(args: argparse.Namespace, env: dict[str, str], config: dict[str, Any]) -> None:
+    for section in CONFIG_FIELDS:
+        name = f"SPECKIT_DELIVERY_{section.upper()}"
+        if getattr(args, section) is not None:
+            continue
+        if value := env.get(name):
+            setattr(args, section, str(absolute_path(value, name)))
+        else:
+            setattr(args, section, config.get(section, {}).get("executable"))
+    for key, name in (("tool_dir", "UV_TOOL_DIR"), ("tool_bin_dir", "UV_TOOL_BIN_DIR")):
+        if name not in env and (value := config.get("uv", {}).get(key)):
+            env[name] = value
 
 
 def version_tuple(text: str) -> tuple[int, int, int] | None:
@@ -87,16 +155,22 @@ def run(
     subprocess.run(command, cwd=root, env=env, check=True)
 
 
-def tool_bin(uv: str) -> Path | None:
+def probe(command: list[str], root: Path, env: dict[str, str]) -> subprocess.CompletedProcess[str] | None:
     try:
-        output = subprocess.run(
-            [uv, "tool", "dir", "--bin"],
-            text=True,
-            capture_output=True,
-            check=True,
-        ).stdout.strip()
-    except (OSError, subprocess.CalledProcessError):
+        return subprocess.run(
+            command, cwd=root, env=env, text=True, encoding="utf-8", errors="replace",
+            capture_output=True, check=True, timeout=15,
+        )
+    except (OSError, subprocess.SubprocessError):
         return None
+
+
+def uv_tool_dir(uv: str, root: Path, env: dict[str, str], *, bin_dir: bool = False) -> Path | None:
+    command = [uv, "--offline", "--no-cache", "tool", "dir"]
+    if bin_dir:
+        command.append("--bin")
+    result = probe(command, root, env)
+    output = result.stdout.strip() if result else ""
     return Path(output) if output else None
 
 
@@ -108,10 +182,40 @@ def find_executable(name: str, env: dict[str, str], extra: Path | None = None) -
     return shutil.which(name, path=env.get("PATH"))
 
 
-def install_uv_command() -> list[str]:
+def resolve_powershell(
+    explicit: str | None, root: Path, env: dict[str, str],
+) -> tuple[str, str] | None:
+    candidates = [explicit] if explicit else ["pwsh", "powershell"]
+    for candidate in candidates:
+        executable = find_executable(candidate, env)
+        if not executable:
+            continue
+        result = probe(
+            [executable, "-NoProfile", "-NonInteractive", "-Command", "$PSVersionTable.PSVersion.ToString()"],
+            root, env,
+        )
+        if result:
+            version = result.stdout.strip()
+            parsed = version_tuple(version)
+            minimum = (5, 1, 0) if candidate == "powershell" else (7, 0, 0)
+            if parsed is not None and parsed >= minimum:
+                return executable, version
+    return None
+
+
+def install_uv_command(args: argparse.Namespace, root: Path, env: dict[str, str]) -> list[str]:
     if os.name == "nt":
+        shell = resolve_powershell(args.powershell or args.launcher_powershell, root, env)
+        if shell is None:
+            if args.powershell:
+                raise SystemExit(f"Configured PowerShell could not run as PowerShell 7+: {args.powershell}")
+            raise SystemExit(
+                "Stopped: no usable PowerShell for the uv installer. "
+                "Use PowerShell 7+ (pwsh) or install uv first, then rerun this bootstrap.\n"
+                "  https://docs.astral.sh/uv/getting-started/installation/"
+            )
         return [
-            "powershell",
+            shell[0],
             "-NoProfile",
             "-ExecutionPolicy",
             "Bypass",
@@ -121,11 +225,19 @@ def install_uv_command() -> list[str]:
     return ["sh", "-c", "curl -LsSf https://astral.sh/uv/install.sh | sh"]
 
 
+def resolve_uv(explicit: str | None, env: dict[str, str]) -> str | None:
+    if explicit:
+        return find_executable(explicit, env) or explicit
+    return find_executable("uv", env)
+
+
 def ensure_uv(args: argparse.Namespace, root: Path, env: dict[str, str]) -> tuple[str, dict[str, str]]:
-    uv = args.uv or shutil.which("uv", path=env.get("PATH"))
+    uv = resolve_uv(args.uv, env)
     if uv:
+        if args.uv and probe([uv, "--version"], root, env) is None:
+            raise SystemExit(f"Configured uv could not run: {uv}")
         return uv, env
-    command = install_uv_command()
+    command = install_uv_command(args, root, env)
     if not ask(command, "uv is required to install Spec Kit.", yes=args.yes, dry_run=args.dry_run):
         raise SystemExit(
             "Stopped: install uv first, then rerun this bootstrap.\n"
@@ -155,16 +267,8 @@ def ensure_uv(args: argparse.Namespace, root: Path, env: dict[str, str]) -> tupl
 
 
 def specify_version(specify: str, root: Path, env: dict[str, str]) -> tuple[str, int, int, int] | None:
-    try:
-        result = subprocess.run(
-            [specify, "--version"],
-            cwd=root,
-            env=env,
-            text=True,
-            capture_output=True,
-            check=True,
-        )
-    except (OSError, subprocess.CalledProcessError):
+    result = probe([specify, "--version"], root, env)
+    if result is None:
         return None
     text = (result.stdout + result.stderr).strip()
     parsed = version_tuple(text)
@@ -179,12 +283,18 @@ def ensure_specify(
     env: dict[str, str],
     uv: str,
 ) -> tuple[str, dict[str, str]]:
-    bin_dir = None if args.dry_run else tool_bin(uv)
+    if args.dry_run:
+        configured_bin = env.get("UV_TOOL_BIN_DIR")
+        bin_dir = Path(configured_bin) if configured_bin else None
+    else:
+        bin_dir = uv_tool_dir(uv, root, env, bin_dir=True)
     specify = args.specify or find_executable("specify", env, bin_dir)
     current = specify_version(specify, root, env) if specify else None
-    too_old = current is not None and current[1:] < MIN_SPECIFY
-    if specify and current is not None and not too_old:
+    if current is not None and current[1:] >= MIN_SPECIFY:
         return specify, env
+    if args.specify:
+        minimum = '.'.join(map(str, MIN_SPECIFY))
+        raise SystemExit(f"Configured specify must run and be at least {minimum}: {args.specify}")
 
     command = [uv, "tool", "install", f"specify-cli>={'.'.join(map(str, MIN_SPECIFY))}"]
     action = "upgrade" if specify else "install"
@@ -196,7 +306,7 @@ def ensure_specify(
     run(command, root=root, env=env, dry_run=args.dry_run)
     if args.dry_run:
         return "specify", env
-    bin_dir = tool_bin(uv)
+    bin_dir = uv_tool_dir(uv, root, env, bin_dir=True)
     specify = find_executable("specify", env, bin_dir)
     if not specify:
         raise SystemExit(
@@ -434,6 +544,141 @@ def verify_bundle(specify: str, root: Path, env: dict[str, str], version: str) -
         )
 
 
+def check_specify_python(
+    specify: str, tool_dir: Path | None, bin_dir: Path | None, root: Path, env: dict[str, str],
+) -> dict[str, Any]:
+    script_dir = Path(specify).absolute().parent
+    if tool_dir is not None and script_dir == bin_dir:
+        script_dir = tool_dir / "specify-cli" / ("Scripts" if os.name == "nt" else "bin")
+    python = script_dir / ("python.exe" if os.name == "nt" else "python")
+    if (script_dir.parent / "pyvenv.cfg").is_file() and python.is_file():
+        result = probe([
+            str(python), "-I", "-B", "-c",
+            "import sys, importlib.metadata as m; m.version('specify-cli'); print(sys.version.split()[0])",
+        ], root, env)
+        if result:
+            version = result.stdout.strip()
+            yaml = probe([str(python), "-I", "-B", "-c", "import yaml; print(yaml.__version__)"], root, env)
+            return {
+                "status": "ok" if yaml else "warning",
+                "path": str(python), "version": version,
+                "pyyaml_version": yaml.stdout.strip() if yaml else None,
+                "detail": None if yaml else "PyYAML could not be imported. Check the Spec Kit environment before running YAML-dependent operations.",
+            }
+    return {
+        "status": "warning",
+        "detail": "Could not verify the Spec Kit Python environment. Check the interpreter used by this specify executable.",
+    }
+
+
+def save_environment(path: Path, report: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=path.parent) as directory:
+        temporary = Path(directory) / path.name
+        temporary.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        temporary.replace(path)
+
+
+def doctor(
+    args: argparse.Namespace, root: Path, env: dict[str, str], config_path: Path, loaded: bool,
+) -> int:
+    python_ready = sys.version_info >= (3, 11)
+    checks: dict[str, dict[str, Any]] = {
+        "python": {
+            "status": "ok" if python_ready else "error",
+            "path": sys.executable, "version": platform.python_version(),
+            "detail": None if python_ready else "Use Python 3.11 or later.",
+        },
+    }
+    if os.name == "nt":
+        shell = resolve_powershell(args.powershell or args.launcher_powershell, root, env)
+        if shell is None and args.powershell:
+            checks["powershell"] = {
+                "status": "error", "path": args.powershell,
+                "detail": "The configured executable did not run as PowerShell 7+.",
+            }
+        elif shell is None:
+            checks["powershell"] = {
+                "status": "warning",
+                "detail": "PowerShell 7+ is required for the Windows launcher. The Python entry point can use an existing uv installation.",
+            }
+        else:
+            path, version = shell
+            legacy = version_tuple(version) < (7, 0, 0)
+            checks["powershell"] = {
+                "status": "warning" if legacy else "ok", "path": path, "version": version,
+                "detail": "Available for direct uv installation. The Windows launcher requires PowerShell 7+." if legacy else None,
+            }
+
+    uv = resolve_uv(args.uv, env)
+    uv_result = probe([uv, "--version"], root, env) if uv else None
+    tool_dir = uv_tool_dir(uv, root, env) if uv and uv_result else None
+    bin_dir = uv_tool_dir(uv, root, env, bin_dir=True) if uv and uv_result else None
+    checks["uv"] = {
+        "status": "ok" if uv_result and tool_dir and bin_dir else "warning" if uv_result else "error",
+        "path": uv, "version": uv_result.stdout.strip() if uv_result else None,
+        "tool_dir": str(tool_dir) if tool_dir else None, "tool_bin_dir": str(bin_dir) if bin_dir else None,
+    }
+    if not uv_result:
+        checks["uv"]["detail"] = "Make uv available on PATH or pass a working --uv executable."
+    elif not (tool_dir and bin_dir):
+        checks["uv"]["detail"] = "Check the uv tool directory and executable directory with uv tool dir."
+
+    specify = args.specify or find_executable("specify", env, bin_dir)
+    current = specify_version(specify, root, env) if specify else None
+    specify_ready = current is not None and current[1:] >= MIN_SPECIFY
+    checks["specify"] = {
+        "status": "ok" if specify_ready else "error",
+        "path": (find_executable(specify, env) or specify) if specify else None,
+        "version": current[0] if current else None,
+        "detail": None if specify_ready else f"Use specify-cli >= {'.'.join(map(str, MIN_SPECIFY))}.",
+    }
+    if specify and current:
+        checks["specify_python"] = check_specify_python(checks["specify"]["path"], tool_dir, bin_dir, root, env)
+
+    runtime = checks["python"].copy()
+    if args.python:
+        executable = find_executable(args.python, env) or args.python
+        result = probe([
+            executable, "-I", "-B", "-c",
+            "import sys; print(sys.version.split()[0]); sys.exit(0 if sys.version_info >= (3, 11) else 1)",
+        ], root, env)
+        runtime = {
+            "status": "ok" if result else "error", "path": executable,
+            "version": result.stdout.strip() if result else None,
+            "detail": None if result else "The configured Workflow interpreter must run as Python 3.11+.",
+        }
+    checks["runtime_python"] = runtime
+
+    ready = all(check["status"] != "error" for check in checks.values())
+    report = {
+        "ok": ready, "config": {"path": str(config_path), "loaded": loaded},
+        "checked_at": datetime.now(timezone.utc).isoformat(), "checks": checks,
+    }
+    if args.save_environment:
+        snapshot = config_path.parent / "cache" / "environment.json"
+        if snapshot.resolve() == config_path.resolve():
+            raise SystemExit("The environment snapshot path conflicts with the selected config file.")
+        save_environment(snapshot, report)
+    if args.json:
+        print(json.dumps(report, indent=2))
+    else:
+        config_status = "loaded" if loaded else "defaults"
+        print(f"Configuration ({config_status})  {config_path}")
+        if args.save_environment:
+            print(f"Saved environment  {snapshot}")
+        for name, check in checks.items():
+            summary = "  ".join(check[key] for key in ("version", "path") if check.get(key))
+            print(f"[{check['status'].upper()}] {name}" + (f"  {summary}" if summary else ""))
+            for key, label in (
+                ("tool_dir", "uv tools"), ("tool_bin_dir", "uv tool executables"),
+                ("pyyaml_version", "PyYAML"), ("detail", ""),
+            ):
+                if value := check.get(key):
+                    print(f"  {label + '  ' if label else ''}{value}")
+    return 0 if ready else 1
+
+
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--version", default=DEFAULT_VERSION, help="speckit-delivery release version")
@@ -449,8 +694,20 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     )
     parser.add_argument("--specify", help="explicit specify executable (testing or custom install)")
     parser.add_argument("--uv", help="explicit uv executable")
+    parser.add_argument("--powershell", help="explicit PowerShell 7+ executable for Windows")
+    parser.add_argument("--launcher-powershell", help=argparse.SUPPRESS)
+    parser.add_argument("--python", help="explicit Python executable to validate for Workflow runs")
+    parser.add_argument("--config", type=Path, help="user config (default: ~/.speckit-delivery/config.toml)")
+    parser.add_argument("--doctor", action="store_true", help="check the local environment without installing anything")
+    parser.add_argument("--json", action="store_true", help="output the doctor report as JSON")
+    parser.add_argument("--save-environment", action="store_true", help="save the doctor report beside the user config in cache/environment.json")
     parser.add_argument("--root", type=Path, default=Path.cwd(), help="project root (default: current directory)")
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if args.json and not args.doctor:
+        parser.error("--json requires --doctor")
+    if args.save_environment and (not args.doctor or args.dry_run):
+        parser.error("--save-environment requires --doctor and cannot be used with --dry-run")
+    return args
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -459,12 +716,15 @@ def main(argv: list[str] | None = None) -> int:
     if not root.is_dir():
         print(f"Stopped: project root must be an existing directory: {root}", file=sys.stderr)
         return 1
-    version = args.version.removeprefix("v")
-    if not re.fullmatch(r"\d+\.\d+\.\d+", version):
-        print("version must be semantic X.Y.Z", file=sys.stderr)
-        return 1
     env = dict(os.environ)
     try:
+        config_path, config = load_config(args.config, env)
+        apply_config(args, env, config or {})
+        if args.doctor:
+            return doctor(args, root, env, config_path, config is not None)
+        version = args.version.removeprefix("v")
+        if not re.fullmatch(r"\d+\.\d+\.\d+", version):
+            raise SystemExit("version must be semantic X.Y.Z")
         uv, env = ensure_uv(args, root, env)
         specify, env = ensure_specify(args, root, env, uv)
         integration, _ = ensure_project(args, root, env, specify)
