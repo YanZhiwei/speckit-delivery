@@ -7,6 +7,17 @@
 
 下一版本的变化将在这里记录。
 
+## [0.10.6] - 2026-12-22
+
+### 新增
+
+- 通过 `before_tasks` Hook 在生成任务前校验活跃 Feature 的设计审批及 Core Tasks 的实际目标。
+
+### 修复
+
+- 将共享 Hook 输出契约中的 Bug 评估事件名修正为已注册的 `after_bug_assess`。
+- 将 checkpoint 的 planning manifest 及嵌套授权证据固化到各 ticket 的 Runtime 不可变归档中，避免刷新当前 `core-handoff.md` 别名时使旧 checkpoint receipt 失效。
+
 ## [0.10.5] - 2026-12-21
 
 ### 新增

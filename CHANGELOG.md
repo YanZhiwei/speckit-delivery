@@ -6,6 +6,17 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 Changes for the next release will be recorded here.
 
+## [0.10.6] - 2026-12-22
+
+### Added
+
+- Check the active Feature's design approval and Core Tasks target before generating tasks with the `before_tasks` hook.
+
+### Fixed
+
+- Use the registered `after_bug_assess` event name in the shared hook output contract.
+- Freeze checkpoint planning manifests and nested authorization evidence under each ticket's immutable Runtime archive, so refreshing the current `core-handoff.md` alias cannot invalidate an older checkpoint receipt.
+
 ## [0.10.5] - 2026-12-21
 
 ### Added

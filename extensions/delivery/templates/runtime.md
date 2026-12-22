@@ -77,6 +77,10 @@ a new protocol run; do not give interrupted work a new run ID to reset budgets.
    `legacy` runs stay visible with their blockers so the caller stops for
    recovery instead of selecting another run. `active` takes no `--run`; use
    `status --run <id>` for a known run.
+   For `before_tasks`, `require --run <id> --kind design-approval --feature-dir
+   <path>` checks the Core Tasks target, design approval provenance, and
+   approved input hashes without writing state. The [hook contract](hooks.md)
+   governs dispatch.
 6. `export --run <id> --file <archive.zip>` creates a digest-bound transfer
    packet containing the run workspace, coordinator state, and matching Spec Kit
    Workflow ledger. It records the source HEAD and complete worktree snapshot.
@@ -151,9 +155,10 @@ its later planning bookkeeping.
 A workflow begins `checkpoint`, dispatches Delivery Route `action=checkpoint`,
 and records its normalized result before `require --kind planning`. The native
 handoff evidence is exactly
-`.specify/delivery/<delivery_run>/runtime/core-handoff.md`; the checkpoint result
-references it as `report`, and Ralph reads that same file before task selection.
-The coordinator
+`.specify/delivery/<delivery_run>/runtime/core-handoff.md`; Ralph reads that
+current file before task selection. `owner-result` preserves the same report and
+planning manifest as ticket-scoped archive references in the checkpoint result,
+so later handoff refreshes do not rewrite historical evidence. The coordinator
 may create a planning commit only under already established project Git
 permission for the exact displayed paths. The helper verifies that this operation
 changed no reviewed input bytes and that the committed range contains only the
@@ -208,8 +213,12 @@ Instead of hand-writing the envelope and receipt, a coordinator may run:
 `owner-result` copies the exact pending ticket, scope, input fingerprint, lane,
 and input HEAD into both files, then archives the native report and every cited
 evidence file under `runtime/evidence/<stage>/<ticket>/` before hashing them.
-This ticket-scoped archive prevents a retry or later check from overwriting
-bytes referenced by an older receipt. A data evidence value may use
+For a `checkpoint`, it also freezes the native planning manifest and any nested
+`authorization.evidence` reference under that ticket before recording the
+result. The stored checkpoint therefore depends on the ticket archive, not the
+mutable current `runtime/core-handoff.md` convenience alias. This ticket-scoped
+archive prevents a retry or later check from overwriting bytes referenced by an
+older receipt. A data evidence value may use
 `{"path": "...", "sha256": ""}` to ask the helper to hash that run-local file;
 nonempty hashes are preserved and still validated. `--record-result` delegates to
 the same `record` validation described below; it is not a bypass. Workflows that

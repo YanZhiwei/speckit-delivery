@@ -27,7 +27,7 @@ may weaken an existing quality, review, or approval requirement.
    Every later helper call passes that explicit `--run`; never guess the newest
    run, a Feature directory name, or a Bug slug from the filesystem.
 3. `selection: none` means there is no active Delivery run. Report
-   `SD_HOOK: skipped` with `REASON: no-active-run` in one or two lines and let
+   `ACTION: skipped` with `REASON: no-active-run` in the output block and let
    the surrounding Core/Bug command continue unchanged. Do not initialize a
    run, invent an id, or create Delivery artifacts.
 4. `selection: ambiguous` means more than one active run exists. Ask the user
@@ -74,10 +74,10 @@ dispatching the native owner command:
   `simplifications.md`, Proposed ADR records, or an inline brief.
 - Helper calls are direct CLI invocations without `--workflow-run` or
   `--operation-id`. Adapters may use `bind` for the actual Feature/assessment
-  identity. They never use `begin`, `record`, `owner-result`, `reserve`,
-  `complete`, `require`, `phase`, `outcome`, `close-record`, or any task-*
-  operation; runtime stage tickets, attempt budgets, and closure audits belong
-  to the workflow/coordinator.
+  identity and `require --kind design-approval` for the read-only design check
+  before Tasks. Other `require` checks and the `begin`, `record`, `owner-result`,
+  `reserve`, `complete`, `phase`, `outcome`, `close-record`, and task-* operations
+  belong to the workflow/coordinator.
 - The only approval an adapter may record is **scope**, through
   `present --name scope` followed by `decide --name scope --choice <actual>
   --source user-reply --quote "<the user's actual words>"`
@@ -97,9 +97,9 @@ dispatching the native owner command:
 Every adapter ends with one block:
 
 ```text
-SD_HOOK: <before_specify|after_specify|before_plan|after_plan|after_tasks|after_converge|before_implement|after_implement|before_bug_assess|before_bug_fix|after_bug_test>
+SD_HOOK: <before_specify|after_specify|before_plan|after_plan|before_tasks|after_tasks|after_converge|before_implement|after_implement|after_bug_assess|before_bug_fix|after_bug_test>
 DELIVERY_RUN: <id or none>
-ACTION: reused | prepared | bound | briefed | scanned | skipped | blocked
+ACTION: reused | prepared | bound | checked | briefed | scanned | skipped | blocked
 REASON: <no-active-run | lane-not-applicable | current-artifact | recovered-inputs | ...>
 ARTIFACTS:
 - <canonical native artifact or inline>

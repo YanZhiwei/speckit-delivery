@@ -29,9 +29,10 @@ When the workflow supplies `runtime_stage=checkpoint` and an exact
 `runtime_result`, the installed Delivery runtime contract transports and checks
 the checkpoint result's identity, freshness, and completeness. Before task
 selection, read exactly
-`.specify/delivery/<delivery_run>/runtime/core-handoff.md`; when consuming the
-current `.specify/delivery/<delivery_run>/runtime/result-checkpoint.json`, use
-only its current report reference and resolve it to that exact handoff file.
+`.specify/delivery/<delivery_run>/runtime/core-handoff.md`. The normalized
+checkpoint result and stored state may point to ticket-scoped archived copies of
+that report and its planning manifest; use those references for historical
+validation and never replace an archived copy with the current handoff alias.
 This is local operational evidence under the ignored `runtime/` area, not a
 tracked planning or task artifact. A missing, stale, mismatched, or differently
 located handoff blocks execution.

@@ -3,7 +3,7 @@ schema_version: "1.0"
 extension:
   id: delivery
   name: Spec Kit Delivery Core
-  version: "0.10.5"
+  version: "0.10.6"
   description: "Bound delivery research, prepare role-aware context and cooperation plans, select methods, slice changes, and orchestrate evidence-backed handoff."
   category: process
   effect: read-write
@@ -75,6 +75,9 @@ provides:
     - name: speckit.delivery.hook-propose
       file: commands/speckit.delivery.hook-propose.md
       description: "after_plan hook: reuse or establish the Proposed ADR baseline and pre-gate design snapshot."
+    - name: speckit.delivery.hook-design-check
+      file: commands/speckit.delivery.hook-design-check.md
+      description: "before_tasks hook: verify the active Feature run's current design approval before task generation."
     - name: speckit.delivery.hook-slice
       file: commands/speckit.delivery.hook-slice.md
       description: "after_tasks/after_converge hook: reuse the slice plan or map newly generated/appended tasks."
@@ -114,6 +117,10 @@ hooks:
     command: speckit.delivery.hook-propose
     optional: false
     description: "Reuse or establish the Proposed ADR baseline and pre-gate design snapshot."
+  before_tasks:
+    command: speckit.delivery.hook-design-check
+    optional: false
+    description: "Check the current design approval and Core Tasks target for the active Feature run."
   after_tasks:
     command: speckit.delivery.hook-slice
     optional: false
