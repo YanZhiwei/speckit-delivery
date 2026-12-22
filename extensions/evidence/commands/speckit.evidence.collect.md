@@ -154,7 +154,16 @@ Record deterministic identities for the evidence:
   published value when publication has not happened.
 
 The fingerprints must cover actual reviewed content and requirements, not HEAD
-alone. A new commit, relevant working-tree change, changed requirement, or changed
+alone. Read the run's effective `outcome_policy` from Delivery Runtime `status
+--run <id> --json` when using a bound run. For `git`, record
+`integration_target` as the full
+locally resolvable Git ref of the approved publication target, such as
+`refs/remotes/origin/main` or `refs/heads/main`, in the same metadata block as
+`delivery_run`. Use the approved single or final
+publication group target. The Delivery Runtime's `require --kind evidence`
+seals the committed snapshot before Handoff. Leave `outcome_policy`,
+`integration_base`, and `integration_diff_digest` to that machine writer.
+A new commit, relevant working-tree change, changed requirement, or changed
 policy invalidates stale evidence. Do not invent a squash merge, a future
 `merged_revision`, or an effective post-merge head here. If a supplied `pr=`
 conflicts with the existing same-run record, stop.

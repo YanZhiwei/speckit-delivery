@@ -1,6 +1,6 @@
 {
   "canvas": {
-    "height": 660.0,
+    "height": 760.0,
     "width": 1120.0
   },
   "composition": {
@@ -19,7 +19,7 @@
       "bridged_crossings": 0,
       "max_route_stretch": 1.0,
       "minimum_container_gutter": null,
-      "minimum_node_gap": 59.0,
+      "minimum_node_gap": 46.0,
       "shortest_segment": 76.0,
       "total_bends": 0
     },
@@ -270,18 +270,18 @@
     "legend": {
       "actual": [
         48.0,
-        602.0
+        700.0
       ],
       "bounds": [
         38.0,
-        588.0,
+        686.0,
         822.96,
-        634.0
+        732.0
       ],
       "moved": false,
       "requested": [
         48.0,
-        602.0
+        700.0
       ]
     }
   },
@@ -300,7 +300,7 @@
   "summary": {
     "bridged_crossings": 0,
     "edges": 8,
-    "nodes": 9
+    "nodes": 10
   },
   "text_metrics": "heuristic-v1"
 }

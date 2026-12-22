@@ -103,6 +103,10 @@ Feature 的规划到执行检查点遵循 Core 适配契约，要求明确的批
 
 ## 交付记录结果与退役
 
+新 Run 默认使用 `outcome_policy: git`，升级后的项目未配置该项时也会自动生效。ADR 和封存的验证证据随原 PR/MR 发布，`/sd status`
+和新一轮 SD 从本地目标分支历史核验集成状态。证明规则见 [Git 结果策略](extensions/delivery/templates/runtime.md#git-outcome-policy)。
+以下跟踪模式适用于原来就采用跟踪模式的 Run，以及显式选择 `tracked` 的项目中的新 Run。
+
 `evidence.md` 是持久记录。`.specify/delivery/<run>/` 根下的文件是运行工作区，遵循
 `artifact_policy`；其中的 `runtime/` 是上文所述的本地编排记账目录。策略为临时时，
 exploration、slices、回执、verdict、Review 报告和渲染后的 PR 正文只保留在本地，

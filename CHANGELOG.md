@@ -6,6 +6,25 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 Changes for the next release will be recorded here.
 
+## [0.10.8] - 2026-12-22
+
+### Added
+
+- Add provider-neutral single-PR/MR Delivery integration: Git-mode Evidence is sealed in the original change and later integration is verified from local Git history without requiring a tracker or GitHub Actions.
+- Add project-wide `/sd sync adr`, `/sd sync evidence`, and `/sd sync adr,evidence` checks for configured ADR roots, current Delivery runs, and legacy Bug Evidence records.
+- Add scan coverage and counts, per-record `fix_status`, and read-only repair rechecks that report `fixed`, `blocked`, or `skipped` only after verification.
+
+### Changed
+
+- Make `outcome_policy: git` the effective default for new runs in upgraded projects while preserving explicit `tracked` configuration and the frozen policy of existing runs.
+- Keep ADR acceptance, Evidence collection, Review freshness, Handoff, and tracked Close under their existing native owners; `/sd sync` only inventories and routes confirmed repairs.
+- Document single-PR/MR delivery, Git integration proof, manual ADR/Evidence synchronization, legacy-record limits, and clean-install coverage.
+
+### Verification
+
+- Pass Delivery Runtime, Delivery Outcome, project-sync, documentation structure, distribution validation, link checks, and clean OpenCode Bundle installation regressions.
+- Verify project-wide scan counts, legacy Bug Evidence visibility, immutable Git Evidence, and read-only repair rechecks.
+
 ## [0.10.7] - 2026-12-22
 
 ### Added

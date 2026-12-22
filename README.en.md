@@ -45,7 +45,8 @@ It builds on Spec Kit's Extension, Workflow, and Bundle mechanisms. It **does no
 | Task execution: implementation commits and configured per-task or batch closure | `speckit.ralph.run` | [Ralph](extensions/ralph/README.md) |
 | Quality gates that select project-native checks by changed path, alongside standards and six-dimensional review | `speckit.quality.brief`, `.check`, `speckit.review.standards` | [Quality Gate](QUALITY-GATE.md) · [Quality Profile](extensions/quality/README.md#configure-a-project) |
 | Code review, repair, and optional simplification | `speckit.review.run`, `speckit.delivery.review-fix`, `speckit.simplify.scan` | [Reviewer contract](extensions/review/templates/reviewer.md) · [Simplify](extensions/simplify/README.md) |
-| Render the PR body, inspect GitHub checks and blockers read-only, and record the delivery outcome | `speckit.evidence.collect`, `speckit.delivery.handoff`, `.pr-status`, `.close` | [PR status](extensions/delivery/commands/speckit.delivery.pr-status.md) · [Final publication check](extensions/delivery/templates/runtime.md#final-publication-check) · [Artifact lifecycle](LIFECYCLE.md) |
+| Publish Evidence and ADRs in the same PR/MR and verify integration from Git | `speckit.evidence.collect`, `speckit.delivery.handoff`, `/sd status` | [Git outcome policy](extensions/delivery/templates/runtime.md#git-outcome-policy) · [Artifact lifecycle](LIFECYCLE.md) |
+| Inspect ADRs and Evidence across the project and sync confirmed items | `/sd sync adr`, `/sd sync evidence`, `/sd sync adr,evidence` | [ADR and Evidence sync](extensions/delivery/README.md#sync-adr-and-evidence-status) |
 | Documentation sync: bilingual README reader contract, structure guard, scoped maintenance and projections | `speckit.docs-sync.run`, `.package-readme` | [Docs Sync](extensions/docs-sync/README.md) |
 | Diagrams: Mermaid by default, optional rendering | `speckit.diagram.render` | [Diagram](extensions/diagram/README.md) |
 | Defect handling: assessment, fix, regression | `speckit.bug.assess`, `.fix`, `.test` | [Spec Kit](https://github.com/github/spec-kit) |
@@ -54,9 +55,9 @@ It builds on Spec Kit's Extension, Workflow, and Bundle mechanisms. It **does no
 
 The Feature lane has three approval gates. Publishing and merging a PR require separate authorization. See the [Feature workflow](workflows/feature-delivery/README.md) for stage reviews, follow-up tasks, and review repairs.
 
-![Delivery closure loop: Doctor and Explore find ADRs, Design plans, Tasks slices, Ralph implements, Verify checks, Finalize finalizes ADRs, Handoff seals evidence, Close records the PR outcome, then the next iteration begins](assets/diagrams/delivery-loop.en.svg)
+![Delivery closure loop: Doctor and Explore find ADRs, Design plans, Tasks slices, Ralph implements, Verify checks, Finalize finalizes ADRs, Handoff seals evidence, Close records the PR outcome, and optional /sd sync scans ADR and Evidence for repair rechecks](assets/diagrams/delivery-loop.en.svg)
 
-*Figure 1: the delivery closure loop with three approval gates, evidence per stage, and closure on the actual PR outcome ([SVG](assets/diagrams/delivery-loop.en.svg) · [JSON source](assets/diagrams/delivery-loop.en.json) · [rendering notes](assets/diagrams/README.md)).*
+*Figure 1: the delivery closure loop with three approval gates, evidence per stage, closure on the actual PR outcome, and an optional project-wide ADR/Evidence sync loop ([SVG](assets/diagrams/delivery-loop.en.svg) · [JSON source](assets/diagrams/delivery-loop.en.json) · [rendering notes](assets/diagrams/README.md)).*
 
 <details>
 <summary>Expand the detailed overview</summary>
@@ -79,6 +80,8 @@ flowchart TD
     finalize --> handoff["Evidence → Handoff"]
     handoff -->|Merged| main["Code, ADRs and docs on the main branch"]
     handoff -->|Verified PR outcome| close["Close · Record the delivery outcome"]
+    handoff -. Optional scan .-> sync["/sd sync adr,evidence<br/>Scan ADR and Evidence"]
+    sync -. Recheck after owner refresh .-> handoff
     main -. Next iteration starts from the main branch .-> explore
 ```
 
@@ -86,6 +89,7 @@ flowchart TD
 
 - `tasks.md` is the execution queue. `slices.md` defines review and merge boundaries. New projects default to `batch` closure for the full candidate. Existing configurations without the setting keep `per-task`. See [task closure modes](extensions/delivery/README.md#task-closure-mode).
 - Use `action=status` to inspect a local run and `action=resume` to recover it. See [runtime and recovery](extensions/delivery/README.md#runtime-state-resume-and-conditional-dispatch).
+- Use `/sd sync adr`, `/sd sync evidence`, or `/sd sync adr,evidence` for an on-demand, read-only inventory of project ADRs, Delivery Evidence, and legacy Bug Evidence; it is not a mandatory lane. `mode=apply` routes confirmed items through their native owners and reports `fixed` only after recheck.
 - Design, diagnosis, and review can use [method adapters](extensions/delivery/templates/method-adapter.md). Implementation, testing, simplification, and browser verification can use [Skill routes](extensions/delivery/templates/skill-execution.md). Browser screenshots default to off.
 
 | Lane | Use it for | Main path |
@@ -126,7 +130,7 @@ Initialization creates `.specify/` and the host command surface; SD still needs 
 ### 3. Install the Bundle
 
 ```bash
-base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.10.7/catalogs
+base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.10.8/catalogs
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
 specify workflow catalog add "$base/workflows.json" --name speckit-delivery
 specify bundle catalog add "$base/bundles.json" --id speckit-delivery --policy install-allowed

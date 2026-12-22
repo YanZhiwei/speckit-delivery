@@ -556,8 +556,8 @@ Lightweight has no mandatory formal approval. For all lanes every recorded
 Legacy `unspecified` receipts must be re-presented and re-recorded; a visible
 approval is not treated as proof of an actual user decision.
 
-After native Evidence/Handoff succeed, `require --kind evidence` verifies and
-persists the same-run evidence identity; `phase --name handoff` reports
+After native Evidence succeeds, `require --kind evidence` verifies and
+persists the same-run evidence identity before Handoff. `phase --name handoff` reports
 `handoff-ready` only with a current complete Review, current evidence, and the
 actual nonempty native `pull-request.md`/`pull-request-<slice>.md` body observed
 at that content. This means ready to publish/review, not published or delivered.
@@ -585,6 +585,34 @@ withdrawn) and requires confirming `speckit.decision.check` first; `pending`
 records the exact acceptance follow-up; `not-applicable` is only for a run with
 no architecture decision. History outside the current block stays byte-for-byte
 unchanged.
+
+### Git outcome policy
+
+New runs default to `git` even after an upgrade leaves the setting absent.
+`init` freezes the effective `outcome_policy` in the run; `status --run <id>`
+reports it. Upgrades do not rewrite configuration. An explicit `tracked` keeps
+Close for future runs. Older checkpoints without a policy retain `tracked`
+unless their Evidence already carries the Git marker; existing records are not
+rewritten.
+
+In Git mode, `require --kind evidence` checks the exact current Review, a clean
+committed candidate, and the final status of changed ADRs in the configured
+Decision roots. Evidence names the approved local full `integration_target`
+ref. Runtime records `integration_base` from its merge base with `reviewed_head`
+and seals `integration_diff_digest` as SHA-256 of the Git raw tree diff excluding
+only this Evidence file. Include the sealed Evidence in the original PR/MR.
+
+`reconcile [--run <id>] --json` is read-only and uses existing Git objects and
+refs. It verifies the target's canonical Evidence and the first-parent commit
+that introduced it. It compares the changed paths, modes, and blob IDs with the
+sealed diff. For a fast-forward with a separate Evidence commit it can also
+prove the reviewed ancestor and the complete change from its original base.
+Report `integrated` only with proof. An unavailable ref, shallow or ambiguous
+history, or changed merge content yields `unverified`. Git proves integration
+into the named ref, while PR/MR metadata and closure remain provider facts.
+`status` and new `/sd` delivery requests use the same check without a fetch or
+post-merge write. A project-owned Git Hook or CI may invoke these read-only
+commands using the same exact inputs.
 
 ### Final publication check
 

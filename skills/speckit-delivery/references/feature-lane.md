@@ -11,5 +11,4 @@
 9. Run diff-scoped simplification. Route accepted local candidates through tasks; return behavior or architecture changes to clarify/plan/ADR.
 10. Synchronize documentation when configured, then judge package README drift and project README structure (rewrite or split; never append a section) before final Quality/Standards. Then review Standards, Spec, architecture, correctness, security, tests, and simplicity. Final Review owns cross-slice integration.
 11. Convert blocking findings into tasks and repeat analyze → Ralph → converge → review.
-12. Finalize ADRs against repository HEAD, collect evidence, and render the slice or rollup PR handoff.
-13. After the authorized PR outcome, run `speckit.delivery.close` so the durable record says `delivered`, `abandoned`, or `superseded`.
+12. Follow Delivery Route's Outcome and retirement section for ADR confirmation, publication checkpoint, Evidence, Handoff, and the configured outcome policy.

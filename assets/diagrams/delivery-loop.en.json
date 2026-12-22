@@ -4,7 +4,7 @@
   "style": 1,
   "quality_profile": "showcase",
   "width": 1120,
-  "height": 660,
+  "height": 760,
   "title": "How a delivery closes",
   "subtitle": "Three approval gates · evidence per stage · close on the actual PR outcome",
   "nodes": [
@@ -113,6 +113,19 @@
       "flat": true
     },
     {
+      "id": "sync",
+      "kind": "rect",
+      "x": 432,
+      "y": 600,
+      "width": 256,
+      "height": 64,
+      "label": "/sd sync",
+      "sublabel": "Scan ADR · Evidence · recheck fixes",
+      "fill": "#fefce8",
+      "stroke": "#ca8a04",
+      "flat": true
+    },
+    {
       "id": "gates",
       "kind": "review_card",
       "x": 380,
@@ -203,7 +216,7 @@
   ],
   "legend_orientation": "horizontal",
   "legend_x": 48,
-  "legend_y": 602,
+  "legend_y": 700,
   "legend_locked": true,
   "legend_box": true,
   "legend_box_fill": "#f8fafc",
@@ -216,5 +229,5 @@
   ],
   "footer": "fireworks-tech-graph · Style 1",
   "footer_position": "bottom-right",
-  "footer_y": 638
+  "footer_y": 748
 }

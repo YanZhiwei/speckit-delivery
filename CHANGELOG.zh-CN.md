@@ -7,6 +7,25 @@
 
 下一版本的变化将在这里记录。
 
+## [0.10.8] - 2026-12-22
+
+### 新增
+
+- 新增与平台无关的单 PR/MR Delivery 集成：Git 模式 Evidence 在原始变更中封存，后续通过本地 Git 历史核验集成，不依赖 tracker 或 GitHub Actions。
+- 新增项目级 `/sd sync adr`、`/sd sync evidence` 和 `/sd sync adr,evidence`，扫描配置的 ADR 目录、当前 Delivery run 以及旧版 Bug Evidence。
+- 新增扫描覆盖范围和统计、逐条 `fix_status`，以及只有复检通过后才报告 `fixed`、`blocked` 或 `skipped` 的只读修复复检。
+
+### 变更
+
+- 升级项目中新建 run 的有效默认 `outcome_policy` 改为 `git`；显式的 `tracked` 配置和已有 run 冻结的策略保持不变。
+- ADR 接受、Evidence 收集、Review 新鲜度、Handoff 和 tracked Close 仍由原有 owner 负责；`/sd sync` 只做盘点并路由已确认的修复。
+- 补充单 PR/MR 交付、Git 集成证明、手动 ADR/Evidence 同步、历史记录边界和干净安装覆盖说明。
+
+### 验证
+
+- 通过 Delivery Runtime、Delivery Outcome、project-sync、文档结构、分发校验、链接检查和 OpenCode 干净 Bundle 安装回归。
+- 验证项目级扫描统计、旧版 Bug Evidence 可见性、Git Evidence 不可变性以及只读修复复检。
+
 ## [0.10.7] - 2026-12-22
 
 ### 新增

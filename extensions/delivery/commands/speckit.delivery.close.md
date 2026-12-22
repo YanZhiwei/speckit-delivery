@@ -4,6 +4,12 @@ description: "Retire a delivery run against the actual pull-request outcome and 
 
 # Delivery Close
 
+For Evidence sealed with `outcome_policy: git`, run the installed Delivery
+Runtime `reconcile --run <delivery_run> --json` and report the observed target
+integration status. Stop before tracker reads, ADR changes, or workspace
+retirement. Git-mode Evidence is immutable after publication. The tracked-mode
+protocol below remains available for existing project records.
+
 Run this command after the pull request's outcome is known. Handoff renders the PR
 body before publication; this command records only the verified outcome and
 retires the named run workspace. It never pushes, creates, closes, or merges a

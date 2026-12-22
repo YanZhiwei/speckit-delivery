@@ -3,6 +3,10 @@ schema_version: "1.0"
 # receipts, verdicts, reviews, rendered PR body). `evidence.md` is always the
 # durable record and its outcome is governed by speckit.delivery.close.
 artifact_policy: ephemeral
+# Git keeps the validation snapshot in the original PR/MR and derives integration
+# from the target history. New runs also default to Git when an upgraded config
+# omits this key. Use tracked to keep the Close archive for future runs.
+outcome_policy: git
 issue_tracker: github
 context_files: [AGENTS.md]
 adr_directories: [docs/decisions]

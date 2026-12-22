@@ -176,6 +176,12 @@ Keep this in architecture evidence/findings, not a new verdict or report schema.
 
 ### ADR verification for outgoing Review
 
+When the outgoing change creates or updates decisions, present their exact paths,
+current and proposed final statuses, any supersession relationship, and the
+implementation evidence for the existing Delivery review gate. Record unresolved
+decisions explicitly. The reviewer supplies the dispositions for confirmation;
+the decision owner accepts them at the gate.
+
 When Delivery supplies `adr_review` in the pending input, verify every listed
 ADR. Read the current decision and its implementation and verification record.
 For the clauses affected by the diff, trace the production behavior through its

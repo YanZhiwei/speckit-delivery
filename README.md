@@ -45,7 +45,8 @@ Spec Kit 把需求变成 `Spec → Plan → Tasks`。Spec Kit Delivery 把这些
 | 任务执行：实现提交、按配置逐 Task 或批次收口 | `speckit.ralph.run` | [Ralph](extensions/ralph/README.md) |
 | 质量门禁：按改动路径选择项目原生检查，结合 Standards 和六维评审 | `speckit.quality.brief`、`.check`、`speckit.review.standards` | [质量闸门](QUALITY-GATE.zh-CN.md) · [Quality Profile](extensions/quality/README.md#configure-a-project) |
 | 代码评审、修复与按需简化 | `speckit.review.run`、`speckit.delivery.review-fix`、`speckit.simplify.scan` | [评审契约](extensions/review/templates/reviewer.md) · [Simplify](extensions/simplify/README.md) |
-| 生成 PR 正文、只读查看 GitHub 检查与阻塞、记录交付结果 | `speckit.evidence.collect`、`speckit.delivery.handoff`、`.pr-status`、`.close` | [PR 状态](extensions/delivery/commands/speckit.delivery.pr-status.md) · [发布前证据校验](extensions/delivery/templates/runtime.md#final-publication-check) · [产物生命周期](LIFECYCLE.zh-CN.md) |
+| 同一 PR/MR 发布证据与 ADR，按 Git 历史核验交付 | `speckit.evidence.collect`、`speckit.delivery.handoff`、`/sd status` | [Git 结果策略](extensions/delivery/templates/runtime.md#git-outcome-policy) · [产物生命周期](LIFECYCLE.zh-CN.md) |
+| 全项目检查 ADR 和 Evidence，按报告同步确认项 | `/sd sync adr`、`/sd sync evidence`、`/sd sync adr,evidence` | [ADR 与 Evidence 同步](extensions/delivery/README.md#sync-adr-and-evidence-status) |
 | 文档同步：双语 README 读者契约、结构门禁、按范围同步与投影 | `speckit.docs-sync.run`、`.package-readme` | [Docs Sync](extensions/docs-sync/README.md) |
 | 图表：Mermaid 默认、可选渲染 | `speckit.diagram.render` | [Diagram](extensions/diagram/README.md) |
 | 缺陷处理：评估、修复、回归 | `speckit.bug.assess`、`.fix`、`.test` | [Spec Kit](https://github.com/github/spec-kit) |
@@ -54,9 +55,9 @@ Spec Kit 把需求变成 `Spec → Plan → Tasks`。Spec Kit Delivery 把这些
 
 Feature 主线包含三次审批。发布和合并 PR 另需授权。各阶段的阅读复核、追加任务和评审修复见 [Feature Workflow](workflows/feature-delivery/README.md)。
 
-![交付闭环：Doctor → Explore 检索 ADR，Design 规划，Tasks 切片，Ralph 实现，Verify 核验，Finalize 定稿 ADR，Handoff 封存证据，Close 记录 PR 结果，再进入下一轮](assets/diagrams/delivery-loop.zh-CN.svg)
+![交付闭环：Doctor → Explore 检索 ADR，Design 规划，Tasks 切片，Ralph 实现，Verify 核验，Finalize 定稿 ADR，Handoff 封存证据，Close 记录 PR 结果，并可用 /sd sync 扫描 ADR 与 Evidence 后复检修复](assets/diagrams/delivery-loop.zh-CN.svg)
 
-*图 1：三次审批、逐段取证与 PR 结果收口的交付闭环（[SVG](assets/diagrams/delivery-loop.zh-CN.svg) · [JSON 源数据](assets/diagrams/delivery-loop.zh-CN.json) · [渲染说明](assets/diagrams/README.md)）。*
+*图 1：三次审批、逐段取证、PR 结果收口以及可选项目级 ADR/Evidence 同步复检的交付闭环（[SVG](assets/diagrams/delivery-loop.zh-CN.svg) · [JSON 源数据](assets/diagrams/delivery-loop.zh-CN.json) · [渲染说明](assets/diagrams/README.md)）。*
 
 <details>
 <summary>展开细节全览图</summary>
@@ -79,6 +80,8 @@ flowchart TD
     finalize --> handoff["Evidence → Handoff"]
     handoff -->|已合并| main["主线代码、ADR 与文档"]
     handoff -->|核实 PR 结果| close["Close · 记录交付结果"]
+    handoff -. 按需扫描 .-> sync["/sd sync adr,evidence<br/>扫描 ADR 与 Evidence"]
+    sync -. owner 刷新后复检 .-> handoff
     main -. 下一轮以主线为基线 .-> explore
 ```
 
@@ -86,6 +89,7 @@ flowchart TD
 
 - `tasks.md` 是执行队列，`slices.md` 定义评审和合并边界。新项目默认 `batch`，对完整候选统一收口。已有配置缺省时沿用 `per-task`。见[任务收口模式](extensions/delivery/README.md#task-closure-mode)。
 - 用 `action=status` 查看本地 Run，用 `action=resume` 恢复该 Run。见[运行时与恢复](extensions/delivery/README.md#runtime-state-resume-and-conditional-dispatch)。
+- 用 `/sd sync adr`、`/sd sync evidence` 或 `/sd sync adr,evidence` 扫描当前项目的 ADR、Delivery Evidence 和旧版 Bug Evidence；这是按需的只读盘点，不是强制 Lane。`mode=apply` 通过原有 owner 更新确认项，并在复检通过后报告 `fixed`。
 - 设计、诊断和评审可配置[方法适配](extensions/delivery/templates/method-adapter.md)。实现、测试、简化和浏览器验收可配置 [Skill 路由](extensions/delivery/templates/skill-execution.md)，浏览器截图默认关闭。
 
 | Lane | 适用范围 | 主要路径 |
@@ -126,7 +130,7 @@ specify init . --integration opencode --script sh
 ### 3. 安装 Bundle
 
 ```bash
-base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.10.7/catalogs
+base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.10.8/catalogs
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
 specify workflow catalog add "$base/workflows.json" --name speckit-delivery
 specify bundle catalog add "$base/bundles.json" --id speckit-delivery --policy install-allowed

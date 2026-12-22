@@ -525,7 +525,34 @@ or waiting-for-outcome state; it is not a terminal Delivery result.
 Projects sharing Evidence in Git can check the actual single or final PR head
 before merge with the read-only [final publication check](templates/runtime.md#final-publication-check).
 
-After the PR merges or closes, run
+With `outcome_policy: git`, finalize approved ADRs and include the sealed
+Evidence in the same PR/MR. The next SD run or `/sd status` checks the locally
+available target history. See the [Git outcome policy](templates/runtime.md#git-outcome-policy)
+for the proof and required target ref. New runs use `git` by default after an
+upgrade, without rewriting the project config. Set `outcome_policy: tracked`
+to keep Close for new runs; existing runs retain their original policy.
+
+### Sync ADR and Evidence status
+
+Use `/sd sync adr`, `/sd sync evidence`, or `/sd sync adr,evidence`
+for a project-wide, read-only check. ADR sync scans the configured decision
+roots. Evidence sync scans canonical records for every locally visible
+`.specify/delivery/` run and lists historical `.specify/bugs/**/evidence.md`
+separately. Historical Bug files remain read-only. The report shows covered roots,
+scanned and healthy counts, and issues with `fix_status`. Missing canonical
+Evidence is counted separately from files read. The counts describe this checkout.
+
+Add `mode=apply` to update confirmed items through their native owners. SD first
+reports the exact ADR paths and Evidence runs, then uses the approved scope.
+Decision acceptance requires the decision owner's disposition. Refresh an open
+PR/MR on its source branch. Git-integrated Evidence stays immutable, and tracked
+legacy outcomes follow verified Close. Each selected update is checked against
+the original scan before SD reports it as `fixed`. Failed updates report
+`blocked` with the remaining requirement, and deferred items report `skipped`.
+`/sd sync` without an artifact selector still checks project governance and harness
+settings.
+
+In tracked mode, after the PR merges or closes, run
 `speckit.delivery.close outcome=merged|closed|superseded`:
 
 - `merged` → `delivered`, with the PR or merge reference and outcome date;

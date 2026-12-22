@@ -129,6 +129,12 @@ contracts.
 
 ## Delivery record outcome and retirement
 
+New runs default to `outcome_policy: git`, including after upgrades. ADRs and
+the sealed validation snapshot travel with the original PR/MR. `/sd status` and
+new runs check target integration through the [Git outcome policy](extensions/delivery/templates/runtime.md#git-outcome-policy).
+The tracked lifecycle below applies to existing tracked runs and projects that
+explicitly select `tracked` for new runs.
+
 `evidence.md` is the durable record. Run-root files under
 `.specify/delivery/<run>/` are workspace and follow `artifact_policy`; its
 `runtime/` child is the local coordinator bookkeeping described above. When the
