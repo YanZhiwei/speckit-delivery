@@ -236,6 +236,16 @@ class DistributionContractTest(unittest.TestCase):
         )
         self.assertTrue(any("hook count differs from manifest" in error for error in errors), errors)
 
+    def test_delivery_hook_output_events_match_manifest(self) -> None:
+        root = self.fixture()
+        path = root / "extensions/delivery/templates/hooks.md"
+        path.write_text(
+            path.read_text(encoding="utf-8").replace("|after_bug_assess|", "|before_bug_assess|"),
+            encoding="utf-8",
+        )
+        errors = validator.validate(root)
+        self.assertTrue(any("SD_HOOK output events must match the manifest" in error for error in errors), errors)
+
     def test_hook_must_reference_a_declared_command(self) -> None:
         root = self.fixture()
         path = root / "extensions/delivery/extension.yml"

@@ -1852,6 +1852,56 @@ class Runtime:
 
         return {"path": self.relative(report_target), "sha256": digest(report_target.read_bytes())}, archive(data)
 
+    def _archive_checkpoint_manifest(
+        self,
+        state: dict[str, Any],
+        pending: dict[str, Any],
+        manifest_path: Path,
+    ) -> Path:
+        """Freeze a checkpoint manifest and nested authorization evidence.
+
+        The native handoff path is intentionally a convenient current alias, but
+        an older checkpoint must not keep depending on that mutable alias. Copy
+        the manifest and its nested evidence into the ticket archive before the
+        normalized checkpoint result is recorded.
+        """
+        manifest = self._planning_manifest(
+            state,
+            manifest_path=self.relative(manifest_path),
+        )
+        frozen = dict(manifest)
+        authorization = manifest.get("authorization")
+        root = self.local / "evidence" / "checkpoint" / pending["ticket"]
+        if isinstance(authorization, dict) and "evidence" in authorization:
+            source = self.reference(authorization["evidence"])
+            evidence_target = root / "manifest-evidence" / source.name
+            self._immutable_evidence_copy(source, evidence_target)
+            frozen["authorization"] = {
+                **authorization,
+                "evidence": {
+                    "path": self.relative(evidence_target),
+                    "sha256": digest(evidence_target.read_bytes()),
+                },
+            }
+
+        manifest_target = root / "planning-inputs.json"
+        payload = (
+            json.dumps(frozen, indent=2, ensure_ascii=False).encode("utf-8")
+            + b"\n"
+        )
+        if manifest_target.exists():
+            if not manifest_target.is_file() or manifest_target.read_bytes() != payload:
+                raise ProtocolError(
+                    "Immutable checkpoint manifest already exists with different bytes; recover the original ticket."
+                )
+        else:
+            atomic_bytes(manifest_target, payload)
+        self._planning_manifest(
+            state,
+            manifest_path=self.relative(manifest_target),
+        )
+        return manifest_target
+
     def owner_result(
         self,
         stage: str | None,
@@ -1893,6 +1943,16 @@ class Runtime:
             raise ProtocolError("owner-result needs a JSON data file inside this canonical run.")
         data = self._fill_evidence_hashes(read_json(data_path))
         report_ref, data = self._archive_owner_inputs(stage, pending["ticket"], report_path, data)
+        if stage == "checkpoint":
+            source_manifest = self._checkpoint_manifest_path(pending)
+            frozen_manifest = self._archive_checkpoint_manifest(
+                state,
+                pending,
+                source_manifest,
+            )
+            pending["planning_manifest_path"] = self.relative(frozen_manifest)
+            atomic_json(self.local / f"input-{stage}.json", pending)
+            self.save(state)
         expected_head = self.snapshot(state)["head"] if stage == "checkpoint" else pending["snapshot"]["head"]
         receipt_value = {
             "schema_version": NATIVE_RECEIPT_SCHEMA,
@@ -2176,7 +2236,13 @@ class Runtime:
         return True
 
     def _checkpoint_manifest_path(self, pending: dict[str, Any], explicit: str | None = None) -> Path:
-        if explicit is not None:
+        persisted = pending.get("planning_manifest_path")
+        if isinstance(persisted, str):
+            # Once owner-result has frozen the manifest, retries must keep using
+            # that ticket-scoped copy even when the native owner rewrites the
+            # public core-handoff.md alias.
+            path = self.inside(persisted)
+        elif explicit is not None:
             path = self.inside(explicit)
         else:
             path = self.local / f"planning-inputs-{pending['ticket']}.json"
@@ -3587,6 +3653,8 @@ class Runtime:
         workflow_run: str | None = None,
         review_stage: str | None = None,
         workflow_step: str | None = None,
+        *,
+        feature_dir: str | None = None,
     ) -> dict[str, Any]:
         state = self.load()
         if kind == "doctor":
@@ -3642,6 +3710,19 @@ class Runtime:
                 self.audit_task_closure(state)
             state["evidence_observation"] = self._observe_evidence(state)
             self.save(state)
+        elif kind == "design-approval":
+            if state["lane"] != "feature":
+                raise ProtocolError("A design approval check requires a Feature run.")
+            if not feature_dir:
+                raise ProtocolError("Pass the Feature directory resolved by Core Tasks with --feature-dir.")
+            target = self.inside(feature_dir)
+            for name in ("spec", "plan"):
+                bound = self.bound_file(state, name)
+                if target / f"{name}.md" != bound:
+                    raise ProtocolError(
+                        f"Core Tasks target {self.relative(target)} does not match this run's bound {self.relative(bound)}."
+                    )
+            self._require_design_approval(state)
         elif kind == "approval-provenance":
             missing = [name for name in REQUIRED_APPROVALS[state["lane"]] if state["approvals"].get(name, {}).get("choice") != "approve"]
             if missing:
@@ -4416,6 +4497,7 @@ def main(argv: list[str] | None = None) -> int:
                     args.workflow_run,
                     args.review_stage,
                     args.workflow_step,
+                    feature_dir=args.feature_dir,
                 )
             elif operation == "reserve":
                 result = runtime.reserve(args.kind, args.scope, args.resume, operation_id)

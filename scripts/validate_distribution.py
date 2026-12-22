@@ -1384,11 +1384,21 @@ def validate(root: Path, expected_version: str | None = None) -> list[str]:
             hooks_template = manifest_path.parent / "templates" / "hooks.md"
             if not hooks_template.is_file():
                 errors.append(f"{manifest_path}: missing templates/hooks.md")
+            else:
+                event_output = re.findall(
+                    r"^SD_HOOK: <([^<>\r\n]+)>$",
+                    hooks_template.read_text(encoding="utf-8"),
+                    re.MULTILINE,
+                )
+                events = event_output[0].split("|") if len(event_output) == 1 else []
+                if len(events) != len(hooks) or set(events) != hooks.keys():
+                    errors.append(f"{hooks_template}: SD_HOOK output events must match the manifest")
             expected_hooks = {
                 "before_specify": "speckit.delivery.hook-explore",
                 "after_specify": "speckit.delivery.hook-bind-feature",
                 "before_plan": "speckit.delivery.hook-plan-context",
                 "after_plan": "speckit.delivery.hook-propose",
+                "before_tasks": "speckit.delivery.hook-design-check",
                 "after_tasks": "speckit.delivery.hook-slice",
                 "after_converge": "speckit.delivery.hook-slice",
                 "before_implement": "speckit.delivery.hook-brief",

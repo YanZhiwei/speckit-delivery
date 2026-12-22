@@ -79,11 +79,13 @@ new delivery routing. They must not start a lane implicitly:
   enter as companions. No wildcard, source file, or unrelated path is allowed.
   Save the native `SD_CORE_HANDOFF: PASS|BLOCKED` at exactly
   `.specify/delivery/<delivery_run>/runtime/core-handoff.md` and, when runtime
-  arguments are supplied, reference that file from the `checkpoint` result with the
-  actual planning stage, approved paths, entry base, branch, and authorization
-  citation. The helper verifies the manifest, commit range, and unchanged Analyze
-  content, then associates it with the resulting HEAD. It never commits or grants
-  permission itself.
+  arguments are supplied, use that file as the native checkpoint report/evidence
+  source with the actual planning stage, approved paths, entry base, branch, and
+  authorization citation. `owner-result` freezes the manifest and nested evidence
+  into the checkpoint ticket archive before recording, so a later checkpoint may
+  refresh this current handoff alias without invalidating older receipts. The helper
+  verifies the manifest, commit range, and unchanged Analyze content, then associates
+  it with the resulting HEAD. It never commits or grants permission itself.
 - `action=stage-review delivery_run=<id> stage=specify|clarify|plan|tasks|analyze|converge`
   is the read-only Spec Kit stage walkthrough. Resolve the exact bindings with
   `status --run <id> --json`; never guess a Feature path or scan `specs/` by

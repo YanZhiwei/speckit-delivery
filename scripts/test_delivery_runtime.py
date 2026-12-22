@@ -678,6 +678,101 @@ class DeliveryRuntimeTest(unittest.TestCase):
         self.assertEqual(report.read_text(encoding="utf-8"), "second report\n")
         self.assertEqual(evidence.read_text(encoding="utf-8"), "second evidence\n")
 
+    def test_checkpoint_owner_result_freezes_manifest_evidence_per_ticket(self) -> None:
+        runtime, _ = self.feature_runtime("checkpoint-manifest-archive")
+        analyze = runtime.begin("analyze")
+        self.result_file(runtime, analyze, "pass", {"coverage": "complete"})
+        runtime.record("analyze")
+
+        approved = [
+            runtime.load()["bindings"][name]
+            for name in ("spec", "plan", "tasks")
+        ]
+        checkpoint = runtime.begin("checkpoint", scope="initial")
+        handoff = self.write(
+            ".specify/delivery/checkpoint-manifest-archive/runtime/core-handoff.md",
+            "SD_CORE_HANDOFF: PASS\ncore_stage: initial\n",
+        )
+        manifest = runtime.local / f"planning-inputs-{checkpoint['ticket']}.json"
+        manifest.write_text(
+            json.dumps(
+                {
+                    "schema_version": 1,
+                    "delivery_run": "checkpoint-manifest-archive",
+                    "lane": "feature",
+                    "authorization": {
+                        "statement": "fixture planning authorization",
+                        "evidence": self.reference(runtime, handoff),
+                    },
+                    "paths": [
+                        {"path": path, "source_owner": "core"}
+                        for path in approved
+                    ],
+                },
+                indent=2,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        data_path = runtime.local / "checkpoint-data.json"
+        data_path.write_text(
+            json.dumps(
+                {
+                    "planning_stage": "initial",
+                    "approved_paths": approved,
+                    "branch": runtime.git("branch", "--show-current").decode().strip(),
+                    "base_head": checkpoint["snapshot"]["head"],
+                    "planning_commit": "none",
+                    "authorization": {
+                        "statement": "fixture planning authorization",
+                        "evidence": self.reference(runtime, handoff),
+                    },
+                    "analyze_fingerprint": runtime.load()["stages"]["analyze"]["output_fingerprint"],
+                    "content_fingerprint": checkpoint["snapshot"]["fingerprint"],
+                }
+            ),
+            encoding="utf-8",
+        )
+
+        runtime.owner_result(
+            "checkpoint",
+            self.relative(handoff),
+            self.relative(data_path),
+            "pass",
+            record_result=False,
+        )
+        handoff.write_text(
+            "SD_CORE_HANDOFF: PASS\ncore_stage: initial\nchanged before record\n",
+            encoding="utf-8",
+        )
+        runtime.record("checkpoint")
+        state = runtime.load()
+        stored = state["stages"]["checkpoint"]
+        frozen_manifest = stored["planning_manifest"]
+        self.assertNotEqual(frozen_manifest["path"], self.relative(manifest))
+        self.assertTrue(
+            frozen_manifest["path"].startswith(
+                ".specify/delivery/checkpoint-manifest-archive/runtime/evidence/checkpoint/"
+            )
+        )
+        frozen = json.loads(
+            (self.root / frozen_manifest["path"]).read_text(encoding="utf-8")
+        )
+        frozen_evidence = frozen["authorization"]["evidence"]
+        self.assertNotEqual(frozen_evidence["path"], self.relative(handoff))
+        self.assertTrue(
+            frozen_evidence["path"].startswith(
+                ".specify/delivery/checkpoint-manifest-archive/runtime/evidence/checkpoint/"
+            )
+        )
+
+        handoff.write_text(
+            "SD_CORE_HANDOFF: PASS\ncore_stage: initial\nchanged current alias\n",
+            encoding="utf-8",
+        )
+        self.assertIsInstance(runtime.load(), dict)
+        self.assertTrue(runtime.current(runtime.load(), "checkpoint", "pass"))
+
     def test_quality_blocks_zero_case_success_and_accepts_executed_tests(self) -> None:
         runtime = self.new_runtime("quality-test-count")
         pending = runtime.begin("quality")
@@ -2477,6 +2572,45 @@ except api['ProtocolError'] as exc:
             self.assertIn(expected, result.stderr)
         self.new_runtime("lightweight-no-approvals")
         self.cli("require", "lightweight-no-approvals", kind="approval-provenance")
+
+    def test_before_tasks_requires_current_design_approval_without_writes(self) -> None:
+        runtime, feature = self.feature_runtime("design-before-tasks")
+        tasks = feature / "tasks.md"
+        tasks.unlink()
+        plan = feature / "plan.md"
+
+        def check(expected: int = 0, target: Path = feature) -> subprocess.CompletedProcess[str]:
+            state = runtime.path.read_bytes()
+            result = self.cli(
+                "require", runtime.run, kind="design-approval", feature_dir=target, expected=expected
+            )
+            self.assertEqual(runtime.path.read_bytes(), state)
+            self.assertFalse(tasks.exists())
+            return result
+
+        self.assertIn("current design approval", check(1).stderr)
+        runtime.present("design", [])
+        runtime.decide("design", "approve")
+        self.assertIn("actual provenance", check(1).stderr)
+        runtime.present("design", [])
+        runtime.decide("design", "approve", "user-reply", "Approve the displayed design.")
+        self.assertEqual(json.loads(check().stdout), {"required": "design-approval", "ready": True})
+        other_feature = feature.with_name("other-feature")
+        self.write(other_feature / "spec.md", "# Other spec\n")
+        self.write(other_feature / "plan.md", "# Other plan\n")
+        self.assertIn(f"Core Tasks target {self.relative(other_feature)}", check(1, other_feature).stderr)
+
+        self.write(plan, "# Revised plan\n")
+        self.assertIn(f"Presented inputs changed: {self.relative(plan)}", check(1).stderr)
+        runtime.present("design", [])
+        runtime.decide("design", "approve", "user-reply", "Approve the revised design.")
+        check()
+        self.write(feature / "contracts" / "api.md", "# New contract\n")
+        self.assertIn("Design files were added or omitted", check(1).stderr)
+
+        other = self.new_runtime("design-not-feature")
+        failure = self.cli("require", other.run, kind="design-approval", expected=1)
+        self.assertIn("requires a Feature run", failure.stderr)
 
     def test_design_reapproval_covers_changed_added_and_removed_files(self) -> None:
         runtime, feature = self.feature_runtime("design-companions")

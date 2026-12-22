@@ -190,6 +190,7 @@ surrounding command is skipped.
 | `after_specify` | `hook-bind-feature` | no | Bind the actual Core Feature directory |
 | `before_plan` | `hook-plan-context` | no | ADR resolution + gap-only code context |
 | `after_plan` | `hook-propose` | no | Proposed ADR baseline + pre-gate design snapshot |
+| `before_tasks` | `hook-design-check` | no | Read-only check that Core Tasks targets the bound Feature and its design approval is current |
 | `after_tasks` | `hook-slice` | no | Slice plan mapped to real Task IDs |
 | `after_converge` | `hook-slice` | no | Renewed mapping for appended Task IDs |
 | `before_implement` | `hook-brief` | yes | Pre-edit quality/architecture brief |
