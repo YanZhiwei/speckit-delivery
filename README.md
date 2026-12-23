@@ -38,9 +38,9 @@ Spec Kit 把需求变成 `Spec → Plan → Tasks`。Spec Kit Delivery 把这些
 
 | 能力 | 命令 | 深入阅读 |
 | --- | --- | --- |
-| 路由与治理：Audit、三 Lane、初始化／校准、独立就绪检查 | `speckit.delivery.route`、`.audit`、`.init`、`.sync`、`.doctor` | [入口说明](skills/README.md) · [项目校准](extensions/delivery/README.md#project-governance-and-harness-maintenance) |
+| Audit、三 Lane 路由、工程治理模板、项目校准与就绪检查 | `speckit.delivery.route`、`.audit`、`.init`、`.sync`、`.doctor` | [入口说明](skills/README.md) · [治理模板与项目校准](extensions/delivery/README.md#project-governance-and-harness-maintenance) |
 | 取证与影响面：问题定义、现状/候选目录树、历史与外部参考、专项审计 | `speckit.delivery.explore`、`.context` | [交付契约](extensions/delivery/README.md) |
-| 决策记忆：ADR 发现、提案、定稿、一致性检查 | `speckit.decision.context`、`.propose`、`.finalize`、`.check` | [决策契约](extensions/decision/README.md) |
+| ADR 检索、按模板提案、定稿与一致性检查 | `speckit.decision.context`、`.propose`、`.finalize`、`.check` | [决策契约](extensions/decision/README.md) · [ADR 模板](extensions/decision/templates/adr.md) |
 | 切片与合并：Slice 边界、trunk-safe 分类、PR 分组 | `speckit.delivery.slice` | [交付契约](extensions/delivery/README.md) |
 | 任务执行：实现提交、按配置逐 Task 或批次收口 | `speckit.ralph.run` | [Ralph](extensions/ralph/README.md) |
 | 质量门禁：按改动路径选择项目原生检查，结合 Standards 和六维评审 | `speckit.quality.brief`、`.check`、`speckit.review.standards` | [质量闸门](QUALITY-GATE.zh-CN.md) · [Quality Profile](extensions/quality/README.md#configure-a-project) |
@@ -130,7 +130,7 @@ specify init . --integration opencode --script sh
 ### 3. 安装 Bundle
 
 ```bash
-base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.10.9/catalogs
+base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.10.10/catalogs
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
 specify workflow catalog add "$base/workflows.json" --name speckit-delivery
 specify bundle catalog add "$base/bundles.json" --id speckit-delivery --policy install-allowed
@@ -145,7 +145,9 @@ Bundle 会安装 Delivery、Decision、Ralph、Review、Simplify、Evidence、Qu
 
 ### 4. 初始化项目治理
 
-在当前宿主运行 `speckit.delivery.init`，Codex Skills 模式使用 `$speckit-delivery-init`。首次配置会读取项目规则、CI 和开发命令，并一起提交供审核的 `AGENTS.md`、项目宪法、文档规则与 Docs Sync 配置、Git 忽略规则及 Delivery、Decision、Ralph 和 Quality 配置；新项目使用随包治理与文档基线，已有文件和显式配置保留。
+在当前宿主运行 `speckit.delivery.init`，Codex Skills 模式使用 `$speckit-delivery-init`。Init 从带默认正文的模板起草缺失的 `AGENTS.md`、项目宪法和适用的工程文档，从项目规则、CI 和开发命令核实并填充项目事实。生成的文档、Git 忽略规则及项目配置在同一次审核中确认。
+
+已有项目可用 `speckit.delivery.sync mode=check` 查看文档和配置差异，再用 `mode=apply` 审核增量补丁。Sync 保留等价文档、显式配置与项目自定义规则。有准确的旧版渲染基线时可预览三方合并并定位冲突。模板检查会拦截残留的槽位和伪填充值。见[治理模板契约](extensions/delivery/templates/project-sync.md#governance-template-structure)。
 
 新项目默认使用 `ephemeral` 和 `task_closure_mode: batch`，也可在首次配置时指定 `artifact_policy=tracked`。已有项目沿用原配置与收口模式。通过 Doctor 后再开始 Feature。Doctor 也可以独立运行，不带 `delivery_run`，并分别报告 `installed`、`configured`、`executable` 三层就绪状态。
 
