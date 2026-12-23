@@ -902,7 +902,7 @@ class DistributionContractTest(unittest.TestCase):
         root = self.fixture()
         path = root / "README.md"
         text = path.read_text(encoding="utf-8").replace(
-            "- [状态与路线图](#状态与路线图)\n", ""
+            "- [发布与版本](#发布与版本)\n", ""
         )
         path.write_text(text, encoding="utf-8")
         errors = validator.validate(root)
