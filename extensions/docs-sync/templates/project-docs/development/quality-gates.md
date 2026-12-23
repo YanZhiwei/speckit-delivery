@@ -4,11 +4,13 @@
 未配置的命令写为“未配置”或 UNRESOLVED，不能编造命令或把未执行写成通过。
 -->
 
+<!-- sd-governance: quality-gates@3 -->
 # [PROJECT_NAME] 质量门
 
 本文件拥有项目的实际检查入口、前提、责任边界和已知限制。语言语义约定放在
 `docs/development/` 的同级文档，机械阈值以仓库原生工具配置为准。
 
+<!-- sd-section: local-checks -->
 ## 1. 本地验收入口
 
 从仓库根执行。以下命令、前提和平台限制必须来自已核实的 manifest、脚本或 CI：
@@ -27,6 +29,7 @@
 安装器拥有的 `.specify/extensions/`、宿主命令目录和构建缓存不进入项目源码检查
 范围，除非任务本身在验证这些安装资源。
 
+<!-- sd-section: rule-owners -->
 ## 2. 规则拥有者
 
 | 规则类型 | 执行或审查拥有者 | 权威来源 |
@@ -40,6 +43,7 @@
 
 机械检查与语义审查必须分别记录；机械通过不能替代架构、安全、产品判断或远端验证。
 
+<!-- sd-section: delivery-gates -->
 ## 3. SDD 与交付门禁
 
 - Feature、Bugfix 和 Lightweight 的路线选择、计划与审批遵守 Constitution 和
@@ -52,6 +56,7 @@
 - [SLICE_AND_REVIEW_POLICY]：记录本项目实际采用的切片、审查、修复轮次和合并能力；
   未核实的 Stack、Merge Queue 或 Feature Flag 能力保持 manual/未启用。
 
+<!-- sd-section: ci-and-limitations -->
 ## 4. CI 与已知限制
 
 - CI 工作流、触发条件、runner 和平台范围：[VERIFIED_CI_AND_RUNNERS]。
@@ -70,11 +75,16 @@
 本机通过和远端 CI 通过必须分别报告；平台缺失、工具缺失、`skip`、权限不足或零测试
 不得写成通过。检查范围和证据要求变化时同步更新本文件与 Quality Profile。
 
+<!-- sd-section: gate-coverage -->
 ## 5. 门禁覆盖与采纳状态
 
 | 规则与权威来源 | 影响路径 | 原生检查或语义拥有者 | 义务 | 实际状态与证据 |
 | --- | --- | --- | --- | --- |
-| [实际规则及定义路径] | [适用路径] | [已有命令定义或 Reviewer] | required / advisory / not-applicable / proposed | executed / configured / unavailable / not-configured，附原因或原始证据 |
+| [实际规则及定义路径] | [适用路径] | [已有命令定义或 Reviewer] | [GATE_OBLIGATION] | [GATE_EXECUTION_AND_EVIDENCE] |
+
+义务从 `required / advisory / not-applicable / proposed` 中选择一个实际值；
+执行状态从 `executed / configured / unavailable / not-configured` 中选择一个实际值，
+并附来源、执行证据或尚未执行的具体原因。
 
 这是规则与能力索引，不是新配置 Schema、Task 队列或逐 Run 账本。`required` 来自
 实际项目策略，`proposed` 仍待批准；配置存在不等于已执行，不适用必须有具体理由。
@@ -85,6 +95,8 @@
 密钥/依赖/安全分析；干净 checkout、宿主安装/恢复与负向契约测试。
 没有可信自动化机制的语义规则由 Review/ADR 等已有拥有者判断，不能虚构脚本或快照。
 不适用或未采纳的控制只说明原因与后续方案，不为所有项目安装一套通用工具。
+适用的历史问题比较机制见 [PROJECT_DEBT_POLICY_REFERENCE_OR_REASON]。已批准基线
+用于识别存量和新增违规，规则义务仍来自已采纳的项目政策。
 
 Quality 与 CI 复用项目原生脚本、manifest 或任务入口，非修改检查与修复命令分开。
 CI 的触发条件、路径过滤、矩阵与合法 skip 必须覆盖实际义务；存在必选汇总状态时，

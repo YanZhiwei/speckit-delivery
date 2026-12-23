@@ -4,6 +4,7 @@ Git 策略及实际验证实例化到 docs/development/harness.md。已有等价
 删除本注释与不适用行，替换所有占位符；安装、可发现、可执行必须分别核实。
 -->
 
+<!-- sd-governance: harness@2 -->
 # [PROJECT_NAME] Harness 使用契约
 
 本文件拥有本项目编码宿主的入口、指令可达性、共享文件、恢复前提与验证能力。
@@ -12,6 +13,7 @@ Git 策略及实际验证实例化到 docs/development/harness.md。已有等价
 `docs/development/testing-policy.md`。如果存在用户路径配方，入口索引见
 `docs/development/verification-map.md`。不复制规则或原生 Delivery 状态机。
 
+<!-- sd-section: hosts-and-entrypoints -->
 ## 1. 实际宿主与指令入口
 
 | 宿主 / integration | 项目命令或 Skill 入口 | 实际读取的指令与引用 | 发现 / 执行证据 |
@@ -23,6 +25,7 @@ Git 策略及实际验证实例化到 docs/development/harness.md。已有等价
 存在冲突时按项目既定拥有者与优先级处理，不能仅因有 `AGENTS.md` 就删除另一入口。
 工具、版本与指令发现无法确认时保持 unverified。
 
+<!-- sd-section: installation-and-shared-files -->
 ## 2. 安装、共享文件与缓存
 
 - 版本和安装来源：[VERIFIED_PINNED_INSTALL_AND_RESTORE_SOURCE]。
@@ -35,6 +38,7 @@ Git 策略及实际验证实例化到 docs/development/harness.md。已有等价
 - 安装、升级、卸载与配置保留的已验证范围：
   [VERIFIED_INSTALL_LIFECYCLE_OR_LIMITATIONS]。当前没有证据的能力不得写成通过。
 
+<!-- sd-section: workspace-and-permissions -->
 ## 3. 工作区与权限
 
 本机工具、MCP、网络、提交/推送、PR、发布与其他外部操作只在已有明确授权范围内
@@ -46,6 +50,7 @@ Git 策略及实际验证实例化到 docs/development/harness.md。已有等价
 重置尝试预算或从最近文件猜测活动 Run。未支持的跨工作区恢复明确标注。
 秘密与个人绝对路径不进入共享文档或安装示例。
 
+<!-- sd-section: reproducible-verification -->
 ## 4. 可复现验证
 
 | 验证类别 | 实际入口与场景 | 能证明什么 | 不能证明什么 |
@@ -58,6 +63,7 @@ Git 策略及实际验证实例化到 docs/development/harness.md。已有等价
 执行这些检查，复用已验证的项目命令；缺失检查先列为待批准方案，不自动安装工具。
 真实宿主验收需要原始输入、实际答复和结果；尚未执行时写 `not-executed`。
 
+<!-- sd-section: user-paths -->
 ## 5. 用户路径配方
 
 当项目有实际用户入口时，使用 `docs/development/verification-map.md` 记录每个
@@ -66,8 +72,14 @@ Git 策略及实际验证实例化到 docs/development/harness.md。已有等价
 结果。缺少稳定入口、隔离方式或观察手段时，明确写出限制，不把端口可访问或进程存活
 当作用户路径通过。
 
+<!-- sd-section: maintenance -->
 ## 6. 维护
 
 宿主入口、指令发现、固定资源、平台或权限变化时，使用项目 Sync 校准本文件与其
 消费者。普通文档更新使用 Docs Sync。具体阶段、审批和收口引用原生契约，不另建
 工作流；可复现证据进入项目原有证据记录，不在本页追加运行日志。
+
+对重复出现的 Agent 错误，先复现并定位到负责的仓库地图、局部指令、架构规则、测试
+或质量入口。把修复放到该拥有者，增加能复现问题的负例，确认发现或执行行为已改变。
+根入口提供阅读顺序和索引。采用模块级指令前核对实际宿主的发现顺序、作用范围与覆盖证据。
+工具升级、目录迁移、检查入口变化以及已批准例外到期时，通过项目 Sync 复核相关拥有者。

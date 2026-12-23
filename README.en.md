@@ -38,9 +38,9 @@ It builds on Spec Kit's Extension, Workflow, and Bundle mechanisms. It **does no
 
 | Capability | Commands | Read more |
 | --- | --- | --- |
-| Routing and governance: Audit, three lanes, setup/reconciliation, standalone readiness | `speckit.delivery.route`, `.audit`, `.init`, `.sync`, `.doctor` | [Host entry points](skills/README.md) · [Project reconciliation](extensions/delivery/README.md#project-governance-and-harness-maintenance) |
+| Audit, three-lane routing, governance templates, project reconciliation, and readiness | `speckit.delivery.route`, `.audit`, `.init`, `.sync`, `.doctor` | [Host entry points](skills/README.md) · [Governance templates and reconciliation](extensions/delivery/README.md#project-governance-and-harness-maintenance) |
 | Evidence-first context: problem framing, current/candidate trees, history, prior art, focused audits | `speckit.delivery.explore`, `.context` | [Delivery contract](extensions/delivery/README.md) |
-| Decision memory: ADR discovery, proposal, finalization, check | `speckit.decision.context`, `.propose`, `.finalize`, `.check` | [Decision contract](extensions/decision/README.md) |
+| ADR discovery, proposals from templates, finalization, and consistency checks | `speckit.decision.context`, `.propose`, `.finalize`, `.check` | [Decision contract](extensions/decision/README.md) · [ADR template](extensions/decision/templates/adr.md) |
 | Slicing and merge policy: boundaries, trunk safety, PR grouping | `speckit.delivery.slice` | [Delivery contract](extensions/delivery/README.md) |
 | Task execution: implementation commits and configured per-task or batch closure | `speckit.ralph.run` | [Ralph](extensions/ralph/README.md) |
 | Quality gates that select project-native checks by changed path, alongside standards and six-dimensional review | `speckit.quality.brief`, `.check`, `speckit.review.standards` | [Quality Gate](QUALITY-GATE.md) · [Quality Profile](extensions/quality/README.md#configure-a-project) |
@@ -130,7 +130,7 @@ Initialization creates `.specify/` and the host command surface; SD still needs 
 ### 3. Install the Bundle
 
 ```bash
-base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.10.9/catalogs
+base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.10.10/catalogs
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
 specify workflow catalog add "$base/workflows.json" --name speckit-delivery
 specify bundle catalog add "$base/bundles.json" --id speckit-delivery --policy install-allowed
@@ -145,7 +145,9 @@ Back up project configuration and core template customizations, then follow [upg
 
 ### 4. Initialize project governance
 
-Invoke `speckit.delivery.init` through the active host, for example `$speckit-delivery-init` in Codex Skills mode. First-time setup reads project rules, CI, and developer commands and proposes any needed updates to `AGENTS.md`, the project Constitution, documentation rules and Docs Sync configuration, shared Git ignore rules, and the Delivery, Decision, Ralph, and Quality configurations in one review; new projects start from packaged governance and documentation baselines while existing files and explicit configuration are preserved.
+Invoke `speckit.delivery.init` through the active host, for example `$speckit-delivery-init` in Codex Skills mode. Init drafts missing `AGENTS.md`, Constitution, and applicable engineering documents from templates with default guidance. It fills project facts using verified rules, CI configuration, and developer commands. Review the resulting documents, shared Git ignore rules, and project configuration together.
+
+For an existing project, run `speckit.delivery.sync mode=check` to inspect documentation and configuration drift, then use `mode=apply` to review the incremental patch. Sync preserves equivalent documents, explicit settings, and project-specific rules. With verified prior defaults, it can preview a three-way merge and pinpoint conflicts. The template checker rejects unresolved slots and generic filler. See the [governance template contract](extensions/delivery/templates/project-sync.md#governance-template-structure).
 
 New projects default to `ephemeral` and `task_closure_mode: batch`; they can request `artifact_policy=tracked` during setup. Existing projects keep their configured policy and closure mode. Start a Feature after Doctor passes. Doctor can also run independently without `delivery_run` and reports separate `installed`, `configured`, and `executable` readiness states.
 

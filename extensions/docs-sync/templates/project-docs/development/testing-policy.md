@@ -4,6 +4,7 @@
 不适用行，替换所有占位符。尚无测试时如实记录现状和待批准方案，不编造测试或命令。
 -->
 
+<!-- sd-governance: testing-policy@1 -->
 # [PROJECT_NAME] 测试策略
 
 本文件拥有项目测试分层、发现与选择、夹具隔离和回归验收策略。工程原则及测试替身
@@ -11,6 +12,7 @@
 机械阈值与可执行检查由原生配置拥有，命令索引与 CI 覆盖见
 `docs/development/quality-gates.md`。这里不复制第二套原则或质量命令。
 
+<!-- sd-section: test-boundaries -->
 ## 1. 当前测试边界
 
 | 层级 | 实际目录与 runner 配置 | 验证契约 | 未覆盖或不适用 |
@@ -23,6 +25,7 @@
 “未建立测试基线”、适用范围与下一步拥有者；不存在的目录不创建空页。
 发现测试的规则必须从 runner 配置和实际收集结果核对，不能仅从文件名推断。
 
+<!-- sd-section: selection-and-acceptance -->
 ## 2. 选择与验收
 
 - 变更前识别受影响的可观察行为、边界和失败方式；缺陷回归用能够区分修复前后结果
@@ -36,6 +39,7 @@
 - 架构、公共 API/schema、安装与恢复测试按项目实际能力启用：
   [VERIFIED_SPECIALIZED_TESTS_OR_RECORDED_GAPS]。声明规则不等于有自动化覆盖。
 
+<!-- sd-section: fixtures-and-environment -->
 ## 3. 夹具与外部环境
 
 - 夹具、时钟、临时目录、环境变量及数据库状态的隔离方式：
@@ -46,6 +50,7 @@
 - 非确定性、重试与 flaky 测试处理：[VERIFIED_FLAKY_TEST_POLICY_OR_GAP]。
   重试成功不抹掉原始失败；隔离、临时豁免及退出条件按项目已有批准规则记录。
 
+<!-- sd-section: maintenance-and-evidence -->
 ## 4. 维护与证明
 
 修改 runner、依赖、夹具或测试选择后，核对质量配置、CI 与受影响契约。验证至少包含

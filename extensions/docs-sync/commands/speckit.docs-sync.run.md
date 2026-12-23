@@ -21,4 +21,9 @@ result. Identify documentation impact from the final diff and update the authori
 
 When documents move or publication status changes, update the source, publication manifest, and inbound links atomically. Run the configured synchronization command, then the verification command. Distinguish authored changes from generator output in the report.
 
+When editing an adopted governance document, preserve its `sd-governance` and
+`sd-section` markers and the tagged heading hierarchy. Use the project's Delivery
+template structure check when installed. Refer structural drift or a template
+revision change to `speckit.delivery.sync`.
+
 The command is complete when sources, manifest, links, and generated projection agree, or when it reports a concrete configuration/tool blocker. Report `DOCS_SYNC: synced | unchanged | not-configured | blocked` with `INPUT_IDENTITY`, the run/lane/scope, actual source and generated paths, commands/results, and any reused exact-content identity. Documentation publication or remote mutation needs separate authorization.

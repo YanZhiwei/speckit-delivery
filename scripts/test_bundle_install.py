@@ -137,9 +137,12 @@ def check_delivery_install(
             "scripts/delivery_tasks.py",
             "scripts/delivery_outcome.py",
             "scripts/delivery_git_policy.py",
+            "scripts/governance_template.py",
             "scripts/delivery_workflow.py",
             "scripts/delivery_pr_status.py",
         ),
+        "decision": ("commands/speckit.decision.propose.md", "commands/speckit.decision.finalize.md",
+                     "commands/speckit.decision.check.md", "templates/adr.md"),
         "review": ("commands/speckit.review.run.md", "commands/speckit.review.standards.md", "templates/reviewer.md"),
         "simplify": (
             "commands/speckit.simplify.scan.md",
@@ -167,6 +170,9 @@ def check_delivery_install(
             "templates/project-docs/README.md",
             "templates/project-docs/decisions/README.md",
             "templates/project-docs/architecture/repository-map.md",
+            "templates/project-docs/architecture/boundaries.md",
+            "templates/project-docs/development/code-governance.md",
+            "templates/project-docs/development/technical-debt.md",
             "templates/project-docs/development/quality-gates.md",
             "templates/project-docs/development/testing-policy.md",
             "templates/project-docs/development/harness.md",
@@ -192,6 +198,7 @@ def check_delivery_install(
                     raise RuntimeError(f"installed {extension_id} resource missing/stale: {relative}")
 
     for name, marker in (
+        ("speckit.decision.propose", ".specify/extensions/decision/templates/adr.md"),
         ("speckit.delivery.sync", "PROJECT_SYNC:"),
         ("speckit.delivery.sync", "In `mode=check`, remain read-only"),
         ("speckit.delivery.sync", "user's actual approval before writing"),
@@ -299,6 +306,7 @@ def check_delivery_install(
             setup,
             (
                 "PROJECT_SETUP: ready",
+                "Governance template structure",
                 ".specify/extensions/delivery/templates/project-sync.md",
                 "--shared-path",
                 "scripts/delivery_git_policy.py",
@@ -327,6 +335,7 @@ def check_delivery_install(
                     "For standalone Ralph", "Keep ignored paths local.")),
         (sync, (".specify/extensions/delivery/templates/project-sync.md",
                 "mode=check|apply", "target=all|sdd|harness",
+                "template-drift",
                 "PROJECT_SYNC: unchanged | drift | synced | blocked",
                 "DOCUMENTATION_OWNERS:",
                 "GATE_COVERAGE:",
@@ -339,6 +348,11 @@ def check_delivery_install(
     contract = project / ".specify/extensions/delivery/templates/project-sync.md"
     contract_text = contract.read_text(encoding="utf-8")
     for marker in (
+        "### Governance template structure",
+        "scripts/governance_template.py check",
+        "scripts/governance_template.py render",
+        "scripts/governance_template.py merge",
+        "--require-managed",
         "### Documentation applicability",
         "### Gate coverage inventory",
         "required|advisory|not-applicable|proposed",
@@ -910,6 +924,28 @@ def main() -> int:
         if "speckit-delivery" not in text or version not in text:
             raise RuntimeError("Bundle installation record is missing the expected id/version")
         check_delivery_install(project, dist, version, args.integration)
+        governance = run(
+            [sys.executable, ".specify/extensions/delivery/scripts/governance_template.py", "list"],
+            project,
+        )
+        governance_paths = {entry["default_path"] for entry in json.loads(governance.stdout)}
+        representative_owners = {
+            "AGENTS.md", ".specify/memory/constitution.md", "docs/development/harness.md",
+        }
+        if not representative_owners <= governance_paths:
+            raise RuntimeError("Installed governance helper cannot resolve both template owners")
+        facts = project.parent / "governance-facts.json"
+        facts.write_text(json.dumps({
+            "PROJECT_NAME": "Bundle installation probe",
+            "ADR_INDEX_ENTRIES_OR_NONE": "No ADRs have been recorded.",
+        }), encoding="utf-8")
+        rendered_index = run(
+            [sys.executable, ".specify/extensions/delivery/scripts/governance_template.py",
+             "render", "decisions", str(facts)], project,
+        )
+        rendered_index = json.loads(rendered_index.stdout)
+        if "No ADRs have been recorded." not in rendered_index["content"]:
+            raise RuntimeError("Installed governance rendering lost the project ADR inventory")
         router, alias = check_router_entry(project, args.integration)
         config_path = project / ".specify/extensions/delivery/delivery-config.yml"
         ralph_config = project / ".specify/extensions/ralph/ralph-config.yml"

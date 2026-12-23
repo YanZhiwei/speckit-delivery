@@ -1868,8 +1868,21 @@ def validate(root: Path, expected_version: str | None = None) -> list[str]:
                         "Supersedes",
                         "Superseded by",
                         "decision-config.yml",
-                        "[NNNN-<slug>.md]",
+                        "NNNN-<slug>.md",
+                        "[ADR_INDEX_ENTRIES_OR_NONE]",
                     ),
+                ),
+                (
+                    "templates/project-docs/architecture/boundaries.md",
+                    ("sd-governance: architecture-boundaries@", "ADR", "[BOUNDARY_RULE_VERIFICATION]"),
+                ),
+                (
+                    "templates/project-docs/development/code-governance.md",
+                    ("sd-governance: code-governance@", "Standards Review", "[PROJECT_CODE_RULES_OR_NONE]"),
+                ),
+                (
+                    "templates/project-docs/development/technical-debt.md",
+                    ("sd-governance: technical-debt@", "[DEBT_TRACKER_REFERENCE]", "新增违规"),
                 ),
                 (
                     "templates/project-docs/architecture/repository-map.md",

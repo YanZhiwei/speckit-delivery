@@ -48,6 +48,9 @@ Use existing verified paths; the following default layout is not a rename order:
 | `docs/README.md` | Documentation ownership, layout, index and maintenance | Link architecture, quality, language and ADR owners |
 | Existing architecture/design docs | Current boundaries, dependency direction and design rationale | Avoid a second conflicting architecture definition |
 | `docs/architecture/repository-map.md` | Evidence-backed implementation inventory and owner/path map | Link existing design rationale; do not copy it |
+| Architecture boundaries or equivalent | Active module, dependency, contract and data constraints | Cite accepted ADRs and native verification; link from applicable Feature Plan rows |
+| Code governance or equivalent | Cross-language design, maintenance, refactoring and review rules | Link to it from Agent instructions and adopted Quality `policy_sources` |
+| Technical debt policy or equivalent | Adopted historical issue comparison, exceptions and exit criteria | Link the native baseline and issue tracker; keep issue state in its existing owner |
 | `docs/development/quality-gates.md` | Command index, prerequisites, check coverage, CI/hook mapping and limitations | Reference executable definitions rather than duplicate thresholds |
 | `docs/development/testing-policy.md` or an existing equivalent | Test layers, discovery/selection, fixture isolation and regression acceptance | Link Constitution principles and native runner configuration |
 | `docs/development/harness.md` or an existing equivalent | Actual host entry/discovery, shared files, restoration and verification capabilities | Link authorization and native runtime contracts; no second state machine |
@@ -71,6 +74,93 @@ mismatch, record source evidence, affected consumers, one proposed owner, and th
 smallest exact repair. When paths/commands change, update approved consumers
 atomically. A selected target cannot silently repair another target's owners.
 
+### Governance template structure
+
+Use the packaged templates as the structure contract for newly created or
+explicitly adopted governance owners. Run the following read-only helper from
+the project root with the verified Python interpreter:
+
+```text
+python .specify/extensions/delivery/scripts/governance_template.py list
+python .specify/extensions/delivery/scripts/governance_template.py check <template-id> <owner-path>
+python .specify/extensions/delivery/scripts/governance_template.py render <template-id> <facts.json>
+python .specify/extensions/delivery/scripts/governance_template.py merge <template-id> <owner-path> <previous-defaults.md> <new-defaults.md>
+```
+
+`list` reports each template's source, default owner path, revision and required
+sections and slots. Use the actual discovered owner path, including approved custom
+paths. Scope checks to applicable owners under the selected target: SDD covers
+the Agent entry, Constitution, documentation and ADR indices, architecture,
+testing and language owners; Harness covers the Harness and verification map.
+Quality-gate coverage may touch both. Report an out-of-target dependency instead
+of editing it. Standalone Doctor checks all applicable owners.
+
+- **New owner.** Start from the applicable template. Keep the
+  `<!-- sd-governance: <template-id>@<revision> -->` immediately above its H1
+  and each `<!-- sd-section: <section-id> -->` immediately above its heading.
+  Keep tagged headings' meaning, order, levels and parents, and the template's
+  tables and required fields. Translate reader-facing headings and column
+  labels into the chosen project language. Render from the shipped defaults
+  using a JSON object of advertised slot names mapped to complete Markdown
+  values from verified project facts. Match the slot's surrounding syntax
+  (for example, a plain path inside a code span or one cell in a table).
+  `render` returns the draft as `content`
+  without changing the project. Preserve the default prose and rule strength
+  outside the slots. Translate prose faithfully when required and adapt only
+  documented conditional content or verified project references. Show any
+  conflict between a default clause and existing policy in the review.
+  A generic assertion such as "Verified from ... repository evidence: SLOT"
+  is still an unfilled fact. Supply the actual repository fact, path, command
+  or an explicit absence and reason. Select one real obligation and execution
+  state for each gate-coverage row rather than retaining the template's options.
+  Replace template-only examples and authoring instructions. Keep a required
+  section even when a capability is absent; record the reason and any next
+  decision. Untagged sections may hold additional project details or repeatable
+  scenario recipes. Applicability still controls whether a page is created.
+- **Existing owner.** `legacy` means the owner has no template markers. Keep an
+  equivalent legacy owner valid. When the project adopts the template, map its
+  existing content to the tagged sections. Reuse suitable headings and add
+  only missing material. Keep custom content, ADR history, paths, links and
+  anchors; if a heading must change, include affected references in the same
+  review. Record any unresolved mapping instead of guessing the owning section
+  or replacing a legacy file wholesale.
+- **Adopted owner.** `update` identifies an older template revision. Compare
+  the current file with the installed baseline and propose only the missing or
+  changed requirements. When the exact previous rendered defaults are available,
+  use `merge` with the previous defaults, current owner, and new defaults
+  filled with equivalent project facts. Use the approved project language for
+  both default inputs. Preview overlapping edits as conflicts and resolve them
+  in the existing review. Verify reported input digests before carrying an
+  approved clean merge into the project. An unverified previous copy cannot
+  serve as the merge base. Use the original render or the adoption revision
+  in Git when it preserves those exact defaults. Use a reviewed section-level patch when the exact
+  rendered base is unavailable. For a retired section, retain relevant project-owned
+  text and remove or remap its marker in the approved patch. Keep local text,
+  custom headings and rules that are unaffected. Show any move or policy
+  change explicitly in the diff. Advance the marker only in the approved,
+  verified patch. Treat `newer` as an installed-version mismatch; preserve the
+  document and use a compatible installation before reconciling it. Report
+  `blocked` structure findings by exact owner and section. If the recorded
+  owner in the Git baseline was adopted, use `--require-managed` while checking
+  its current file, including when all markers have been removed. Report a
+  missing adopted owner or unapproved move as drift.
+
+Before reviewing a creation, adoption or repair, run `check` on the draft with
+`--require-managed` using a scratch file outside the project. After approval,
+repeat against the saved owner. Require `pass` for newly created, adopted or
+reconciled marked owners. A `legacy` result accepts a layout, while the semantic
+ownership and reference checks still apply. A structural pass checks markers,
+order, nesting, nonempty sections, table shape and visible template slots.
+Confirm headings and columns retain their intended meaning and claims, links,
+ratification and commands satisfy the owning contracts. Reformatting or a
+template marker revision alone does not change the Constitution's policy version
+or ratification date. Apply the installed Core amendment contract when policy
+changes.
+
+When maintaining a packaged template, keep section IDs stable and bump its
+document marker revision for changed required sections, tables or normative
+requirements. Keep cosmetic and example-only edits at the same revision.
+
 ### Documentation applicability
 
 For a new setup, propose testing-policy content when tests, code families or a
@@ -82,14 +172,16 @@ installed, discovered and executed separate. Use the packaged Docs Sync
 conditional `verification-map.md` baseline. Preserve existing equivalent owners
 and custom paths rather than creating duplicate pages. When facts are insufficient,
 report the gap without an empty page or unresolved live placeholders.
-Preserve existing equivalent owners and custom paths rather than creating
-duplicate pages. When facts are insufficient, report the gap without an empty
-page or unresolved live placeholders.
 
 Compatibility docs are conditional on an actual public API/package/schema;
 security docs on actual trust/data/tool boundaries; recovery docs on real
-operational or workspace-recovery needs. Architecture dependency rules stay in
-their existing owner and split only when justified. Do not scaffold all optional
+operational or workspace-recovery needs. Use the packaged architecture boundaries
+baseline for verified module or dependency constraints when no equivalent owner
+exists, code governance for maintained source, and technical debt when actual
+debt or an adopted baseline policy exists. Reuse native implementations and
+issue tracking; make no new check mandatory through document creation.
+Architecture dependency rules stay in their existing owner and split only when
+justified. Do not scaffold all optional
 pages or invent automated enforcement. Missing new default filenames alone is
 not a blocker for an established project with equivalent reachable owners.
 An adopted required document, missing binding policy or broken required reference
@@ -206,6 +298,7 @@ Verify:
    recorded sources and confirm that rule ownership is unambiguous.
    Include the adopted/equivalent testing and Harness owners, gate obligations
    and deferred optional controls; do not require unadopted default filenames.
+   Run the governance template check for the applicable owners as defined above.
 2. Check actual host entries and shared Git paths with the installed
    `.specify/extensions/delivery/scripts/delivery_git_policy.py check
    --artifact-policy <selected policy> --shared-path <exact file>` command.

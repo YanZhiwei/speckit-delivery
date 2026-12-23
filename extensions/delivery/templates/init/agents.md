@@ -4,6 +4,7 @@
 不要把模板中的目录、命令或规则当成项目已存在的事实。
 -->
 
+<!-- sd-governance: agents@2 -->
 # [PROJECT_NAME] 项目协作与工程规则
 
 本文件是 Agent 在 [PROJECT_NAME] 仓库的工作入口。`.specify/memory/constitution.md`
@@ -12,6 +13,7 @@
 Agent 按本文件确认范围、查找约束、选择验证并交付结果；Spec Kit 的 Spec、Plan、
 Tasks 和 Analyze 遵守宪法和适用的项目规则。
 
+<!-- sd-section: governance-layers -->
 ## 0. 当前阶段与治理分层
 
 按以下顺序读取适用规则；路径以项目实际文件为准：
@@ -22,6 +24,7 @@ Tasks 和 Analyze 遵守宪法和适用的项目规则。
 4. `[PROJECT_TESTING_POLICY]` 与 `[PROJECT_HARNESS_DOC]`：测试策略、宿主入口和能力限制。
 5. `[LANGUAGE_STYLE_DOCS]`：本项目实际使用语言的语义约定。
 6. `docs/README.md` 与 `docs/decisions/README.md`：文档与 ADR 规则。
+7. [PROJECT_CODE_GOVERNANCE_REFERENCE_OR_REASON]：跨语言代码设计、重构与维护规则。
 
 本文件不重复定义上述规则，不保存项目数量、依赖清单或机械阈值。实现事实从对应
 manifest、源码和地图核对；任务状态从实际任务与验证记录核对。
@@ -39,6 +42,7 @@ Spec Kit 与 Delivery 的安装、入口及能力限制见 `[SPEC_KIT_AND_DELIVE
 安装工具、生成交接材料、CI 通过或文档模板存在不会扩大授权。数据与凭据约束遵守
 Constitution 和适用的安全规则，不在本文件另建一套定义。
 
+<!-- sd-section: delivery-lanes -->
 ### 0.1 选择交付路线
 
 | 路线 | 起步动作 |
@@ -54,6 +58,7 @@ Feature 评估。
 操作不创建业务 Feature 或 Delivery Run；改变产品或长期约束时按实际风险选择路线。
 具体阶段、审批与收口执行已安装 SD 协议，不在此复制完整工作流。
 
+<!-- sd-section: planning-and-evidence -->
 ### 0.2 规划、执行与证据
 
 - 使用 Core 实际绑定的 Feature 目录，`tasks.md` 是唯一执行队列；按已安装 SD
@@ -63,12 +68,15 @@ Feature 评估。
   索引维护。证据写入 `[PROJECT_EVIDENCE_OWNER]`，不创建第二份权威记录。
 - 按质量文档记录真实执行和未覆盖范围；范围、HEAD 或相关输入变化后刷新受影响证据。
 
+<!-- sd-section: architecture-ownership -->
 ## 1. 确认项目与架构归属
 
 先阅读 `README.md` 和适用的入口 README，再从 `[PROJECT_ARCHITECTURE_DOCS]` 找到
 受影响模块的拥有者。实现前核对实际 manifest、公开导出、调用入口和依赖方向。
 产品范围、数据与外部依赖由架构文档和 ADR 拥有；本文件只提供检索入口。
+当前生效的模块与依赖约束见 [PROJECT_ARCHITECTURE_RULES_REFERENCE_OR_REASON]。
 
+<!-- sd-section: baseline -->
 ## 2. 修改前锁定基准
 
 1. 记录 `git status --short --branch` 和 `git rev-parse HEAD`，识别并保留已有改动。
@@ -79,38 +87,45 @@ Feature 评估。
 4. 文档以实际文件、链接和声明的一致性为准；不要创建空目录、假命令或占位质量配置来
    表现初始化完成。
 
+<!-- sd-section: source-discovery -->
 ### 源码检索
 
 仓库根存在 `.codegraph/` 时，理解或定位源码先使用项目约定的 CodeGraph 入口，再按需
 文本检索或读取源码。没有该目录时直接检索源码，不自行初始化索引。索引只提供源码和
 关系证据，不能替代测试、类型检查、构建或安全验证。
 
+<!-- sd-section: design-and-implementation -->
 ## 3. 设计与实施
 
 按 Constitution 的工程原则、适用架构约束和 `[LANGUAGE_STYLE_DOCS]` 实施。修改前
 明确职责、契约、影响路径和验证边界；需要长期取舍时引用或提出 ADR。细则留在其
 权威文档，不在本文件重述 DRY、类型、资源生命周期或并发规则。
 
+<!-- sd-section: review -->
 ## 4. 代码、数据与文档审查
 
+<!-- sd-section: code-and-types -->
 ### 4.1 代码与类型
 
 阅读 `[LANGUAGE_STYLE_DOCS]`，按 `[PROJECT_QUALITY_DOC]` 选择机械检查和独立标准
 审查。类型、测试与替身原则由 Constitution 拥有；阈值与排除范围由原生配置和
 Quality Profile 拥有，不能以本文件中的摘要替代。
 
+<!-- sd-section: data-and-authorization -->
 ### 4.2 数据、授权与外部服务
 
 从 Constitution、适用架构文档与 ADR 找到数据、安全、授权及外部服务约束。审查时
 说明影响边界与未覆盖环境；发现缺失或冲突时返回拥有者处理，不在入口文件新增另一套
 安全规则。
 
+<!-- sd-section: docs-and-decisions -->
 ### 4.3 文档与长期决策
 
 文档布局、入口、语言配对与维护规则见 `docs/README.md`；ADR 编号、状态、批准、
 索引与替代规则见 `docs/decisions/README.md`。修改拥有该事实的来源，并同步受影响
 引用；普通文档维护使用 Docs Sync，治理或 Harness 漂移才使用项目 Sync。
 
+<!-- sd-section: verification-and-delivery -->
 ## 5. 验证与交付
 
 从 `[PROJECT_QUALITY_DOC]` 选择与变更匹配的实际入口，在其要求的工作目录执行。

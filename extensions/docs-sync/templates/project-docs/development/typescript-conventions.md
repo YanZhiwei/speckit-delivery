@@ -3,12 +3,14 @@
 项目实际配置调整 [占位符]；不要假设未安装的框架或命令。
 -->
 
+<!-- sd-governance: typescript-conventions@1 -->
 # TypeScript 与 JavaScript 约定
 
 本文件拥有 TypeScript/JavaScript 代码的语义规范；`tsconfig`、lint、格式化、构建和
 测试的机械配置由 `[ACTUAL_TS_TOOL_CONFIGS]` 与 `docs/development/quality-gates.md`
 拥有。运行时和包管理器版本以 manifest 与锁文件为准。
 
+<!-- sd-section: types-and-boundaries -->
 ## 类型与边界
 
 - 优先保持 TypeScript 严格模式；避免无理由的 `any`、`as` 强制断言和 `@ts-ignore`。
@@ -18,6 +20,7 @@
 - 用判别联合、枚举或字面量类型表达有限状态；避免用多个可矛盾的可选字段表达同一个
   状态。共享类型变更时同步检查所有消费者和生成客户端。
 
+<!-- sd-section: modules-and-state -->
 ## 模块、状态与界面
 
 - 模块按职责和公共入口组织；业务规则放在拥有它的领域或用例模块，不复制到多个组件。
@@ -29,6 +32,7 @@
 - 不在客户端重复维护一套与后端冲突的业务规则或授权判断；客户端校验用于体验，不能
   替代服务端授权。
 
+<!-- sd-section: async-and-security -->
 ## 异步、错误与安全
 
 - Promise 和异步任务必须有明确等待、取消或失败处理，避免未处理拒绝和无界并发；
@@ -38,6 +42,7 @@
 - 客户端不得信任服务端返回之外的模型输出或本地存储数据；渲染富文本或 HTML 时按
   内容边界进行安全处理。
 
+<!-- sd-section: tests-and-checks -->
 ## 测试与检查
 
 - 单元测试覆盖纯逻辑与状态转换，组件测试覆盖可观察交互，端到端测试覆盖 README 的

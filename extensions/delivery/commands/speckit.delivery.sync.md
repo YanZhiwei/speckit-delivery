@@ -21,6 +21,12 @@ selected target. Record the actual baseline, source paths, affected consumers,
 and findings. Include cross-target dependencies even for a narrow target; do not
 silently modify its unselected owners.
 
+Check affected governance owners against the shared template structure.
+Report adopted revisions, actionable section drift, and any proposed legacy
+adoption. Propose section-level diffs for existing files and preserve
+project-owned material. Use the shared merge preview when an exact previous
+render is available. In `mode=check`, leave all project files untouched.
+
 Reconcile the adopted or equivalent testing-policy and Harness owners using the
 shared documentation-applicability and gate coverage inventory. When a project
 has user-facing CLI, API, browser, or desktop paths, reconcile the optional
@@ -73,7 +79,7 @@ DOCUMENTATION_OWNERS:
 GATE_COVERAGE:
 - <rule/source, affected paths, native owner/definition, obligation, execution state and evidence or reason>
 FINDINGS:
-- <id>: <fact-drift|duplicate-rule|broken-reference|host-entry|gate-mismatch|policy-gap> — <source evidence, impact, proposed repair>
+- <id>: <fact-drift|duplicate-rule|broken-reference|host-entry|gate-mismatch|policy-gap|template-drift> — <source evidence, impact, proposed repair>
 CHANGED_PATHS:
 - <exact approved path, or none>
 VERIFICATION:

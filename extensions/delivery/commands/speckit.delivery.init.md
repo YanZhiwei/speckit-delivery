@@ -21,9 +21,10 @@ Use the packaged governance baselines when drafting missing project rules:
 - `.specify/extensions/docs-sync/templates/project-docs/README.md`
 - `.specify/extensions/docs-sync/templates/project-docs/decisions/README.md`
 
-These files provide reusable structure and rules, not project facts. Replace
-every placeholder from verified repository evidence, remove template-only
-guidance and inapplicable sections, and mark missing decisions unresolved. Do
+Apply the shared contract's Governance template structure to each new owner.
+Render the packaged defaults with verified repository facts for the slots.
+Remove template-only guidance and inapplicable optional content, and mark
+missing decisions unresolved. Do
 not import another repository's product names, technologies, commands, ADR
 numbers, paths, or status claims. Preserve existing project governance and
 configuration. Write target governance in the project's explicit documentation
@@ -44,7 +45,7 @@ Inspect existing agent instructions, Constitution, contribution docs, CI, build/
    policy owners. Keep the template's precedence, lane entry, baseline and
    delivery checklist; link detailed principles, architecture, testing, Harness,
    language and quality rules to their single owners rather than repeating them;
-  delete inapplicable sections and replace every placeholder from verified
+   remove inapplicable optional content and replace every placeholder from verified
   repository evidence. Add only reviewed links to existing files. Do not invent
   module maps, commands, or status claims.
 - **Constitution.** Inspect `.specify/memory/constitution.md`. Treat a missing
@@ -69,6 +70,9 @@ Inspect existing agent instructions, Constitution, contribution docs, CI, build/
   `.specify/extensions/docs-sync/templates/project-docs/README.md`,
   `.specify/extensions/docs-sync/templates/project-docs/decisions/README.md`,
   `.specify/extensions/docs-sync/templates/project-docs/architecture/repository-map.md`,
+  `.specify/extensions/docs-sync/templates/project-docs/architecture/boundaries.md`,
+  `.specify/extensions/docs-sync/templates/project-docs/development/code-governance.md`,
+  `.specify/extensions/docs-sync/templates/project-docs/development/technical-debt.md`,
   `.specify/extensions/docs-sync/templates/project-docs/development/quality-gates.md`,
   `.specify/extensions/docs-sync/templates/project-docs/development/testing-policy.md`,
   `.specify/extensions/docs-sync/templates/project-docs/development/harness.md`,
@@ -91,11 +95,15 @@ Inspect existing agent instructions, Constitution, contribution docs, CI, build/
   `docs/development/testing-policy.md` when actual tests/code families or a
   confirmed intended language provide evidence; `docs/development/harness.md`
   from the installed active integration; and
-`docs/development/verification-map.md` when the project has at least one
+  `docs/development/verification-map.md` when the project has at least one
 verified user-facing CLI, API, browser, desktop, or other driveable entry with
 an observable result and a cleanup boundary; and
   `docs/development/<language>-conventions.md` for active or confirmed
-  languages. If facts are insufficient, omit the page and report the gap
+  languages. Apply the shared applicability rules to the architecture
+  boundaries, code governance, and technical debt baselines. Register the
+  adopted rule owners in project references and applicable Quality `policy_sources`;
+  keep actual decisions with the installed Decision extension. If facts are
+  insufficient, omit the page and report the gap
   instead of leaving placeholders or fake content. For a new setup with no
   established documentation policy (the governance files are uninitialized, or
   the Docs Sync config is absent or unchanged from its stock template), propose
@@ -232,8 +240,8 @@ Never install or fetch a skill during initialization, and never invent hashes.
 Present the proposed content or diffs, policy choice, and remaining gaps as one
 setup review. Include any required setup commit and its exact paths in that
 review so the user can authorize it alongside the file changes. Show the
-governance baseline used and the project-specific replacements when proposing
-`AGENTS.md`, the Constitution, documentation rules, or ADR rules. Wait for the
+governance baseline used, project-specific replacements, and draft structure
+check for each new owner. Wait for the
 user's actual approval before writing governance,
 configurations, or shared ignore rules. Initialize Git if the approved proposal
 requires it, then verify the approved Git change

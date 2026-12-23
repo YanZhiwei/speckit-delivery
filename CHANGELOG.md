@@ -6,6 +6,23 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 Changes for the next release will be recorded here.
 
+## [0.10.10] - 2026-12-23
+
+### Added
+
+- Ship templates with default guidance for `AGENTS.md`, the project Constitution, and engineering governance documents. Init fills project facts from repository evidence and proposes architecture boundaries, code governance, and technical debt policies where applicable.
+- Add a Decision template for individual ADRs covering status, decision authority, alternatives, consequences, verification, and related decisions. Existing ADRs keep their format and approval lifecycle.
+- Add a governance helper to list templates, render drafts, check saved documents, and preview three-way merges against verified prior renders.
+
+### Changed
+
+- Keep equivalent governance documents and custom paths in existing projects. Sync previews changes to the affected sections, preserves project rules and custom content, and reports overlapping edits. When exact prior defaults are unavailable, use the existing review process for section-level changes.
+- Init and Doctor use versioned document and section markers to check structure alongside project facts, policy ownership, and verification entry points.
+
+### Fixed
+
+- Reject unresolved slots, generic claims of verification used as filler, and unselected options in quality gate tables. Each gate row now requires a selected obligation and an execution state with evidence or a specific reason.
+
 ## [0.10.9] - 2026-12-23
 
 ### Changed
