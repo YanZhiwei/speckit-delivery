@@ -107,8 +107,8 @@ The `/sd` control surface provides these run-safe actions:
   the helper never commits. It cannot stage unrelated work, approve design, or
   start Ralph from a dirty entry.
 - `action=phase delivery_run=<id> name=<phase>` records the current owner phase
-  only; it does not assert completion. Handoff readiness requires current Review
-  and same-run Evidence.
+  only; it does not assert completion. [Handoff readiness](extensions/delivery/templates/runtime.md#handoff-and-outcome)
+  requires current Review approval, same-run Evidence, and native readiness.
 
 Workflow shell conditions consume the runtime's newline-free `needs` booleans.
 When a need is false, the conditional branch is not dispatched at all, so there

@@ -14,6 +14,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -30,6 +31,12 @@ if SPEC is None or SPEC.loader is None:  # pragma: no cover - import setup failu
 RUNTIME = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(RUNTIME)
 
+PLAN_PREFLIGHT = (
+    "## Implementation contract preflight\n\n"
+    "| Contract or baseline claim | Repository evidence | Design response | State | Resolution owner |\n"
+    "| --- | --- | --- | --- | --- |\n"
+    "| Exported baseline | src/app.py `VALUE` | Preserve the baseline | verified | Plan owner |\n"
+)
 
 DIMENSIONS = {
     "requirements",
@@ -166,7 +173,7 @@ class DeliveryRuntimeTest(unittest.TestCase):
         runtime = self.new_runtime(run, "feature")
         feature = self.root / ".specify" / "features" / run
         self.write(feature / "spec.md", "# Spec\n\nThe approved requirement.\n")
-        self.write(feature / "plan.md", "# Plan\n\nThe approved design.\n")
+        self.write(feature / "plan.md", "# Plan\n\nThe approved design.\n\n" + PLAN_PREFLIGHT)
         self.write(
             feature / "tasks.md",
             tasks
@@ -1969,6 +1976,13 @@ class DeliveryRuntimeTest(unittest.TestCase):
             "converge-run", tasks=original_tasks
         )
         tasks_path = feature / "tasks.md"
+        slices = self.write(runtime.directory / "slices.md", "# Slices\n\nS1: T1, T2\n")
+        initial_slices = slices.read_bytes()
+        analyze = runtime.begin("analyze")
+        self.result_file(runtime, analyze, "pass", {"coverage": "complete"})
+        runtime.record("analyze")
+        self.assertTrue(runtime.require("analyze")["ready"])
+
         pending = runtime.begin("converge")
         tasks_path.write_text(
             original_tasks + "- [ ] T3 Add regression coverage\n",
@@ -1981,6 +1995,12 @@ class DeliveryRuntimeTest(unittest.TestCase):
             {"appended_tasks": ["T3"]},
         )
         self.assertTrue(appended.exists())
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "Current analyze pass"):
+            runtime.require("analyze")
+        slices.write_bytes(initial_slices + b"S2: T3\n")
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "undeclared source/input paths: .*slices.md"):
+            runtime.record("converge")
+        slices.write_bytes(initial_slices)
         recorded = runtime.record("converge")
         self.assertEqual(recorded["data"]["appended_tasks"], ["T3"])
         self.assertTrue(tasks_path.read_text(encoding="utf-8").startswith(original_tasks))
@@ -2275,6 +2295,43 @@ except api['ProtocolError'] as exc:
         self.assertIsInstance(runtime.load(), dict)
         self.assertFalse(runtime.current(runtime.load(), "checkpoint", "pass"))
         self.assertFalse(runtime.current(runtime.load(), "analyze", "pass"))
+
+    def test_analyze_status_preserves_blocked_report_and_restarts_stale_pending_input(self) -> None:
+        runtime, feature = self.feature_runtime("analyze-recovery")
+        runtime.phase("planning")
+        finding = {"id": "A-1", "status": "open", "blocking": True}
+        pending = runtime.begin("analyze")
+        self.result_file(runtime, pending, "pass", {"coverage": "complete", "findings": [finding]})
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "open blocking finding"):
+            runtime.record("analyze")
+        self.result_file(runtime, pending, "blocked", {"coverage": "complete", "findings": [finding]})
+        result = runtime.record("analyze")
+        analysis = runtime.status()["analyze"]
+        self.assertEqual(analysis["status"], "blocked")
+        self.assertEqual(analysis["report"], result["report"])
+        self.assertEqual(analysis["blocking_findings"], ["A-1"])
+        self.assertTrue(runtime.status()["blockers"])
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "Original Core Analyze report"):
+            runtime.require("analyze")
+
+        pending = runtime.begin("analyze")
+        self.assertEqual(runtime.begin("analyze", resume=True), pending)
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "stale pending Analyze"):
+            runtime.begin("analyze", restart=True)
+        plan = feature / "plan.md"
+        plan.write_text(plan.read_text(encoding="utf-8") + "\nHuman-reviewed correction.\n", encoding="utf-8")
+        self.assertEqual(runtime.status()["analyze"]["status"], "stale")
+        with mock.patch.object(runtime, "save", side_effect=OSError("interrupted between Analyze input and checkpoint")):
+            with self.assertRaisesRegex(OSError, "interrupted"):
+                runtime.begin("analyze", restart=True)
+        self.assertEqual(runtime.load()["pending"]["analyze"], pending)
+        renewed = runtime.begin("analyze", restart=True)
+        self.assertNotEqual(renewed["ticket"], pending["ticket"])
+        self.assertEqual(RUNTIME.read_json(runtime.local / f"input-analyze-{pending['ticket']}.json"), pending)
+        self.result_file(runtime, renewed, "pass", {"coverage": "complete"})
+        runtime.record("analyze")
+        self.assertEqual(runtime.status()["analyze"]["status"], "pass")
+        runtime.require("analyze")
 
     def test_slice_approval_metadata_does_not_change_analyze_fingerprint_but_plan_bytes_do(self) -> None:
         runtime, feature = self.feature_runtime("slice-freshness")
@@ -2573,6 +2630,55 @@ except api['ProtocolError'] as exc:
         self.new_runtime("lightweight-no-approvals")
         self.cli("require", "lightweight-no-approvals", kind="approval-provenance")
 
+    def test_plan_preflight_blocks_missing_malformed_and_unresolved_design_inputs(self) -> None:
+        runtime, feature = self.feature_runtime("design-preflight")
+        plan = feature / "plan.md"
+        invalid = (
+            ("# Plan\n", "needs exactly one"),
+            ("```markdown\n" + PLAN_PREFLIGHT + "```\n", "needs exactly one"),
+            (PLAN_PREFLIGHT.rsplit("\n| Exported", 1)[0], "at least one completed row"),
+            (PLAN_PREFLIGHT.replace("src/app.py `VALUE`", ""), "incomplete row"),
+            (PLAN_PREFLIGHT + "| Another claim | Missing trailing pipe\n", "incomplete row"),
+            (PLAN_PREFLIGHT.replace("| verified |", "| unresolved |"), "unresolved contract.*Exported baseline"),
+        )
+        for text, message in invalid:
+            with self.subTest(message=message):
+                self.write(plan, text)
+                previous = runtime.path.read_bytes()
+                with self.assertRaisesRegex(RUNTIME.ProtocolError, message):
+                    runtime.require("plan-preflight")
+                with self.assertRaisesRegex(RUNTIME.ProtocolError, message):
+                    runtime.present("design", [])
+                self.assertEqual(runtime.path.read_bytes(), previous)
+
+        # A pending presentation from an earlier installation still needs the
+        # preflight before a new approval can be recorded.
+        state = runtime.load()
+        state["approvals"]["design"] = {
+            "choice": "pending",
+            "inputs": {name: RUNTIME.digest((self.root / name).read_bytes()) for name in runtime._design_files(state)},
+            "presented_head": self.git("rev-parse", "HEAD").stdout.strip(),
+        }
+        runtime.save(state)
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "unresolved contract"):
+            runtime.decide("design", "approve", "user-reply", "Approve this design.")
+
+        # An actual approval recorded before the upgrade still covers its exact design.
+        state["approvals"]["design"].update(
+            choice="approve", source="user-reply", quote="Approved before upgrade.",
+            decided_at="2026-01-01T00:00:00+00:00",
+        )
+        runtime.save(state)
+        self.assertTrue(runtime.require("design-approval", feature_dir=self.relative(feature))["ready"])
+
+        limited = PLAN_PREFLIGHT.replace("| verified |", "| `limitation` |")
+        self.write(plan, limited.replace("src/app.py `VALUE`", r"src/app.py `VALUE \| DEFAULT`"))
+        self.assertTrue(runtime.require("plan-preflight")["ready"])
+        runtime.present("design", [])
+        approved = runtime.decide("design", "approve", "user-reply", "Approve the displayed limitation.")
+        self.assertEqual(approved["choice"], "approve")
+        self.assertTrue(runtime.require("design-approval", feature_dir=self.relative(feature))["ready"])
+
     def test_before_tasks_requires_current_design_approval_without_writes(self) -> None:
         runtime, feature = self.feature_runtime("design-before-tasks")
         tasks = feature / "tasks.md"
@@ -2600,7 +2706,7 @@ except api['ProtocolError'] as exc:
         self.write(other_feature / "plan.md", "# Other plan\n")
         self.assertIn(f"Core Tasks target {self.relative(other_feature)}", check(1, other_feature).stderr)
 
-        self.write(plan, "# Revised plan\n")
+        self.write(plan, "# Revised plan\n\n" + PLAN_PREFLIGHT)
         self.assertIn(f"Presented inputs changed: {self.relative(plan)}", check(1).stderr)
         runtime.present("design", [])
         runtime.decide("design", "approve", "user-reply", "Approve the revised design.")
@@ -3391,7 +3497,8 @@ checks: []
             "original_pr_head: pending\n"
             f"content_fingerprint: {hashlib.sha256(b'fixture-content').hexdigest()}\n"
             f"requirements_fingerprint: {hashlib.sha256(b'fixture-requirements').hexdigest()}\n"
-            "repository_checks: not-run (fixture)\n"
+            "repository_checks_status: failed\n"
+            "repository_checks: Required fixture check.\n"
             "status: active\n"
             "pull_request: pending\n",
         )
@@ -3428,12 +3535,34 @@ checks: []
             report_text="REVIEW_VERDICT: pass\n",
         )
         runtime.record("review")
+        runtime.present("review", [])
+        runtime.decide("review", "approve", "user-reply", "Approve this Review snapshot")
+
+        for checks in ("failed", "pending", "unavailable"):
+            current = evidence.read_text(encoding="utf-8")
+            evidence.write_text(re.sub(r"repository_checks_status: \w+", f"repository_checks_status: {checks}", current), encoding="utf-8")
+            runtime.require("evidence")
+            with self.assertRaisesRegex(RUNTIME.ProtocolError, checks):
+                runtime.handoff_check(self.relative(draft), record_ready=True)
+            with self.assertRaisesRegex(RUNTIME.ProtocolError, checks):
+                runtime.phase("handoff")
+        runtime.present("repository-checks", [self.relative(evidence)])
+        runtime.decide("repository-checks", "approve", "user-reply", "Accept this unavailable check")
+        runtime.handoff_check(self.relative(draft), record_ready=True)
+        evidence.write_text(evidence.read_text(encoding="utf-8").replace("Required fixture check.", "Different check."), encoding="utf-8")
+        runtime.require("evidence")
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "unavailable"):
+            runtime.phase("handoff")
+        evidence.write_text(evidence.read_text(encoding="utf-8").replace("repository_checks_status: unavailable", "repository_checks_status: passed"), encoding="utf-8")
+        runtime.require("evidence")
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "Native Handoff readiness is missing"):
+            runtime.phase("handoff")
 
         draft.write_bytes(b"Provider checks remain \repository_checks: not-run.\n")
         with self.assertRaisesRegex(RUNTIME.ProtocolError, "U\\+000D"):
             runtime.handoff_check(self.relative(draft))
         with self.assertRaisesRegex(RUNTIME.ProtocolError, "U\\+000D"):
-            runtime.phase("handoff")
+            runtime.handoff_check(self.relative(draft), record_ready=True)
 
         draft.write_bytes(b"\xef\xbb\xbf\n")
         with self.assertRaisesRegex(RUNTIME.ProtocolError, "must contain a PR body"):
@@ -3444,10 +3573,20 @@ checks: []
             checked = runtime.handoff_check(self.relative(draft))
             self.assertEqual(checked["sha256"], RUNTIME.digest(draft.read_bytes()))
 
+        runtime.handoff_check(self.relative(draft), record_ready=True)
         handoff = runtime.phase("handoff")
         self.assertEqual(handoff["status"], "handoff-ready")
         self.assertEqual(runtime.status()["status"], "handoff-ready")
         self.assertIn("Await separately authorized publication", runtime.status()["next_action"])
+
+        slice_body = self.write(".specify/delivery/handoff-run/pull-request-S1.md", "# Slice S1\n")
+        runtime.handoff_check(self.relative(slice_body), record_ready=True)
+        self.assertEqual(runtime.phase("handoff")["status"], "handoff-ready")
+        self.assertEqual(runtime.load()["handoff_observation"]["path"], self.relative(slice_body))
+        slice_body.write_text("# Edited after readiness\n", encoding="utf-8")
+        self.assertEqual(runtime.status()["status"], "verification-required")
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "confirmed Handoff PR body changed"):
+            runtime.phase("handoff")
 
         evidence.write_text(
             "delivery_run: handoff-run\n"

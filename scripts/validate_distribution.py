@@ -679,6 +679,18 @@ def _check_exploration_workflow(
             errors.append(f"{label}: {step_id} cannot continue on error")
 
     if workflow_id == "feature-delivery":
+        plan_position, _ = top_by_id.get("plan", (-1, {}))
+        preflight_position, preflight = top_by_id.get("plan-preflight", (-1, {}))
+        propose_position, _ = top_by_id.get("decision-propose", (-1, {}))
+        if (
+            len(all_by_id.get("plan-preflight", [])) != 1
+            or not plan_position < preflight_position < propose_position
+            or preflight.get("type") != "shell"
+            or preflight.get("continue_on_error")
+            or " require " not in str(preflight.get("run", ""))
+            or "--kind plan-preflight" not in str(preflight.get("run", ""))
+        ):
+            errors.append(f"{label}: plan-preflight must require a complete Plan before Decision Propose")
         nodes = {
             step_id: all_by_id.get(step_id, [])
             for step_id in ("clarify-review", "clarify-review-gate")
@@ -710,11 +722,14 @@ def _check_exploration_workflow(
             ("tasks-review", "tasks"),
             ("analyze-review", "analyze"),
             ("converge-review", "converge"),
+            ("convergence-analyze-review", "analyze"),
         ):
             matches = all_by_id.get(step_id, [])
             if len(matches) != 1:
                 errors.append(f"{label}: expected exactly one {step_id} stage review")
                 continue
+            if stage == "analyze" and matches[0].get("capture") is True:
+                errors.append(f"{label}: {step_id} must stream findings before the Analyze guard")
             args = str(matches[0].get("input", {}).get("args", ""))
             for needle in (
                 "action=stage-review",
@@ -732,6 +747,19 @@ def _check_exploration_workflow(
             all_by_id.get("specify", [{}])[0].get("input", {}).get("args", "")
         ):
             errors.append(f"{label}: specify must apply the shared artifact-language contract")
+        for step_id, needles in (
+            ("plan", ("Implementation contract preflight",)),
+            ("analyze", ("Analyze boundary", "artifact-level consistency")),
+            ("convergence-analyze", ("Analyze boundary", "artifact-level consistency")),
+        ):
+            matches = all_by_id.get(step_id, [])
+            if len(matches) != 1:
+                errors.append(f"{label}: expected exactly one {step_id} scope step")
+                continue
+            args = str(matches[0].get("input", {}).get("args", ""))
+            for needle in needles:
+                if needle not in args:
+                    errors.append(f"{label}: {step_id} must preserve {needle!r}")
 
 
 def _check_review_workflow(
@@ -762,10 +790,11 @@ def _check_review_workflow(
         if loop.get("type") == "do-while" and (type(loop.get("max_iterations")) is not int or not 1 <= loop.get("max_iterations") <= 3):
             errors.append(f"{label}: do-while {loop.get('id')} must have a literal cap from 1 through 3")
 
-    required = ["review-repair-if-needed", "review-final", "review-gate"]
-    if workflow_id != "lightweight-delivery":
-        required.append("review-close-if-stale")
-    required.extend(["approval-provenance", "evidence", "handoff"])
+    required = [
+        "review-repair-if-needed", "review-final", "review-present", "review-gate", "review-decide",
+        "publication-checkpoint", "review-close-if-stale", "review-renewal-needed", "review-renewal-if-needed",
+        "review-approval", "approval-provenance", "evidence", "runtime-require-evidence", "handoff", "runtime-phase-handoff",
+    ]
     previous = -1
     for step_id in required:
         matches = [top_by_id[step_id]] if step_id in top_by_id else []
@@ -782,6 +811,41 @@ def _check_review_workflow(
             run = str(step.get("run", ""))
             if step.get("type") != "shell" or "--kind approval-provenance" not in run:
                 errors.append(f"{label}: approval-provenance must block unspecified formal approvals")
+
+    for prefix in ("review", "review-renewal"):
+        present_id, gate_id, decide_id = (f"{prefix}-{suffix}" for suffix in ("present", "gate", "decide"))
+        for step_id, expected in ((present_id, "shell"), (gate_id, "gate"), (decide_id, "shell")):
+            matches = by_id.get(step_id, [])
+            if len(matches) != 1 or matches[0].get("type") != expected or matches[0].get("continue_on_error"):
+                errors.append(f"{label}: {step_id} must enforce the exact Review approval")
+        present = next(iter(by_id.get(present_id, [])), {})
+        gate = next(iter(by_id.get(gate_id, [])), {})
+        decide = next(iter(by_id.get(decide_id, [])), {})
+        if present.get("output_format") != "json" or " present " not in str(present.get("run")) or "--name review" not in str(present.get("run")):
+            errors.append(f"{label}: {present_id} must bind the current Review report")
+        if gate.get("show_file") != f"{{{{ steps.{present_id}.output.data.review_report }}}}":
+            errors.append(f"{label}: {gate_id} must show the exact Review report")
+        _check_gate(label, gate_id, gate, errors)
+        if not all(token in str(decide.get("run")) for token in (
+            " decide ", "--name review", "--source workflow-gate", f"--workflow-step {gate_id}",
+            f"--choice {{{{ steps.{gate_id}.output.choice }}}}",
+        )):
+            errors.append(f"{label}: {decide_id} must persist the exact Review gate choice")
+    renewal = top_by_id.get("review-renewal-if-needed", (0, {}))[1]
+    if (renewal.get("condition") != "{{ steps.review-renewal-needed.output.stdout == 'true' }}"
+        or [step.get("id") for step in renewal.get("then", []) if isinstance(step, dict)]
+        != ["review-renewal-present", "review-renewal-gate", "review-renewal-decide"]):
+        errors.append(f"{label}: Review renewal must present, gate, and record the final candidate when needed")
+    for step_id, operation in (("review-renewal-needed", "needs"), ("review-approval", "require")):
+        run = str(top_by_id.get(step_id, (0, {}))[1].get("run", ""))
+        if f" {operation} " not in run or "--kind review-approval" not in run:
+            errors.append(f"{label}: {step_id} must use the Runtime Review approval check")
+    handoff = top_by_id.get("handoff", (0, {}))[1]
+    phase = top_by_id.get("runtime-phase-handoff", (0, {}))[1]
+    if handoff.get("command") != "speckit.delivery.handoff" or handoff.get("capture") is True:
+        errors.append(f"{label}: handoff must stream its native report before the Runtime readiness guard")
+    if phase.get("type") != "shell" or " phase " not in str(phase.get("run")) or "--name handoff" not in str(phase.get("run")):
+        errors.append(f"{label}: runtime-phase-handoff must require the current native receipt")
 
     for name in ("with_observe", "capture_screenshots"):
         definition = workflow.get("inputs", {}).get(name, {})
@@ -954,7 +1018,9 @@ def _check_slice_workflow(
         "tasks",
         "slice",
         "analyze",
+        "analyze-review",
         "analyze-require",
+        "analyze-review-require",
         "slice-gate",
         "slice-approval",
         "runtime-require-planning",
@@ -1149,10 +1215,31 @@ def _check_runtime_guards(
         elif isinstance(loops[0].get("steps"), list):
             convergence_steps = loops[0]["steps"]
             ordered_ids = [child.get("id") for child in convergence_steps if isinstance(child, dict)]
-            required_order = ["convergence-reserve", "convergence-slice", "convergence-analyze", "convergence-analyze-require", "convergence-slice-gate", "convergence-slice-approval", "convergence-checkpoint", "convergence-planning-checkpoint", "convergence-ralph", "convergence-recheck", "convergence-complete", "convergence-next"]
+            required_order = [
+                "convergence-reserve", "converge-review", "converge-review-require", "converge-review-gate",
+                "convergence-slice", "convergence-analyze", "convergence-analyze-review",
+                "convergence-analyze-require", "convergence-analyze-review-require", "convergence-execution-present",
+                "convergence-slice-gate", "convergence-slice-approval", "convergence-checkpoint",
+                "convergence-planning-checkpoint", "convergence-ralph", "convergence-recheck",
+                "convergence-complete", "convergence-next",
+            ]
             if any(item not in ordered_ids for item in required_order) or [ordered_ids.index(item) for item in required_order if item in ordered_ids] != sorted(ordered_ids.index(item) for item in required_order if item in ordered_ids):
                 errors.append(f"{label}: convergence-loop must preserve Slice/Analyze/renewed gate/checkpoint/Ralph and reserved reassessment order")
             nodes = {child.get("id"): child for child in convergence_steps if isinstance(child, dict)}
+            for review_id, stage in (("converge-review", "converge"), ("convergence-analyze-review", "analyze")):
+                review = nodes.get(review_id, {})
+                guard = nodes.get(f"{review_id}-require", {})
+                if (
+                    review.get("command") != "speckit.delivery.route"
+                    or (stage == "converge" and review.get("capture") is not True)
+                    or (stage == "analyze" and review.get("capture") is True)
+                    or guard.get("type") != "shell"
+                    or guard.get("continue_on_error")
+                    or f"--kind stage-review --review-stage {stage}" not in str(guard.get("run", ""))
+                    or (stage == "converge" and f"--workflow-step {review_id}" not in str(guard.get("run", "")))
+                    or (stage == "analyze" and guard.get("output_format") != "json")
+                ):
+                    errors.append(f"{label}: {review_id} needs Route output and its aborting stage-review guard")
             for item in ("convergence-slice", "convergence-slice-approval"):
                 if nodes.get(item, {}).get("command") != "speckit.delivery.slice":
                     errors.append(f"{label}: {item} must remain Delivery Slice-owned")
@@ -1419,8 +1506,16 @@ def validate(root: Path, expected_version: str | None = None) -> list[str]:
                     errors.append(f"{manifest_path}: missing {command} command")
                     continue
                 path = manifest_path.parent / hook_file
-                if path.is_file() and "templates/hooks.md" not in path.read_text(encoding="utf-8"):
-                    errors.append(f"{path}: hook adapter must reference the shared templates/hooks.md contract")
+                if path.is_file():
+                    text = path.read_text(encoding="utf-8")
+                    if "templates/hooks.md" not in text:
+                        errors.append(f"{path}: hook adapter must reference the shared templates/hooks.md contract")
+                    if command == "speckit.delivery.hook-slice" and not all(
+                        marker in text for marker in ("`pending_stages`", "REASON: convergence-continuation")
+                    ):
+                        errors.append(f"{path}: after_converge must defer slice writes until the coordinator records Converge")
+                    if command == "speckit.delivery.hook-propose" and "--kind plan-preflight" not in text:
+                        errors.append(f"{path}: after_plan must check Plan preflight before proposing an ADR")
             slices_template = manifest_path.parent / "templates" / "slices.md"
             if not slices_template.is_file():
                 errors.append(f"{manifest_path}: missing templates/slices.md")
@@ -1446,8 +1541,15 @@ def validate(root: Path, expected_version: str | None = None) -> list[str]:
                             f"{runtime_template}: missing {needle} result contract"
                         )
             core_adapter = manifest_path.parent / "templates" / "core-adapter.md"
-            if core_adapter.is_file() and "SD_CORE_HANDOFF: PASS" not in core_adapter.read_text(encoding="utf-8"):
-                errors.append(f"{core_adapter}: missing planning checkpoint handoff marker")
+            if core_adapter.is_file():
+                core_adapter_text = core_adapter.read_text(encoding="utf-8")
+                for needle in (
+                    "SD_CORE_HANDOFF: PASS",
+                    "## Analyze boundary",
+                    "Implementation contract preflight",
+                ):
+                    if needle not in core_adapter_text:
+                        errors.append(f"{core_adapter}: missing {needle!r} analyze-boundary contract")
             language_template = manifest_path.parent / "templates" / "language.md"
             if language_template.is_file():
                 language_text = language_template.read_text(encoding="utf-8")
@@ -1473,8 +1575,14 @@ def validate(root: Path, expected_version: str | None = None) -> list[str]:
                     if needle not in route_text:
                         errors.append(f"{route_command}: missing {needle!r} route contract")
             exploration_template = manifest_path.parent / "templates" / "exploration.md"
-            if exploration_template.is_file() and "Artifact language:" not in exploration_template.read_text(encoding="utf-8"):
-                errors.append(f"{exploration_template}: missing artifact language record")
+            if exploration_template.is_file():
+                exploration_text = exploration_template.read_text(encoding="utf-8")
+                for needle in (
+                    "Artifact language:",
+                    "### Implementation contract preflight",
+                ):
+                    if needle not in exploration_text:
+                        errors.append(f"{exploration_template}: missing {needle!r} plan preflight contract")
             slice_command = manifest_path.parent / "commands" / "speckit.delivery.slice.md"
             if slice_command.is_file():
                 slice_text = slice_command.read_text(encoding="utf-8")

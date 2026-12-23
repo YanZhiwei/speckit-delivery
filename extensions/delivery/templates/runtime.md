@@ -133,8 +133,13 @@ chosen; they do not grant authority to later changed scope/design. Present bound
 requirements with `--binding spec|plan|tasks|assessment` when their real paths are
 already bound.
 
-For Feature design, `present --name design` includes the bound Spec and Plan,
-existing `research.md`, `data-model.md`, `quickstart.md`, and all regular files
+For Feature design, `require --kind plan-preflight` checks the bound Plan's
+Implementation contract preflight before Proposed ADR preparation. The same
+check runs on design presentation and a new approval. Missing or malformed
+rows and `unresolved` states return to Plan. The review checks evidence and
+accepts any non-critical limitations. `present --name design` includes the
+bound Spec and Plan, existing `research.md`, `data-model.md`, `quickstart.md`,
+and all regular files
 under the Plan's `contracts/` directory. The coordinator writes this run's
 `runtime/design-inputs.json` with a `paths` array of exact project-relative files
 for any other reviewed inputs, including the cited policy and Proposed ADR
@@ -176,9 +181,20 @@ receipt before announcing slice readiness in layered (`stacked`/`integration`)
 operations: batch defers verification to `batch-gate`, while per-task `single`
 slice boundaries are internal review checkpoints verified once on the combined
 candidate; use the Ralph slice template for the exact arguments and staging
-contract. Handoff uses `handoff-check` for
-the native PR body before emitting readiness, and `phase --name handoff`
-enforces the same byte-level validation when it binds the body to the snapshot.
+contract. See [Handoff and outcome](#handoff-and-outcome) for the native PR body receipt.
+
+For Analyze recovery, `status` and `resume` show the original report reference,
+recorded outcome, and available blocker IDs or changed inputs. A Workflow
+presents the report before the hard Analyze guard, including after Converge.
+Resume an unchanged pending ticket with `begin --stage analyze --resume`.
+After reviewing changed artifacts, `begin --stage analyze --restart` archives
+an obsolete pending ticket and creates a fresh one in the same scope. A
+completed blocked result needs a fresh normal `begin` after its findings are
+addressed. After presenting the full current passing report in the stage
+walkthrough, run `analyze-present --file <original report path>` to record
+which Analyze occurrence was shown. The execution gate checks that receipt.
+Recovery can present the corrected report in the shared session, then resume
+the same Workflow without reusing its earlier display.
 
 When a command receives `runtime_stage=<stage>` and `runtime_result=<path>`, the
 coordinator follows this sequence. The independent reviewer remains read-only.
@@ -283,7 +299,7 @@ depend on stage:
 | `review` | `pass`, `blocked`, `incomplete` | `dimensions`: all six native dimension keys; `coverage`; `independence`: `independent`, `accepted-self-review`, or `self-review`; `findings`: `{id,status,blocking,evidence?}` array; `repairable`: boolean; `governance_traceability`: nonempty row list on new results. Accepted self-review also needs an `acceptance` file reference to the actual user decision. A pass needs current passing Quality/Standards records, full coverage, all axes pass, accepted independence, complete passing governance traceability, and no unresolved blocker. Every previously unresolved finding must be explicitly accounted for; resolved/dismissed findings need evidence references. Feature acceptance rows follow `requirement_test_gate` in `delivery-config.yml`, which defaults to `mode: required` with the shipped ID prefixes and may set `mode: off` or disallow `not-applicable`; on an `outgoing-diff` Review a required gate blocks a pass until every identified requirement has current relevant test evidence. Task-scoped `scope=task-<id>` Reviews verify only their task scope and do not require the complete Feature acceptance matrix. |
 | `converge` | `converged`, `tasks-appended`, `blocked` | `appended_tasks`: exact appended Task IDs. Only append-only changes to the bound `tasks.md` are allowed; converged leaves it byte-identical. |
 | `clarify` | `ready`, `blocked` | `needs_approval`: boolean, true only for an actual remaining/material requirements decision; the bound Spec is its only permitted non-workspace mutation |
-| `analyze` | `pass`, `blocked`, `incomplete` | `coverage`: complete/incomplete; actual blocking findings still block execution |
+| `analyze` | `pass`, `blocked`, `incomplete` | `coverage`: complete/incomplete; actual blocking artifact-consistency findings still block execution under the Analyze boundary in `core-adapter.md` |
 | `simplify` | `none`, `candidates`, `blocked` | `candidates`: unique array of candidate IDs; no source or Task mutation during the scan |
 | `simplify-verify` | `pass`, `fail`, `not-applicable`, `blocked` | `accepted_candidates`: exact IDs from the immutable proposal and actual same-run Simplify decision receipt; an accepted candidate cannot close as not-applicable; `fail` records a real failed verification and blocks closure. Native verification covers actual lane-owned application. |
 | `checkpoint` | `pass`, `blocked` | `planning_stage`: `initial`, `converge`, `simplify`, or `outgoing-repair`; `approved_paths`: exact subset of this checkpoint ticket's native `runtime/planning-inputs-<ticket>.json` manifest; `branch`: actual verified branch; `base_head`: the pending checkpoint's entry HEAD; `authorization`: actual project policy/user decision citation; optional `planning_commit`, `task_ids`, `slice_mapping`, and association identity. A pass needs a clean execution entry, unchanged passing Analyze inputs, and only approved manifest paths in any intervening commit. Declared run operational records (`runtime/`, `reviews/`, `receipts/`, task/slice verdicts, `evidence.md`, PR bodies) and Spec Kit's workflow-run ledger do not block; source, planning, test, policy, or unrelated paths do. The manifest lists each exact path and `source_owner` (`core`, `decision`, or `adr`). Markdown Proposed ADRs may be nested beneath configured ADR roots. Decision-owned companions are limited to root README indexes or exact Markdown Decision `context_files`, with current hashes in this run's approved native `design` input map and the actual changes covered by the design gate. Accepted ADRs cannot enter as companions. |
@@ -525,9 +541,11 @@ pending runtime checkpoint ticket it cannot record. Ralph consumes the native
 handoff. Initial/converge/simplify checkpoints still use the recorded runtime
 stage.
 
-Convergence starts with one Core assessment. A `tasks-appended` result may enter
-at most the configured number of Analyze→planning checkpoint→Ralph→checks→Core
-reassessment passes. Reassessment is included in the reserved pass. At the cap,
+Convergence starts with one Core assessment. Record it before updating
+`slices.md`, since the Converge ticket allows only append-only changes to
+`tasks.md`. A `tasks-appended` result enters the renewal sequence in the
+[Core adapter](core-adapter.md#ownership-and-compatibility-sequence) within the configured
+pass limit. Reassessment is included in the reserved pass. At the cap,
 unresolved or newly appended work blocks; it is not silently marked converged.
 `needs --kind convergence` checks this same state and budget;
 `require --kind convergence` requires a current `converged` result.
@@ -549,20 +567,31 @@ processes can be skipped. Project-required approvals remain mandatory.
 
 ## Handoff and outcome
 
-Before Evidence/Handoff, `require --kind approval-provenance` requires approved
-scope, design, and execution for Feature and approved assessment for Bugfix.
-Lightweight has no mandatory formal approval. For all lanes every recorded
-`approve` must have source `workflow-gate`, `user-reply`, or `imported`.
-Legacy `unspecified` receipts must be re-presented and re-recorded; a visible
-approval is not treated as proof of an actual user decision.
+All lanes use `present --name review` before the final human gate. Read the
+returned `review_report` and record the actual subsequent reply with
+`decide --name review --choice approve --source user-reply --quote <actual reply>`.
+Workflows bind the corresponding presentation and gate result by step ID. The
+record is bound to the Review occurrence, native receipt, and project snapshot.
+If content changes during the gate, present a new passing Review and ask again.
 
-After native Evidence succeeds, `require --kind evidence` verifies and
-persists the same-run evidence identity before Handoff. `phase --name handoff` reports
-`handoff-ready` only with a current complete Review, current evidence, and the
-actual nonempty native `pull-request.md`/`pull-request-<slice>.md` body observed
-at that content. This means ready to publish/review, not published or delivered.
-Status identifies the external event still pending and reports a previously
-observed Evidence/PR body that disappeared or changed as a blocker.
+After authorized ADR finalization or the publication checkpoint, refresh any
+stale Quality, Standards, and Review. `needs --kind review-approval` requests a
+new gate if the final pass is outside the original approval. A clean descendant
+Git publication commit can retain the decision when the reviewed worktree and
+ADR review target/base match. Material edits, including ADR edits, need fresh
+approval of the final reviewed candidate. Before Evidence, require
+`review-approval` and `approval-provenance`. The latter also requires approved
+scope, design, and execution for Feature and assessment for Bugfix.
+
+After native Evidence succeeds, run `require --kind evidence` to observe the
+canonical Evidence. Native Handoff records readiness with `handoff-check
+--record-result` only after completing its readiness checks. `phase --name
+handoff` checks the current human Review approval, repository-check disposition,
+and native receipt bound to the Evidence and exact PR body. Native Handoff
+streams `HANDOFF_READY` and `PR_BODY_PATH` for the operator; Workflow resume
+uses the current receipt rather than replaying console output. Refresh Evidence
+and rerun Handoff before resuming if provider checks have changed.
+`handoff-ready` means the run can proceed to separately authorized publication or review.
 
 After Close, status checks the recorded Evidence bytes and run/lane identity.
 A verified outcome stays closed across later HEAD and working-tree changes.
