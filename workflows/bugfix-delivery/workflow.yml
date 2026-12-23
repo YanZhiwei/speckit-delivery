@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: "bugfix-delivery"
   name: "Spec Kit Bugfix Delivery"
-  version: "0.10.8"
+  version: "0.10.9"
   author: "Yan Zhiwei"
   description: "Evidence-first structure/history exploration, bug assessment and scope approval, guarded repair, regression validation, quality, review, and handoff."
 
@@ -447,11 +447,25 @@ steps:
       {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} require
       --run {{ inputs.delivery_run }} --kind review
 
+  - id: review-present
+    type: shell
+    output_format: json
+    run: >-
+      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} present
+      --run {{ inputs.delivery_run }} --name review
+
   - id: review-gate
     type: gate
-    message: "Approve only a complete current snapshot-bound REVIEW_VERDICT: pass for all six dimensions, verified finding closure, full coverage, accepted independence, and passing regression evidence. Approval also confirms the exact ADR dispositions presented in the same review. Reject if a changed ADR has no agreed disposition or if any blocker remains."
+    message: "Approve only a complete current snapshot-bound REVIEW_VERDICT: pass for all six dimensions, verified finding closure, full coverage, accepted independence, and passing regression evidence. Approval also confirms the exact ADR dispositions presented in the same review. Reject if a changed ADR has no agreed disposition or if any blocker remains. Read the full report at {{ steps.review-present.output.data.review_report }} before deciding."
+    show_file: "{{ steps.review-present.output.data.review_report }}"
     options: [approve, reject]
     on_reject: abort
+
+  - id: review-decide
+    type: shell
+    run: >-
+      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} decide
+      --run {{ inputs.delivery_run }} --name review --source workflow-gate --workflow-step review-gate --choice {{ steps.review-gate.output.choice }}
 
   - id: decision-finalize
     command: speckit.decision.finalize
@@ -535,6 +549,40 @@ steps:
     run: >-
       {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} require
       --run {{ inputs.delivery_run }} --kind review
+
+  - id: review-renewal-needed
+    type: shell
+    run: >-
+      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} needs
+      --run {{ inputs.delivery_run }} --kind review-approval
+
+  - id: review-renewal-if-needed
+    type: if
+    condition: "{{ steps.review-renewal-needed.output.stdout == 'true' }}"
+    then:
+      - id: review-renewal-present
+        type: shell
+        output_format: json
+        run: >-
+          {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} present
+          --run {{ inputs.delivery_run }} --name review
+      - id: review-renewal-gate
+        type: gate
+        message: "The reviewed snapshot or Review result changed. Review this current report and approve the final candidate. Read the full report at {{ steps.review-renewal-present.output.data.review_report }} before deciding."
+        show_file: "{{ steps.review-renewal-present.output.data.review_report }}"
+        options: [approve, reject]
+        on_reject: abort
+      - id: review-renewal-decide
+        type: shell
+        run: >-
+          {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} decide
+          --run {{ inputs.delivery_run }} --name review --source workflow-gate --workflow-step review-renewal-gate --choice {{ steps.review-renewal-gate.output.choice }}
+
+  - id: review-approval
+    type: shell
+    run: >-
+      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} require
+      --run {{ inputs.delivery_run }} --kind review-approval
 
   - id: approval-provenance
     type: shell

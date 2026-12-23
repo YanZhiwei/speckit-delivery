@@ -15,14 +15,19 @@ run path after Feature creation. Gates display the file; receiving commands reco
 actual approval and reject missing/stale inputs.
 
 The existing plan gate reviews finalized paths, file responsibilities, interfaces,
-test locations/commands, risks, scope differences, and the `Architecture
-constraints` table before tasks. The table stays in the actual feature plan, whose
-exact path is recorded in the canonical packet. After Decision Propose, the
-coordinator records the presented content/input identity before the gate; Tasks
-checks it before binding the actual approval choice. Tasks/Analyze preserve
-constraint IDs and verification work; pre-edit Brief and task/final Review consume
-applicable rows. Optional architecture skill methods follow the shared Plan
-checkpoint and cannot replace project governance or the existing workflow. See the
+test locations/commands, risks, scope differences, the `Implementation contract
+preflight`, and the `Architecture constraints` table before tasks. The preflight
+verifies decision-critical behavior, limits, interfaces, failure paths, and
+existing test/config baselines against repository evidence before design
+approval. Unexecuted runtime behavior remains planned. The workflow requires the
+preflight table and blocks `unresolved` rows before Decision Propose. The tables
+stay in the actual feature plan, whose exact path is recorded in the canonical
+packet. After Decision Propose, the coordinator records the
+presented content/input identity before the gate; Tasks checks it before binding
+the actual approval choice. Tasks/Analyze preserve constraint IDs and verification
+work; pre-edit Brief and task/final Review consume applicable rows. Optional
+architecture skill methods follow the shared Plan checkpoint and cannot replace
+project governance or the existing workflow. See the
 [Delivery contract](../../extensions/delivery/README.md) for research, output,
 approval, and artifact policy, and the
 [Core/Ralph adapter](../../extensions/delivery/templates/core-adapter.md) for the
@@ -31,8 +36,11 @@ the lane is wrong, stop this workflow and carry evidence to the correct lane.
 
 After task generation, `speckit.delivery.slice` binds the real task IDs to
 internal review slices and resolves the execution mode, publication mode, and
-slice-to-publication-group map. Analyze runs against the planned mapping; a
-runtime guard then requires a current passing Analyze result before one combined
+slice-to-publication-group map. Analyze runs only the artifact-consistency
+boundary in the adapter (Spec/Plan/Tasks/Slice coverage, dependencies, constraint
+IDs, and slice verification/rollback coverage), leaving design-to-code preflight
+to Plan and deterministic/behavior checks to their owners; a runtime guard then
+requires a current passing Analyze result before one combined
 execution/slice gate reviews task coverage, trunk-safety evidence, risk-based
 behavioral probes, diff budgets, flags, merge method, publication groups, and
 rollback. The Delivery `action=record-approval` writer records the actual choice
@@ -58,10 +66,11 @@ renders those fields and an advisory direction check so a real product
 scenario can be reviewed before later slices accumulate on the same
 assumption.
 
-If Converge appends tasks, the workflow routes them through Delivery Slice again,
-a fresh Analyze, a renewed combined gate and approval writer, the planning
-checkpoint, and Ralph before reassessing. A no-gap Converge, or a converged
-reassessment, skips all of that work. A configured or three-pass ceiling that
+If Converge appends tasks, the workflow records Converge before any slice
+changes and opens the appended queue for reading review. Delivery Slice then
+renews the mapping, and the fresh Analyze report is shown at the combined gate.
+The approval writer, planning checkpoint, and Ralph follow before reassessment.
+A no-gap Converge, or a converged reassessment, skips this continuation. A configured or three-pass ceiling that
 still has unresolved work fails the final runtime requirement.
 
 If Simplify proposes candidates, an aborting-or-skip presentation gate records the
@@ -87,7 +96,9 @@ cap-exhausted findings. Attempts and finding IDs survive resume and new HEAD; a
 dirty preflight, stale evidence, or scope change blocks rather than bypassing.
 See the [Reviewer contract](../../extensions/review/templates/reviewer.md).
 
-After ADR finalization and decision checks, changed contents require refreshed
-Quality, Standards, Review, and accepted-simplification verification before
-Evidence and Handoff. This is transport freshness, not a claim that a host exit
-code proves semantic quality.
+The Review gate approves the report and snapshot it displays. After ADR
+finalization or the publication checkpoint, refresh stale checks. If the final
+Review no longer matches the approval, the workflow asks for a fresh decision
+before Evidence. The [runtime contract](../../extensions/delivery/templates/runtime.md#handoff-and-outcome)
+defines which snapshot transitions retain approval and the receipts required for
+Handoff.

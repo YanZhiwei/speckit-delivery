@@ -87,7 +87,8 @@ Tracker 或创建提交。`delivery_runtime.py close-record` 只有在 Evidence 
   授权下，只提交精确批准的规划路径；Helper 本身不提交。不能暂存无关改动、批准
   设计，也不能从脏入口启动 Ralph。
 - `action=phase delivery_run=<id> name=<phase>` 只记录当前负责人阶段，不代表完成。
-  Handoff ready 必须先有当前 Review 和同 Run 的 Evidence。
+  [Handoff 就绪](extensions/delivery/templates/runtime.md#handoff-and-outcome)需要当前
+  Review 的人工批准、同一 Run 的 Evidence 和原生 Handoff 就绪凭证。
 
 Workflow 的 Shell 条件消费 Runtime 输出的无换行 `needs` 布尔值。Need 为 false
 时，条件分支完全不派发，不存在固定的“空操作模型槽位”。Review 和 Converge 的

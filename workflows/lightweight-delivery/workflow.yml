@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: "lightweight-delivery"
   name: "Spec Kit Lightweight Delivery"
-  version: "0.10.8"
+  version: "0.10.9"
   author: "Yan Zhiwei"
   description: "Proportional delivery for mechanical, documentation-only, or behavior-preserving changes with guarded quality and review dispatch."
 
@@ -343,11 +343,25 @@ steps:
       {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} require
       --run {{ inputs.delivery_run }} --kind review
 
+  - id: review-present
+    type: shell
+    output_format: json
+    run: >-
+      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} present
+      --run {{ inputs.delivery_run }} --name review
+
   - id: review-gate
     type: gate
-    message: "Confirm complete current snapshot-bound REVIEW_VERDICT: pass, required coverage including applicable ADR verification, and finding closure, with actual independent review or explicitly accepted degradation. Blocked/incomplete or exhausted repair budgets stop delivery; approval cannot waive an unresolved blocker."
+    message: "Confirm complete current snapshot-bound REVIEW_VERDICT: pass, required coverage including applicable ADR verification, and finding closure, with actual independent review or explicitly accepted degradation. Blocked/incomplete or exhausted repair budgets stop delivery; approval cannot waive an unresolved blocker. Read the full report at {{ steps.review-present.output.data.review_report }} before deciding."
+    show_file: "{{ steps.review-present.output.data.review_report }}"
     options: [approve, reject]
     on_reject: abort
+
+  - id: review-decide
+    type: shell
+    run: >-
+      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} decide
+      --run {{ inputs.delivery_run }} --name review --source workflow-gate --workflow-step review-gate --choice {{ steps.review-gate.output.choice }}
 
   - id: publication-checkpoint
     command: speckit.delivery.route
@@ -412,6 +426,40 @@ steps:
     run: >-
       {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} require
       --run {{ inputs.delivery_run }} --kind review
+
+  - id: review-renewal-needed
+    type: shell
+    run: >-
+      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} needs
+      --run {{ inputs.delivery_run }} --kind review-approval
+
+  - id: review-renewal-if-needed
+    type: if
+    condition: "{{ steps.review-renewal-needed.output.stdout == 'true' }}"
+    then:
+      - id: review-renewal-present
+        type: shell
+        output_format: json
+        run: >-
+          {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} present
+          --run {{ inputs.delivery_run }} --name review
+      - id: review-renewal-gate
+        type: gate
+        message: "The reviewed snapshot or Review result changed. Review this current report and approve the final candidate. Read the full report at {{ steps.review-renewal-present.output.data.review_report }} before deciding."
+        show_file: "{{ steps.review-renewal-present.output.data.review_report }}"
+        options: [approve, reject]
+        on_reject: abort
+      - id: review-renewal-decide
+        type: shell
+        run: >-
+          {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} decide
+          --run {{ inputs.delivery_run }} --name review --source workflow-gate --workflow-step review-renewal-gate --choice {{ steps.review-renewal-gate.output.choice }}
+
+  - id: review-approval
+    type: shell
+    run: >-
+      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} require
+      --run {{ inputs.delivery_run }} --kind review-approval
 
   - id: approval-provenance
     type: shell

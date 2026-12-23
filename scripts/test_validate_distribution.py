@@ -1209,6 +1209,25 @@ class DistributionContractTest(unittest.TestCase):
             any("templates/language.md" in error for error in validator.validate(root))
         )
 
+    def test_analyze_scope_boundary_must_ship(self) -> None:
+        cases = (
+            ("extensions/delivery/templates/core-adapter.md", "## Analyze boundary"),
+            ("extensions/delivery/templates/exploration.md", "### Implementation contract preflight"),
+            ("extensions/delivery/commands/speckit.delivery.hook-propose.md", "--kind plan-preflight"),
+            ("workflows/feature-delivery/workflow.yml", "--kind plan-preflight"),
+            ("workflows/feature-delivery/workflow.yml", "Analyze boundary"),
+        )
+        for relative, marker in cases:
+            with self.subTest(relative=relative):
+                root = self.fixture()
+                path = root / relative
+                path.write_text(
+                    path.read_text(encoding="utf-8").replace(marker, "removed boundary"),
+                    encoding="utf-8",
+                )
+                errors = validator.validate(root)
+                self.assertTrue(any("boundary" in error or "preflight" in error for error in errors), errors)
+
     def test_workflow_decisions_record_workflow_gate_provenance(self) -> None:
         for workflow_id in ("feature-delivery", "bugfix-delivery", "lightweight-delivery"):
             workflow = yaml.safe_load(
@@ -1239,7 +1258,7 @@ class DistributionContractTest(unittest.TestCase):
             "Never run `present` and `decide --choice approve`",
             "Spec Kit stage walkthrough",
             "not new Delivery approvals",
-            "formal gates remain",
+            "planning approvals remain",
         ):
             self.assertIn(rule, text)
 
@@ -1247,17 +1266,16 @@ class DistributionContractTest(unittest.TestCase):
         evidence = (ROOT / "extensions/evidence/commands/speckit.evidence.collect.md").read_text(encoding="utf-8")
         handoff = (ROOT / "extensions/delivery/commands/speckit.delivery.handoff.md").read_text(encoding="utf-8")
         for rule in (
-            "Repository check status",
-            "failing or pending required check",
+            "repository_checks_status**: passed | pending | failed | not-required | unavailable",
             "does not substitute for repository CI",
-            "repository_checks",
             "omitting one is an invalid record",
         ):
             self.assertIn(rule, evidence)
         for rule in (
-            "actual repository check",
-            "failing `Governance`",
-            "not a\nsubstitute",
+            "`failed` and `pending`",
+            "present --name repository-checks",
+            "handoff-check --record-result",
+            "HANDOFF_READY: blocked",
         ):
             self.assertIn(rule, handoff)
 
@@ -1361,6 +1379,9 @@ class DistributionContractTest(unittest.TestCase):
 
     def test_convergence_slice_owners_and_gate_must_precede_ralph(self) -> None:
         for target_id, mutation in (
+            ("converge-review", "after-ralph"),
+            ("convergence-analyze-review", "after-ralph"),
+            ("convergence-analyze-review-require", "remove"),
             ("convergence-slice", "remove"),
             ("convergence-slice-gate", "remove"),
             ("convergence-slice-approval", "remove"),
@@ -1731,7 +1752,10 @@ class DistributionContractTest(unittest.TestCase):
 
     def test_all_lanes_require_bounded_review_and_final_gate(self) -> None:
         for workflow_id in ("feature-delivery", "bugfix-delivery", "lightweight-delivery"):
-            for mutation in ("missing-final", "bypass-gate", "unbounded", "repair-first", "handoff-first"):
+            for mutation in (
+                "missing-final", "bypass-gate", "wrong-review-report", "missing-review-decision",
+                "unbounded", "repair-first", "handoff-first", "captured-handoff",
+            ):
                 with self.subTest(workflow=workflow_id, mutation=mutation):
                     root = self.fixture()
                     path = root / "workflows" / workflow_id / "workflow.yml"
@@ -1746,16 +1770,23 @@ class DistributionContractTest(unittest.TestCase):
                         workflow["steps"].remove(steps["review-final"])
                     elif mutation == "bypass-gate":
                         steps["review-gate"]["on_reject"] = "continue"
+                    elif mutation == "wrong-review-report":
+                        steps["review-gate"]["show_file"] = "some-other-review.md"
+                    elif mutation == "missing-review-decision":
+                        workflow["steps"].remove(steps["review-decide"])
                     elif mutation == "unbounded":
                         repair_loop["max_iterations"] = 100
                     elif mutation == "repair-first":
                         repair_loop["steps"].reverse()
-                    else:
+                    elif mutation == "handoff-first":
                         workflow["steps"].remove(steps["handoff"])
                         workflow["steps"].insert(0, steps["handoff"])
+                    else:
+                        steps["handoff"]["capture"] = True
                     path.write_text(yaml.safe_dump(workflow), encoding="utf-8")
                     errors = validator.validate(root)
-                    self.assertTrue(any("review" in error for error in errors), errors)
+                    expected = "handoff must stream its native report" if mutation == "captured-handoff" else "review"
+                    self.assertTrue(any(expected in error for error in errors), errors)
 
     def test_review_output_has_six_dimensions_and_snapshot_coverage(self) -> None:
         text = (ROOT / "extensions/review/templates/reviewer.md").read_text(encoding="utf-8")

@@ -61,14 +61,17 @@ Lightweight 不继承完整取证仪式。
 路径、命令行和机器字段保持原样。Gate 之后再改语言会改变展示字节，必须重新展示并更新该
 Gate 的审批。
 
-Delivery 取证模板的 Plan 检查点负责 Feature 架构约束表及可选开源 Skill 方法的契约。
-约束保留在 Core 的真实 `plan.md` 中，由现有设计 Gate 一并确认；Tasks／Analyze 保持
-覆盖关系，Brief／Standards／Review 消费适用条目。Doctor 检查适用策略是否可达、规则
-是否有负责人和验证机制。外部方法作为项目治理之下的建议，不成为另一套编排、ADR 决策
-来源或必装 Skill。共享 [方法契约](extensions/delivery/templates/method-adapter.md)
-将可选设计／诊断／评审提供者绑定到受验本地资源，只向现有 owner 返回分析回执；默认
-builtin 无需外部 Skill 或额外模型轮次。方法取舍见
-[固定版本调研](REFERENCE-REVIEW.md#architecture-skill-methods)。
+Delivery 取证模板的 Plan 检查点负责 Feature 的实现契约预检、架构约束表及可选开源 Skill
+方法的契约。预检在现有设计 Gate 前，用仓库证据核对设计关键的行为、限制、接口、失败路径
+及既有测试／配置基线。约束保留在 Core 的真实 `plan.md` 中，由现有设计 Gate 一并确认；
+Tasks／Analyze 在 [Core 适配契约](extensions/delivery/templates/core-adapter.md#analyze-boundary)
+的 Analyze 边界内保持工件覆盖关系，Brief／Standards／Review 消费适用条目。Runtime／Doctor、
+Decision、Slice 及 Quality／Standards／Review／Evidence 仍负责确定性和实施后的检查，
+Analyze 不重复这些检查。Doctor 检查适用策略是否可达、规则是否有负责人和验证机制。外部
+方法作为项目治理之下的建议，不成为另一套编排、ADR 决策来源或必装 Skill。共享
+[方法契约](extensions/delivery/templates/method-adapter.md)将可选设计／诊断／评审提供者
+绑定到受验本地资源，只向现有 owner 返回分析回执；默认 builtin 无需外部 Skill 或额外
+模型轮次。方法取舍见 [固定版本调研](REFERENCE-REVIEW.md#architecture-skill-methods)。
 
 Delivery Close 只负责持久记录的结果和运行工作区，不发布、不合并，也不改写其他 Run；
 `evidence.md` 始终是唯一持久记录。安装、升级和初始化脚手架记录属于项目证据根目录的

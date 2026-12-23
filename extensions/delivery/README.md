@@ -151,15 +151,21 @@ Analyze. The stage review confirms the user saw the current Spec Kit artifact;
 it does not approve design, execution, or implementation. Material expansion
 renews its owning approval rather than silently growing the task queue.
 
-The [Plan checkpoint](templates/exploration.md#architecture-constraints) also owns
-an `Architecture constraints` table in the actual feature's `plan.md`: source and
-authority, affected paths, design response, verification owner/mechanism, and
-existing/planned/semantic-only/unsupported coverage. The same design gate reviews
-it; Tasks/Analyze carry its IDs and verification work, and Brief/Standards/Review
-consume the applicable rows. Binding-rule exceptions follow project governance;
-accepting a check limitation does not waive a rule. Doctor reports unreachable
-applicable policy sources and rules with no owner/mechanism, rather than requiring
-a particular architecture filename or treating an empty source list as coverage.
+The [Plan checkpoint](templates/exploration.md#implementation-contract-preflight) also owns
+an `Implementation contract preflight` table in the actual feature's `plan.md`.
+Before the design gate, the plan verifies decision-critical behavior, limits,
+interfaces, failure paths, and existing test/config baselines against repository
+evidence. Unexecuted runtime behavior remains planned. Runtime rejects a missing
+or malformed table or an `unresolved` row before Proposed ADR preparation and
+new design approval. The same checkpoint owns the
+`Architecture constraints` table: source and authority, affected paths, design
+response, verification owner/mechanism, and existing/planned/semantic-only/
+unsupported coverage. The same design gate reviews both; Tasks/Analyze carry the
+IDs and verification work, and Brief/Standards/Review consume the applicable
+rows. Binding-rule exceptions follow project governance; accepting a check
+limitation does not waive a rule. Doctor reports unreachable applicable policy
+sources and rules with no owner/mechanism, rather than requiring a particular
+architecture filename or treating an empty source list as coverage.
 
 The same template owns [phase handoff](templates/exploration.md#phase-handoff):
 role/outcome, required and conditional reading with purpose/authority, approved
@@ -189,10 +195,10 @@ surrounding command is skipped.
 | `before_specify` | `hook-explore` | no | Decision discovery + exploration packet; records the actual direct-path scope choice |
 | `after_specify` | `hook-bind-feature` | no | Bind the actual Core Feature directory |
 | `before_plan` | `hook-plan-context` | no | ADR resolution + gap-only code context |
-| `after_plan` | `hook-propose` | no | Proposed ADR baseline + pre-gate design snapshot |
+| `after_plan` | `hook-propose` | no | Verify Plan preflight, then prepare the Proposed ADR baseline and design snapshot |
 | `before_tasks` | `hook-design-check` | no | Read-only check that Core Tasks targets the bound Feature and its design approval is current |
 | `after_tasks` | `hook-slice` | no | Slice plan mapped to real Task IDs |
-| `after_converge` | `hook-slice` | no | Renewed mapping for appended Task IDs |
+| `after_converge` | `hook-slice` | no | Defers slice changes until the coordinator records Converge and reviews the appended tasks |
 | `before_implement` | `hook-brief` | yes | Pre-edit quality/architecture brief |
 | `after_implement` | `hook-simplify` | yes | Read-only simplification scan |
 | `after_bug_assess` | `hook-bind-assessment` | no | Bind the actual Bug assessment |
@@ -336,8 +342,8 @@ The `/sd` control surface supports the run-safe actions below:
   commits. It cannot stage unrelated work, approve design, or start Ralph from a
   dirty entry.
 - `action=phase delivery_run=<id> name=<phase>` records the current owner phase;
-  it is not a completion assertion. Handoff readiness requires current Review and
-  same-run Evidence.
+  it is not a completion assertion. [Handoff readiness](templates/runtime.md#handoff-and-outcome)
+  requires the current Review approval, Evidence, and native PR body receipt.
 
 The installed helper also supports cross-worktree and telemetry operations:
 
@@ -374,7 +380,12 @@ Feature execution reads the SD-scoped Core compatibility contract at
 Converge and Ralph retain their owners, `tasks.md` remains the only queue, and the
 clean planning-to-execution checkpoint requires explicit approved paths,
 fingerprints, Git authorization, and a clean execution entry. After slice planning,
-Analyze resolves blocking map/coverage findings before the one combined
+the [Analyze boundary](templates/core-adapter.md#analyze-boundary) limits Analyze
+to read-only artifact consistency and coverage across Spec/Plan/Tasks/Slices;
+Plan owns the design-to-repository preflight, Runtime/Doctor own identity,
+freshness, Quality Profile and policy, Decision owns ADR lifecycle, and
+Quality/Standards/Review/Evidence own execution behavior and delivery proof.
+Analyze resolves blocking artifact findings before the one combined
 Analyze/execution/Slice gate; the Delivery writer records the actual choice before
 Ralph consumes the queue. Handoff reports readiness for separately authorized
 publication, not a terminal outcome; Close records only a verified external

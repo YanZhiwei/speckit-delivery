@@ -85,15 +85,13 @@ not a second implementation workflow:
    Converge assesses the current code against the Spec, Plan, and Tasks and may
    append a new convergence phase to `tasks.md`; it must not rewrite, renumber,
    reorder, delete, or complete an existing task, and it never edits source code.
-   If no gap exists, `tasks.md` remains byte-for-byte unchanged. If
-   `appendedTaskIDs` is nonempty, the approved TaskID set/order and therefore the
-   planning-to-slice mapping have changed by definition. Even when every new
-   task appears to fit an existing slice, the owning Delivery Slice plan must
-   revalidate the mapping, Analyze must cover the appended tasks, the combined
-   execution/slice gate and approval writer must record a new choice, and the
-   planning checkpoint must be renewed before Ralph. Do not invoke Ralph
-   recursively from Converge or treat a new ID as approval; the runtime helper
-   only transports/validates the native result and does not make this decision.
+   If no gap exists, `tasks.md` remains byte-for-byte unchanged. Record the
+   append-only result before changing any slice mapping. When `appendedTaskIDs`
+   is nonempty, review the appended queue first, then have Delivery Slice renew
+   the mapping and run Analyze on those inputs. Present that fresh report at
+   the renewed combined execution/slice gate, record the actual choice, and
+   renew the planning checkpoint before Ralph. The `after_converge` hook leaves
+   `slices.md` untouched so Converge's ticket can be recorded.
 4. **Simplify and outgoing repairs — planning returns to the same handoff.** An
    accepted Simplify result or an outgoing-review repair that creates or reopens
    work must use the same `speckit.analyze` and checkpoint sequence. A changed
@@ -105,6 +103,43 @@ not a second implementation workflow:
    adapter does not remove, rewrite, or redirect that standalone command. The SD
    Feature path uses Ralph as its execution owner and must not use Core Implement
    as a second execution queue.
+
+## Analyze boundary
+
+Within SD, the installed Core `speckit.analyze` is the read-only cross-artifact
+consistency gate over the approved Spec, Plan, Tasks, and slice plan. It owns:
+
+- requirement-to-task coverage, missing/duplicated/ambiguous/conflicting
+  requirements, and orphan or non-independently-verifiable tasks;
+- task ordering, dependency shape, verification work, and coverage of applicable
+  binding constraint IDs from the Plan/Constitution;
+- exact one-to-one task-to-slice mapping and missing slice verification or
+  rollback coverage already required by the approved slice plan;
+- concise artifact findings and the exact input snapshot/coverage verdict that
+  the combined execution/slice gate consumes.
+
+Keep the other owners separate:
+
+- The Plan's **Implementation contract preflight** validates design-critical
+  repository contracts before the design gate. Analyze may report an artifact
+  contradiction but does not revise the design or become a second source audit.
+- Delivery Runtime and Doctor own run identity, approval/fingerprint freshness,
+  delivery policy, Quality Profile coverage, and check executability.
+- Delivery Slice owns slice boundaries, task-to-slice planning, trunk-safety
+  evidence, execution/publication modes, publication groups, merge policy, and
+  rollback fields. Runtime verifies the recorded approval/fingerprint.
+- Decision Context and Decision Check own ADR authority, status, links,
+  supersession, and implementation consistency. Evidence and Close own durable
+  delivery proof and actual outcomes.
+- Quality, Standards, Review, and Evidence own executed behavior, verification
+  evidence, semantic quality, and final delivery proof.
+
+Do not ask Analyze to repeat those deterministic or post-implementation checks.
+Its report contains artifact-level coverage/inconsistency findings only; a
+missing or contradictory design basis returns to Plan with the cited source path,
+while an absent executable check or actual behavior result remains a later
+owner's responsibility. This keeps Analyze lightweight and avoids turning a
+planning consistency gate into a full source-code audit.
 
 ## SD task contract
 

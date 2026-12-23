@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: "feature-delivery"
   name: "Spec Kit Feature Delivery"
-  version: "0.10.8"
+  version: "0.10.9"
   author: "Yan Zhiwei"
   description: "Evidence-first Feature delivery with bounded research, role-aware context and cooperation planning, approved slices, guarded execution, review, and handoff."
 
@@ -285,8 +285,19 @@ steps:
         constraint sources, design responses, verification owners/mechanisms and
         gaps with the finalized change tree, file responsibilities, interfaces and
         data flow, test paths and commands, compatibility/migration/security risks,
-        and differences from approved scope. Stop for renewed scope approval on
+        and differences from approved scope. Before presenting the design, complete
+        the Implementation contract preflight in exploration.md and record its
+        concise table in plan.md; verify design-critical behavior, limits, interfaces,
+        failure paths, and existing test/config baselines against repository
+        evidence, block decision-critical gaps, and distinguish inspected evidence
+        from planned execution checks. Stop for renewed scope approval on
         material expansion; scope approval alone is not design approval. Do not implement.
+
+  - id: plan-preflight
+    type: shell
+    run: >-
+      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} require
+      --run {{ inputs.delivery_run }} --kind plan-preflight
 
   - id: decision-propose
     command: speckit.decision.propose
@@ -327,8 +338,10 @@ steps:
         {{ inputs.spec }} Use runtime status approval_provenance.design.inputs
         for the exact files and hashes in the pending presentation, including plan.md,
         research.md, data-model.md, quickstart.md, contracts and the ADR baseline
-        when present. A changed file or reader-facing language mismatch blocks
-        presentation. Do not edit inputs or record approval.
+        when present. Review the Implementation contract preflight evidence and
+        block on unresolved decision-critical gaps. A changed file or reader-facing
+        language mismatch also blocks presentation. Do not edit inputs or record
+        approval.
 
   - id: plan-review-require
     type: shell
@@ -338,7 +351,7 @@ steps:
 
   - id: plan-gate
     type: gate
-    message: "Approve the complete plan and supporting files shown above: finalized directory tree, file responsibilities, interfaces, tests/commands, risks, Proposed ADR baseline, Architecture constraints table, and cooperation/context plan before task generation. Review role inputs, research versus implementation concurrency, shared-path dependencies, integration verification, and reviewer independence under the installed Plan checkpoint. Each binding constraint needs a design response, verification owner and credible mechanism; planned checks and semantic-only or unsupported coverage remain explicit. Decision-critical gaps block approval. Record design approval against this plan; material scope changes require renewed scope approval."
+    message: "Approve the complete plan and supporting files shown above: finalized directory tree, file responsibilities, interfaces, tests/commands, risks, Proposed ADR baseline, Implementation contract preflight, Architecture constraints table, and cooperation/context plan before task generation. Review role inputs, research versus implementation concurrency, shared-path dependencies, integration verification, and reviewer independence under the installed Plan checkpoint. Verify the preflight against real repository evidence; unexecuted runtime behavior stays planned, not verified. Each binding constraint needs a design response, verification owner and credible mechanism; planned checks and semantic-only or unsupported coverage remain explicit. Decision-critical gaps block approval. Record design approval against this plan; material scope changes require renewed scope approval."
     options: [approve, reject]
     on_reject: abort
 
@@ -435,17 +448,23 @@ steps:
         exploration=.specify/delivery/{{ inputs.delivery_run }}/exploration.md
         slices=.specify/delivery/{{ inputs.delivery_run }}/slices.md {{ inputs.spec }}
         Read .specify/extensions/delivery/templates/runtime.md and
-        .specify/extensions/delivery/templates/core-adapter.md in full. Write the
-        report's reader-facing prose in the packet's recorded Artifact language
-        per .specify/extensions/delivery/templates/language.md. Analyze
-        the planned slices against the exact approved plan before the
-        combined execution/slice gate. Verify every task is mapped to exactly one
-        planned slice, every acceptance requirement and binding Architecture
-        constraint has task/verification coverage, the dependency order is acyclic,
-        and every slice has verification and rollback. Report missing constraint
-        IDs, verification work, or review owners as blocking findings; planned or
-        unsupported checks are not execution evidence. Read the pending runtime
-        input and write the native report, machine native receipt, and normalized envelope defined by runtime.md at the supplied path.
+        .specify/extensions/delivery/templates/core-adapter.md in full, including
+        its Analyze boundary. Write the report's reader-facing prose in the
+        packet's recorded Artifact language per
+        .specify/extensions/delivery/templates/language.md. Analyze only
+        artifact-level consistency for the approved Spec, Plan, Tasks, and Slice
+        plan: requirement/task coverage, task dependency and order, independent
+        verification shape, applicable Architecture constraint IDs, exact
+        one-to-one task-to-slice mapping, and missing slice verification or
+        rollback fields. Do not repeat the Plan implementation contract preflight
+        or a source-code behavior audit, Runtime/Doctor fingerprint or Quality
+        Profile checks, Decision Context/Check ADR lifecycle, or
+        post-implementation Quality/Standards/Review/Evidence verification. Report
+        concise artifact-level missing, conflicting, ambiguous, or unverifiable
+        coverage findings; planned or unsupported checks are not execution
+        evidence. Read the pending runtime input and write the native report,
+        machine native receipt, and normalized envelope defined by runtime.md at
+        the supplied path.
 
   - id: analyze-runtime-record
     type: shell
@@ -453,15 +472,8 @@ steps:
       {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} record
       --run {{ inputs.delivery_run }} --stage analyze
 
-  - id: analyze-require
-    type: shell
-    run: >-
-      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} require
-      --run {{ inputs.delivery_run }} --kind analyze
-
   - id: analyze-review
     command: speckit.delivery.route
-    capture: true
     integration: "{{ inputs.integration }}"
     input:
       args: >-
@@ -474,11 +486,18 @@ steps:
         report a reader-facing prose language mismatch or missing required file
         as a blocker. Do not edit or record approval.
 
-  - id: analyze-review-require
+  - id: analyze-require
     type: shell
     run: >-
       {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} require
-      --run {{ inputs.delivery_run }} --kind stage-review --review-stage analyze --workflow-step analyze-review
+      --run {{ inputs.delivery_run }} --kind analyze
+
+  - id: analyze-review-require
+    type: shell
+    output_format: json
+    run: >-
+      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} require
+      --run {{ inputs.delivery_run }} --kind stage-review --review-stage analyze
 
   - id: execution-present
     type: shell
@@ -490,7 +509,7 @@ steps:
   - id: slice-gate
     show_file: ".specify/delivery/{{ inputs.delivery_run }}/slices.md"
     type: gate
-    message: "Confirm every blocking Spec/Plan/Tasks/analyze finding is resolved and execution is ready, using the Analyze report and files shown above. Review the slice table, task coverage, trunk-safety evidence, merge mode, diff budgets, flags, verification, rollback, and merge policy. A failed or incomplete Analyze result, context-only choice, or unknown slice is not approval. This is the single combined execution/slice gate; record its actual choice through the Delivery-owned writer."
+    message: "Confirm every blocking Spec/Plan/Tasks/analyze finding is resolved and execution is ready, after opening the full Analyze report at {{ steps.analyze-review-require.output.data.report.path }}. Review the slice table, task coverage, trunk-safety evidence, merge mode, diff budgets, flags, verification, rollback, and merge policy. A failed or incomplete Analyze result, context-only choice, or unknown slice is not approval. This is the single combined execution/slice gate; record its actual choice through the Delivery-owned writer."
     options: [approve, reject]
     on_reject: abort
 
@@ -662,8 +681,10 @@ steps:
         Read .specify/extensions/delivery/templates/core-adapter.md and
         .specify/extensions/delivery/templates/runtime.md in full, plus the pending input. Assess
         the current code against Spec/Plan/Tasks append-only; do not rewrite or
-        execute the queue. Write a native report, machine native receipt, and normalized envelope defined by runtime.md at the
-        supplied path. If no gap exists, leave tasks.md byte-identical.
+        execute the queue. Leave slices.md untouched through the after_converge
+        hook. Write a native report, machine native receipt, and normalized
+        envelope defined by runtime.md at the supplied path. If no gap exists,
+        leave tasks.md byte-identical.
 
   - id: converge-runtime-record
     type: shell
@@ -701,8 +722,9 @@ steps:
               args: >-
                 action=stage-review stage=converge lane=feature delivery_run={{ inputs.delivery_run }}
                 exploration=.specify/delivery/{{ inputs.delivery_run }}/exploration.md
-                {{ inputs.spec }} Reproduce the complete appended tasks.md and
-                the current Analyze report before renewed slicing. Follow
+                {{ inputs.spec }} Reproduce the complete bound tasks.md and
+                identify the appended task IDs from the recorded Converge result.
+                The renewed Analyze report is presented after Slice. Follow
                 .specify/extensions/delivery/templates/language.md and report a
                 reader-facing prose language mismatch or missing required file
                 as a blocker. Do not edit or record approval.
@@ -715,7 +737,7 @@ steps:
 
           - id: converge-review-gate
             type: gate
-            message: "Review the appended tasks.md and current Analyze report shown above before renewed slicing. Continue only when the appended queue, coverage, and reader-facing prose language match the approved design and resolved artifact language. This is a Spec Kit reading review, not the renewed execution/slice approval."
+            message: "Review the appended tasks in tasks.md before renewed slicing. Continue when the appended queue and its reader-facing prose match the approved design and resolved artifact language. The renewed Analyze report follows Slice. This is a reading review only."
             options: [approve, reject]
             on_reject: abort
 
@@ -728,10 +750,9 @@ steps:
                 exploration=.specify/delivery/{{ inputs.delivery_run }}/exploration.md
                 slices=.specify/delivery/{{ inputs.delivery_run }}/slices.md
                 design_approval={{ steps.plan-gate.output.choice }} {{ inputs.spec }}
-                Plan a renewed slice mapping for every actual appended TaskID.
-                If the after_converge hook already planned this exact renewed
-                mapping with preserved history, verify and reuse it instead of
-                replanning. Preserve prior receipt history and boundaries; mark the changed
+                After Converge has been recorded and the appended queue reviewed,
+                plan a renewed slice mapping for every actual appended TaskID.
+                Preserve prior receipt history and boundaries; mark the changed
                 mapping pending until the new combined gate. Do not edit tasks.md.
 
           - id: convergence-analyze-runtime-begin
@@ -750,10 +771,18 @@ steps:
                 exploration=.specify/delivery/{{ inputs.delivery_run }}/exploration.md
                 slices=.specify/delivery/{{ inputs.delivery_run }}/slices.md {{ inputs.spec }}
                 Read .specify/extensions/delivery/templates/runtime.md and
-                .specify/extensions/delivery/templates/core-adapter.md in full.
-                Analyze the appended queue against the Slice owner's newly
-                presented mapping. Validate coverage read-only; never assign or
-                edit a slice yourself. Write the native report, machine native receipt, and normalized envelope defined by runtime.md.
+                .specify/extensions/delivery/templates/core-adapter.md in full,
+                including its Analyze boundary. Write the renewed report in the
+                packet's Artifact language per
+                .specify/extensions/delivery/templates/language.md. Analyze only artifact-level
+                consistency for the appended queue against the approved Spec,
+                Plan, and Slice owner's newly presented mapping: coverage,
+                dependencies/order, constraint IDs, and exact task-to-slice
+                coverage. Do not repeat the Plan implementation contract preflight,
+                source-code audit, deterministic Runtime/Doctor/Decision checks, or
+                post-implementation verification. Validate coverage read-only;
+                never assign or edit a slice yourself. Write the native report,
+                machine native receipt, and normalized envelope defined by runtime.md.
 
           - id: convergence-analyze-runtime-record
             type: shell
@@ -761,11 +790,31 @@ steps:
               {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} record
               --run {{ inputs.delivery_run }} --stage analyze
 
+          - id: convergence-analyze-review
+            command: speckit.delivery.route
+            integration: "{{ inputs.integration }}"
+            input:
+              args: >-
+                action=stage-review stage=analyze lane=feature delivery_run={{ inputs.delivery_run }}
+                exploration=.specify/delivery/{{ inputs.delivery_run }}/exploration.md
+                slices=.specify/delivery/{{ inputs.delivery_run }}/slices.md
+                {{ inputs.spec }} Show the current renewed Analyze report for the
+                appended tasks and mapping. Follow the installed language contract;
+                block on a missing or stale report or a prose language mismatch.
+                Do not edit or record approval.
+
           - id: convergence-analyze-require
             type: shell
             run: >-
               {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} require
               --run {{ inputs.delivery_run }} --kind analyze
+
+          - id: convergence-analyze-review-require
+            type: shell
+            output_format: json
+            run: >-
+              {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} require
+              --run {{ inputs.delivery_run }} --kind stage-review --review-stage analyze
 
           - id: convergence-execution-present
             type: shell
@@ -777,7 +826,7 @@ steps:
           - id: convergence-slice-gate
             type: gate
             show_file: ".specify/delivery/{{ inputs.delivery_run }}/slices.md"
-            message: "Approve the newly presented appended-task mapping and execution readiness only after current Analyze passed. Preserve prior completed-slice evidence; a material scope/design change returns to its owning gate."
+            message: "Open the full renewed Analyze report at {{ steps.convergence-analyze-review-require.output.data.report.path }} and review the appended-task mapping. Approve execution readiness only after current Analyze passed. Preserve prior completed-slice evidence. A material scope or design change returns to its owning gate."
             options: [approve, reject]
             on_reject: abort
 
@@ -912,7 +961,9 @@ steps:
                 Read .specify/extensions/delivery/templates/core-adapter.md and
                 .specify/extensions/delivery/templates/runtime.md in full. Reassess
                 after this bounded appended-task pass. Preserve append-only
-                tasks.md and write the native report, machine native receipt, and normalized envelope defined by runtime.md.
+                tasks.md and leave slices.md untouched through the after_converge
+                hook. Write the native report, machine native receipt, and
+                normalized envelope defined by runtime.md.
 
           - id: convergence-recheck-record
             type: shell
@@ -1249,11 +1300,25 @@ steps:
       {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} require
       --run {{ inputs.delivery_run }} --kind review
 
+  - id: review-present
+    type: shell
+    output_format: json
+    run: >-
+      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} present
+      --run {{ inputs.delivery_run }} --name review
+
   - id: review-gate
     type: gate
-    message: "Approve only a complete current snapshot-bound REVIEW_VERDICT: pass across all six dimensions, accepted independence, complete coverage, and verified closure. Approval also confirms the exact ADR dispositions presented in the same review. Reject if a changed ADR has no agreed disposition or if any blocker remains."
+    message: "Approve only a complete current snapshot-bound REVIEW_VERDICT: pass across all six dimensions, accepted independence, complete coverage, and verified closure. Approval also confirms the exact ADR dispositions presented in the same review. Reject if a changed ADR has no agreed disposition or if any blocker remains. Read the full report at {{ steps.review-present.output.data.review_report }} before deciding."
+    show_file: "{{ steps.review-present.output.data.review_report }}"
     options: [approve, reject]
     on_reject: abort
+
+  - id: review-decide
+    type: shell
+    run: >-
+      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} decide
+      --run {{ inputs.delivery_run }} --name review --source workflow-gate --workflow-step review-gate --choice {{ steps.review-gate.output.choice }}
 
   - id: decision-finalize
     command: speckit.decision.finalize
@@ -1377,6 +1442,40 @@ steps:
     run: >-
       {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} require
       --run {{ inputs.delivery_run }} --kind review
+
+  - id: review-renewal-needed
+    type: shell
+    run: >-
+      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} needs
+      --run {{ inputs.delivery_run }} --kind review-approval
+
+  - id: review-renewal-if-needed
+    type: if
+    condition: "{{ steps.review-renewal-needed.output.stdout == 'true' }}"
+    then:
+      - id: review-renewal-present
+        type: shell
+        output_format: json
+        run: >-
+          {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} present
+          --run {{ inputs.delivery_run }} --name review
+      - id: review-renewal-gate
+        type: gate
+        message: "The reviewed snapshot or Review result changed. Review this current report and approve the final candidate. Read the full report at {{ steps.review-renewal-present.output.data.review_report }} before deciding."
+        show_file: "{{ steps.review-renewal-present.output.data.review_report }}"
+        options: [approve, reject]
+        on_reject: abort
+      - id: review-renewal-decide
+        type: shell
+        run: >-
+          {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} decide
+          --run {{ inputs.delivery_run }} --name review --source workflow-gate --workflow-step review-renewal-gate --choice {{ steps.review-renewal-gate.output.choice }}
+
+  - id: review-approval
+    type: shell
+    run: >-
+      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} require
+      --run {{ inputs.delivery_run }} --kind review-approval
 
   - id: approval-provenance
     type: shell

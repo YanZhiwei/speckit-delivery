@@ -6,6 +6,19 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 Changes for the next release will be recorded here.
 
+## [0.10.9] - 2026-12-23
+
+### Changed
+
+- Require a repository-backed implementation contract preflight in Feature Plan before ADR proposal and design approval. Keep native Spec Kit Analyze focused on consistency across Spec, Plan, Tasks, and Slice.
+- Show the original Analyze report before blocking execution. `/sd status` and `/sd resume` report blocking findings, stale inputs, and recovery actions. Resume an unchanged pending ticket, or archive a stale ticket before running Analyze against changed inputs.
+
+### Fixed
+
+- Record Converge's appended tasks before writing the renewed Slice mapping. Present the fresh Analyze report before asking for renewed execution approval.
+- Bind human Review approval to the report and candidate presented in Feature, Bugfix, and Lightweight. Require a new approval after material changes instead of carrying the old decision over to an automatically refreshed passing Review.
+- Report `handoff-ready` only when the current Review approval, Evidence, and exact PR body have a matching native readiness receipt. Failed or pending required repository checks block Handoff; unavailable checks require policy-permitted, explicit user acceptance of the recorded limitation.
+
 ## [0.10.8] - 2026-12-22
 
 ### Added

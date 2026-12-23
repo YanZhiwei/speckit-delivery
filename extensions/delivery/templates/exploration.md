@@ -279,6 +279,39 @@ against the shown design, including constraints and verification gaps, not the
 earlier candidate tree. Reopen scope approval for material expansion; ordinary
 in-scope test additions do not restart the workflow.
 
+### Implementation contract preflight
+
+Before the existing design gate, verify the Plan's implementation-critical
+assumptions against the actual repository rather than relying on Analyze to
+discover them after Tasks/Slice planning. Put this section and its table in
+`plan.md`. Keep the literal heading, column names, and state values below.
+Write the cell prose in the resolved artifact language. Escape literal pipes
+inside cells as `\|`.
+
+```markdown
+## Implementation contract preflight
+
+| Contract or baseline claim | Repository evidence | Design response | State | Resolution owner |
+| --- | --- | --- | --- | --- |
+| <behavior, interface, limit, failure mode, or existing test/config expectation> | <exact path/symbol/test/config and what it establishes> | <how the design preserves or changes it> | <verified / unresolved / limitation / not applicable> | <owner and next action> |
+```
+
+Cover only contracts that change the design or acceptance: existing behavior
+and compatibility, public/data interfaces, authorization and budget/limit
+semantics, degraded or failure paths, test/config/dependency baselines, and
+other decision-critical invariants. Reuse Explore's baseline instead of
+repeating broad research. Do not claim an unexecuted runtime behavior as
+verified; distinguish inspected source/config evidence from planned execution
+checks. A `verified` row states what the cited evidence establishes for the
+chosen design. Mark a decision-critical gap `unresolved` and return it to Plan
+before design review. Use `limitation` only for a non-critical gap, with its
+impact and next action for acceptance at the existing design gate. If no
+implementation-critical contracts apply, include a `not applicable` row
+with the reviewed paths and a concrete reason. Runtime checks the table and
+states before design presentation and approval. Plan and the design reviewer
+judge whether the cited evidence supports the design and whether a gap is
+critical.
+
 ### Architecture constraints
 
 Before choosing the implementation design, read applicable root/scoped agent

@@ -3,7 +3,7 @@ schema_version: "1.0"
 extension:
   id: delivery
   name: Spec Kit Delivery Core
-  version: "0.10.8"
+  version: "0.10.9"
   description: "Bound delivery research, prepare role-aware context and cooperation plans, select methods, slice changes, and orchestrate evidence-backed handoff."
   category: process
   effect: read-write
@@ -80,7 +80,7 @@ provides:
       description: "before_tasks hook: verify the active Feature run's current design approval before task generation."
     - name: speckit.delivery.hook-slice
       file: commands/speckit.delivery.hook-slice.md
-      description: "after_tasks/after_converge hook: reuse the slice plan or map newly generated/appended tasks."
+      description: "after_tasks/after_converge hook: map generated tasks and defer appended tasks to the convergence continuation."
     - name: speckit.delivery.hook-brief
       file: commands/speckit.delivery.hook-brief.md
       description: "before_implement/before_bug_fix hook: render the applicable pre-edit quality brief."
@@ -128,7 +128,7 @@ hooks:
   after_converge:
     command: speckit.delivery.hook-slice
     optional: false
-    description: "Reuse the current slice plan or map Converge-appended Task IDs."
+    description: "Defer appended tasks to the coordinator without changing slices."
   before_implement:
     command: speckit.delivery.hook-brief
     optional: true

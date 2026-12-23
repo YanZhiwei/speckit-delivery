@@ -23,7 +23,7 @@ may weaken an existing quality, review, or approval requirement.
    ```
 
 2. `selection: single` gives the one active run; use its exact `delivery_run`,
-   `lane`, `phase`, `bindings`, `approvals`, `blockers`, and `next_action`.
+   `lane`, `phase`, `bindings`, `approvals`, `pending_stages`, `blockers`, and `next_action`.
    Every later helper call passes that explicit `--run`; never guess the newest
    run, a Feature directory name, or a Bug slug from the filesystem.
 3. `selection: none` means there is no active Delivery run. Report
@@ -74,8 +74,9 @@ dispatching the native owner command:
   `simplifications.md`, Proposed ADR records, or an inline brief.
 - Helper calls are direct CLI invocations without `--workflow-run` or
   `--operation-id`. Adapters may use `bind` for the actual Feature/assessment
-  identity and `require --kind design-approval` for the read-only design check
-  before Tasks. Other `require` checks and the `begin`, `record`, `owner-result`,
+  identity, `require --kind plan-preflight` after Plan, and
+  `require --kind design-approval` before Tasks. Other `require` checks and the
+  `begin`, `record`, `owner-result`,
   `reserve`, `complete`, `phase`, `outcome`, `close-record`, and task-* operations
   belong to the workflow/coordinator.
 - The only approval an adapter may record is **scope**, through

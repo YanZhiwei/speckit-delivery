@@ -18,19 +18,22 @@ adapter receives no `key=value` arguments.
 2. Require the canonical exploration packet, the exact bound `plan.md` Core
    just wrote, and the run's recorded scope approval. Missing inputs are
    `ACTION: blocked` with the exact gap; do not read another Feature's plan.
-3. **Reuse:** when the packet already records the final presented
+3. Run the installed Runtime `require --run <id> --kind plan-preflight` on
+   this run. If it fails, report `ACTION: blocked` with the reason and return
+   to Core Plan before any Proposed ADR write or design presentation.
+4. **Reuse:** when the packet already records the final presented
    fingerprint/method/input manifest for the current `plan.md` bytes and each
    material open decision already has a Proposed ADR or an explicit
    not-ADR-worthy classification, report `ACTION: reused`. A portable
    workflow's `decision-propose` step applies this same check instead of
    proposing twice.
-4. **Prepare:** otherwise dispatch `speckit.decision.propose` with
+5. **Prepare:** otherwise dispatch `speckit.decision.propose` with
    `delivery_run=<id> exploration=.specify/delivery/<id>/exploration.md`,
    reading the bound Spec, clarified requirements, exact plan, and decision
    context instead of the original request text. Follow its installed command:
    establish the Proposed ADR baseline and record the pre-gate design snapshot
    in the packet.
-5. Present the resulting design, ADR baseline, Architecture constraints, and
+6. Present the resulting design, ADR baseline, Architecture constraints, and
    cooperation/context plan to the user as the next review subject, then stop.
    The adapter never runs `present --name design`/`decide --name design`,
    never accepts an ADR, and never treats this presentation as design approval;

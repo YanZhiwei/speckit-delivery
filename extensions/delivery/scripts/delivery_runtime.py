@@ -562,6 +562,12 @@ class Runtime:
             self._operation_id(pending["operation_id"])
         input_path = self.local / f"input-{stage}.json"
         if not input_path.is_file() or read_json(input_path) != pending:
+            # A crash can leave the new Analyze alias written before the
+            # checkpoint is saved. The archived input proves the old ticket.
+            if stage == "analyze":
+                archived = self.local / f"input-analyze-{safe_id(pending['ticket'])}.json"
+                if archived.is_file() and read_json(archived) == pending:
+                    return
             raise ProtocolError(f"Pending {stage} input file is missing or differs from checkpoint state; recover the original ticket.")
 
     def _validate_snapshot_shape(self, snapshot: Any) -> None:
@@ -576,10 +582,17 @@ class Runtime:
     def _validate_observation(self, observation: Any, kind: str) -> None:
         if observation is None:
             return
-        if not isinstance(observation, dict) or set(observation) != {"kind", "path", "sha256", "head", "input_fingerprint"}:
+        keys = {"kind", "path", "sha256", "head", "input_fingerprint"}
+        allowed = (keys, keys | {"evidence_sha256", "review_ticket"}) if kind == "handoff" else (keys,)
+        if not isinstance(observation, dict) or set(observation) not in allowed:
             raise ProtocolError(f"Stored {kind} observation is malformed; rerun the native owner before continuing.")
         if observation.get("kind") != kind or not isinstance(observation.get("path"), str) or not HASH.fullmatch(observation.get("sha256", "")) or not GIT_OBJECT.fullmatch(observation.get("head", "")) or not HASH.fullmatch(observation.get("input_fingerprint", "")):
             raise ProtocolError(f"Stored {kind} observation identity is malformed; rerun the native owner before continuing.")
+        if "evidence_sha256" in observation and (
+            not isinstance(observation["evidence_sha256"], str) or not HASH.fullmatch(observation["evidence_sha256"])
+            or not isinstance(observation["review_ticket"], str) or not observation["review_ticket"]
+        ):
+            raise ProtocolError("Stored Handoff readiness is malformed; rerun Handoff.")
         self.inside(observation["path"])
 
     def _validate_checkpoint_association(self, association: Any, state: dict[str, Any]) -> None:
@@ -1713,25 +1726,38 @@ class Runtime:
             return True
         return False
 
-    def begin(self, stage: str, resume: bool = False, scope: str = "outgoing-diff", operation_id: str | None = None) -> dict[str, Any]:
+    def begin(self, stage: str, resume: bool = False, scope: str = "outgoing-diff", operation_id: str | None = None, *, restart: bool = False) -> dict[str, Any]:
         state = self.load()
         if stage not in VERDICTS:
             raise ProtocolError("Unknown owner stage.")
         safe_id(scope)
-        request = self._operation_request("begin", {"stage": stage, "resume": bool(resume), "scope": scope})
+        if restart and (stage != "analyze" or resume):
+            raise ProtocolError("Only Analyze supports --restart of a stale input; omit --resume.")
+        arguments = {"stage": stage, "resume": bool(resume), "scope": scope}
+        if restart:
+            arguments["restart"] = True
+        request = self._operation_request("begin", arguments)
         replay = self._operation_replay(state, operation_id, "begin", request)
         if replay is not None:
             return replay
         snapshot = self.snapshot(state)
         adr_review = self._adr_review_input(snapshot["head"]) if stage == "review" and scope == "outgoing-diff" else None
-        if stage in state["pending"]:
-            pending = state["pending"][stage]
+        previous = state["pending"].get(stage)
+        if restart:
+            if not previous or previous["scope"] != scope or previous["input_fingerprint"] == snapshot["fingerprint"]:
+                raise ProtocolError("Restart requires a stale pending Analyze ticket in the same scope; resume an unchanged ticket.")
+        elif previous:
+            pending = previous
             if pending.get("scope") != scope or (not resume and pending.get("operation_id") != operation_id):
                 raise ProtocolError(f"Unfinished {stage} input exists. Inspect status and resume the original ticket with the same occurrence key.")
             if not self._resume_allowed(state, stage, pending, snapshot):
                 raise ProtocolError(f"Unfinished {stage} input changed outside its permitted mutation boundary; recover the original ticket instead of replacing it.")
             if pending.get("adr_review") != adr_review:
                 raise ProtocolError("Unfinished Review ADR scope or target changed; recover the pending ticket before reviewing the new inputs.")
+            if stage == "analyze":
+                input_path = self.local / "input-analyze.json"
+                if not input_path.is_file() or read_json(input_path) != pending:
+                    atomic_json(input_path, pending)
             if operation_id is not None:
                 self._operation_store(state, operation_id, "begin", request, pending)
                 self.save(state)
@@ -1759,6 +1785,9 @@ class Runtime:
             checklist = self.inside(state["bindings"]["clarification_checklist"])
             if checklist.is_file():
                 pending["checklist_before_b64"] = base64.b64encode(checklist.read_bytes()).decode("ascii")
+        if restart:
+            ticket = safe_id(previous["ticket"])
+            atomic_json(self.local / f"input-analyze-{ticket}.json", previous)
         self._telemetry_begin(state, stage)
         state["pending"][stage] = pending
         atomic_json(self.local / f"input-{stage}.json", pending)
@@ -2960,6 +2989,17 @@ class Runtime:
                 raise ProtocolError("Record complete/incomplete coverage explicitly.")
             if verdict == "pass" and data["coverage"] != "complete":
                 raise ProtocolError("Incomplete coverage cannot pass.")
+        if stage == "analyze" and "findings" in data:
+            findings = data["findings"]
+            if not isinstance(findings, list) or any(
+                not isinstance(finding, dict) or not isinstance(finding.get("id"), str)
+                or not finding["id"].strip() or type(finding.get("blocking")) is not bool
+                or not isinstance(finding.get("status"), str) or not finding["status"].strip()
+                for finding in findings
+            ):
+                raise ProtocolError("Analyze findings need an ID, blocking flag, and status.")
+            if verdict == "pass" and any(finding["blocking"] and finding["status"].strip().lower() == "open" for finding in findings):
+                raise ProtocolError("Analyze with an open blocking finding cannot pass.")
         if stage == "review":
             if result.get("scope") == "outgoing-diff":
                 self._validate_acceptance_traceability(
@@ -3407,6 +3447,8 @@ class Runtime:
         state = self.load()
         if kind in {"review", "quality", "standards"}:
             return not self.current(state, kind, "pass", scope="outgoing-diff" if kind == "review" else None)
+        if kind == "review-approval":
+            return not self._review_approval_current(state)
         if kind == "accepted-simplification":
             return bool(self.accepted_candidates(state))
         if kind == "simplification-verification":
@@ -3626,17 +3668,13 @@ class Runtime:
         except ProtocolError as exc:
             return {**result, "status": "unverified", "next_action": str(exc)}
 
-    def _observe_evidence(self, state: dict[str, Any], *, strict: bool = False) -> dict[str, str]:
+    def _observe_evidence(self, state: dict[str, Any]) -> dict[str, str]:
         path = self.directory / "evidence.md"
         if not path.is_file() or path.is_symlink():
             raise ProtocolError("Canonical same-run evidence is missing; run Evidence before handoff.")
         header = fields(path)
         if header.get("delivery_run") != self.run or header.get("lane") != state["lane"]:
             raise ProtocolError("Canonical same-run evidence is missing or has another identity; run Evidence before handoff.")
-        if strict:
-            self._validate_handoff_evidence(header, state)
-            if self.outcome_policy(state) == "git" and header.get("outcome_policy") != "git":
-                raise ProtocolError("Run require --kind evidence to seal the Git integration snapshot before Handoff.")
         snapshot = self.snapshot(state)
         return {
             "kind": "evidence", "path": self.relative(path), "sha256": digest(path.read_bytes()),
@@ -3674,28 +3712,12 @@ class Runtime:
                 return False, "The project inputs changed after Evidence was observed; refresh Evidence before handoff."
         return True, None
 
-    def _find_handoff_body(self, state: dict[str, Any]) -> Path:
-        evidence = self.directory / "evidence.md"
-        header = fields(evidence)
-        requested = header.get("pr_body_path", "").strip()
-        candidates: list[Path] = []
-        if requested and requested.lower() not in {"inline", "none"}:
-            candidates.append(self.inside(requested))
-        else:
-            exact = self.directory / "pull-request.md"
-            if exact.is_file():
-                candidates.append(exact)
-            candidates.extend(sorted(self.directory.glob("pull-request-*.md")))
-        valid: list[Path] = []
-        for path in candidates:
-            if path.parent != self.directory or not re.fullmatch(r"pull-request(?:-[A-Za-z0-9._-]+)?\.md", path.name) or not path.is_file() or path.is_symlink() or not path.read_bytes().strip():
-                continue
-            valid.append(path)
-        if not valid:
-            raise ProtocolError("Native Handoff must produce a nonempty canonical pull-request.md or pull-request-<slice>.md before phase handoff.")
-        if len(valid) > 1 and (self.directory / "pull-request.md") not in valid:
-            raise ProtocolError("Multiple slice PR bodies exist without a canonical selected body; record PR_BODY_PATH in same-run Evidence.")
-        return self.directory / "pull-request.md" if self.directory / "pull-request.md" in valid else valid[0]
+    def _handoff_body(self, file: str) -> Path:
+        path = self.inside(file)
+        requested = fields(self.directory / "evidence.md").get("pr_body_path", "").strip()
+        if requested and requested.lower() not in {"inline", "none"} and path != self.inside(requested):
+            raise ProtocolError("Handoff PR body does not match the path selected in Evidence.")
+        return path
 
     def _handoff_bytes(self, path: Path) -> bytes:
         if (path.parent != self.directory or path.is_symlink()
@@ -3781,43 +3803,47 @@ class Runtime:
             "base": base.lower(), "head": head.lower(), "reviewed_head": reviewed_head.lower(),
         }
 
-    def _require_handoff_native(self, state: dict[str, Any], persist: bool = True) -> dict[str, str]:
-        body = self._find_handoff_body(state)
-        content = self._handoff_bytes(body)
-        snapshot = self.snapshot(state)
-        observation = {
-            "kind": "handoff", "path": self.relative(body), "sha256": digest(content),
-            "head": snapshot["head"], "input_fingerprint": snapshot["fingerprint"],
-        }
-        if persist:
-            state["handoff_observation"] = observation
-            self.save(state)
-        return observation
+    def _handoff_inputs(self, state: dict[str, Any]) -> dict[str, str]:
+        if not self._review_approval_current(state):
+            raise ProtocolError("Handoff requires human approval of the current outgoing Review.")
+        evidence_ok, reason = self._evidence_current(state, require_handoff_fields=True)
+        if not evidence_ok:
+            raise ProtocolError(reason)
+        observation = state["evidence_observation"]
+        header = fields(self.inside(observation["path"]))
+        if self.outcome_policy(state) == "git" and header.get("outcome_policy") != "git":
+            raise ProtocolError("Run require --kind evidence to seal the Git integration snapshot before Handoff.")
+        if header["reviewed_head"] != observation["head"]:
+            raise ProtocolError("Evidence repository checks must identify the current reviewed HEAD.")
+        checks = header.get("repository_checks_status")
+        if checks in {"passed", "not-required"}:
+            return observation
+        if checks == "unavailable":
+            approval = state["approvals"].get("repository-checks", {})
+            if (approval.get("choice") == "approve" and approval.get("source") == "user-reply"
+                    and approval["inputs"].get(observation["path"]) == observation["sha256"]
+                    and approval["presented_head"] == observation["head"]):
+                self._check_approval_inputs(state, "repository-checks", approval)
+                return observation
+            raise ProtocolError("Repository checks are unavailable; present this exact Evidence and record the user's acceptance where policy permits.")
+        if checks not in {"failed", "pending"}:
+            raise ProtocolError("Evidence needs a valid repository_checks_status for the reviewed HEAD; refresh provider outcomes.")
+        raise ProtocolError(f"Required repository checks are {checks}: {header['repository_checks']}")
 
     def _handoff_blockers(self, state: dict[str, Any]) -> list[str]:
-        blockers: list[str] = []
-        evidence_ok, evidence_reason = self._evidence_current(state, require_handoff_fields=True)
-        if not evidence_ok and evidence_reason:
-            blockers.append(evidence_reason)
-        observation = state.get("handoff_observation")
-        if not isinstance(observation, dict):
-            blockers.append("Native Handoff PR_BODY observation is missing; run Handoff before claiming handoff-ready.")
-        else:
-            try:
-                body = self.inside(observation["path"])
-                if body.parent != self.directory or not body.is_file() or body.is_symlink():
-                    blockers.append("Previously observed native Handoff PR_BODY is missing; rerun Handoff.")
-                elif digest(self._handoff_bytes(body)) != observation["sha256"]:
-                    blockers.append("Previously observed native Handoff PR_BODY changed; rerun Handoff.")
-                else:
-                    snapshot = self.snapshot(state)
-                    if snapshot["head"] != observation["head"] or snapshot["fingerprint"] != observation["input_fingerprint"]:
-                        blockers.append("Project inputs changed after native Handoff; rerun review, Evidence, and Handoff.")
-            except (ProtocolError, OSError) as exc:
-                blockers.append(str(exc))
-        if not self.current(state, "review", "pass", scope="outgoing-diff"):
-            blockers.append("Current passing outgoing Review is required before handoff.")
-        return blockers
+        try:
+            evidence = self._handoff_inputs(state)
+            observation = state.get("handoff_observation") or {}
+            if (observation.get("evidence_sha256") != evidence["sha256"]
+                    or observation.get("review_ticket") != state["stages"]["review"]["ticket"]
+                    or observation.get("input_fingerprint") != evidence["input_fingerprint"]):
+                raise ProtocolError("Native Handoff readiness is missing for this Review and Evidence; rerun Handoff.")
+            body = self._handoff_body(observation["path"])
+            if digest(self._handoff_bytes(body)) != observation["sha256"]:
+                raise ProtocolError("The confirmed Handoff PR body changed; rerun Handoff.")
+        except (ProtocolError, OSError) as exc:
+            return [str(exc)]
+        return []
 
     def _terminal_header(self, state: dict[str, Any], header: dict[str, str]) -> tuple[str | None, list[str]]:
         status = header.get("status")
@@ -3866,6 +3892,11 @@ class Runtime:
             verdicts = re.findall(r"^SD_DOCTOR_VERDICT:[ \t]*([^\r\n]*)", report, re.MULTILINE)
             if [value.strip() for value in verdicts] != ["pass"]:
                 raise ProtocolError("Doctor did not return exactly one SD_DOCTOR_VERDICT: pass. Resolve its blockers and run Doctor again.\n" + report)
+        elif kind == "stage-review" and review_stage == "analyze":
+            self.require("analyze")
+            if state.get("analyze_presentation") != self._analyze_identity(state):
+                raise ProtocolError("Present the original passing Analyze report in the stage walkthrough and record it with analyze-present before the execution gate.")
+            return {"required": kind, "ready": True, **state["analyze_presentation"]}
         elif kind == "stage-review":
             if not workflow_run or not review_stage or not workflow_step:
                 raise ProtocolError("Stage Review requires the exact workflow run, stage, and captured review step.")
@@ -3882,11 +3913,24 @@ class Runtime:
                     f"Stage Review {review_stage} must return exactly one STAGE_REVIEW: pending before its reading gate. "
                     "Resolve the reported blocker and present the stage again.\n" + report
                 )
-        elif kind in {"review", "quality", "standards", "analyze", "convergence", "simplify-verify"}:
+        elif kind == "analyze":
+            analysis = self._analyze_recovery(state)
+            if analysis is None:
+                raise ProtocolError("Current analyze pass is required; run Core Analyze against this run's bound artifacts.")
+            if analysis["status"] != "pass":
+                report = analysis.get("report", {}).get("path")
+                location = f" Original Core Analyze report: {report}." if report else ""
+                if analysis.get("blocking_findings"):
+                    location += " Blocking findings: " + ", ".join(analysis["blocking_findings"]) + "."
+                raise ProtocolError(f"Current analyze pass is required. {analysis['next_action']}{location}")
+        elif kind in {"review", "quality", "standards", "convergence", "simplify-verify"}:
             stage = "converge" if kind == "convergence" else kind
             verdict = "converged" if kind == "convergence" else "pass"
             if not self.current(state, stage, verdict, scope="outgoing-diff" if kind == "review" else None):
                 raise ProtocolError(f"Current {stage} {verdict} is required; inspect status and the original owner report.")
+        elif kind == "review-approval":
+            if not self._review_approval_current(state):
+                raise ProtocolError("Present the current outgoing Review and obtain fresh human approval for this snapshot.")
         elif kind == "planning":
             if workflow_run or "design" in state["approvals"]:
                 self._require_design_approval(state)
@@ -3908,7 +3952,14 @@ class Runtime:
                 self.audit_task_closure(state)
             self._seal_integration_evidence(state)
             state["evidence_observation"] = self._observe_evidence(state)
+            state["handoff_observation"] = None
+            if state["phase"] == "handoff":
+                state["phase"] = "verification"
             self.save(state)
+        elif kind == "plan-preflight":
+            if state["lane"] != "feature":
+                raise ProtocolError("Plan preflight requires a Feature run.")
+            self._require_plan_preflight(state)
         elif kind == "design-approval":
             if state["lane"] != "feature":
                 raise ProtocolError("A design approval check requires a Feature run.")
@@ -3941,10 +3992,19 @@ class Runtime:
             raise ProtocolError("Unknown required transition.")
         return {"required": kind, "ready": True}
 
-    def handoff_check(self, file: str) -> dict[str, Any]:
-        self.load()
-        path = self.inside(file)
-        return {"path": self.relative(path), "sha256": digest(self._handoff_bytes(path))}
+    def handoff_check(self, file: str, *, record_ready: bool = False) -> dict[str, Any]:
+        state = self.load()
+        path = self._handoff_body(file) if record_ready else self.inside(file)
+        result = {"path": self.relative(path), "sha256": digest(self._handoff_bytes(path))}
+        if record_ready:
+            evidence = self._handoff_inputs(state)
+            state["handoff_observation"] = {
+                **result, "kind": "handoff", "head": evidence["head"],
+                "input_fingerprint": evidence["input_fingerprint"], "evidence_sha256": evidence["sha256"],
+                "review_ticket": state["stages"]["review"]["ticket"],
+            }
+            self.save(state)
+        return result
 
     def _slice_receipts(self, path: Path) -> dict[str, Any]:
         try:
@@ -4140,6 +4200,53 @@ class Runtime:
             raise ProtocolError("The Simplify approval has no candidate identity; present and record the actual choice.")
         return candidates
 
+    def _require_plan_preflight(self, state: dict[str, Any]) -> None:
+        plan = self.bound_file(state, "plan")
+        label = f"{self.relative(plan)}: Implementation contract preflight"
+        lines = plan.read_text(encoding="utf-8").splitlines()
+        headings = []
+        fence = ""
+        for index, line in enumerate(lines):
+            marker = re.fullmatch(r" {0,3}(`{3,}|~{3,})(.*)", line)
+            if fence:
+                if marker and marker[1].startswith(fence) and not marker[2].strip():
+                    fence = ""
+            elif marker:
+                fence = marker[1]
+            elif line.rstrip() == "## Implementation contract preflight":
+                headings.append(index)
+        if len(headings) != 1:
+            raise ProtocolError(f"{label} needs exactly one ## Implementation contract preflight section; return to Plan.")
+
+        # The table immediately follows its heading and ends at the first non-row.
+        rows: list[tuple[int, list[str]]] = []
+        for number, line in enumerate(lines[headings[0] + 1:], start=headings[0] + 2):
+            line = line.strip()
+            if not rows and not line:
+                continue
+            if not line.startswith("|"):
+                break
+            if not line.endswith("|"):
+                raise ProtocolError(f"{label} has an incomplete row at line {number}; return to Plan.")
+            rows.append((number, [cell.strip() for cell in re.split(r"(?<!\\)\|", line[1:-1])]))
+        columns = ["Contract or baseline claim", "Repository evidence", "Design response", "State", "Resolution owner"]
+        if (
+            len(rows) < 3
+            or rows[0][1] != columns
+            or len(rows[1][1]) != len(columns)
+            or not all(re.fullmatch(r":?-{3,}:?", cell) for cell in rows[1][1])
+        ):
+            raise ProtocolError(f"{label} needs the required table with at least one completed row; return to Plan.")
+        for number, cells in rows[2:]:
+            if len(cells) != len(columns) or any(not cell or re.fullmatch(r"<[^>]+>", cell) for cell in cells):
+                raise ProtocolError(f"{label} has an incomplete row at line {number}; return to Plan.")
+            claim, _, _, status, _ = cells
+            status = status.strip("`")
+            if status == "unresolved":
+                raise ProtocolError(f"{label} has an unresolved contract at line {number}: {claim}. Return to Plan.")
+            if status not in {"verified", "limitation", "not applicable"}:
+                raise ProtocolError(f"{label} has an invalid state at line {number}: {status}. Return to Plan.")
+
     def _design_files(self, state: dict[str, Any]) -> list[str]:
         plan = self.bound_file(state, "plan")
         files = [self.bound_file(state, "spec"), plan]
@@ -4185,6 +4292,40 @@ class Runtime:
             raise ProtocolError("A current design approval with actual provenance is required before execution.")
         self._check_approval_inputs(state, "design", receipt, approved_design=True)
 
+    @staticmethod
+    def _review_identity(review: dict[str, Any]) -> dict[str, Any]:
+        adr = review["data"].get("adr_review", {})
+        return {
+            "ticket": review["ticket"], "fingerprint": review["output_fingerprint"],
+            "worktree": digest(encoded(review["output_snapshot"]["worktree"])),
+            "target": adr.get("target"), "base": adr.get("base"),
+        }
+
+    def _review_approval_current(self, state: dict[str, Any]) -> bool:
+        receipt = state["approvals"].get("review", {})
+        approved = receipt.get("review_identity")
+        if (receipt.get("choice") != "approve" or receipt.get("source") not in {"workflow-gate", "user-reply"}
+                or not isinstance(approved, dict) or not self.current(state, "review", "pass", scope="outgoing-diff")):
+            return False
+        try:
+            self._check_approval_inputs(state, "review", receipt)
+            review = state["stages"]["review"]
+            current = self._review_identity(review)
+            if approved == current:
+                return True
+            # A clean publication commit can change HEAD and the index while
+            # retaining all reviewed worktree inputs. Other changes need a new gate.
+            head = review["output_snapshot"]["head"]
+            previous = receipt["presented_head"]
+            return (
+                self.outcome_policy(state) == "git" and previous != head
+                and all(approved.get(key) == current[key] for key in ("worktree", "target", "base"))
+                and self._git_changed_paths(previous, head) is not None
+                and not self.execution_dirty_paths()
+            )
+        except (ProtocolError, OSError):
+            return False
+
     def present(self, name: str, inputs: list[str], bindings: list[str] | None = None, operation_id: str | None = None, file: str | None = None) -> dict[str, Any]:
         state = self.load()
         request = self._operation_request("present", {"name": name, "inputs": list(inputs), "bindings": list(bindings or [])})
@@ -4192,18 +4333,30 @@ class Runtime:
             if name != "design":
                 raise ProtocolError("Only design presentation accepts a design inputs file.")
             request["file"] = file
-        if name == "execution" and state["lane"] == "feature":
-            self._require_design_approval(state)
+        if state["lane"] == "feature":
+            if name == "design":
+                self._require_plan_preflight(state)
+            elif name == "execution":
+                self._require_design_approval(state)
+        review = None
+        if name == "review":
+            if not self.current(state, "review", "pass", scope="outgoing-diff"):
+                raise ProtocolError("Present a current passing outgoing Review before asking for approval.")
+            review = state["stages"]["review"]
         replay = self._operation_replay(state, operation_id, "present", request)
         if replay is not None:
-            if name == "design":
+            if name in {"design", "review"}:
                 self._check_approval_inputs(state, name, replay)
+            if review and replay.get("review_identity") != self._review_identity(review):
+                raise ProtocolError("Review changed since the previous presentation; present it again.")
             return replay
         resolved_inputs = [*inputs, *(self.relative(self.bound_file(state, item)) for item in (bindings or []))]
         if name == "design":
             resolved_inputs.extend(self._design_files(state))
             if file is not None:
                 resolved_inputs.extend(self._design_review_inputs(file))
+        if review:
+            resolved_inputs.extend(review[key]["path"] for key in ("report", "native_receipt"))
         safe_id(name)
         if not resolved_inputs:
             raise ProtocolError("Presentation needs the actual files shown at the gate.")
@@ -4214,6 +4367,9 @@ class Runtime:
                 raise ProtocolError(f"Presented input is missing or is not a regular file: {value}")
             hashes[self.relative(path)] = digest(path.read_bytes())
         receipt: dict[str, Any] = {"choice": "pending", "inputs": hashes, "presented_head": self.git("rev-parse", "HEAD").decode().strip()}
+        if review:
+            receipt["review_identity"] = self._review_identity(review)
+            receipt["review_report"] = review["report"]["path"]
         if name == "simplify":
             if not self.current(state, "simplify", "candidates"):
                 raise ProtocolError("Present a current native candidate scan before the Simplify gate.")
@@ -4228,7 +4384,7 @@ class Runtime:
         self.save(state)
         return receipt
 
-    def decide(self, name: str, choice: str, source: str = "unspecified", quote: str | None = None, operation_id: str | None = None, workflow_run: str | None = None) -> dict[str, Any]:
+    def decide(self, name: str, choice: str, source: str = "unspecified", quote: str | None = None, operation_id: str | None = None, workflow_run: str | None = None, workflow_step: str | None = None) -> dict[str, Any]:
         state = self.load()
         if source not in APPROVAL_SOURCES:
             raise ProtocolError("Unknown approval source; use workflow-gate, user-reply, imported, or unspecified.")
@@ -4239,9 +4395,35 @@ class Runtime:
             request_payload["source"] = source
         if quote is not None:
             request_payload["quote"] = quote
+        if workflow_step is not None:
+            request_payload["workflow_step"] = workflow_step
         request = self._operation_request("decide", request_payload)
         replay = self._operation_replay(state, operation_id, "decide", request)
         receipt = state["approvals"].get(name)
+        if name == "review":
+            if (not receipt or not self.current(state, "review", "pass", scope="outgoing-diff")
+                    or receipt.get("review_identity") != self._review_identity(state["stages"]["review"])):
+                raise ProtocolError("Review changed during approval; present the current snapshot and obtain a fresh decision.")
+            self._check_approval_inputs(state, name, receipt)
+            if source == "workflow-gate" and workflow_run and workflow_step in {"review-gate", "review-renewal-gate"}:
+                engine = self._workflow_state(workflow_run)
+                gate = engine.get("step_results", {}).get(workflow_step, {})
+                if gate.get("status") != "completed" or gate.get("output", {}).get("choice") != choice:
+                    raise ProtocolError("Record the actual completed Workflow Review choice.")
+                if choice == "approve" and receipt.get("choice") == "approve" and receipt.get("source") == "user-reply":
+                    # Shared-session recovery obtained a fresh decision for the
+                    # exact current Review; the persisted engine gate is older.
+                    return receipt
+                shown = self._workflow_step_output(workflow_run, workflow_step.removesuffix("-gate") + "-present").get("data")
+                presentation_id = receipt.get("presentation_id", receipt.get("operation_id"))
+                if (gate["output"].get("show_file") != receipt["review_report"]
+                        or not isinstance(shown, dict) or any(shown.get(key) != receipt.get(key)
+                        for key in ("inputs", "review_identity"))
+                        or shown.get("operation_id") != presentation_id
+                        or (replay is not None and replay.get("presentation_id") != presentation_id)):
+                    raise ProtocolError("The Workflow choice does not cover the current Review presentation; obtain a fresh approval.")
+            elif source != "user-reply":
+                raise ProtocolError("Review approval requires the actual Workflow gate or an exact user reply.")
         if name == "design":
             if not receipt:
                 raise ProtocolError("Present the complete design before recording its approval.")
@@ -4265,6 +4447,10 @@ class Runtime:
             raise ProtocolError("Record a real choice against an existing pending presentation.")
         if name != "design":
             self._check_approval_inputs(state, name, receipt)
+        elif choice == "approve" and state["lane"] == "feature":
+            self._require_plan_preflight(state)
+        if name == "review" and operation_id is not None:
+            receipt["presentation_id"] = receipt.get("operation_id")
         receipt["choice"] = choice
         receipt["source"] = source
         receipt["decided_at"] = datetime.now(timezone.utc).isoformat()
@@ -4282,16 +4468,16 @@ class Runtime:
         state = self.load()
         request = self._operation_request("phase", {"name": name})
         replay = self._operation_replay(state, operation_id, "phase", request)
-        if replay is not None:
+        if replay is not None and name != "handoff":
             return replay
         if name not in PHASES or state.get("terminal_status") in TERMINAL or fields(self.directory / "evidence.md").get("status") in TERMINAL:
             raise ProtocolError("Invalid phase or terminal run; do not reopen an outcome with a phase update.")
         if name == "handoff":
-            self.require("review")
             if state["lane"] == "feature":
                 self.audit_task_closure(state)
-            state["evidence_observation"] = self._observe_evidence(state, strict=True)
-            state["handoff_observation"] = self._require_handoff_native(state, persist=False)
+            blockers = self._handoff_blockers(state)
+            if blockers:
+                raise ProtocolError("\n".join(blockers))
         state["phase"] = name
         result = self.status(state)
         self._operation_store(state, operation_id, "phase", request, result)
@@ -4674,6 +4860,56 @@ class Runtime:
         totals = {status: sum(item["fix_status"] == status for item in items) for status in ("fixed", "blocked", "skipped")}
         return {"summary": totals, "items": items}
 
+    @staticmethod
+    def _analyze_identity(state: dict[str, Any]) -> dict[str, Any]:
+        result = state["stages"]["analyze"]
+        return {"ticket": result["ticket"], "report": result["report"]}
+
+    def analyze_present(self, file: str) -> dict[str, Any]:
+        state = self.load()
+        self.require("analyze")
+        presentation = self._analyze_identity(state)
+        if self.relative(self.inside(file)) != presentation["report"]["path"]:
+            raise ProtocolError("Present the exact original Core Analyze report for the current result.")
+        state["analyze_presentation"] = presentation
+        self.save(state)
+        return presentation
+
+    def _analyze_recovery(self, state: dict[str, Any]) -> dict[str, Any] | None:
+        pending = state["pending"].get("analyze")
+        result = state["stages"].get("analyze")
+        if not pending and not result:
+            return None
+        details: dict[str, Any] = {"owner": "speckit.analyze"}
+        if result:
+            details.update(report=result["report"], recorded_verdict=result["verdict"])
+        if pending:
+            details["ticket"] = pending["ticket"]
+            if pending["input_fingerprint"] == self.snapshot(state)["fingerprint"]:
+                return {**details, "status": "pending", "next_action": "Recover the original Core Analyze output or resume its unchanged pending ticket."}
+            return {**details, "status": "stale", "next_action": "The pending Analyze inputs changed; review the affected artifacts, then use begin --stage analyze --restart in the same scope."}
+        details["ticket"] = result["ticket"]
+        verdict = result["verdict"]
+        if self.current(state, "analyze", verdict):
+            if verdict == "pass":
+                return {**details, "status": "pass"}
+            blockers = [item["id"] for item in result["data"].get("findings", []) if item["blocking"] and item["status"].strip().lower() == "open"]
+            return {
+                **details, "status": verdict, "blocking_findings": blockers,
+                "next_action": f"Core Analyze is {verdict}. Review its original report with the affected Spec, Plan, Tasks, or Slice owner, then run a fresh Analyze.",
+            }
+        try:
+            self.references_current(result)
+        except (ProtocolError, OSError):
+            return {**details, "status": "invalid", "next_action": "The original Analyze report or receipt changed or is missing; recover it or run a fresh Core Analyze."}
+        before = result["output_snapshot"]
+        now = self.snapshot(state)
+        changes = (["HEAD"] if before["head"] != now["head"] else []) + sorted(self._changed_snapshot_paths(before, now))
+        return {
+            **details, "status": "stale", "changed_inputs": changes,
+            "next_action": "Analyze inputs changed or its recorded result is no longer valid; review the changed inputs, then run a fresh Core Analyze.",
+        }
+
     def status(self, state: dict[str, Any] | None = None) -> dict[str, Any]:
         integration = self.integration_status()
         if integration and integration["status"] == "integrated":
@@ -4724,6 +4960,12 @@ class Runtime:
             if phase == "handoff":
                 blockers.extend(self._handoff_blockers(state))
                 status = "handoff-ready" if not blockers else "verification-required"
+        analysis = self._analyze_recovery(state) if not terminal and state["lane"] == "feature" and phase != "handoff" else None
+        if analysis and analysis["status"] != "pass" and (
+            phase in {"planning", "tasks"} or "analyze" in state["pending"]
+            or analysis.get("recorded_verdict") in {"blocked", "incomplete"}
+        ):
+            blockers.append(analysis["next_action"])
         pending = list(state["pending"])
         pending_tasks = self._component("tasks").TaskClosure(self, ProtocolError).pending() if state["lane"] == "feature" else []
         reservations = {key: value for key, value in state["attempts"].items() if value["pending"] is not None}
@@ -4767,6 +5009,7 @@ class Runtime:
             "attempts": state["attempts"], "pending_stages": pending,
             "pending_tasks": pending_tasks,
             "blockers": blockers, "next_action": next_action,
+            **({"analyze": analysis} if analysis else {}),
             **({"integration": integration} if integration else {}),
         }
 
@@ -4778,7 +5021,7 @@ def main(argv: list[str] | None = None) -> int:
         "reserve", "complete", "present", "decide", "status", "resume", "active", "outcome",
         "task-start", "task-implement", "task-gate", "task-record", "batch-gate",
         "verify-publication", "close-record", "reconcile", "sync-artifacts",
-        "slice-record", "slice-check", "handoff-check", "dispatch-review-fix",
+        "slice-record", "slice-check", "handoff-check", "dispatch-review-fix", "analyze-present",
         "export", "import", "metrics",
     ))
     parser.add_argument("--root", type=Path, default=Path.cwd())
@@ -4815,6 +5058,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--attempt", type=int)
     parser.add_argument("--repair-slots", type=int)
     parser.add_argument("--resume", nargs="?", const=True, type=int)
+    parser.add_argument("--restart", action="store_true", help="archive a stale pending Analyze input and begin a fresh ticket")
     parser.add_argument("--outcome", choices=("merged", "closed", "superseded", "unverified"))
     parser.add_argument("--verified", action="store_true")
     parser.add_argument("--pr")
@@ -4904,7 +5148,7 @@ def main(argv: list[str] | None = None) -> int:
             elif operation == "phase":
                 result = runtime.phase(args.name, operation_id)
             elif operation == "begin":
-                result = runtime.begin(args.stage, bool(args.resume), args.scope, operation_id)
+                result = runtime.begin(args.stage, bool(args.resume), args.scope, operation_id, restart=args.restart)
             elif operation == "record":
                 result = runtime.record(args.stage, args.file, operation_id, args.planning_manifest)
             elif operation == "owner-result":
@@ -4953,7 +5197,7 @@ def main(argv: list[str] | None = None) -> int:
             elif operation == "decide":
                 if args.source == "workflow-gate" and not args.workflow_run:
                     raise ProtocolError("workflow-gate approval requires --workflow-run from the actual workflow gate.")
-                result = runtime.decide(args.name, args.choice, args.source, args.quote, operation_id, args.workflow_run)
+                result = runtime.decide(args.name, args.choice, args.source, args.quote, operation_id, args.workflow_run, args.workflow_step)
             elif operation == "outcome":
                 result = runtime.outcome(args.outcome, args.verified, args.pr)
             elif operation == "reconcile":
@@ -4983,10 +5227,14 @@ def main(argv: list[str] | None = None) -> int:
                 result = runtime.slice_record(args.file)
             elif operation == "slice-check":
                 result = runtime.slice_check(args.input)
+            elif operation == "analyze-present":
+                if not args.file:
+                    raise ProtocolError("analyze-present requires --file with the original Core Analyze report.")
+                result = runtime.analyze_present(args.file)
             elif operation == "handoff-check":
                 if not args.file:
                     raise ProtocolError("handoff-check requires --file with the canonical Markdown draft.")
-                result = runtime.handoff_check(args.file)
+                result = runtime.handoff_check(args.file, record_ready=args.record_result)
             else:
                 result = runtime.status()
         print(json.dumps(result, indent=2, ensure_ascii=False))

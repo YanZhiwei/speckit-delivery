@@ -180,12 +180,14 @@ check or reporting the concrete gap. Never stamp current hashes onto an old hook
 result, relabel an old hook as this run, or silently dismiss an environment
 failure.
 
-Repository check status: before Handoff, record the actual provider check runs for
-`reviewed_head` (provider, run/job name, conclusion, and URL or ID), or explicitly
-record `not-run`/`unavailable` with the reason. A failing or pending required check
-blocks Handoff; local Quality receipts, a green local test suite, or a command
-exit code does not substitute for repository CI. If the provider is unavailable,
-the limitation must be accepted at the existing Handoff gate, not omitted.
+For `reviewed_head`, record actual provider check runs (provider, run/job name,
+conclusion, and URL or ID) and their `repository_checks_status`. Use `passed`
+when all required checks succeeded, `failed` if any required check failed, and
+`pending` if required results are still pending. Use `not-required` only when
+repository policy calls for no provider check at this stage and cite that policy.
+Use `unavailable` with the concrete reason when a required result cannot be
+observed. Local verification does not substitute for repository CI. Delivery
+Handoff owns the acceptance gate for unavailable checks.
 
 Evidence does not own Quality, Standards, Review, task closure, repair routing, or
 PR publication. It consumes their current, scope-bound records and reports gaps;
@@ -228,7 +230,8 @@ lane-specific fields that do not apply):
 - **content_fingerprint**: <method and digest>
 - **requirements_fingerprint**: <method and digest>
 - **method_identity**: <selected builtin or external config/resource receipt, or not-applicable>
-- **repository_checks**: <provider, run/job names, conclusions and URL/ID, or not-run/unavailable with the accepted limitation>
+- **repository_checks_status**: passed | pending | failed | not-required | unavailable
+- **repository_checks**: <provider, run/job names, conclusions and URL/ID, or exact policy/limitation for not-required/unavailable>
 - **bug_slug**: <safe slug for Bugfix, or not-applicable>
 - **assessment_path**: .specify/bugs/<slug>/assessment.md # Bugfix
 - **assessment_hash**: <hash and method> # Bugfix

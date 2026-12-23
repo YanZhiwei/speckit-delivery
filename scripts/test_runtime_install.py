@@ -169,7 +169,14 @@ def run_planning_checkpoint_smoke(
     feature = project / ".specify" / "features" / run
     feature.mkdir(parents=True, exist_ok=True)
     (feature / "spec.md").write_text("# Spec\n\nInstalled helper checkpoint smoke.\n", encoding="utf-8")
-    (feature / "plan.md").write_text("# Plan\n\nUse the installed helper.\n", encoding="utf-8")
+    (feature / "plan.md").write_text(
+        "# Plan\n\nUse the installed helper.\n\n"
+        "## Implementation contract preflight\n\n"
+        "| Contract or baseline claim | Repository evidence | Design response | State | Resolution owner |\n"
+        "| --- | --- | --- | --- | --- |\n"
+        "| Installed helper | .specify/extensions/delivery/scripts/delivery_runtime.py | Use the installed entry point | verified | Plan owner |\n",
+        encoding="utf-8",
+    )
     (feature / "tasks.md").write_text("# Tasks\n\n- [X] T1 Verify the installed checkpoint\n", encoding="utf-8")
     decision_config = project / ".specify/extensions/decision/decision-config.yml"
     decision_config.parent.mkdir(parents=True, exist_ok=True)

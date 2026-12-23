@@ -74,12 +74,18 @@ and machine fields stay literal. A language change after a gate renews that
 gate's presentation and approval.
 
 The plan-checkpoint section of Delivery's exploration template owns the Feature
-architecture-constraint format and optional external skill-method contract.
-Constraints live in Core's actual `plan.md`; the existing design gate approves
-them, Tasks/Analyze retain coverage, and Brief/Standards/Review consume applicable
-rows. Doctor checks applicable policy reachability and ownership/mechanisms.
-External methods remain recommendations under project governance, not another
-orchestrator, ADR authority, or required skill dependency. The shared
+Implementation contract preflight, architecture-constraint format, and optional
+external skill-method contract. The preflight aligns design-critical behavior,
+limits, interfaces, failure paths, and existing test/config baselines with
+repository evidence before the existing design gate. Constraints live in Core's
+actual `plan.md`; Tasks/Analyze retain artifact coverage under the
+[Core adapter](extensions/delivery/templates/core-adapter.md#analyze-boundary),
+and Brief/Standards/Review consume applicable rows. Runtime/Doctor, Decision,
+Slice, and Quality/Standards/Review/Evidence retain deterministic and
+post-implementation checks; Analyze does not duplicate them. Doctor checks
+applicable policy reachability and ownership/mechanisms. External methods remain
+recommendations under project governance, not another orchestrator, ADR
+authority, or required skill dependency. The shared
 [method contract](extensions/delivery/templates/method-adapter.md) binds optional
 design/diagnosis/review providers to verified local resources and returns
 analysis-only receipts to the existing owner. Builtin is the default and needs no

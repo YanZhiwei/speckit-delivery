@@ -31,9 +31,10 @@ adapter receives no `key=value` arguments.
    current Explore map and write only this run's `code-context.md` when a
    concrete gap remains. Its native reuse rules decide; a current Explore
    mapping without a concrete gap means no new file and no repeated discovery.
-5. Record nothing in the runtime: no stage tickets, no design presentation, no
-   approval. Plan and the design gate remain with Core and the existing
-   workflow/Route.
+5. Carry the installed `templates/exploration.md` Plan checkpoint into the
+   surrounding Core Plan command. That command writes the Implementation
+   contract preflight in the bound `plan.md` before the design presentation.
+   The hook records no stage ticket, presentation, or approval.
 
 ## Completion
 

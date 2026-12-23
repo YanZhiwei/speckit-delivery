@@ -321,15 +321,13 @@ directory; use `PR_BODY_PATH: inline`.
 Write literal UTF-8 Markdown. On PowerShell, keep Markdown backticks and dollar
 signs out of expandable strings. Use a single-quoted here-string for fixed
 Markdown or a file writer with data passed separately from its template.
-Use LF or CRLF line endings. With a run ID, invoke the installed runtime
-`handoff-check --run <delivery_run> --file <exact-body-path>` after rendering
-and before reporting `HANDOFF_READY: ready`. A failed byte-level check returns
-to the native writer for a clean render. The runtime also validates the body
-when it records the Handoff observation.
+Use LF or CRLF line endings. If the final Runtime check rejects the draft's
+bytes, render it again before recording readiness.
 
-Handoff readiness is distinct from terminal Delivery. A successful render emits
-`HANDOFF_READY: ready`, but this command never writes a delivered/abandoned/
-superseded terminal outcome, never changes the Close-owned current outcome block,
+Handoff readiness is distinct from terminal Delivery. Only a successful render
+and the readiness checks below permit `HANDOFF_READY: ready`. This command never
+writes a delivered, abandoned, or superseded outcome, never changes the
+Close-owned current outcome block,
 and never publishes, merges, closes, or mutates a tracker/PR. Before a concrete
 PR is observed, the truthful state is `waiting-for-publication`; after a concrete
 PR is recorded but before its merged/closed outcome is verified, it is
@@ -351,13 +349,18 @@ authority. Missing disposition is unresolved work, not a passing limitation; blo
 handoff and return it to the Review owner. Follow-ups never waive a blocker or
 substitute for current coverage.
 
-Before reporting `HANDOFF_READY: ready`, require the actual repository check
-status for `reviewed_head`: every required check is successful and none is
-pending/failing. Local Quality receipts or a green local test suite are not a
-substitute. If provider checks are unavailable, record the exact limitation and
-obtain its acceptance at the existing Handoff gate; do not silently omit it.
-A failing `Governance`, `Quality Gate`, or equivalent repository check blocks
-Handoff until fixed or explicitly accepted by its owner.
+Read the current Evidence `repository_checks_status` for `reviewed_head`.
+`passed` and policy-backed `not-required` may proceed. `failed` and `pending`
+block Handoff. If checks are `unavailable`, stop unless project policy allows
+acceptance and the user has accepted the exact Evidence limitation. In a shared
+session use `present --name repository-checks --input <canonical evidence path>`
+and wait for the user's reply. Record it with `decide --name repository-checks
+--choice approve --source user-reply --quote <actual reply>`, then rerun Handoff.
+
+For a run-bound ready result, invoke `handoff-check --record-result --run
+<delivery_run> --file <exact-body-path>` only after completing these checks.
+If it fails, print `HANDOFF_READY: blocked` and the required next action.
+Use the returned project-relative `path` as `PR_BODY_PATH`.
 
 Print:
 
