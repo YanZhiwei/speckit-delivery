@@ -4,12 +4,14 @@
 规则应删除，不要创建空页面或假命令。
 -->
 
+<!-- sd-governance: documentation@2 -->
 # [PROJECT_NAME] 文档规则
 
 本文件拥有项目的文档布局、入口、维护与索引规则；`AGENTS.md` 和
 `.specify/memory/constitution.md` 引用本文件，不重复定义。ADR 的编号、状态、批准
 与替代规则由 `docs/decisions/README.md` 拥有。
 
+<!-- sd-section: layout-and-ownership -->
 ## 1. 文档布局与职责
 
 项目事实以实际代码、manifest、CI 和可验证输出为准。长期共享知识按下列归属放置；
@@ -22,7 +24,10 @@
 | `[PROJECT_README_PATHS]` | 项目入口和索引：目标、最短可用路径、能力或文档地图、兼容性摘要 | 发布历史、长篇细节、重复手册 |
 | `docs/README.md` | 文档规则、入口说明与阅读路径 | 与权威文档重复的第二份说明 |
 | `docs/architecture/` 和已存在的架构文档 | 组件边界、依赖方向、设计取舍和实现地图，按主题明确唯一拥有者 | 第二份冲突的架构定义、单次任务流水账、未决推测 |
+| `docs/architecture/boundaries.md` 或已有等价文档 | 当前生效的架构规则及其来源、范围与验证 | 重复保存 ADR 的决策背景和取舍 |
 | `docs/development/` | 质量命令、CI 与门禁、语言或框架约定、环境与迁移说明 | 仅写在 Markdown 的机械规则、未经验证的假命令 |
+| `docs/development/code-governance.md` 或已有等价文档 | 跨语言设计、重构与长期代码维护规则 | 重复的宪法原则、语言和分析器配置 |
+| `docs/development/technical-debt.md` 或已有等价文档 | 已采纳的基线比较、例外与退出策略 | 问题跟踪器中的逐项状态或已复制的基线数据 |
 | `docs/development/testing-policy.md` 或已有等价文档 | 测试分层、发现与选择、夹具隔离和回归验收 | 重复的宪法原则、命令表或逐 Run 结果 |
 | `docs/development/harness.md` 或已有等价文档 | 实际宿主入口、指令可达性、共享文件、恢复前提与工具能力 | 第二套授权规则、状态机或未经执行的能力声明 |
 | `docs/development/verification-map.md` 或已有等价文档 | 面向用户的可重现验证场景、入口覆盖、观察结果和清理配方 | 第二套测试策略、逐 Run 证据或交付状态机 |
@@ -37,6 +42,7 @@
 solution/workspace 核实的当前路径和实现地图，并引用已有设计来源。发现文档互相
 定义同一规则时，先明确拥有者，再将消费者改为链接；不以复制模板或追加章节消除漂移。
 
+<!-- sd-section: directory-and-naming -->
 ### 默认目录与命名契约
 
 ```text
@@ -82,8 +88,8 @@ docs/
 - `docs/README.md` 与 `docs/decisions/README.md` 是必需的规则和索引入口；
   `repository-map.md`、`quality-gates.md` 与语言约定仅在有可核实项目事实或对应
   语言时创建。需要其他主题页时沿用同一 kebab-case 命名并放在对应目录，例如
-  `architecture/boundaries.md`、`architecture/testing-policy.md`、
-  `development/code-style.md`，只在有真实内容时创建。文件或目录改名时，同时更新
+  `architecture/boundaries.md`、`development/code-governance.md`、
+  `development/technical-debt.md`，只在适用且没有等价拥有者时创建。文件或目录改名时，同时更新
   README 文档地图、Docs Sync 配置、Delivery/Decision/Quality 引用和相关链接，
   不能保留悬空引用。
 
@@ -93,6 +99,7 @@ docs/
 这些是条件性主题，不是必建目录；既有路径与项目批准优先。必需文档与检查的缺失
 按项目策略报告，未采纳的可选页面不能单凭文件名缺失阻断。
 
+<!-- sd-section: readme-contract -->
 ## 2. README 契约
 
 - README 是入口和索引，不是日志。一个事实只由一个文档拥有；入口保留简短声明、
@@ -126,6 +133,7 @@ docs/
   按配置校验。`required` 下结构阻断会阻止完成，`auto` 报告缺口但不阻断，`off`
   明确报告不检查或 not-applicable；不要用宽松配置掩盖失效链接或未登记页面。
 
+<!-- sd-section: content-and-maintenance -->
 ## 3. 内容与维护
 
 - 先写使用者需要的用途、状态、最短可用示例和限制，再写维护者需要的边界、目录、
@@ -143,12 +151,14 @@ docs/
   需求进入正式文档，决策进入 ADR，实际验收进入原生 Evidence 或项目约定的持久记录。
 - [PROJECT_SPECIFIC_DOCUMENTATION_RULES_OR_NONE]
 
+<!-- sd-section: architecture-decisions -->
 ## 4. 架构决策
 
 ADR 默认位于 `docs/decisions/`；编号、描述性文件名、背景和取舍记录、状态、批准、
 索引及替代规则由 `docs/decisions/README.md` 单独拥有。新增或改变 ADR 时同时更新
 索引、相关架构和开发文档以及 Delivery、Decision 配置中的 ADR 根。
 
+<!-- sd-section: verification -->
 ## 5. 验证
 
 文档与规则改动至少核对实际 diff、文档结构和本地链接、适用的多语言一致性、

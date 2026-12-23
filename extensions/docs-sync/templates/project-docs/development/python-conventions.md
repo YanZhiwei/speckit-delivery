@@ -3,12 +3,14 @@
 工具配置调整 [占位符]；没有对应工具或规则时删除，不要写成已经执行。
 -->
 
+<!-- sd-governance: python-conventions@1 -->
 # Python 约定
 
 本文件拥有 Python 代码的语义规范；格式化、lint、类型检查、复杂度和测试的机械配置由
 `[ACTUAL_PYTHON_TOOL_CONFIGS]` 与 `docs/development/quality-gates.md` 拥有。实际
 Python 版本、包管理器和命令以 manifest 与锁文件为准。
 
+<!-- sd-section: types-and-interfaces -->
 ## 类型与接口
 
 - 公共函数、类、协议、跨层数据和复杂内部逻辑必须标注参数与返回类型；用 `dataclass`、
@@ -20,6 +22,7 @@ Python 版本、包管理器和命令以 manifest 与锁文件为准。
   CLI、HTTP、公共 SDK 等外部边界。内部状态通过参数、构造器或返回值传递，不使用隐式
   全局可变状态。
 
+<!-- sd-section: structure-and-resources -->
 ## 结构、异常与资源
 
 - 模块和职责按项目架构划分；业务规则不隐藏在路由、ORM 模型、脚本入口或提示词中。
@@ -29,6 +32,7 @@ Python 版本、包管理器和命令以 manifest 与锁文件为准。
 - 文件、连接、会话、锁、线程和异步任务必须有明确拥有者、超时和清理方式。优先使用
   `with`/`async with`，异步代码不执行阻塞调用，任务不能无人等待地泄漏。
 
+<!-- sd-section: concurrency-and-external-services -->
 ## 并发、持久化与外部调用
 
 - 并发数保持有界；重试、幂等、取消、超时和恢复规则必须可验证，不能用无限重试或
@@ -38,6 +42,7 @@ Python 版本、包管理器和命令以 manifest 与锁文件为准。
 - 外部 SDK 和网络调用通过适配边界访问；测试优先使用真实本地资源、临时资源或协议
   一致的最小替身，不用深度 mock 替代内部协作者。
 
+<!-- sd-section: tests-and-checks -->
 ## 测试与检查
 
 - 单元测试覆盖纯逻辑和不变量，集成测试覆盖持久化、协议和进程边界，端到端测试覆盖

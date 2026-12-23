@@ -51,6 +51,23 @@ Init establishes missing foundations within one setup review; Sync preserves
 existing project choices and repairs evidenced drift. Doctor remains read-only,
 and Docs Sync retains ordinary authored/README/projection maintenance.
 
+New governance owners follow the fixed structure of the shipped Agent
+instructions, Constitution and Docs Sync templates. Init fills these sections
+from verified project facts. Sync reports missing sections and older template
+revisions, then proposes targeted changes for approval while preserving local
+rules, paths and custom content. Existing equivalent documents can keep their
+layout or adopt the structure in place. The installed
+[`governance_template.py`](scripts/governance_template.py) lists templates and
+checks saved files or drafts. Its structure verdict complements the project
+fact, reference and policy checks.
+
+`governance_template.py render <template-id> <facts.json>` fills shipped
+defaults and returns a draft. `list` advertises the required slot names.
+For an adopted owner with verified prior rendered defaults, `merge` previews a
+three-way update of the owner, prior defaults and new defaults. It returns
+conflicts without writing files. Sync reviews the resulting patch or uses a
+section-level patch when exact prior defaults cannot be verified.
+
 Invoke `speckit.delivery.sync mode=check target=all` through the active host
 (`/sd sync` is the router shortcut). Check is the default and makes no changes.
 Use `mode=apply` to review and approve exact repairs; `target=sdd|harness` narrows

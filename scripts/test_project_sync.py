@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Deterministic shared-path probes; not live-model governance evaluation."""
+"""Deterministic shared-path and governance template probes."""
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -14,6 +16,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 HELPER = ROOT / "extensions/delivery/scripts/delivery_git_policy.py"
+GOVERNANCE = ROOT / "extensions/delivery/scripts/governance_template.py"
 
 
 class SharedProjectPathsTest(unittest.TestCase):
@@ -146,6 +149,220 @@ class SharedProjectPathsTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual((clone / self.entry).read_bytes(), (self.root / self.entry).read_bytes())
 
+
+class GovernanceTemplateTest(unittest.TestCase):
+    def setUp(self) -> None:
+        temporary = tempfile.TemporaryDirectory(prefix="sd-governance-")
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        extensions = self.root / ".specify/extensions"
+        self.helper = extensions / "delivery/scripts/governance_template.py"
+        self.helper.parent.mkdir(parents=True)
+        shutil.copyfile(GOVERNANCE, self.helper)
+        shutil.copytree(ROOT / "extensions/delivery/templates/init", extensions / "delivery/templates/init")
+        shutil.copytree(ROOT / "extensions/docs-sync/templates/project-docs",
+                        extensions / "docs-sync/templates/project-docs")
+        self.templates = {entry["template"]: entry for entry in self.run_helper("list")}
+
+    def run_helper(self, *arguments: str, expected: int = 0):
+        result = subprocess.run(
+            [sys.executable, str(self.helper), *arguments],
+            cwd=self.root, capture_output=True, text=True, encoding="utf-8",
+        )
+        self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
+        return json.loads(result.stdout)
+
+    def draft(self, template: str) -> str:
+        source = Path(self.templates[template]["source"]).read_text(encoding="utf-8")
+        source = re.sub(r"\A<!--.*?-->\s*", "", source, count=1, flags=re.DOTALL)
+        facts = self.fixture_facts(template)
+        return re.sub(r"\[([^\[\]]+)\](?![([])",
+                      lambda match: facts[" ".join(match[1].split())], source)
+
+    def fixture_facts(self, template: str) -> dict[str, str]:
+        return {slot: {"GATE_OBLIGATION": "required",
+                       "GATE_EXECUTION_AND_EVIDENCE": "configured: isolated test fixture"}.get(
+                           slot, "Verified fixture fact")
+                for slot in self.templates[template]["slots"]}
+
+    def check_text(self, template: str, text: str, *options: str, expected: int = 0):
+        owner = self.root / "policy/custom owner.md"
+        owner.parent.mkdir(exist_ok=True)
+        owner.write_bytes(text.encode("utf-8"))
+        report = self.run_helper("check", template, str(owner), *options, expected=expected)
+        self.assertEqual(owner.read_bytes(), text.encode("utf-8"))
+        return report
+
+    def test_every_packaged_template_accepts_a_filled_project_draft(self) -> None:
+        paths = {entry["default_path"] for entry in self.templates.values()}
+        expected_docs = {"docs/" + path.relative_to(ROOT / "extensions/docs-sync/templates/project-docs").as_posix()
+                         for path in (ROOT / "extensions/docs-sync/templates/project-docs").rglob("*.md")}
+        self.assertEqual(paths, {"AGENTS.md", ".specify/memory/constitution.md"} | expected_docs)
+        for name in self.templates:
+            with self.subTest(template=name):
+                facts = self.root / "facts.json"
+                facts.write_text(json.dumps(self.fixture_facts(name)), encoding="utf-8")
+                rendered = self.run_helper("render", name, str(facts))
+                self.assertEqual(rendered["content"], self.draft(name))
+                report = self.check_text(name, rendered["content"], "--require-managed")
+                self.assertEqual(report["status"], "pass")
+
+    def test_render_requires_complete_fact_input(self) -> None:
+        facts = self.root / "facts.json"
+        facts.write_text('{"unexpected": "value", "PROJECT_NAME": " "}', encoding="utf-8")
+        report = self.run_helper("render", "agents", str(facts), expected=1)
+        self.assertIn("Unknown slot: unexpected", report["findings"])
+        self.assertIn("Fact must be nonempty Markdown text: PROJECT_NAME", report["findings"])
+        self.assertTrue(any(item.startswith("Missing fact:") for item in report["findings"]))
+        self.assertNotIn("content", report)
+
+    def test_render_rejects_claimed_verification_in_place_of_project_facts(self) -> None:
+        facts = self.fixture_facts("agents")
+        facts["PROJECT_NAME"] = "Verified from sample repository evidence: PROJECT_NAME"
+        source = self.root / "facts.json"
+        source.write_text(json.dumps(facts), encoding="utf-8")
+        before = source.read_bytes()
+        report = self.run_helper("render", "agents", str(source), expected=1)
+        self.assertEqual(report["status"], "blocked")
+        self.assertNotIn("content", report)
+        self.assertTrue(any("Non-factual template filler" in item for item in report["findings"]))
+        self.assertTrue(any("PROJECT_NAME" in item for item in report["findings"]))
+        self.assertEqual(source.read_bytes(), before)
+
+    def test_check_rejects_unbracketed_slots_but_preserves_code_examples(self) -> None:
+        invalid = self.draft("agents") + "\nUse PROJECT_TESTING_POLICY as the owner.\n"
+        report = self.check_text("agents", invalid, expected=1)
+        self.assertTrue(any("PROJECT_TESTING_POLICY" in item for item in report["findings"]))
+        example = self.draft("agents") + "\n```text\nPROJECT_TESTING_POLICY\n```\n"
+        self.assertEqual(self.check_text("agents", example)["status"], "pass")
+        legacy = "# Old rules\n\nVerified from sample repository evidence: PROJECT_TESTING_POLICY\n"
+        self.assertEqual(self.check_text("agents", legacy, expected=1)["status"], "blocked")
+
+    def test_gate_rows_require_actual_values_and_execution_evidence(self) -> None:
+        for replacement in (
+            "| required / advisory / not-applicable / proposed | configured: fixture |",
+            "| required | executed / configured / unavailable / not-configured |",
+            "| required | executed |",
+        ):
+            with self.subTest(replacement=replacement):
+                draft = self.draft("quality-gates").replace(
+                    "| required | configured: isolated test fixture |", replacement,
+                )
+                report = self.check_text("quality-gates", draft, expected=1)
+                self.assertTrue(any(item.startswith("Gate ") for item in report["findings"]))
+        valid = self.draft("quality-gates").replace(
+            "configured: isolated test fixture", "executed: tests/report.xml, exit 0",
+        )
+        self.assertEqual(self.check_text("quality-gates", valid)["status"], "pass")
+
+    def test_legacy_owner_is_compatible_but_cannot_pass_as_a_managed_draft(self) -> None:
+        legacy = "# Our collaboration rules\n\n## Deployments\n\nRetain release records.\n"
+        self.assertEqual(self.check_text("agents", legacy)["status"], "legacy")
+        self.assertEqual(self.check_text("agents", legacy, "--require-managed",
+                                         expected=1)["status"], "blocked")
+
+    def test_localized_headings_custom_sections_and_fenced_examples_are_preserved(self) -> None:
+        draft = self.draft("agents").replace("## 5. 验证与交付", "## Verification and delivery")
+        draft += "\n## Local practices\n\nThe SQL view exposes `[USER_ID]` under the deployment contract.\n\n"
+        draft += "````markdown\n```\n<!-- sd-section: example -->\n## Example\n```\n````\n"
+        self.assertEqual(self.check_text("agents", draft)["status"], "pass")
+
+    def test_missing_table_wrong_parent_and_unresolved_slot_are_detected(self) -> None:
+        draft = self.draft("agents").replace("### 0.1 选择交付路线", "## 0.1 选择交付路线")
+        draft = re.sub(r"(?m)^\| .*\|\n", "", draft)
+        draft = draft.replace("<!-- sd-section: planning-and-evidence -->",
+                              "<!-- sd-section: planning-and-evidence -->\n")
+        draft = draft.replace("## 5. 验证与交付", "## 5. 验证与交付\n\n- [PROJECT_QUALITY_DOC]: pending")
+        findings = self.check_text("agents", draft, expected=1)["findings"]
+        for finding in ("Wrong heading level or parent: delivery-lanes",
+                        "Missing 1 populated 2-column table(s): delivery-lanes",
+                        "Missing section: planning-and-evidence",
+                        "Unfilled template placeholder: [PROJECT_QUALITY_DOC]"):
+            self.assertIn(finding, findings)
+        self.assertTrue(any(item.startswith("Malformed or detached marker") for item in findings))
+
+    def test_wrong_order_duplicate_empty_and_retired_sections_are_detected(self) -> None:
+        draft = """<!-- sd-governance: decisions@1 -->
+# Project decisions
+
+<!-- sd-section: decision-rules -->
+## Rules
+Retain approved decisions.
+
+<!-- sd-section: decision-index -->
+## Index
+
+<!-- sd-section: decision-index -->
+## Other index
+Custom list.
+
+<!-- sd-section: removed -->
+## Local decisions
+Local list.
+"""
+        findings = self.check_text("decisions", draft, expected=1)["findings"]
+        self.assertIn("Empty section: decision-index", findings)
+        self.assertIn("Duplicate section marker: decision-index", findings)
+        self.assertIn("Fixed sections are out of template order", findings)
+        self.assertIn("Retired or unknown section marker: removed", findings)
+
+    def test_revision_upgrade_reports_only_missing_section_and_keeps_project_content(self) -> None:
+        draft = self.draft("testing-policy")
+        custom = "\n## Repository-specific fixtures\n\nUse the offline billing corpus.\n"
+        template = Path(self.templates["testing-policy"]["source"])
+        template.write_text(
+            template.read_text(encoding="utf-8").replace("testing-policy@1", "testing-policy@2")
+            + "\n<!-- sd-section: regression-triage -->\n## Regression triage\n\nDocument the triage owner.\n",
+            encoding="utf-8",
+        )
+        report = self.check_text("testing-policy", draft + custom, expected=1)
+        self.assertEqual((report["status"], report["version"], report["expected_version"]), ("update", 1, 2))
+        self.assertEqual(report["findings"], ["Missing section: regression-triage"])
+        addition = "\n<!-- sd-section: regression-triage -->\n## Triage\n\nThe on-call team triages failures.\n"
+        approved = draft.replace("testing-policy@1", "testing-policy@2") + addition + custom
+        verified = self.check_text("testing-policy", approved, "--require-managed")
+        self.assertEqual(verified["status"], "pass")
+        self.assertEqual(self.check_text("testing-policy", approved), verified)
+        future = approved.replace("testing-policy@2", "testing-policy@3")
+        self.assertEqual(self.check_text("testing-policy", future, expected=1)["status"], "newer")
+
+    def test_merge_previews_changes_preserves_local_text_and_reports_conflicts(self) -> None:
+        current = self.draft("code-governance")
+        source = Path(self.templates["code-governance"]["source"])
+        source.write_text(
+            source.read_text(encoding="utf-8").replace("code-governance@1", "code-governance@2")
+            + "\n<!-- sd-section: upgrade -->\n## 升级后的回归策略\n\n核对公开契约。\n",
+            encoding="utf-8",
+        )
+        base = self.root / "previous.md"
+        base.write_text(current, encoding="utf-8")
+        owner = self.root / "custom.md"
+        local = "## Local publication rules\n\nInternal builds preserve the dry-run flag.\n\n"
+        custom = current.replace("<!-- sd-section: contracts-and-state -->",
+                                 local + "<!-- sd-section: contracts-and-state -->")
+        owner.write_bytes(custom.replace("\n", "\r\n").encode("utf-8"))
+        snapshot = owner.read_bytes()
+        defaults = self.root / "defaults.md"
+        defaults.write_text(self.draft("code-governance"), encoding="utf-8")
+        merged = self.run_helper("merge", "code-governance", str(owner), str(base), str(defaults))
+        self.assertEqual(merged["status"], "pass")
+        self.assertIn(local.replace("\n", "\r\n"), merged["content"])
+        self.assertIn("## 升级后的回归策略", merged["content"])
+        self.assertEqual(owner.read_bytes(), snapshot)
+        self.assertEqual(merged, self.run_helper("merge", "code-governance",
+                                                 str(owner), str(base), str(defaults)))
+
+        conflict_input = defaults.read_text(encoding="utf-8").replace(
+            "<!-- sd-section: contracts-and-state -->",
+            "New defaults change at the custom insertion point.\n\n<!-- sd-section: contracts-and-state -->",
+        )
+        defaults.write_text(conflict_input, encoding="utf-8")
+        conflict = self.run_helper("merge", "code-governance", str(owner), str(base), str(defaults), expected=1)
+        self.assertEqual(conflict["status"], "conflict")
+        self.assertIn("Internal builds preserve", conflict["preview"])
+        self.assertIn("New defaults change", conflict["preview"])
+        self.assertNotIn("content", conflict)
+        self.assertEqual(owner.read_bytes(), snapshot)
 
 if __name__ == "__main__":
     unittest.main()

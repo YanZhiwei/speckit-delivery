@@ -8,4 +8,9 @@ Read configured ADR roots and the final implementation. Report blocking failures
 
 Distinguish an implementation defect from stale documentation. Do not silently rewrite accepted history. Recommend a new superseding ADR when a later decision replaced an accepted one.
 
+For a record marked `sd-adr-template`, check the fixed fields and sections
+against its packaged template revision. Detect live template slots and absent
+decision authority or date in accepted records. A Proposed record may say
+approval is pending. Read legacy records using their established project format.
+
 Return `pass` only when all active decision relationships resolve and the records describe repository HEAD. Otherwise return structured findings with severity, record, evidence, impact, and remediation.

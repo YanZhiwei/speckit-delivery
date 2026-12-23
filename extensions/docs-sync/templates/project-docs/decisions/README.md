@@ -4,20 +4,21 @@
 时明确写“当前没有 ADR”，不要保留示例链接或编号。
 -->
 
+<!-- sd-governance: decisions@2 -->
 # [PROJECT_NAME] 架构决策
 
 这里保存长期有效的架构决策记录（ADR）。本文件拥有 ADR 目录的编号、状态、索引、
 批准与替代规则；文档整体规则由 `docs/README.md` 拥有。
 
+<!-- sd-section: decision-index -->
 ## 当前索引
 
-<!-- 初始化：每条 ADR 列出标题链接、编号、状态、日期以及批准人或依据；没有 ADR 时写“当前没有 ADR”。 -->
+[ADR_INDEX_ENTRIES_OR_NONE]
 
-- `[NNNN-<slug>.md]` — [ADR 标题]：状态 [Proposed | Accepted | Superseded | Deprecated]，日期 [YYYY-MM-DD]，批准人或依据 [OWNER_OR_AUTHORITY]。
-
+<!-- sd-section: decision-rules -->
 ## 记录规则
 
-- 使用稳定编号和描述性文件名（例如 `0001-<slug>.md`）；不重用编号，不改写已接受
+- 使用 `NNNN-<slug>.md` 形式的稳定编号和描述性文件名；不重用编号，不改写已接受
   决定的历史。
 - 每条 ADR 独立记录背景与约束、候选方案与取舍、决定与理由、影响或迁移、验证方式、
   状态及关联决定。最终记录不得依赖被忽略的 `specs/`、本机 Feature 指针、任务 ID、
@@ -34,3 +35,5 @@
   `proposed_statuses` 为准，并在记录正文使用一致格式。
 - 具体交付与审批流程见 `docs/development/` 中的 Spec Kit Delivery 或质量门说明；
   本文件不复制任务队列、运行状态或单次交付流水账。
+- 新 ADR 通过已安装的 Decision 流程使用其正文模板，索引列出每条 ADR 的编号、标题链接、
+  状态、日期及批准依据。没有 ADR 时记录当前为空。

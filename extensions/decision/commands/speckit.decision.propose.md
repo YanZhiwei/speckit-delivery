@@ -12,7 +12,17 @@ $ARGUMENTS
 
 Read the current Spec, clarified requirements, Plan, decision context, and existing same-topic ADRs. Create an ADR only for a decision that will constrain multiple implementation points or future work: ownership boundaries, public contracts, durable formats, security policy, storage/cache consistency, long-lived dependencies, or supersession of an accepted approach.
 
-Write the record to the configured ADR directory with status `Proposed`. Include context, decision, strongest alternatives, consequences, constraints, and relationships to existing ADRs. Use `Supersedes` only when the new decision actually replaces the old one; use `Depends on` for a governing decision that remains active.
+For a new ADR, start from `.specify/extensions/decision/templates/adr.md`. Preserve
+its fixed fields, section order and default guidance. Fill the slots from the
+actual decision evidence and use the project's artifact language for headings
+and prose. Save it under the configured ADR root with the configured Proposed
+status. Use `Supersedes` only when the new decision actually replaces the old
+one, and `Depends on` for a governing decision that remains active.
+
+For an existing Proposed ADR, update affected facts and fields in place. Keep
+its identifier, links, custom content and established format. Check marked
+records against the template before returning the proposal. Refer accepted
+decisions needing replacement to the existing supersession process.
 
 Do not promote local implementation details or an index of several ADRs into an ADR.
 When the Feature workflow supplies `delivery_run` and the canonical `exploration`

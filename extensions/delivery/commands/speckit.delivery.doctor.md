@@ -39,8 +39,12 @@ silently repair configuration.
 Read `.specify/extensions/delivery/templates/project-sync.md` for the shared
 rule-ownership, Harness and verification criteria, but perform inspection only.
 Never dispatch Sync or its apply/approval sequence from Doctor. Verify the
-installed `speckit.delivery.sync` command and shared contract are present.
-An older installation missing them is stale, not silently repaired.
+installed `speckit.delivery.sync` command, shared contract and
+`scripts/governance_template.py` are present. An older installation missing them
+is stale. Run the shared Governance template structure check for standalone
+readiness. Report malformed adopted owners as configured blockers, older revisions
+as Sync findings, and newer revisions as an installation compatibility gap.
+Equivalent unmarked owners follow the existing semantic readiness checks.
 
 Check important governance claims against actual manifests, solution/workspace
 membership and source/test entries. Report conflicting rule owners, stale facts,

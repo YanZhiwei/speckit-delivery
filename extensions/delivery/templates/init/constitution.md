@@ -4,10 +4,13 @@
 明确未决，不要把模板中的默认原则之外的架构或产品细节当作项目事实。
 -->
 
+<!-- sd-governance: constitution@2 -->
 # [PROJECT_NAME] Constitution
 
+<!-- sd-section: principles -->
 ## Core Principles
 
+<!-- sd-section: readability -->
 ### I. Readability First
 
 代码必须优先服务于理解和维护。公共接口、业务规则、状态迁移和副作用必须通过清晰
@@ -20,6 +23,7 @@
 
 理由：可读性降低实现、评审和排障成本，使行为能够被用户和维护者核对。
 
+<!-- sd-section: cohesion -->
 ### II. Cohesive Object-Oriented Design
 
 面向对象用于表达有状态对象、不变量、生命周期、策略替换或稳定扩展点。对象、模块与
@@ -36,6 +40,7 @@
 
 理由：内聚边界使业务、框架适配和资源生命周期可以独立理解与演进。
 
+<!-- sd-section: ownership -->
 ### III. DRY with Clear Ownership
 
 必须消除重复的业务知识、协议、授权规则和需要随需求同步修改的实现，同一规则应有
@@ -49,6 +54,7 @@
 
 理由：DRY 减少知识重复，并保留可以解释的职责与依赖方向。
 
+<!-- sd-section: testable-contracts -->
 ### IV. Testable Contracts and Precise Types
 
 行为、公共 API、数据结构或模块边界变更必须先识别当前不变量与可观察输出，再说明
@@ -76,6 +82,7 @@
 
 理由：明确的类型、显式依赖和边界测试共同支撑安全重构、数据一致性和跨客户端演进。
 
+<!-- sd-section: incremental-delivery -->
 ### V. Simplicity, Incremental Delivery, and Evidence
 
 必须遵循 KISS 和 YAGNI，只实现当前需求的最小正确方案。新模块或重构开始前先说明
@@ -92,11 +99,14 @@
 
 理由：小步变更与真实证据控制范围，避免过度设计和未经验证的完成声明。
 
+<!-- sd-section: architecture-constraints -->
 ## Architecture and Engineering Constraints
 
 - [PROJECT_ARCHITECTURE_CONSTRAINTS_AND_LINKS]：仅保留跨功能的绑定边界约束，并引用
   实际架构文档与 ADR。模块清单、项目数量、版本、依赖与当前实现地图留在其权威来源，
   不在本 Constitution 复制。
+- 宪法原则在代码中的适用细则见 [PROJECT_CODE_GOVERNANCE_REFERENCE_OR_REASON]；
+  语言细节由各语言约定维护，检查阈值由原生工具配置维护。
 - [PROJECT_DATA_AND_SECURITY]：认证与业务授权分离；主体、租户或资源权限在服务端
   验证，客户端或模型提供的 ID 不构成授权依据。外部输入在边界校验，凭据和真实敏感
   数据不得进入源码、测试夹具、普通日志、文档或交付证据。记录适用的最小数据出站、
@@ -109,6 +119,7 @@
   拥有，长期架构决策由 `docs/decisions/README.md` 拥有；共享文档不得依赖被忽略的
   本地 Specs、Feature 指针或运行缓存，文档状态必须与实际实现一致。
 
+<!-- sd-section: workflow-and-quality -->
 ## Development Workflow and Quality Gates
 
 每项工作必须按风险选择规划、审批和验证，不得以已安装组件、空模板或机械检查通过
@@ -125,8 +136,10 @@
 机械检查与标准审查分开，Feature 和风险较高的 Bugfix 必须有独立审查，遵守已有
 授权和工具可用性。提交、推送、发布及外部或不可逆操作必须在明确授权范围内。
 
+<!-- sd-section: governance -->
 ## Governance
 
+<!-- sd-section: rule-owners-and-exceptions -->
 ### Rule owners and exceptions
 
 本 Constitution 是 [PROJECT_NAME] 的项目级治理原则，约束 Spec、Plan、Tasks、
@@ -139,6 +152,7 @@ MUST 的实现都必须在交付前修复，或取得用户明确批准的例外
 措施和失效条件。
 批准一个例外不自动修改宪章，也不授予其他外部操作权限。
 
+<!-- sd-section: sdd-and-evidence -->
 ### SDD and Evidence ownership
 
 按项目 artifact policy 管理 Feature 的 Spec、Plan 和 Tasks；采用 `ephemeral` 时，

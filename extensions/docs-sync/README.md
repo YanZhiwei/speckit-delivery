@@ -84,9 +84,11 @@ The packaged project-docs baselines are
 documentation layout, README, maintenance, and decision-link rules, and
 [`templates/project-docs/decisions/README.md`](templates/project-docs/decisions/README.md)
 for ADR numbering, status, approval, supersession, and index rules.
-`speckit.delivery.init` adapts these target-project templates and
-[`templates/project-readme.md`](templates/project-readme.md) to verified project
-facts instead of copying examples.
+`speckit.delivery.init` fills their fixed sections from verified project facts
+and follows the separate [`templates/project-readme.md`](templates/project-readme.md)
+profile for the project README. For governance template adoption, structure
+checks and incremental upgrades, see the Delivery
+[governance template contract](../delivery/templates/project-sync.md#governance-template-structure).
 
 The canonical new-project layout is `docs/README.md` for the documentation rules
 and index; `docs/architecture/repository-map.md` for verified structure and
@@ -99,6 +101,14 @@ baselines cover Python (`python-conventions.md`), TypeScript/JavaScript
 (`go-conventions.md`), Java (`java-conventions.md`), and Rust
 (`rust-conventions.md`). `speckit.delivery.init` includes only languages detected
 from verified project facts or explicitly confirmed by the user.
+
+For maintained products, the [architecture boundaries](templates/project-docs/architecture/boundaries.md)
+template indexes binding rules, their ADR sources and verification. The
+[code governance](templates/project-docs/development/code-governance.md) template
+provides defaults for cross-language design, refactoring and review.
+[Technical debt](templates/project-docs/development/technical-debt.md) records
+the project's adopted historical comparison and exit policy. These templates
+reuse equivalent owners, checks and work tracking already in the project.
 
 The [testing-policy baseline](templates/project-docs/development/testing-policy.md)
 owns test layers, discovery/selection, isolation and acceptance; the

@@ -2,6 +2,11 @@
 
 Keeps architectural decisions durable while Spec Kit feature artifacts evolve. Configure ADR and context paths in the installed `decision-config.yml`.
 
+New decisions start from the [ADR template](templates/adr.md), which records
+status and authority, alternatives, change and migration impact, enforceable
+constraints, verification and related decisions. Existing records retain their
+format and history. Decision continues to own the full lifecycle.
+
 ## Commands
 
 - `speckit.decision.context`: retrieve governing decisions before specification and planning.
