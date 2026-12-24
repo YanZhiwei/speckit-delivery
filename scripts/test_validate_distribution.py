@@ -42,35 +42,25 @@ class DistributionContractTest(unittest.TestCase):
             shutil.copy2(ROOT / name, root / name)
         return root
 
-    def test_repository_contract_is_valid(self) -> None:
-        self.assertEqual(validator.validate(ROOT), [])
-
-    def test_feature_task_closure_guards_cannot_be_omitted_or_waived(self) -> None:
-        for action, expected in (
-            ("remove-after-ralph", "task-implementation audit"),
-            ("waive-before-evidence", "task-closure audit"),
-            ("remove-convergence-guard", "task-implementation audit"),
-            ("remove-batch-gate", "batch-gate"),
-            ("waive-batch-gate", "batch-gate"),
-        ):
-            with self.subTest(action=action):
+    def test_core_feature_cannot_skip_preflight_or_final_review(self) -> None:
+        for needed in ("story-handoff", "review-initial-begin", "review-initial", "review-gate", "core-finish"):
+            with self.subTest(needed=needed):
                 root = self.fixture()
                 path = root / "workflows/feature-delivery/workflow.yml"
                 workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
-                if action == "remove-after-ralph":
-                    workflow["steps"] = [step for step in workflow["steps"] if step["id"] != "task-implementation-after-ralph"]
-                elif action == "waive-before-evidence":
-                    next(step for step in workflow["steps"] if step["id"] == "task-closure-before-evidence")["continue_on_error"] = True
-                elif action == "remove-convergence-guard":
-                    loop = next(step for step in workflow["steps"] if step["id"] == "convergence-if-needed")["then"][0]
-                    loop["steps"] = [step for step in loop["steps"] if step["id"] != "convergence-task-implementation"]
-                elif action == "remove-batch-gate":
-                    workflow["steps"] = [step for step in workflow["steps"] if step["id"] != "batch-gate"]
-                else:
-                    next(step for step in workflow["steps"] if step["id"] == "batch-gate")["continue_on_error"] = True
-                path.write_text(yaml.safe_dump(workflow, sort_keys=False), encoding="utf-8")
-                errors = validator.validate(root)
-                self.assertTrue(any(expected in error for error in errors), errors)
+                workflow["steps"] = [step for step in workflow["steps"] if step["id"] != needed]
+                path.write_text(yaml.safe_dump(workflow), encoding="utf-8")
+                self.assertTrue(validator.validate(root))
+
+    def test_native_feature_reads_harness_and_adr_context_at_specification(self) -> None:
+        path = ROOT / "workflows/feature-delivery/workflow.yml"
+        steps = {step["id"]: step for step in yaml.safe_load(path.read_text(encoding="utf-8"))["steps"]}
+        self.assertIn("SDD Harness", steps["decision-discover"]["input"]["args"])
+        self.assertIn("decision-context.md", steps["specify"]["input"]["args"])
+        self.assertIn("decision-context.md", steps["plan"]["input"]["args"])
+
+    def test_repository_contract_is_valid(self) -> None:
+        self.assertEqual(validator.validate(ROOT), [])
 
     def test_workflow_catalog_requires_must_match_yaml(self) -> None:
         root = self.fixture()
@@ -534,7 +524,7 @@ class DistributionContractTest(unittest.TestCase):
                     any("skill" in error for error in errors), errors
                 )
 
-    def test_method_config_and_pinned_skill_routes(self) -> None:
+    def test_method_defaults_and_opt_in_skill_routes(self) -> None:
         root = self.fixture()
         path = root / "extensions/delivery/config-template.yml"
         config = yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -548,11 +538,10 @@ class DistributionContractTest(unittest.TestCase):
         )
         self.assertEqual(
             config["skill_routes"],
-            {
-                purpose: validator.PINNED_SKILL_ROUTES[purpose]
-                for purpose in validator.PINNED_SKILL_ROUTES
-            },
+            {purpose: {"provider": "builtin"} for purpose in validator.PINNED_SKILL_ROUTES},
         )
+        opt_in = yaml.safe_load((path.parent / "skill-routes.opt-in.yml").read_text(encoding="utf-8"))
+        self.assertEqual(opt_in["skill_routes"], validator.PINNED_SKILL_ROUTES)
         self.assertEqual(
             config["requirement_test_gate"],
             {
@@ -601,7 +590,7 @@ class DistributionContractTest(unittest.TestCase):
         ):
             with self.subTest(mutation=mutation):
                 root = self.fixture()
-                path = root / "extensions/delivery/config-template.yml"
+                path = root / "extensions/delivery/skill-routes.opt-in.yml"
                 text = path.read_text(encoding="utf-8").replace(needle, replacement)
                 path.write_text(text, encoding="utf-8")
                 errors = validator.validate(root)
@@ -669,20 +658,6 @@ class DistributionContractTest(unittest.TestCase):
         )
         errors = validator.validate(root)
         self.assertTrue(any("package-readme must pass lane=bugfix" in error for error in errors), errors)
-
-    def test_slice_approval_writer_must_follow_the_gate(self) -> None:
-        root = self.fixture()
-        path = root / "workflows/feature-delivery/workflow.yml"
-        workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
-        workflow["steps"] = [
-            step for step in workflow["steps"] if step.get("id") != "slice-approval"
-        ]
-        path.write_text(
-            yaml.safe_dump(workflow, sort_keys=False, allow_unicode=True),
-            encoding="utf-8",
-        )
-        errors = validator.validate(root)
-        self.assertTrue(any("slice-approval" in error for error in errors), errors)
 
     def test_slice_approval_contract_must_ship(self) -> None:
         root = self.fixture()
@@ -752,7 +727,6 @@ class DistributionContractTest(unittest.TestCase):
 
     def test_package_readme_node_runs_before_review_in_every_lane(self) -> None:
         for workflow_id in (
-            "feature-delivery",
             "bugfix-delivery",
             "lightweight-delivery",
         ):
@@ -760,11 +734,8 @@ class DistributionContractTest(unittest.TestCase):
                 root = self.fixture()
                 path = root / "workflows" / workflow_id / "workflow.yml"
                 workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
-                workflow["steps"] = [
-                    step
-                    for step in workflow["steps"]
-                    if step.get("id") != "package-readme"
-                ]
+                expected = "package-readme-if-needed" if workflow_id == "lightweight-delivery" else "package-readme"
+                workflow["steps"] = [step for step in workflow["steps"] if step.get("id") != expected]
                 path.write_text(
                     yaml.safe_dump(workflow, sort_keys=False, allow_unicode=True),
                     encoding="utf-8",
@@ -779,12 +750,13 @@ class DistributionContractTest(unittest.TestCase):
         path = root / "workflows/lightweight-delivery/workflow.yml"
         workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
         steps = workflow["steps"]
-        node = next(step for step in steps if step.get("id") == "package-readme")
-        steps.remove(node)
+        nodes = [step for step in steps if step.get("id") in {"package-readme-needed", "package-readme-if-needed"}]
+        for node in nodes:
+            steps.remove(node)
         quality_index = next(
             index for index, step in enumerate(steps) if step.get("id") == "quality"
         )
-        steps.insert(quality_index + 1, node)
+        steps[quality_index + 1 : quality_index + 1] = nodes
         path.write_text(
             yaml.safe_dump(workflow, sort_keys=False, allow_unicode=True),
             encoding="utf-8",
@@ -797,7 +769,7 @@ class DistributionContractTest(unittest.TestCase):
 
     def test_package_readme_must_not_run_after_review(self) -> None:
         root = self.fixture()
-        path = root / "workflows" / "feature-delivery" / "workflow.yml"
+        path = root / "workflows" / "bugfix-delivery" / "workflow.yml"
         workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
         steps = workflow["steps"]
         node = next(step for step in steps if step.get("id") == "package-readme")
@@ -1001,37 +973,8 @@ class DistributionContractTest(unittest.TestCase):
         errors = validator.validate(root)
         self.assertTrue(any("PR_BODY_PATH" in error for error in errors), errors)
 
-    def test_slice_gate_and_downstream_path_cannot_be_removed(self) -> None:
-        for mutation in ("remove_gate", "drop_ralph_path", "drop_approval"):
-            with self.subTest(mutation=mutation):
-                root = self.fixture()
-                path = root / "workflows/feature-delivery/workflow.yml"
-                workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
-                if mutation == "remove_gate":
-                    workflow["steps"] = [
-                        step for step in workflow["steps"]
-                        if step.get("id") != "slice-gate"
-                    ]
-                else:
-                    ralph = next(
-                        step for step in workflow["steps"] if step.get("id") == "ralph"
-                    )
-                    needle = (
-                        "slices=.specify/delivery/{{ inputs.delivery_run }}/slices.md"
-                        if mutation == "drop_ralph_path"
-                        else "slice_approval={{ steps.slice-gate.output.choice }}"
-                    )
-                    ralph["input"]["args"] = str(ralph["input"]["args"]).replace(
-                        needle, ""
-                    )
-                path.write_text(yaml.safe_dump(workflow), encoding="utf-8")
-                errors = validator.validate(root)
-                self.assertTrue(any("slice" in error for error in errors), errors)
-
     def test_native_runtime_stage_requires_adjacent_begin_and_record(self) -> None:
         for workflow_id, stage_step_id in (
-            ("feature-delivery", "analyze"),
-            ("feature-delivery", "convergence-analyze"),
             ("bugfix-delivery", "simplify"),
             ("lightweight-delivery", "simplify"),
         ):
@@ -1059,10 +1002,10 @@ class DistributionContractTest(unittest.TestCase):
                     container = workflow["steps"]
                     if adjacent not in container:
                         container = next(
-                            parent["steps"]
+                            parent[key]
                             for parent in steps
-                            if isinstance(parent.get("steps"), list)
-                            and adjacent in parent["steps"]
+                            for key in ("steps", "then", "else")
+                            if isinstance(parent.get(key), list) and adjacent in parent[key]
                         )
                     container.remove(adjacent)
                     path.write_text(
@@ -1078,34 +1021,14 @@ class DistributionContractTest(unittest.TestCase):
                         errors,
                     )
 
-    def test_runtime_result_path_must_match_its_stage(self) -> None:
-        root = self.fixture()
-        path = root / "workflows/feature-delivery/workflow.yml"
-        workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
-        analyze = next(step for step in workflow["steps"] if step.get("id") == "analyze")
-        analyze["input"]["args"] = str(analyze["input"]["args"]).replace(
-            ".specify/delivery/{{ inputs.delivery_run }}/runtime/result-analyze.json",
-            ".specify/delivery/other-run/runtime/result-analyze.json",
-        )
-        path.write_text(
-            yaml.safe_dump(workflow, sort_keys=False, allow_unicode=True),
-            encoding="utf-8",
-        )
-        errors = validator.validate(root)
-        self.assertTrue(
-            any("analyze" in error and "result path" in error for error in errors),
-            errors,
-        )
-
-    def test_review_and_convergence_guards_cannot_dispatch_unconditionally(self) -> None:
+    def test_review_repair_guards_cannot_dispatch_unconditionally(self) -> None:
         for guard_id, loop_id in (
             ("review-repair-if-needed", "review-repair-loop"),
-            ("convergence-if-needed", "convergence-loop"),
         ):
             for target_id in (guard_id, loop_id):
                 with self.subTest(target=target_id):
                     root = self.fixture()
-                    path = root / "workflows/feature-delivery/workflow.yml"
+                    path = root / "workflows/bugfix-delivery/workflow.yml"
                     workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
                     target = next(
                         step for step in validator._walk_steps(workflow["steps"])
@@ -1120,87 +1043,10 @@ class DistributionContractTest(unittest.TestCase):
                     expected_signal = {
                         "review-repair-if-needed": "runtime need result",
                         "review-repair-loop": "review-repair-loop",
-                        "convergence-if-needed": "convergence work",
-                        "convergence-loop": "convergence-loop",
                     }[target_id]
                     self.assertTrue(
                         any(expected_signal in error for error in errors), errors
                     )
-
-    def test_feature_scope_gate_cannot_follow_specify(self) -> None:
-        root = self.fixture()
-        path = root / "workflows/feature-delivery/workflow.yml"
-        workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
-        steps = workflow["steps"]
-        scope = next(step for step in steps if step["id"] == "scope-gate")
-        steps.remove(scope)
-        steps.append(scope)
-        path.write_text(yaml.safe_dump(workflow), encoding="utf-8")
-        errors = validator.validate(root)
-        self.assertTrue(any("exploration/approval order" in error for error in errors), errors)
-
-    def test_feature_clarify_review_is_a_reading_stop_not_an_approval(self) -> None:
-        for mutation in ("remove-gate", "remove-review", "wrong-stage", "drop-language"):
-            with self.subTest(mutation=mutation):
-                root = self.fixture()
-                path = root / "workflows/feature-delivery/workflow.yml"
-                workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
-                steps = {step["id"]: step for step in workflow["steps"]}
-                if mutation == "remove-gate":
-                    workflow["steps"].remove(steps["clarify-review-gate"])
-                elif mutation == "remove-review":
-                    workflow["steps"].remove(steps["clarify-review"])
-                elif mutation == "wrong-stage":
-                    steps["clarify-review"]["input"]["args"] = steps["clarify-review"]["input"]["args"].replace(
-                        "stage=clarify", "stage=plan"
-                    )
-                else:
-                    steps["specify"]["input"]["args"] = steps["specify"]["input"]["args"].replace(
-                        ".specify/extensions/delivery/templates/language.md", "missing"
-                    )
-                path.write_text(yaml.safe_dump(workflow), encoding="utf-8")
-                errors = validator.validate(root)
-                self.assertTrue(any("review" in error or "language" in error for error in errors), errors)
-        original = yaml.safe_load(
-            (ROOT / "workflows/feature-delivery/workflow.yml").read_text(encoding="utf-8")
-        )
-        original_ids = {step["id"] for step in original["steps"]}
-        for step_id in ("runtime-present-spec", "runtime-decide-spec"):
-            self.assertNotIn(step_id, original_ids)
-
-    def test_feature_stage_reviews_cover_each_spec_kit_stage(self) -> None:
-        workflow = yaml.safe_load(
-            (ROOT / "workflows/feature-delivery/workflow.yml").read_text(encoding="utf-8")
-        )
-        steps = {step["id"]: step for step in workflow["steps"]}
-        for step_id, stage in (
-            ("specify-review", "specify"),
-            ("clarify-review", "clarify"),
-            ("plan-review", "plan"),
-            ("tasks-review", "tasks"),
-            ("analyze-review", "analyze"),
-        ):
-            with self.subTest(step=step_id):
-                args = steps[step_id]["input"]["args"]
-                self.assertIn("action=stage-review", args)
-                self.assertIn(f"stage={stage}", args)
-        for mutation in ("remove-specify-review", "remove-tasks-review", "wrong-stage"):
-            with self.subTest(mutation=mutation):
-                root = self.fixture()
-                path = root / "workflows/feature-delivery/workflow.yml"
-                workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
-                steps = {step["id"]: step for step in workflow["steps"]}
-                if mutation == "remove-specify-review":
-                    workflow["steps"].remove(steps["specify-review"])
-                elif mutation == "remove-tasks-review":
-                    workflow["steps"].remove(steps["tasks-review"])
-                else:
-                    steps["plan-review"]["input"]["args"] = steps["plan-review"]["input"]["args"].replace(
-                        "stage=plan", "stage=tasks"
-                    )
-                path.write_text(yaml.safe_dump(workflow), encoding="utf-8")
-                errors = validator.validate(root)
-                self.assertTrue(any("review" in error or "stage" in error for error in errors), errors)
 
     def test_artifact_language_contract_must_ship(self) -> None:
         root = self.fixture()
@@ -1214,8 +1060,6 @@ class DistributionContractTest(unittest.TestCase):
             ("extensions/delivery/templates/core-adapter.md", "## Analyze boundary"),
             ("extensions/delivery/templates/exploration.md", "### Implementation contract preflight"),
             ("extensions/delivery/commands/speckit.delivery.hook-propose.md", "--kind plan-preflight"),
-            ("workflows/feature-delivery/workflow.yml", "--kind plan-preflight"),
-            ("workflows/feature-delivery/workflow.yml", "Analyze boundary"),
         )
         for relative, marker in cases:
             with self.subTest(relative=relative):
@@ -1257,7 +1101,7 @@ class DistributionContractTest(unittest.TestCase):
             "Gate authenticity",
             "Never run `present` and `decide --choice approve`",
             "Spec Kit stage walkthrough",
-            "not new Delivery approvals",
+            "presentation=summary",
             "planning approvals remain",
         ):
             self.assertIn(rule, text)
@@ -1281,11 +1125,8 @@ class DistributionContractTest(unittest.TestCase):
 
     def test_required_scope_and_plan_gates_cannot_be_removed_or_bypassed(self) -> None:
         for workflow_id, gate_id in (
-            ("feature-delivery", "scope-gate"),
-            ("feature-delivery", "specify-review-gate"),
-            ("feature-delivery", "clarify-review-gate"),
+            ("feature-delivery", "spec-gate"),
             ("feature-delivery", "plan-gate"),
-            ("feature-delivery", "tasks-review-gate"),
             ("bugfix-delivery", "assessment-gate"),
         ):
             for mutation in ("remove", "continue"):
@@ -1304,7 +1145,6 @@ class DistributionContractTest(unittest.TestCase):
 
     def test_review_repair_loop_requires_reserve_and_complete(self) -> None:
         for workflow_id in (
-            "feature-delivery",
             "bugfix-delivery",
             "lightweight-delivery",
         ):
@@ -1329,113 +1169,24 @@ class DistributionContractTest(unittest.TestCase):
                         any(removed_id in error for error in errors), errors
                     )
 
-    def test_feature_convergence_require_cannot_be_removed(self) -> None:
-        root = self.fixture()
-        path = root / "workflows/feature-delivery/workflow.yml"
-        workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
-        workflow["steps"] = [
-            step for step in workflow["steps"] if step.get("id") != "convergence-require"
-        ]
-        path.write_text(
-            yaml.safe_dump(workflow, sort_keys=False, allow_unicode=True),
-            encoding="utf-8",
-        )
-        errors = validator.validate(root)
-        self.assertTrue(any("convergence-require" in error for error in errors), errors)
-
-    def test_initial_analyze_must_require_before_combined_slice_gate(self) -> None:
-        for mutation in ("remove", "after-gate", "wrong-kind"):
-            with self.subTest(mutation=mutation):
-                root = self.fixture()
-                path = root / "workflows/feature-delivery/workflow.yml"
-                workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
-                steps = workflow["steps"]
-                analyze_require = next(
-                    step for step in steps if step.get("id") == "analyze-require"
-                )
-                if mutation == "remove":
-                    steps.remove(analyze_require)
-                elif mutation == "after-gate":
-                    steps.remove(analyze_require)
-                    gate_index = next(
-                        index
-                        for index, step in enumerate(steps)
-                        if step.get("id") == "slice-gate"
-                    )
-                    steps.insert(gate_index + 1, analyze_require)
-                else:
-                    analyze_require["run"] = str(analyze_require["run"]).replace(
-                        "--kind analyze", "--kind review"
-                    )
-                path.write_text(
-                    yaml.safe_dump(workflow, sort_keys=False, allow_unicode=True),
-                    encoding="utf-8",
-                )
-                errors = validator.validate(root)
-                self.assertTrue(
-                    any("analyze-require" in error or "slice planning" in error for error in errors),
-                    errors,
-                )
-
-    def test_convergence_slice_owners_and_gate_must_precede_ralph(self) -> None:
-        for target_id, mutation in (
-            ("converge-review", "after-ralph"),
-            ("convergence-analyze-review", "after-ralph"),
-            ("convergence-analyze-review-require", "remove"),
-            ("convergence-slice", "remove"),
-            ("convergence-slice-gate", "remove"),
-            ("convergence-slice-approval", "remove"),
-            ("convergence-slice", "after-ralph"),
-            ("convergence-slice", "wrong-owner"),
-            ("convergence-slice-gate", "wrong-owner"),
-            ("convergence-slice-gate", "after-ralph"),
-            ("convergence-slice-approval", "after-ralph"),
-            ("convergence-slice-approval", "wrong-owner"),
+    def test_feature_rejects_reintroducing_default_converge_or_receipt_requirement(self) -> None:
+        for extra in (
+            {"id": "converge", "command": "speckit.converge"},
+            {"id": "convergence-require", "type": "shell", "run": "python delivery_runtime.py require --kind convergence"},
         ):
-            with self.subTest(target=target_id, mutation=mutation):
+            with self.subTest(step=extra["id"]):
                 root = self.fixture()
                 path = root / "workflows/feature-delivery/workflow.yml"
                 workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
-                loop = next(
-                    step for step in validator._walk_steps(workflow["steps"])
-                    if step.get("id") == "convergence-loop"
-                )
-                loop_steps = loop["steps"]
-                target = next(step for step in loop_steps if step.get("id") == target_id)
-                if mutation == "remove":
-                    loop_steps.remove(target)
-                elif mutation == "after-ralph":
-                    loop_steps.remove(target)
-                    ralph_index = next(
-                        index
-                        for index, step in enumerate(loop_steps)
-                        if step.get("id") == "convergence-ralph"
-                    )
-                    loop_steps.insert(ralph_index + 1, target)
-                else:
-                    if target_id == "convergence-slice-gate":
-                        target["type"] = "shell"
-                    else:
-                        target["command"] = "speckit.ralph.run"
-                path.write_text(
-                    yaml.safe_dump(workflow, sort_keys=False, allow_unicode=True),
-                    encoding="utf-8",
-                )
-                errors = validator.validate(root)
-                self.assertTrue(
-                    any(
-                        "convergence" in error
-                        and ("slice" in error.lower() or "ralph" in error.lower())
-                        for error in errors
-                    ),
-                    errors,
-                )
+                workflow["steps"].append(extra)
+                path.write_text(yaml.safe_dump(workflow), encoding="utf-8")
+                self.assertTrue(any("must not make Converge" in error for error in validator.validate(root)))
 
     def test_decision_context_must_forward_the_active_lane(self) -> None:
         for workflow_id, step_ids, lane in (
             (
                 "feature-delivery",
-                ("decision-discover", "decision-resolve"),
+                ("decision-discover",),
                 "feature",
             ),
             (
@@ -1465,9 +1216,21 @@ class DistributionContractTest(unittest.TestCase):
                         errors,
                     )
 
+    def test_default_pr_closeout_keeps_evidence_explicit(self) -> None:
+        for lane in ("bugfix-delivery", "lightweight-delivery"):
+            with self.subTest(lane=lane):
+                root = self.fixture()
+                path = root / "workflows" / lane / "workflow.yml"
+                workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+                closeout = next(step for step in workflow["steps"] if step["id"] == "publication-closeout")
+                self.assertIs(workflow["inputs"]["with_evidence"]["default"], False)
+                self.assertEqual(closeout["else"][0]["id"], "pr-ready")
+                closeout["else"] = closeout["then"]
+                path.write_text(yaml.safe_dump(workflow), encoding="utf-8")
+                self.assertTrue(any("default publication closeout" in error for error in validator.validate(root)))
+
     def test_runtime_handoff_phase_must_follow_handoff(self) -> None:
         for workflow_id in (
-            "feature-delivery",
             "bugfix-delivery",
             "lightweight-delivery",
         ):
@@ -1475,7 +1238,8 @@ class DistributionContractTest(unittest.TestCase):
                 root = self.fixture()
                 path = root / "workflows" / workflow_id / "workflow.yml"
                 workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
-                steps = workflow["steps"]
+                closeout = next(step for step in workflow["steps"] if step.get("id") == "publication-closeout")
+                steps = closeout["then"]
                 phase = next(step for step in steps if step.get("id") == "runtime-phase-handoff")
                 steps.remove(phase)
                 handoff_index = next(
@@ -1488,12 +1252,11 @@ class DistributionContractTest(unittest.TestCase):
                 )
                 errors = validator.validate(root)
                 self.assertTrue(
-                    any("runtime-phase-handoff" in error for error in errors), errors
+                    any("Evidence and Handoff" in error for error in errors), errors
                 )
 
     def test_optional_simplify_rejection_skips_but_mandatory_gates_abort(self) -> None:
         for workflow_id in (
-            "feature-delivery",
             "bugfix-delivery",
             "lightweight-delivery",
         ):
@@ -1516,7 +1279,7 @@ class DistributionContractTest(unittest.TestCase):
                     any("simplify-gate" in error for error in errors), errors
                 )
 
-        for gate_id in ("scope-gate", "plan-gate", "review-gate"):
+        for gate_id in ("spec-gate", "plan-gate", "review-gate"):
             with self.subTest(workflow="feature-delivery", gate=gate_id):
                 root = self.fixture()
                 path = root / "workflows/feature-delivery/workflow.yml"
@@ -1585,53 +1348,28 @@ class DistributionContractTest(unittest.TestCase):
         )
         companion_gate = next(
             step
-            for step in lightweight
+            for step in lightweight_flat
             if step.get("id") == "mature-skill-simplify-if-requested"
         )
         self.assertEqual(companion_gate["type"], "if")
         self.assertIn("inputs.with_mature_skill_simplify", companion_gate["condition"])
 
-        bugfix = yaml.safe_load(
-            (ROOT / "workflows/bugfix-delivery/workflow.yml").read_text(
-                encoding="utf-8"
-            )
-        )["steps"]
-        bugfix_ids = [step.get("id") for step in bugfix]
-        bugfix_commands = {step.get("id"): step.get("command") for step in bugfix}
-        self.assertEqual(bugfix_commands["fix"], "speckit.bug.fix")
-        self.assertEqual(
-            bugfix_commands["mature-skill-test"], "speckit.delivery.skill"
-        )
-        self.assertEqual(bugfix_commands["regression-test"], "speckit.bug.test")
-        self.assertLess(bugfix_ids.index("fix"), bugfix_ids.index("mature-skill-test"))
-        self.assertLess(
-            bugfix_ids.index("mature-skill-test"),
-            bugfix_ids.index("regression-test"),
-        )
-        self.assertIn(
-            "purpose=test",
-            next(
-                step for step in bugfix if step.get("id") == "mature-skill-test"
-            )["input"]["args"],
-        )
-
-        feature = yaml.safe_load(
-            (ROOT / "workflows/feature-delivery/workflow.yml").read_text(
-                encoding="utf-8"
-            )
-        )
-        ralph = next(step for step in feature["steps"] if step.get("id") == "ralph")
-        self.assertEqual(ralph.get("command"), "speckit.ralph.run")
-        self.assertIn(
-            "skill_routes.implement",
-            (ROOT / "extensions/ralph/commands/speckit.ralph.run.md").read_text(
-                encoding="utf-8"
-            ),
-        )
+        bugfix = yaml.safe_load((ROOT / "workflows/bugfix-delivery/workflow.yml").read_text(encoding="utf-8"))
+        nodes = {step["id"]: step for step in bugfix["steps"]}
+        self.assertEqual(nodes["fix"]["command"], "speckit.bug.fix")
+        self.assertEqual(nodes["regression-test"]["command"], "speckit.bug.test")
+        self.assertNotIn("mature-skill-test", nodes)
+        self.assertIs(bugfix["inputs"]["with_mature_skill_test"]["default"], False)
+        companion = nodes["mature-skill-test-if-requested"]
+        self.assertEqual(companion["condition"], "{{ inputs.with_mature_skill_test }}")
+        self.assertEqual(companion["then"][0]["command"], "speckit.delivery.skill")
+        self.assertIn("purpose=test", companion["then"][0]["input"]["args"])
+        ordered_ids = list(nodes)
+        self.assertLess(ordered_ids.index("fix"), ordered_ids.index(companion["id"]))
+        self.assertLess(ordered_ids.index(companion["id"]), ordered_ids.index("regression-test"))
 
     def test_observe_companion_is_optional_and_precedes_evidence_in_all_lanes(self) -> None:
         for workflow_id in (
-            "feature-delivery",
             "bugfix-delivery",
             "lightweight-delivery",
         ):
@@ -1648,8 +1386,8 @@ class DistributionContractTest(unittest.TestCase):
                     self.assertFalse(definition.get("required"))
                 steps = workflow["steps"]
                 guard_index = next(i for i, step in enumerate(steps) if step["id"] == "observe-if-requested")
-                evidence_index = next(i for i, step in enumerate(steps) if step["id"] == "evidence")
-                self.assertLess(guard_index, evidence_index)
+                closeout_index = next(i for i, step in enumerate(steps) if step["id"] == "publication-closeout")
+                self.assertLess(guard_index, closeout_index)
                 guard = steps[guard_index]
                 self.assertEqual(guard["condition"], "{{ inputs.with_observe }}")
                 observe = next(step for step in guard["then"] if step["id"] == "mature-skill-observe")
@@ -1659,7 +1397,7 @@ class DistributionContractTest(unittest.TestCase):
                 self.assertIn("purpose=observe", args)
                 self.assertIn("capture_screenshots={{ inputs.capture_screenshots }}", args)
                 self.assertIn("observation=.specify/delivery/{{ inputs.delivery_run }}/observations", args)
-                evidence_args = next(step for step in steps if step["id"] == "evidence")["input"]["args"]
+                evidence_args = next(step for step in steps[closeout_index]["then"] if step["id"] == "evidence")["input"]["args"]
                 self.assertIn("with_observe={{ inputs.with_observe }}", evidence_args)
                 self.assertIn("capture_screenshots={{ inputs.capture_screenshots }}", evidence_args)
                 self.assertIn("observation=.specify/delivery/{{ inputs.delivery_run }}/observations", evidence_args)
@@ -1668,7 +1406,7 @@ class DistributionContractTest(unittest.TestCase):
         for mutation in ("optional", "wrong-command", "duplicate"):
             with self.subTest(mutation=mutation):
                 root = self.fixture()
-                path = root / "workflows/feature-delivery/workflow.yml"
+                path = root / "workflows/bugfix-delivery/workflow.yml"
                 workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
                 explore = next(step for step in workflow["steps"] if step["id"] == "explore")
                 if mutation == "optional":
@@ -1685,7 +1423,6 @@ class DistributionContractTest(unittest.TestCase):
         # Prompt text is the distributed product. This checks explicit handoff,
         # not whether an agent's eventual investigation or design is correct.
         for workflow_id, step_ids in (
-            ("feature-delivery", ("specify", "clarify", "plan", "tasks")),
             ("bugfix-delivery", ("assess", "fix")),
         ):
             workflow = yaml.safe_load(
@@ -1751,7 +1488,7 @@ class DistributionContractTest(unittest.TestCase):
         self.assertTrue(any("missing speckit.delivery.review-fix" in error for error in errors), errors)
 
     def test_all_lanes_require_bounded_review_and_final_gate(self) -> None:
-        for workflow_id in ("feature-delivery", "bugfix-delivery", "lightweight-delivery"):
+        for workflow_id in ("bugfix-delivery", "lightweight-delivery"):
             for mutation in (
                 "missing-final", "bypass-gate", "wrong-review-report", "missing-review-decision",
                 "unbounded", "repair-first", "handoff-first", "captured-handoff",
@@ -1778,14 +1515,18 @@ class DistributionContractTest(unittest.TestCase):
                         repair_loop["max_iterations"] = 100
                     elif mutation == "repair-first":
                         repair_loop["steps"].reverse()
-                    elif mutation == "handoff-first":
-                        workflow["steps"].remove(steps["handoff"])
-                        workflow["steps"].insert(0, steps["handoff"])
-                    else:
-                        steps["handoff"]["capture"] = True
+                    elif mutation in {"handoff-first", "captured-handoff"}:
+                        archive = steps["publication-closeout"]["then"]
+                        handoff = next(step for step in archive if step["id"] == "handoff")
+                        if mutation == "handoff-first":
+                            archive.remove(handoff)
+                            workflow["steps"].insert(0, handoff)
+                        else:
+                            handoff["capture"] = True
                     path.write_text(yaml.safe_dump(workflow), encoding="utf-8")
                     errors = validator.validate(root)
-                    expected = "handoff must stream its native report" if mutation == "captured-handoff" else "review"
+                    expected = {"captured-handoff": "handoff must stream its native report",
+                                "handoff-first": "Evidence and Handoff"}.get(mutation, "review")
                     self.assertTrue(any(expected in error for error in errors), errors)
 
     def test_review_output_has_six_dimensions_and_snapshot_coverage(self) -> None:
@@ -1916,19 +1657,6 @@ class DistributionContractTest(unittest.TestCase):
                 self.assertIn("must not create, update, or reference", text)
                 self.assertIn("observations/result.md", text)
 
-    def test_cooperation_plan_uses_existing_design_gate_and_tasks_path(self) -> None:
-        workflow = yaml.safe_load(
-            (ROOT / "workflows/feature-delivery/workflow.yml").read_text(encoding="utf-8")
-        )
-        steps = {step["id"]: step for step in workflow["steps"]}
-        for step_id in ("plan", "decision-propose"):
-            with self.subTest(step=step_id):
-                self.assertIn("cooperation/context plan", steps[step_id]["input"]["args"])
-        self.assertIn("cooperation/context plan", steps["plan-gate"]["message"])
-        self.assertIn("cooperation-plan dependencies", steps["tasks"]["input"]["args"])
-        self.assertEqual(steps["plan-gate"]["options"], ["approve", "reject"])
-        self.assertEqual(steps["plan-gate"]["on_reject"], "abort")
-
     def test_design_deviation_stays_within_architecture_analysis(self) -> None:
         text = (ROOT / "extensions/review/templates/reviewer.md").read_text(encoding="utf-8")
         dimension = text.split("3. **architecture**:", 1)[1].split("4. **correctness**:", 1)[0]
@@ -1959,7 +1687,6 @@ class DistributionContractTest(unittest.TestCase):
 
     def test_workflow_packet_path_and_gate_choice_cannot_be_dropped(self) -> None:
         for workflow_id, consumer, gate in (
-            ("feature-delivery", "specify", "scope-gate"),
             ("bugfix-delivery", "decision-context", "assessment-gate"),
         ):
             for mutation in ("packet", "choice", "run", "display"):

@@ -176,11 +176,19 @@ Keep this in architecture evidence/findings, not a new verdict or report schema.
 
 ### ADR verification for outgoing Review
 
-When the outgoing change creates or updates decisions, present their exact paths,
-current and proposed final statuses, any supersession relationship, and the
-implementation evidence for the existing Delivery review gate. Record unresolved
-decisions explicitly. The reviewer supplies the dispositions for confirmation;
-the decision owner accepts them at the gate.
+When the outgoing change creates or updates decisions, include a concise
+**ADR dispositions for final approval** section in the native Review report.
+For each changed ADR, state its ID/path, current → proposed final status, any
+supersession relationship, and the implementation evidence supporting the
+proposed disposition. Put unresolved decisions in the existing blocking
+findings; never publish the review as passing with an unresolved disposition.
+If no ADR record changed, omit the section; unchanged governing ADRs still
+receive their applicable verification and do not need a status decision.
+
+The reviewer proposes dispositions but does not accept them or edit an ADR.
+Present them with the current Review report for one final human choice. That
+choice covers only the exact named dispositions in the reviewed snapshot,
+not permission to push or create a PR.
 
 When Delivery supplies `adr_review` in the pending input, verify every listed
 ADR. Read the current decision and its implementation and verification record.

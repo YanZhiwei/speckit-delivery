@@ -28,10 +28,22 @@ inputs:
     type: string
     default: "auto"
 
+  target_ref:
+    type: string
+    default: "auto"
+    prompt: "Full intended PR target ref, or use the locally configured origin/HEAD"
   runtime_python:
     type: string
     default: "python"
     prompt: "Verified Python 3.11+ invocation (for example python, python3, or py -3 on Windows)"
+  with_mature_skill_test:
+    type: boolean
+    default: false
+    prompt: "Run an explicitly configured regression-test Skill before native bug.test?"
+  with_evidence:
+    type: boolean
+    default: false
+    prompt: "Use the optional governed Evidence and Handoff archive instead of normal PR closeout?"
   with_observe:
     type: boolean
     default: false
@@ -52,7 +64,7 @@ steps:
     command: speckit.delivery.doctor
     capture: true
     integration: "{{ inputs.integration }}"
-    input: { args: "lane=bugfix delivery_run={{ inputs.delivery_run }} bug_slug={{ inputs.bug_slug }} {{ inputs.report }}" }
+    input: { args: "lane=bugfix delivery_run={{ inputs.delivery_run }} bug_slug={{ inputs.bug_slug }} with_mature_skill_test={{ inputs.with_mature_skill_test | to_json }} with_observe={{ inputs.with_observe | to_json }} {{ inputs.report }}" }
 
   - id: doctor-require
     type: shell
@@ -171,19 +183,23 @@ steps:
     integration: "{{ inputs.integration }}"
     input: { args: "slug={{ inputs.bug_slug }} {{ inputs.report }} delivery_run={{ inputs.delivery_run }} exploration=.specify/delivery/{{ inputs.delivery_run }}/exploration.md Read the exact coordinator-verified assessment reference; stop if it does not match this explicit slug. Consume the approved repair scope and red evidence; no silent scope expansion." }
 
-  - id: mature-skill-test
-    command: speckit.delivery.skill
-    integration: "{{ inputs.integration }}"
-    input:
-      args: >-
-        purpose=test lane=bugfix delivery_run={{ inputs.delivery_run }}
-        bug_slug={{ inputs.bug_slug }} scope=regression
-        assessment=.specify/bugs/{{ inputs.bug_slug }}/assessment.md
-        {{ inputs.report }} Use only the approved assessment's regression
-        scope and existing test entry points. With provider=builtin return
-        SKILL_ROUTE: builtin without editing; with provider=skill return the
-        bounded test result to the existing bug.test, Quality, Standards,
-        Review, and Evidence owners.
+  - id: mature-skill-test-if-requested
+    type: if
+    condition: "{{ inputs.with_mature_skill_test }}"
+    then:
+      - id: mature-skill-test
+        command: speckit.delivery.skill
+        integration: "{{ inputs.integration }}"
+        input:
+          args: >-
+            purpose=test lane=bugfix delivery_run={{ inputs.delivery_run }}
+            bug_slug={{ inputs.bug_slug }} scope=regression
+            assessment=.specify/bugs/{{ inputs.bug_slug }}/assessment.md
+            {{ inputs.report }} Use only the approved assessment's regression
+            scope and existing test entry points. With provider=builtin return
+            SKILL_ROUTE: builtin without editing; with provider=skill return the
+            bounded test result to the existing bug.test, Quality, Standards,
+            Review, and Evidence owners.
 
   - id: regression-test
     command: speckit.bug.test
@@ -456,7 +472,7 @@ steps:
 
   - id: review-gate
     type: gate
-    message: "Approve only a complete current snapshot-bound REVIEW_VERDICT: pass for all six dimensions, verified finding closure, full coverage, accepted independence, and passing regression evidence. Approval also confirms the exact ADR dispositions presented in the same review. Reject if a changed ADR has no agreed disposition or if any blocker remains. Read the full report at {{ steps.review-present.output.data.review_report }} before deciding."
+    message: "Approve only a complete current snapshot-bound REVIEW_VERDICT: pass for all six dimensions, verified finding closure, full coverage, accepted independence, and passing regression evidence. If the report lists changed ADRs, approve the named status transitions together with the Review; otherwise there is no ADR decision. Reject if any blocker remains or a proposed disposition is not accepted. This choice does not authorize pushing or opening a PR. Read the full report at {{ steps.review-present.output.data.review_report }} before deciding."
     show_file: "{{ steps.review-present.output.data.review_report }}"
     options: [approve, reject]
     on_reject: abort
@@ -470,7 +486,7 @@ steps:
   - id: decision-finalize
     command: speckit.decision.finalize
     integration: "{{ inputs.integration }}"
-    input: { args: "lane=bugfix delivery_run={{ inputs.delivery_run }} bug_slug={{ inputs.bug_slug }} assessment=.specify/bugs/{{ inputs.bug_slug }}/assessment.md exploration=.specify/delivery/{{ inputs.delivery_run }}/exploration.md {{ inputs.report }} Check the exact Bugfix scope and decisions presented at the preceding review gate. Follow Decision Finalize's Git-mode checkpoint before the freshness checks." }
+    input: { args: "lane=bugfix delivery_run={{ inputs.delivery_run }} bug_slug={{ inputs.bug_slug }} assessment=.specify/bugs/{{ inputs.bug_slug }}/assessment.md exploration=.specify/delivery/{{ inputs.delivery_run }}/exploration.md {{ inputs.report }} Check the exact Bugfix scope and decisions presented at the preceding review gate. Apply only the exact confirmed ADR dispositions locally, before Evidence and the first push of the completed candidate. Do not push or open a PR; use the same PR for the finalized ADRs and implementation." }
 
   - id: decision-check
     command: speckit.decision.check
@@ -609,33 +625,44 @@ steps:
             permitted artifacts under the supplied path using the shared Skill
             execution contract.
 
-  - id: evidence
-    command: speckit.evidence.collect
-    integration: "{{ inputs.integration }}"
-    input:
-      args: >-
-        lane=bugfix delivery_run={{ inputs.delivery_run }} bug_slug={{ inputs.bug_slug }}
-        evidence=.specify/delivery/{{ inputs.delivery_run }}/evidence.md
-        with_observe={{ inputs.with_observe }} capture_screenshots={{ inputs.capture_screenshots }}
-        observation=.specify/delivery/{{ inputs.delivery_run }}/observations
-        exploration=.specify/delivery/{{ inputs.delivery_run }}/exploration.md
-        assessment=.specify/bugs/{{ inputs.bug_slug }}/assessment.md
-        {{ inputs.report }} Bind this run's canonical evidence to the actual reviewed
-        content, explicit assessment, observation result, and original fix/test receipts.
+  - id: publication-closeout
+    type: if
+    condition: "{{ inputs.with_evidence }}"
+    then:
+      - id: evidence
+        command: speckit.evidence.collect
+        integration: "{{ inputs.integration }}"
+        input:
+          args: >-
+            lane=bugfix delivery_run={{ inputs.delivery_run }} bug_slug={{ inputs.bug_slug }}
+            evidence=.specify/delivery/{{ inputs.delivery_run }}/evidence.md
+            with_observe={{ inputs.with_observe }} capture_screenshots={{ inputs.capture_screenshots }}
+            observation=.specify/delivery/{{ inputs.delivery_run }}/observations
+            exploration=.specify/delivery/{{ inputs.delivery_run }}/exploration.md
+            assessment=.specify/bugs/{{ inputs.bug_slug }}/assessment.md
+            {{ inputs.report }} Bind this run's canonical evidence to the actual reviewed
+            content, explicit assessment, observation result, and original fix/test receipts.
 
-  - id: runtime-require-evidence
-    type: shell
-    run: >-
-      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} require
-      --run {{ inputs.delivery_run }} --kind evidence
+      - id: runtime-require-evidence
+        type: shell
+        run: >-
+          {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} require
+          --run {{ inputs.delivery_run }} --kind evidence
 
-  - id: handoff
-    command: speckit.delivery.handoff
-    integration: "{{ inputs.integration }}"
-    input: { args: "delivery_run={{ inputs.delivery_run }} lane=bugfix {{ inputs.report }} Render a truthful handoff and stop before publication; do not push, create, or merge the PR." }
+      - id: handoff
+        command: speckit.delivery.handoff
+        integration: "{{ inputs.integration }}"
+        input: { args: "delivery_run={{ inputs.delivery_run }} lane=bugfix {{ inputs.report }} Render a truthful handoff and stop before publication; do not push, create, or merge the PR." }
 
-  - id: runtime-phase-handoff
-    type: shell
-    run: >-
-      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} phase
-      --run {{ inputs.delivery_run }} --name handoff
+      - id: runtime-phase-handoff
+        type: shell
+        run: >-
+          {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} phase
+          --run {{ inputs.delivery_run }} --name handoff
+    else:
+      - id: pr-ready
+        type: shell
+        output_format: json
+        run: >-
+          {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} pr-ready
+          --run {{ inputs.delivery_run }}

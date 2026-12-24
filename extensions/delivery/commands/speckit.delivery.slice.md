@@ -270,7 +270,10 @@ extension (or `templates/slices.md` under its resolved root). Write the complete
 plan to `.specify/delivery/<run>/slices.md`, honoring `artifact_policy`, in the
 artifact language recorded by the exploration packet per
 `.specify/extensions/delivery/templates/language.md`; keep task IDs, paths,
-flags, and machine fields literal. Compute
+flags, and machine fields literal. Write the template's `ENTRY_*` fields from
+the current frozen Run and resolved initial topology. Verify their ref names
+locally; when the topology or first base is unresolved, report `needs_decision`
+instead of inventing an entry. Compute
 `SLICE_PLAN_FINGERPRINT` over the presented plan content (including task mapping,
 classification and required probes, execution/publication modes, publication
 groups, merge policy, and required evidence) with a recorded method/manifest

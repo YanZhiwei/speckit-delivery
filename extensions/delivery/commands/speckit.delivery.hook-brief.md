@@ -14,9 +14,9 @@ adapter receives no `key=value` arguments.
 
 ## Procedure
 
-1. Resolve the active run through the shared contract. With no active run or an
-   ambiguous selection, stop with the shared output; a plain Spec Kit project
-   keeps its normal Core/Bug behavior.
+1. Resolve the active run through the shared contract. With no active run,
+   `before_implement` returns its inline implementation context or skips, and
+   `before_bug_fix` skips. Follow the shared selection instructions when ambiguous.
 2. **Reuse:** when this session already rendered a Quality Brief for the same
    run, target paths, approved plan/assessment identity, and current contents,
    report `ACTION: reused` and restate its applicable rules instead of
@@ -36,10 +36,13 @@ adapter receives no `key=value` arguments.
    verified approved assessment and red evidence. During a review-repair
    continuation, supply the current round directory and repaired-content
    identity; never reuse the initial run's brief for changed contents.
-5. The brief is advisory: it runs no full test suite, edits nothing, and is not
-   a Quality/Standards/Review verdict. Post-edit closure still belongs to
-   `speckit.quality.check`, Standards Review, and independent Review through
-   their owning workflow.
+5. For Core Implement attach the task's applicable approved references from
+   the Phase handoff in
+   `.specify/extensions/delivery/templates/exploration.md` to the brief, also
+   when reusing it. The brief is advisory: it runs no full test suite, edits
+   nothing, and is not a Quality/Standards/Review verdict. Post-edit closure
+   belongs to `speckit.quality.check`, Standards Review, and independent Review
+   through their owning workflow.
 
 ## Completion
 

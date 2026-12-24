@@ -157,6 +157,10 @@ class TaskClosure:
 
     def start(self, task: str, branch: str, inputs: list[str]) -> dict[str, Any]:
         state = self.runtime.load()
+        if state.get("execution_unit") == "story":
+            raise self.error("Use story-start for a Story-mode Feature run, not task-start.")
+        if "converge" in state["pending"]:
+            raise self.error("Converge still owns a pending queue transition; record or recover its original ticket before task-start.")
         mode = self._mode(state)
         path, text, entries = self._queue(state)
         if dict(entries).get(task) != " ":
@@ -457,9 +461,210 @@ class TaskClosure:
         self._save(self._path(task), record)
         return record
 
+    def _story_path(self, story: str) -> Path:
+        if not isinstance(story, str) or not re.fullmatch(r"US[1-9]\d*", story):
+            raise self.error("Use an exact approved User Story ID, such as US1.")
+        return self.runtime.inside(self.runtime.local / "story-closures" / f"{story}.json")
+
+    def _story_context(self, state: dict[str, Any], *, verify_design: bool = True) -> dict[str, Any]:
+        if state.get("execution_unit") != "story":
+            raise self.error("Story closure is available only for a Story-mode Feature run.")
+        entry = self.runtime._story_entry(state, check_ref=False)
+        if state.get("feature_profile") == "core":
+            if verify_design:
+                self.runtime._require_design_approval(state)
+            if state.get("core_execution_identity") != entry["identity"] or not state.get("execution_head"):
+                raise self.error("Run Core Story handoff preflight against the approved design before Ralph.")
+        else:
+            approval = state["approvals"].get("execution", {})
+            if (approval.get("choice") != "approve" or approval.get("execution_identity") != entry["identity"]
+                    or not state.get("execution_head")):
+                raise self.error("Require the approved Story handoff and planning checkpoint before Ralph.")
+        return entry
+
+    def _story_records(self, state: dict[str, Any], entry: dict[str, Any]) -> list[dict[str, Any]]:
+        records = []
+        expected_parent = state["execution_head"]
+        seen_open = False
+        for group in entry["groups"]:
+            path = self._story_path(group["story"])
+            if not path.is_file():
+                seen_open = True
+                continue
+            record = read(path)
+            if (seen_open or record.get("delivery_run") != self.runtime.run or record.get("story") != group["story"]
+                    or record.get("tasks") != group["tasks"] or record.get("parent") != expected_parent
+                    or record.get("branch") != entry["execution_branch"] or record.get("status") not in {"started", "gated", "implemented"}):
+                raise self.error("Story receipts must form an exact prefix of the approved queue and commit chain.")
+            records.append(record)
+            if record["status"] != "implemented":
+                seen_open = True
+            else:
+                expected_parent = record["commit"]
+        directory = self.runtime.local / "story-closures"
+        if {path.stem for path in directory.glob("*.json")} != {record["story"] for record in records}:
+            raise self.error("Story receipt is not part of the approved Story handoff.")
+        return records
+
+    def story_start(self, story: str, branch: str, inputs: list[str]) -> dict[str, Any]:
+        state = self.runtime.load()
+        entry = self._story_context(state)
+        if branch != entry["execution_branch"] or self._branch() != branch:
+            raise self.error("Use the approved Ralph branch in the current worktree for every Story.")
+        if "converge" in state["pending"]:
+            raise self.error("Recover the pending Converge ticket before starting a Story.")
+        path = self._story_path(story)
+        records = self._story_records(state, entry)
+        active = records[-1] if records and records[-1]["status"] != "implemented" else None
+        allowed = [self.runtime.relative(self.runtime.inside(name)) for name in inputs]
+        if (not allowed or len(set(allowed)) != len(allowed) or any(name in {"", "."} or "*" in name
+                or name.startswith((".git/", ".specify/delivery/")) or self.runtime._operational_record(name) for name in allowed)):
+            raise self.error("Story start needs exact allowed paths from its Tasks; no globs or run bookkeeping.")
+        if active:
+            if active["story"] != story or active["allowed_paths"] != allowed or active["parent"] != self._head():
+                raise self.error("Recover the original active Story and its exact scope; do not start another occurrence.")
+            return active
+        if len(records) >= len(entry["groups"]) or entry["groups"][len(records)]["story"] != story:
+            raise self.error("Start only the next approved unimplemented Story.")
+        if self._head() != (records[-1]["commit"] if records else state["execution_head"]) or self.runtime.execution_dirty_paths():
+            raise self.error("Story start needs the exact previous checkpoint/Story commit and a clean entry.")
+        tasks_path, text, tasks = self._queue(state)
+        completed = {task for record in records for task in record["tasks"]}
+        if {task for task, mark in tasks if mark != " "} != completed:
+            raise self.error("Queue checkboxes do not match the already verified Story prefix.")
+        record = {"schema_version": 1, "delivery_run": self.runtime.run, "story": story,
+                  "tasks": entry["groups"][len(records)]["tasks"], "branch": branch, "parent": self._head(),
+                  "status": "started", "allowed_paths": allowed, "tasks_path": self.runtime.relative(tasks_path),
+                  "tasks_before_b64": base64.b64encode(text.encode("utf-8")).decode("ascii")}
+        self._save(path, record)
+        return record
+
+    def _story_queue_after(self, record: dict[str, Any]) -> str:
+        before = base64.b64decode(record["tasks_before_b64"], validate=True).decode("utf-8")
+        selected = set(record["tasks"])
+        marks = [m for m in TASK.finditer(before) if m[2] in selected]
+        if {m[2] for m in marks} != selected or any(m[1] != " " for m in marks):
+            raise self.error("Story preimage must contain its exact unchecked Task IDs.")
+        for match in reversed(marks):
+            before = before[:match.start(1)] + "x" + before[match.end(1):]
+        return before
+
+    def story_gate(self, story: str, file: str | None) -> dict[str, Any]:
+        state = self.runtime.load()
+        entry = self._story_context(state)
+        records = self._story_records(state, entry)
+        if not records or records[-1]["story"] != story or records[-1]["status"] == "implemented":
+            raise self.error("Verify only the active Story before its commit.")
+        record = records[-1]
+        if self._branch() != record["branch"] or self._head() != record["parent"]:
+            raise self.error("The active Story branch or HEAD changed before verification.")
+        path, text, _ = self._queue(state)
+        if text.encode("utf-8") != base64.b64decode(record["tasks_before_b64"], validate=True):
+            raise self.error("Do not change the queue before the Story gate; record acceptance evidence first.")
+        evidence = self.runtime.inside(file) if file else None
+        if evidence is None or not evidence.is_relative_to(self.runtime.local) or not evidence.is_file():
+            raise self.error("Story gate needs its native acceptance JSON under this run's runtime directory.")
+        report = read(evidence)
+        checks = report.get("checks")
+        if (report.get("story") != story or report.get("tasks") != record["tasks"] or not isinstance(checks, list)
+                or not checks or any(not isinstance(check, dict) or not check.get("description") or check.get("verdict") != "pass"
+                                     for check in checks)):
+            raise self.error("Story acceptance must name all its tasks and contain actual passing checks.")
+        for check in checks:
+            reference = self.runtime.reference(check.get("report"))
+            if not reference.is_relative_to(self.runtime.directory):
+                raise self.error("Story acceptance evidence must belong to this delivery run.")
+        for name in self.runtime.execution_dirty_paths():
+            if not self._within_allowed(name, record):
+                raise self.error(f"Story changed a path outside its approved Task scope: {name}")
+        record.update(status="gated", tree=self._reviewed_tree(),
+                      evidence={"path": self.runtime.relative(evidence), "sha256": hashlib.sha256(evidence.read_bytes()).hexdigest()},
+                      checks=checks)
+        self._save(self._story_path(story), record)
+        return record
+
+    def _verify_story_commit(self, record: dict[str, Any], commit: str) -> None:
+        if not isinstance(commit, str) or not OBJECT.fullmatch(commit):
+            raise self.error("Story record needs a full commit SHA.")
+        if self.runtime.git("rev-list", "--parents", "-n", "1", commit).decode().split() != [commit, record["parent"]]:
+            raise self.error("The Story commit must have the Story-start HEAD as its sole parent.")
+        message = self.runtime.git("show", "-s", "--format=%B", commit).decode("utf-8", errors="replace")
+        if not re.search(rf"(?<![A-Za-z0-9_]){re.escape(record['story'])}(?![A-Za-z0-9_])", message):
+            raise self.error("Identify the exact User Story in the commit message.")
+        actual = self._tree(commit)
+        expected = dict(record["tree"])
+        if record.get("closed_queue") is not None:
+            expected[record["tasks_path"]] = record["closed_queue"]
+        if actual != expected:
+            raise self.error("Story commit differs from its gated tree or exact Task checkbox transition.")
+        self.runtime.reference(record["evidence"])
+        for check in record["checks"]:
+            self.runtime.reference(check["report"])
+        self.runtime.git("merge-base", "--is-ancestor", commit, self._head())
+
+    def story_record(self, story: str, commit: str) -> dict[str, Any]:
+        state = self.runtime.load()
+        entry = self._story_context(state)
+        records = self._story_records(state, entry)
+        if not records or records[-1]["story"] != story or records[-1]["status"] not in {"gated", "implemented"}:
+            raise self.error("Record only the latest gated Story on the approved branch.")
+        record = records[-1]
+        if record["status"] == "implemented":
+            if record["commit"] != commit:
+                raise self.error("A Story cannot be rebound to a different implementation commit.")
+            self._verify_story_commit(record, commit)
+            return record
+        if self._branch() != record["branch"] or self._head() != commit or self.runtime.execution_dirty_paths():
+            raise self.error("Record the exact current Story commit on the approved clean branch.")
+        path, text, _ = self._queue(state)
+        if text != self._story_queue_after(record):
+            raise self.error("A Story commit may mark only the selected Story's Task checkboxes.")
+        tracked = record["tree"].get(record["tasks_path"])
+        original = self._tree(record["parent"]).get(record["tasks_path"])
+        if tracked != original:
+            raise self.error("Story execution cannot change the queue's tracking or original committed contents before its gate.")
+        closed_queue = None if tracked is None else {
+            "mode": tracked["mode"],
+            "oid": self.runtime.git("hash-object", f"--path={record['tasks_path']}", str(path)).decode().strip(),
+        }
+        record.update(status="implemented", commit=commit, closed_queue=closed_queue)
+        self._verify_story_commit(record, commit)
+        self._save(self._story_path(story), record)
+        return record
+
+    def _audit_stories(self, state: dict[str, Any]) -> dict[str, Any]:
+        entry = self._story_context(state, verify_design=False)
+        records = self._story_records(state, entry)
+        if len(records) != len(entry["groups"]) or any(record["status"] != "implemented" for record in records):
+            raise self.error("Every Story must have one verified implementation commit before final closure.")
+        _, text, tasks = self._queue(state)
+        if any(mark == " " for _, mark in tasks) or text != self._story_queue_after(records[-1]):
+            raise self.error("Current task queue differs from the completed Story chain.")
+        task_records = []
+        for record in records:
+            self._verify_story_commit(record, record["commit"])
+            task_records.extend({"task": task, "story": record["story"], "commit": record["commit"],
+                                 "evidence": record["evidence"]} for task in record["tasks"])
+        return {"audited": True, "mode": "batch", "implementation": True, "delivery_run": self.runtime.run,
+                "head": self._head(), "task_count": len(tasks), "task_ids": [task for task, _ in tasks], "tasks": task_records}
+
     def pending(self) -> list[dict[str, Any]]:
         state = self.runtime.load()
         mode = self._mode(state)
+        if state.get("execution_unit") == "story":
+            directory = self.runtime.inside(self.runtime.local / "story-closures")
+            if not directory.exists():
+                return []
+            entry = self._story_context(state, verify_design=False)
+            records = self._story_records(state, entry)
+            open_records = [record for record in records if record["status"] != "implemented"]
+            # Completed Story receipts describe the reviewed implementation.
+            # An ADR finalized after Review need not match the pre-Ralph design bytes.
+            if state.get("feature_profile") == "core" and (open_records or len(records) < len(entry["groups"])):
+                self.runtime._require_design_approval(state)
+            return [{"task": record["story"], "status": record["status"], "mode": "story",
+                     "branch": record["branch"], "pre_commit_head": record["parent"]}
+                    for record in open_records]
         directory = self.runtime.inside(self.runtime.local / "task-closures")
         if not directory.exists():
             return []
@@ -525,6 +730,8 @@ class TaskClosure:
 
     def _audit_implementation(self, state: dict[str, Any]) -> dict[str, Any]:
         state = state or self.runtime.load()
+        if state.get("execution_unit") == "story":
+            return self._audit_stories(state)
         _, current_text, entries = self._queue(state)
         unchecked = [task for task, mark in entries if mark == " "]
         if unchecked:

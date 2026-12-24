@@ -41,8 +41,8 @@ native owners retain semantic verdict authority.
 
 ```text
 discover decisions → explore code/history/references → scope approval
-→ specify → clarify → spec approval → resolve ADRs → plan → Proposed ADR → design approval
-→ implement → review → reconcile HEAD → Accepted ADR
+→ specify → clarify → resolve ADRs → plan → Proposed ADR (if needed) → design approval
+→ implement → review → reconcile changed ADRs against HEAD
 ```
 
 An ADR is thematic and durable; a Spec is feature-scoped; a Constitution is
@@ -53,14 +53,12 @@ Delivery Explore owns the current implementation baseline, evidence, and
 candidate scope packet; it does not own ADR policy, Bug root-cause diagnosis, or
 exact implementation design. The router and workflow own scope approval and lane
 changes; the existing plan gate owns
-design approval. Feature runs Core Spec Kit stages one at a time with a reading
-review after each: Specify shows the spec, Clarify shows the final spec and
-checklist, Plan shows the plan and supporting process files, Tasks shows the task
-queue, and Analyze shows its report before the combined execution gate. Each
-review reproduces the actual files, checks the recorded artifact language, and
-stops for the user's actual continue/revise choice. These are not new Delivery
-approvals: the three formal gates remain scope, design, and execution/slice.
-Core Spec Kit retains spec/plan/tasks ownership. Current and
+design approval. Feature runs Core Spec Kit stages in order. Specify, Clarify,
+and Tasks check the actual files and record a summary. Passing checks progress
+without a separate confirmation. The three formal planning gates remain scope,
+design, and execution/slice. The design gate reviews the Plan and supporting
+files, while execution uses the original Analyze report. Core Spec Kit retains
+spec/plan/tasks ownership. Current and
 candidate directory trees are shown before specification; finalized paths,
 responsibilities, interfaces, and tests are reviewed before tasks. See the
 [Delivery contract](extensions/delivery/README.md). Lightweight changes do not
@@ -231,8 +229,9 @@ Delivery registers Spec Kit extension hooks through argument-less
 [hook contract](extensions/delivery/templates/hooks.md), for Specify, Plan,
 Tasks, Implement, Converge, and Bug assess/fix/test lifecycle events. Adapters
 resolve exactly one active run through the read-only runtime `active`
-operation (no active run means a no-op, multiple runs require a user choice),
-reuse current native artifacts before dispatching an owner, and cover direct
+operation (multiple runs require a user choice). Without a run, Core context
+adapters pass applicable project references inline and other adapters skip.
+Hooks reuse current native artifacts before dispatching an owner, and cover direct
 Core/Bug command invocations. Portable workflows keep their explicit steps and
 reuse hook-produced artifacts instead of repeating the work. Hooks never create
 runtime tickets or attempt budgets, never record design/assessment/execution/

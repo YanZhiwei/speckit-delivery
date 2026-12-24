@@ -26,10 +26,14 @@ may weaken an existing quality, review, or approval requirement.
    `lane`, `phase`, `bindings`, `approvals`, `pending_stages`, `blockers`, and `next_action`.
    Every later helper call passes that explicit `--run`; never guess the newest
    run, a Feature directory name, or a Bug slug from the filesystem.
-3. `selection: none` means there is no active Delivery run. Report
-   `ACTION: skipped` with `REASON: no-active-run` in the output block and let
-   the surrounding Core/Bug command continue unchanged. Do not initialize a
-   run, invent an id, or create Delivery artifacts.
+3. `selection: none` means there is no active Delivery run. For the Core
+   context adapters at `before_specify`, `before_plan`, `before_tasks`, and
+   `before_implement`, use [Project context for Spec Kit stages](exploration.md#project-context-for-spec-kit-stages)
+   inline with `DELIVERY_RUN: none`, `ACTION: briefed`, `REASON: project-context`,
+   and `ARTIFACTS: inline` when there is applicable context. Other events, or
+   a context adapter with no applicable sources, report `ACTION: skipped` with
+   `REASON: no-active-run`. Continue the surrounding command without creating
+   a run, Delivery artifacts, or an approval.
 4. `selection: ambiguous` means more than one active run exists. Ask the user
    which run the current request belongs to and stop the adapter; never pick
    one by recency or name.
@@ -71,11 +75,14 @@ dispatching the native owner command:
 
 - Adapters write only the native owner's canonical artifact for the selected
   run: `exploration.md`, `decision-context.md`, `code-context.md`, `slices.md`,
-  `simplifications.md`, Proposed ADR records, or an inline brief.
+  `simplifications.md`, Proposed ADR records, or an inline brief. The
+  `after_plan` adapter may delegate Delivery's `action=prepare-design` to
+  prepare the existing packet fingerprint and design inputs (not a gate receipt).
 - Helper calls are direct CLI invocations without `--workflow-run` or
   `--operation-id`. Adapters may use `bind` for the actual Feature/assessment
   identity, `require --kind plan-preflight` after Plan, and
-  `require --kind design-approval` before Tasks. Other `require` checks and the
+  `require --kind design-approval` and `require --kind queue-edit` before Tasks, plus the read-only
+  `needs --kind adr-proposal` after Plan. Other `require` checks and the
   `begin`, `record`, `owner-result`,
   `reserve`, `complete`, `phase`, `outcome`, `close-record`, and task-* operations
   belong to the workflow/coordinator.

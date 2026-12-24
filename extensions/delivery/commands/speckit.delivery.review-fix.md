@@ -72,12 +72,18 @@ existing report/checkpoint is a recovery blocker, not permission to reset state.
      in the task packet/receipt before closure checks. Do not invoke Ralph recursively,
      change its checkbox, or create its closure commit. Ralph owns checks and
      re-review.
-   - **Feature, outgoing-diff:** require the explicit canonical `slices` path and
+   - **Feature, Story-mode outgoing diff:** use the exact approved Story handoff
+     and confirmed findings. Repair only source/test/docs within the approved
+     work and preserve the implemented Story commits and task definitions.
+     If a fix requires new Tasks, a different Story dependency or scope/design
+     change, stop for the owning planning decision instead of rewriting the
+     approved handoff or opening a second queue. Do not invoke Slice.
+   - **Feature, explicit layered or legacy outgoing-diff:** require the explicit canonical `slices` path and
      recorded `SLICE_APPROVAL: approved` snapshot; missing context is blocked, not
-     a reason to fall back to a non-sliced Ralph run. Have the Core task owner
-     (append-only Converge or a Tasks regeneration) add/reopen repair tasks retaining
-     finding-ID references; do not hand-edit, renumber, reorder, or invent Core task
-     items. Map every changed TaskID to an approved slice. If any mapping, queue, or
+     a reason to fall back to a non-sliced Ralph run. If repair needs new tasks,
+     run Runtime `require --kind queue-edit` on the same run first. Have Core Tasks
+     add repair work with finding-ID references and preserve completed items; do
+     not hand-edit, renumber, reorder, or invent Core task items. Map every changed TaskID to an approved slice. If any mapping, queue, or
      slice identity changed, run
      Delivery Slice for the renewed mapping, Analyze, the combined execution/slice
      gate, and its approval writer before execution; never edit the slice map from

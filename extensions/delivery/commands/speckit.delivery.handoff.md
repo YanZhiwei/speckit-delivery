@@ -4,6 +4,11 @@ description: "Render a durable pull-request handoff from final requirements, dec
 
 # Delivery Handoff
 
+This command renders the governed Evidence-bound handoff. The normal SD closeout
+uses Runtime `pr-ready` (or `core-finish` for Core Feature) and the result's PR
+summary. Do not invoke this command solely to duplicate that summary or make
+normal PR creation wait for a provider job that starts only after opening it.
+
 ## Input and run/output binding
 
 Read `$ARGUMENTS`. A direct delivery workflow must supply
@@ -94,7 +99,17 @@ without `--body-file` read the target repository's `.github` template. Only
 `speckit.delivery.init`, with explicit user approval, may install a static
 project template; this command always renders the current change.
 
-## Slice and publication modes
+## Story-mode publication
+
+For a bound Story-mode Run, `mode=story` renders one PR from the approved Story
+handoff and verified Story commits. Use the exact `target_ref` and execution
+branch from the same approval; strip the Git ref namespace only when formatting
+for the provider. Summarize each Story's covered Task IDs, implementation commit
+and observed acceptance from existing receipts/Evidence. Do not load or invent
+`slices.md`, create a PR per Story, or treat Handoff as publication authority.
+Use the common Evidence, Review, ADR and publication rules below.
+
+## Slice and publication modes (legacy or explicit layered delivery only)
 
 Read the approved
 `.specify/delivery/<delivery_run>/slices.md` when present. The Delivery Slice
@@ -180,6 +195,12 @@ Always include:
 For Git-mode Evidence, include the four machine fields in the final publication
 body and carry the sealed Evidence in this PR/MR. The candidate must already
 have its explicitly approved ADRs and their indexes finalized and committed.
+Keep implementation, ADR, and sealed Evidence commits local until the final
+candidate is ready for the first authorized publication. If a draft already
+exists, update that same PR/MR and branch. Do not defer ADR confirmation to
+Handoff, push an intermediate candidate solely for confirmation, or suggest a
+separate ADR PR. Follow the Git outcome policy in the installed Delivery
+`templates/runtime.md`.
 The authorized publisher runs the [final publication check](../templates/runtime.md#final-publication-check)
 against the actual candidate commit before marking it ready for merge. Provide
 this check as the next action for manual publication. Omit `PR_CLOSE_HINT` for
@@ -215,7 +236,7 @@ Include these sections only when applicable:
   when a real scenario was exercised against the reviewed revision. Green
   automated tests alone do not establish this status. Route `needs-clarify`
   through Clarify or Scope, `needs-replan` through Plan/ADR or Tasks, and
-  implementation-only gaps through Converge.
+  implementation-only gaps through the existing Review repair route.
 - **Rollup**: mapped slices, aggregate evidence, final merge method, and
   whole-feature rollback.
 - **UI/manual flow** supports reproducible steps and actual results. When visual
@@ -383,6 +404,22 @@ to rerun with an explicit `lane` and `delivery_run`. The hints are never execute
 and publication/merging/closing still require separate user authorization. The
 next action must say whether the user must publish first or wait for and then
 verify the outcome before invoking Close.
+
+### Durable handoff when Specs stay local
+
+Use the bound Spec, Plan and verification results as inputs, not as published
+links. In the existing PR body, preserve the change intent, material acceptance
+criteria, and actual results so a clean checkout or future reader need not have
+`specs/`, the local run workspace, or this conversation. Link the existing Issue
+and sealed Evidence for detail; do not create a duplicate delivery document.
+
+When the change affects a lasting behavior, public interface, or configuration
+contract, link the authoritative tracked documentation section and actual
+schema/default or test where applicable. Required updates belong to the
+implementation or Docs Sync before outgoing Review; missing required coverage
+returns to that owner, not to a last-minute Handoff edit. Link an existing ADR
+when it governs the change; do not create one to preserve a Spec or PR summary.
+No ADR link is required for a change with no applicable architecture decision.
 
 The rendered body is run workspace, not a second durable record. Under
 `artifact_policy: ephemeral`, keep the body local and publish it through

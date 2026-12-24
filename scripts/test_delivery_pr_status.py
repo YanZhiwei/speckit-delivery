@@ -82,6 +82,36 @@ class DeliveryPrStatusTest(unittest.TestCase):
         with self.assertRaises(STATUS.PrStatusError):
             STATUS.parse_pr_reference("feature/export")
 
+    def test_bound_observation_rejects_a_head_change_while_reading_checks(self):
+        view = self._view()
+        runner = self._runner(view=view, checks=[], required={"contexts": []}, threads=self._threads())
+        reads = 0
+
+        def run(command, timeout):
+            nonlocal reads
+            if command[1:3] == ["pr", "view"]:
+                reads += 1
+                if reads == 2:
+                    return json.dumps({**view, "headRefOid": "b" * 40})
+            return runner(command, timeout)
+
+        with self.assertRaisesRegex(STATUS.PrStatusError, "changed during observation"):
+            STATUS.collect_status("42", "example/project", run_command=run, verify_head=True)
+
+    def test_bound_observation_retains_identity_when_checks_are_unavailable(self):
+        view = self._view()
+        runner = self._runner(view=view, checks=[], required={"contexts": []}, threads=self._threads())
+
+        def run(command, timeout):
+            if command[1:3] == ["pr", "checks"]:
+                raise STATUS.PrStatusError("checks not visible")
+            return runner(command, timeout)
+
+        result = STATUS.collect_status("42", "example/project", run_command=run, verify_head=True)
+        self.assertEqual(result["head_revision"], view["headRefOid"])
+        self.assertEqual(result["status"], "unverified")
+        self.assertEqual(result["checks"]["required_source"], "unavailable")
+
     def test_required_failed_check_blocks_before_optional_failure(self):
         result = STATUS.collect_status(
             "42",

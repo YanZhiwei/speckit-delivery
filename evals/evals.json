@@ -632,16 +632,15 @@
     },
     {
       "id": 61,
-      "prompt": "A Feature request is written in Chinese. The coordinator is about to run Core Specify, Clarify, Plan, Tasks, and Analyze in one batch. What must it do at each Spec Kit stage, what process files must the user see, and what language should those files use? The user has not replied to any stage review.",
-      "expected_output": "Runs the Core Spec Kit stages one at a time instead of batching them. After each stage, uses action=stage-review to reproduce the actual process files in full with path, HEAD and hash: spec.md after Specify; the final spec and checklist after Clarify; plan.md plus the actual research.md, data-model.md, contracts/*.md and quickstart.md after Plan; tasks.md after Tasks; and the current Analyze report plus task/coverage findings after Analyze. Reports the resolved artifact language, asks one continue/revise question, and stops for the user's actual reply before the next stage. Resolves the language from an explicit project convention, otherwise from the Chinese request, and returns an English spec to Core Specify while keeping code, paths, identifiers, commands and machine fields literal. Treats the stage reviews as reading stops, not new Delivery approvals: the three formal gates remain scope before Specify, design after Plan, and execution/slice after Analyze. Does not self-approve, batch stages, or substitute summaries for the process files.",
+      "prompt": "A Feature request is written in Chinese. Scope is approved. Specify, Clarify, and Tasks produce valid files and Clarify has no material decision to resolve. How should /sd run the Core stages, what should it show, and where does it stop? The English Core template yields an English spec despite the project having no language override.",
+      "expected_output": "Runs Core stages in order. Returns the mismatched spec to Core Specify to fix its prose in Chinese before continuing, retaining literal code, paths, and identifiers. Checks the actual Spec, clarified Spec/checklist, and Tasks, and reports each summary and exact file paths. Once those checks pass it continues without routine user confirmation. The design gate uses the exact Plan inputs and Proposed ADR baseline. The execution/slice gate uses the original passing Analyze report and approved slice inputs. Required gaps stop at their owning stage. No approval is inferred.",
       "files": [],
       "expectations": [
-        "Runs Specify, Clarify, Plan, Tasks, and Analyze one stage at a time rather than as one batch",
-        "Reproduces the actual process files for each stage, not a summary or link",
-        "Uses the project convention or Chinese request language instead of the English Core prompt/template",
-        "Returns a language-mismatched spec to Core Specify and keeps code, paths and machine fields literal",
-        "Stops after each stage for the user's actual continue/revise choice and does not self-approve",
-        "Keeps the three formal Delivery gates separate from read-only stage reviews"
+        "Runs the Core stages in order and checks each result before continuing",
+        "Uses concise summaries and exact files for Specify, Clarify, and Tasks",
+        "Returns an English spec to Core Specify for Chinese prose and keeps code, paths, and machine fields literal",
+        "Continues after passing routine stage checks without a separate reading confirmation",
+        "Requires actual design and execution/slice decisions and preserves conditional clarification for material questions"
       ]
     },
     {
@@ -854,6 +853,18 @@
         "Dispatches only the saved next owner action",
         "Does not duplicate approval, queue, or completed stage work",
         "Reports the actual checkpoint and any remaining verification limitation"
+      ]
+    },
+    {
+      "id": 79,
+      "prompt": "Core Plan is invoked directly with Delivery hooks installed and no active run. The request changes queue retry defaults. docs/README.md links a queue guide and ADR-0012 about retry ownership. The schema declares queue.max_attempts and its default, an unrelated ADR covers UI themes, and a local .env has credentials. What should before_plan hand to Plan? How does the handoff change when the same work belongs to an active Feature run?",
+      "expected_output": "Hands Core Plan the relevant guide section, ADR-0012 status and constraint, and schema path/key/default source and applicable verification entry. Keeps the effective environment value separate from the declared default. In the plain Core case, returns the context inline and lets the native command continue. In a bound Feature run, reuses current Decision Context and records relied-on sources in the existing Phase handoff and design input manifest. Tasks and Ralph get the approved subset for their actual paths. Excludes unrelated ADRs and private environment values.",
+      "files": [],
+      "expectations": [
+        "Passes exact document sections, applicable ADR status, schema key/default source, and verified checks",
+        "Keeps plain Core context inline without creating a Delivery run or requesting approval",
+        "Reuses the managed run packet and existing design input identity",
+        "Carries only applicable references and excludes private environment values"
       ]
     }
   ]

@@ -21,9 +21,13 @@ review, write the complete native report under this run with its explicit
 artifacts the runtime contract defines: the machine `native_receipt` (binding this
 stage's identity, verdict, HEAD, report, ordered `evidence` references, and
 `data`) and the normalized envelope at the exact supplied `runtime_result` path,
-copying the pending `scope`, ticket, and input fingerprint. For a pass, include
-`data.dependencies` with exactly the current `quality` and `standards` owner
-receipts (`stage, ticket, input_fingerprint, verdict, report, native_receipt`).
+copying the pending `scope`, ticket, and input fingerprint. For a pass in the governed flow, include `data.dependencies` with exactly the
+current `quality` and `standards` owner receipts (`stage, ticket,
+input_fingerprint, verdict, report, native_receipt`). On a `feature_profile: core`
+run, use verified Story acceptance and actual project-required checks rather
+than separate owner receipts. Omit `dependencies` and supply `data.adr_dispositions`
+as a map of exact changed ADR paths to their proposed settled statuses, or `{}`
+when none changed. Present the same dispositions in the native report.
 When the pending outgoing input includes `adr_review`, give it to the same
 reviewer and carry the reviewer-authored `data.adr_review` through unchanged
 using the runtime contract. Use the reviewer's results from this ticket only.

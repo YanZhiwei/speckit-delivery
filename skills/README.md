@@ -76,13 +76,12 @@ before claiming end-to-end support for a host.
 
 ## Mature Skills used by Delivery owners
 
-Delivery uses mature Skills inside existing owners through `skill_routes` in
-the project-local `delivery-config.yml`. New Delivery configurations bind the
-fixed revisions below with `provider: skill` and `fallback: block`. A project
-must install each exact resource in its native host directory and preserve the
-recorded local SHA-256 digest before Doctor can verify the route.
+Delivery can use mature Skills inside existing owners through `skill_routes`
+in the project-local `delivery-config.yml`. Defaults use native owners with
+`provider: builtin`. If a project opts in, Doctor verifies the selected local
+resources and their recorded digests; it does not install or fetch them.
 
-The fixed routes are:
+The optional pinned routes are:
 
 | Route | Reference Skill | Delivery owner |
 | --- | --- | --- |
@@ -95,8 +94,8 @@ These fixed resources supply execution guidance. Spec Kit retains requirement,
 planning, task, and acceptance ownership. Delivery retains path scope, task
 commits, Quality, Standards, Review, Evidence, and Handoff. Read the
 [direct Skill contract](../extensions/delivery/templates/skill-execution.md)
-and the resource paths in [the Delivery config template](../extensions/delivery/config-template.yml)
-before configuring a route.
+and [optional pinned bindings](../extensions/delivery/skill-routes.opt-in.yml)
+before enabling a route.
 
 ## Optional exact `$sd` facade
 

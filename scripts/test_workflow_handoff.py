@@ -54,7 +54,7 @@ class WorkflowHandoffTest(unittest.TestCase):
         workflow = yaml.safe_load((ROOT / "workflows" / workflow_id / "workflow.yml").read_text(encoding="utf-8"))
         steps = {step["id"]: step for step in workflow["steps"]}
         feature = workflow_id == "feature-delivery"
-        gate_id = "scope-gate" if feature else "assessment-gate"
+        gate_id = "spec-gate" if feature else "assessment-gate"
         consumer_id = "specify" if feature else "decision-context"
         choice_key = "scope_approval" if feature else "assessment_approval"
         inputs = {"delivery_run": "probe-run-1", "bug_slug": "actual-bug-not-run-id", "integration": "opencode", "spec": "probe feature", "report": "probe defect"}
@@ -62,7 +62,10 @@ class WorkflowHandoffTest(unittest.TestCase):
         seen = []
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            packet = root / ".specify/delivery/probe-run-1/exploration.md"
+            packet = root / ".specify/delivery/probe-run-1" / ("decision-context.md" if feature else "exploration.md")
+            feature_dir = root / ".specify/features/probe-run-1"
+            feature_spec = feature_dir / "spec.md"
+            feature_binding = root / ".specify/delivery/probe-run-1/runtime/feature-binding.md"
             sentinel = "Evidence survives a new host process: custom-route consumer traced."
             assessment = root / ".specify/bugs/actual-bug-not-run-id/assessment.md"
             # Multiple unrelated assessments prevent single-candidate guessing.
@@ -76,7 +79,26 @@ class WorkflowHandoffTest(unittest.TestCase):
                 # packet object available to the next consumer: only argv/disk.
                 seen.append((command, args))
                 self.assertEqual(context.project_root, str(root))
-                if command == "speckit.delivery.explore":
+                if feature:
+                    if command == "speckit.decision.context":
+                        self.assertIn("lane=feature", args)
+                        self.assertIn("decision-context.md", args)
+                        if not omit_packet:
+                            packet.parent.mkdir(parents=True)
+                            packet.write_text(sentinel + "\n", encoding="utf-8")
+                    elif command == "speckit.specify":
+                        self.assertIn("lane=feature", args)
+                        self.assertIn("decision-context.md", args)
+                        if not packet.is_file():
+                            return {"exit_code": 1, "stdout": "", "stderr": "missing persisted Decision Context"}
+                        self.assertIn(sentinel, packet.read_text(encoding="utf-8"))
+                        feature_spec.parent.mkdir(parents=True)
+                        feature_spec.write_text(sentinel + "\n### User Story 1 - Probe\n", encoding="utf-8")
+                        feature_binding.parent.mkdir(parents=True)
+                        feature_binding.write_text("FEATURE_DIR: .specify/features/probe-run-1\n", encoding="utf-8")
+                    else:
+                        self.fail(f"unexpected Core Feature command: {command}")
+                elif command == "speckit.delivery.explore":
                     self.assertIn("delivery_run=probe-run-1", args)
                     self.assertIn(str(packet.relative_to(root)).replace("\\", "/"), args)
                     if not omit_packet:
@@ -122,6 +144,30 @@ class WorkflowHandoffTest(unittest.TestCase):
                 )
 
             with patch.object(CommandStep, "_try_dispatch", side_effect=dispatch):
+                if feature:
+                    result = CommandStep().execute(steps["decision-discover"], fresh_context())
+                    self.assertEqual(result.status, StepStatus.COMPLETED)
+                    history["decision-discover"] = {"output": result.output}
+                    result = CommandStep().execute(steps["specify"], fresh_context())
+                    if omit_packet:
+                        self.assertEqual(result.status, StepStatus.FAILED)
+                        return
+                    self.assertEqual(result.status, StepStatus.COMPLETED)
+                    history["specify"] = {"output": result.output}
+                    show_file = str(feature_spec.relative_to(root)).replace("\\", "/")
+                    history["spec-present"] = {"output": {"data": {"show_file": show_file}}}
+                    old_cwd = Path.cwd()
+                    try:
+                        os.chdir(root)
+                        with patch("sys.stdin.isatty", return_value=True), patch.object(GateStep, "_prompt", return_value="approve") as prompt:
+                            gate = GateStep().execute(steps[gate_id], fresh_context())
+                            self.assertEqual(gate.status, StepStatus.COMPLETED)
+                            self.assertIn(sentinel, prompt.call_args.args[0])
+                    finally:
+                        os.chdir(old_cwd)
+                    history[gate_id] = {"output": gate.output}
+                    self.assertGreaterEqual(len(seen), 2)
+                    return
                 result = CommandStep().execute(steps["explore"], fresh_context())
                 self.assertEqual(result.status, StepStatus.COMPLETED)
                 self.assertEqual(result.output["stdout"], "")
@@ -168,11 +214,6 @@ class WorkflowHandoffTest(unittest.TestCase):
 
     def test_evidence_steps_bind_fresh_dispatch_to_canonical_run_records(self):
         cases = {
-            "feature-delivery": {
-                "lane": "feature",
-                "request": "feature evidence transport",
-                "needs_exploration": True,
-            },
             "bugfix-delivery": {
                 "lane": "bugfix",
                 "request": "bug evidence transport",
@@ -199,8 +240,9 @@ class WorkflowHandoffTest(unittest.TestCase):
                         encoding="utf-8"
                     )
                 )
+                closeout = next(step for step in workflow["steps"] if step["id"] == "publication-closeout")
                 evidence_step = next(
-                    step for step in workflow["steps"] if step["id"] == "evidence"
+                    step for step in closeout["then"] if step["id"] == "evidence"
                 )
                 inputs = {
                     "delivery_run": run_id,
@@ -310,51 +352,17 @@ class WorkflowHandoffTest(unittest.TestCase):
                     )
 
 
-    def test_slice_approval_writer_receives_gate_choice_in_fresh_process(self):
+    def test_core_feature_uses_story_handoff_without_slice_approval(self):
         workflow = yaml.safe_load(
             (ROOT / "workflows/feature-delivery/workflow.yml").read_text(encoding="utf-8")
         )
-        step = next(
-            item for item in workflow["steps"] if item.get("id") == "slice-approval"
-        )
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            relative = ".specify/delivery/slice-run-1/slices.md"
-            slices = root / relative
-            slices.parent.mkdir(parents=True)
-            fingerprint = "sha256:presented-plan"
-            slices.write_text(
-                "SLICE_PLAN_FINGERPRINT: " + fingerprint + "\nSLICE_APPROVAL: pending\n",
-                encoding="utf-8",
-            )
-
-            def fresh_consumer(command, integration, model, args, context, *extra, **kwargs):
-                self.assertEqual(command, "speckit.delivery.slice")
-                self.assertIn("action=record-approval", args)
-                self.assertIn("delivery_run=slice-run-1", args)
-                self.assertIn(f"slices={relative}", args)
-                self.assertIn("slice_approval=approve", args)
-                text = slices.read_text(encoding="utf-8")
-                self.assertIn(fingerprint, text)
-                text += "SLICE_APPROVAL: approved\nApproved by: probe-user\n"
-                slices.write_text(text, encoding="utf-8")
-                return {"exit_code": 0, "stdout": "", "stderr": ""}
-
-            context = StepContext(
-                inputs={"delivery_run": "slice-run-1", "spec": "probe slices"},
-                steps={
-                    "plan-gate": {"output": {"choice": "approve"}},
-                    "slice-gate": {"output": {"choice": "approve"}},
-                },
-                project_root=str(root),
-                run_id="host-run",
-            )
-            with patch.object(CommandStep, "_try_dispatch", side_effect=fresh_consumer):
-                result = CommandStep().execute(step, context)
-            self.assertEqual(result.status, StepStatus.COMPLETED)
-            self.assertIn(
-                "SLICE_APPROVAL: approved", slices.read_text(encoding="utf-8")
-            )
+        ids = [item.get("id") for item in workflow["steps"]]
+        self.assertIn("story-handoff", ids)
+        self.assertNotIn("slice-approval", ids)
+        self.assertNotIn("execution-gate", ids)
+        handoff = next(item for item in workflow["steps"] if item.get("id") == "story-handoff")
+        self.assertEqual(handoff.get("type"), "shell")
+        self.assertIn("story-prepare", handoff.get("run", ""))
 
 
 if __name__ == "__main__":

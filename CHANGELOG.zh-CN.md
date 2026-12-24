@@ -7,6 +7,28 @@
 
 下一版本的变化将在这里记录。
 
+## [0.11.0] - 2026-12-24
+
+### 新增
+
+- 默认 Feature 收敛为 Core 主线：原生 Spec、Plan、Tasks，Story 交接，同一工作树中的 Ralph Story 提交，以及一次最终 outgoing Review。
+- 新增显式 Run 与 PR 关联：`pr-link` 和 `pr-refresh` 按仓库、head SHA、源分支和目标分支核对；`/sd status` 展示已保存的观察结果和候选不匹配。
+- 新增 Feature 最终 Review 阻断后的同一 Run 恢复路径，保留有效的 Story 和审批回执，同时要求针对修复后候选签发新的 Review 回执。
+- 统一 ADR 生命周期：从原生规划工件提取长期决策，使用统一 ADR 模板，在最终 Review 中确认处置，并由 Runtime 应用已批准的生命周期元数据。
+
+### 变更
+
+- 默认 Feature 不再调度 Explore、Slice、Analyze、Converge、额外 Quality/Standards、强制 Evidence 或自动修复循环。这些能力仍可显式使用，旧版冻结 Workflow 保留原有契约。
+- 默认 Feature、Bugfix 和 Lightweight 以本地 `ready-for-pr` 候选收口；Evidence/Handoff 仍是显式选择的治理归档。CI、PR 和合并结果仍以实际 Provider 事实为准。
+- 默认 Skill 路由使用内置实现；外部 Skill 需要项目显式配置。Lightweight Simplify 和 Package README 检查改为按需或按策略启用。
+- README、交付契约、Runtime 状态/恢复、Hook 和分发校验同步到精简后的默认闭环。
+
+### 修复
+
+- Feature Review 失败后报告原始 Review、阻塞发现 ID、过期输入和安全的同一 Run 恢复节点。
+- 修复 ADR 元数据获批定稿后 Run 状态仍使用旧内容的问题，明确区分 `adr-commit-required`、`ready-for-pr` 和 `verification-required`，不需要第二个 PR。
+- 阻止复用 head、源分支或目标分支已经与已核验 Run 候选不匹配的 PR 观察结果。
+
 ## [0.10.10] - 2026-12-23
 
 ### 新增

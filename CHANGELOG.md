@@ -6,6 +6,28 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 Changes for the next release will be recorded here.
 
+## [0.11.0] - 2026-12-24
+
+### Added
+
+- Add the default Core Feature path: native Spec, Plan, and Tasks, Story handoff, Ralph commits in the same worktree, and one final outgoing Review.
+- Add explicit Run-to-PR association through `pr-link` and `pr-refresh`, matching the repository, head SHA, source branch, and target branch; local `/sd status` reports the saved observation and candidate mismatches.
+- Add same-Run recovery after a blocked final Feature Review, preserving valid Story and approval receipts while requiring a fresh Review receipt for the repaired candidate.
+- Unify the ADR lifecycle: extract durable decisions from native planning artifacts, use one ADR template, confirm dispositions in the final Review, and apply approved lifecycle metadata through Runtime.
+
+### Changed
+
+- Remove Explore, Slice, Analyze, Converge, extra Quality/Standards dispatch, mandatory Evidence, and automatic repair loops from the default Feature path. These remain explicit capabilities, and older frozen workflows retain their original contract.
+- Close default Feature, Bugfix, and Lightweight runs with a local `ready-for-pr` candidate; Evidence/Handoff remains an explicit governed archive. CI, PR, and merge outcomes remain provider facts.
+- Make builtin implementations the default Skill routes; external Skills require explicit project configuration. Lightweight Simplify and Package README checks are opt-in or policy-driven.
+- Align the README, delivery contracts, Runtime status/recovery, hooks, and distribution validation with the simplified default loop.
+
+### Fixed
+
+- Report the original Review report, blocking finding IDs, stale inputs, and the safe same-Run recovery node after a Feature Review failure.
+- Keep Run status coherent after approved ADR metadata finalization, distinguishing `adr-commit-required`, `ready-for-pr`, and `verification-required` without requiring a second PR.
+- Reject reuse of a PR observation when its head, source branch, or target no longer matches the verified Run candidate.
+
 ## [0.10.10] - 2026-12-23
 
 ### Added

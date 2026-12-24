@@ -5,12 +5,16 @@ description: "Read the current GitHub pull-request state without publishing or m
 # Delivery PR Status
 
 Read `$ARGUMENTS`. Require an explicit `pr=<number|GitHub URL>` and accept an
-optional `repo=<owner/name>`. This is a read-only follow-up after Handoff. It
-does not create, push, merge, retarget, close, approve, comment on, or queue a
-pull request.
+optional `repo=<owner/name>`. Without `delivery_run`, this is a standalone
+read-only query. When the user supplies both `delivery_run` and `pr`, use
+`delivery_runtime.py pr-link --run <id> --pr <reference> [--repo <owner/name>] --json`
+for the ordinary PR closeout, rather than writing a second status record.
+The Runtime verifies the saved candidate and records the observation locally.
+Use `/sd pr-refresh <run>` to refresh that binding. This command does not create, push, merge,
+retarget, close, approve, comment on, or queue a PR.
 
-Run the installed helper from the project root with the project's verified
-Python 3.11+ invocation:
+For a standalone query, run the installed helper from the project root with the
+project's verified Python 3.11+ invocation:
 
 ```text
 <verified-python> .specify/extensions/delivery/scripts/delivery_pr_status.py --pr <number-or-url> [--repo <owner/name>] --json

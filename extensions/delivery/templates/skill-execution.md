@@ -41,16 +41,17 @@ simplify:
 
 The `entrypoint` must appear in `resources`. Every resource must be a
 project-relative or explicitly accepted absolute file with a current SHA-256
-digest. The shipped routes use the installed Delivery extension's
-`.specify/extensions/delivery/templates/skill-resources/` directory, so a clean
-Bundle installation supplies the exact local bytes before a workflow starts.
-Do not resolve a mutable `latest` resource, install a Skill during a workflow,
-or treat an origin label as proof that local bytes were checked.
-Invalid configuration blocks. An unavailable valid resource may use
-`fallback: builtin` only when the project explicitly selects that fallback.
-The shipped Delivery configuration uses `fallback: block` for its four fixed
-routes. Existing project configurations preserve their current provider until
-the project explicitly adopts the pinned route map.
+digest. New projects use builtin for all routes. The packaged
+[`skill-routes.opt-in.yml`](../skill-routes.opt-in.yml) is a copyable example of
+fixed bindings, not active project configuration; copy only the route you
+intend to use into the project-owned configuration. Bundled resource bytes
+remain available under `.specify/extensions/delivery/templates/skill-resources/`
+for compatibility. Do not resolve a mutable `latest` resource, install a Skill
+while running a workflow, or treat an origin as proof of local bytes. An
+invalid selected route blocks; a valid unavailable resource falls back only
+with an explicit `fallback: builtin`. Existing project route selections are
+not rewritten. The Bugfix `test` companion also requires
+`with_mature_skill_test=true` for that run; native `bug.test` remains required.
 
 ## Owner and scope
 

@@ -38,8 +38,8 @@ Machine State     承载文本无法可靠表达的 Verdict
 
 ```text
 检索既有决策 → 代码／历史／开源参考取证 → 范围确认
-→ specify → clarify → Spec 确认 → 解析 ADR → plan → Proposed ADR → 设计确认
-→ 实现 → review → 对齐 HEAD → Accepted ADR
+→ specify → clarify → 解析 ADR → plan → Proposed ADR（按需）→ 设计确认
+→ 实现 → review → 将变更的 ADR 对齐 HEAD
 ```
 
 ADR 是主题级、长期的记录；Spec 是 Feature 级记录；Constitution 是跨 Feature 的
@@ -48,11 +48,9 @@ ADR 是主题级、长期的记录；Spec 是 Feature 级记录；Constitution �
 
 Delivery Explore 负责当前实现基线、取证和候选范围，不负责 ADR 策略、Bug 根因诊断或详细实现设计。
 Router 和 Workflow 负责范围确认与 Lane 调整，现有 plan gate 负责设计确认；Feature 按
-Spec Kit 阶段逐步执行，每个阶段后有阅读复核：Specify 展示 spec，Clarify 展示最终 spec
-和 checklist，Plan 展示 plan 及过程文件，Tasks 展示任务队列，Analyze 在合并执行闸门前展示
-报告。每次复核完整展示实际文件、检查记录的工件语言，并停下来等待用户实际的继续／修改
-选择。这些复核不是新的 Delivery 审批：三道正式 Gate 仍是范围、设计和执行／切片。Core
-Spec Kit 继续负责 spec/plan/tasks。Spec 前展示现状和候选改动目录树，Tasks 前再展示确定版
+Spec Kit 阶段按顺序执行。Specify、Clarify 和 Tasks 校验原文件并给出摘要，通过后自动
+继续。三道正式审批仍是范围、设计和执行／切片。设计审批检查 Plan 与相关文件，执行审批
+查看原始 Analyze 报告。Core Spec Kit 继续负责 spec/plan/tasks。Spec 前展示现状和候选改动目录树，Tasks 前再展示确定版
 目录、文件职责、接口和测试。详见 [Delivery 契约](extensions/delivery/README.md)。
 Lightweight 不继承完整取证仪式。
 
@@ -138,9 +136,10 @@ Feature Delivery 把 Brief 委托给 Ralph 的逐任务迭代，使每个任务�
 Delivery 通过无参数的 `speckit.delivery.hook-*` 适配命令注册 Spec Kit 扩展 Hook，
 统一遵循 [Hook 契约](extensions/delivery/templates/hooks.md)，覆盖 Specify、Plan、
 Tasks、Implement、Converge 以及 Bug assess/fix/test 生命周期事件。适配器通过只读的
-runtime `active` 操作解析唯一活跃 Run（无活跃 Run 时 no-op，多个活跃 Run 必须由用户
-选择），先复用当前原生工件再决定是否调度原生 owner，从而覆盖直接调用 Core／Bug 命令
-的路径。可移植 Workflow 保留显式步骤，并复用 Hook 已产出的原生工件而不是重复执行。
+runtime `active` 操作解析活跃 Run。存在多个活跃 Run 时，由用户选择。无活跃 Run 时，
+Core 上下文适配器在当前会话传入适用引用，其他 Hook 跳过。有活跃 Run 时，适配器先复用
+当前原生工件，再决定是否调度对应命令。可移植 Workflow 保留显式步骤，并复用 Hook 已产出
+的原生工件。
 Hook 不创建 runtime ticket 或尝试预算，不记录 design／assessment／execution／simplify／
 review 审批（仅允许直接调用路径下的 scope 选择），也不替代质量、评审或关闭闸门。
 

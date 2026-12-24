@@ -4,6 +4,11 @@ description: "Select, run, and report the narrowest credible verification for th
 
 # Delivery Evidence
 
+This is the explicit governed archive path, not a default PR-opening
+prerequisite. Default SD closeout uses existing native receipts in the one PR
+and observes repository checks through the provider. Choose this command only
+when the project needs a durable Evidence/Close or sealed-integration record.
+
 ## Input
 
 ```text
@@ -90,6 +95,12 @@ migration checks for data boundaries, contract checks for APIs, browser evidence
 for user flows, documentation/link checks for docs, and security checks for
 trust-boundary changes. Record commands, working directory, relevant environment,
 exit status, and concise results, including disclosed CI or human follow-up gaps.
+
+For Story-mode Feature use the exact target ref from the approved
+`runtime/story-entry.json`, not an unrelated checkout's default branch. Summarize
+verified Story commits and their actual acceptance references in the existing
+Evidence. Native task implementation and final closure audits remain the proof;
+do not fabricate a Slice mapping or treat a Story's local checks as final Review.
 
 `reviewed_head` is the exact historical revision whose bytes the native Review
 and Evidence consumed. Record it explicitly; do not leave only a generic `HEAD`

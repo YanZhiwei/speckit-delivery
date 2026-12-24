@@ -1,11 +1,11 @@
 # Delivery loop diagrams
 
-These SVG overviews illustrate the delivery closure loop in [README.md](../../README.md) and [README.en.md](../../README.en.md). They are generated with the bundled [fireworks-tech-graph](../../skills/fireworks-tech-graph/SKILL.md) Skill using Style 1 (Flat Icon) and the `showcase` composition profile.
+These SVG overviews illustrate the default Core Feature closure loop in [README.md](../../README.md) and [README.en.md](../../README.en.md). They are generated with the bundled [fireworks-tech-graph](../../skills/fireworks-tech-graph/SKILL.md) Skill using Style 1 (Flat Icon) and the `showcase` composition profile.
 
 - [delivery-loop.zh-CN.json](delivery-loop.zh-CN.json) → [delivery-loop.zh-CN.svg](delivery-loop.zh-CN.svg)
 - [delivery-loop.en.json](delivery-loop.en.json) → [delivery-loop.en.svg](delivery-loop.en.svg)
 
-Both source files keep the same node IDs, coordinates, arrows, and flows; only labels, legends, and captions are localized. The detailed full-overview Mermaid diagram stays in each README under the collapsed details block.
+Both source files keep the same node IDs, coordinates, arrows, and flows; only labels, legends, and captions are localized. The collapsed Mermaid diagram in each README mirrors this default Core Feature path. Bugfix, Lightweight, Audit, and the optional Evidence/Handoff archive remain documented by their lane contracts.
 
 ## Regenerate
 

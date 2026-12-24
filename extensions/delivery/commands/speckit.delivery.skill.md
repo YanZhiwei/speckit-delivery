@@ -15,10 +15,9 @@ Accept `purpose=implement|test|simplify|observe`, the explicit lane and
 Read `.specify/extensions/delivery/templates/skill-execution.md` in full before
 acting. Resolve the matching `skill_routes.<purpose>` entry from
 `.specify/extensions/delivery/delivery-config.yml`.
-An absent map or route uses `provider: builtin`.
-The shipped Delivery template binds `implement`, `test`, `simplify`, and
-`observe` to fixed upstream revisions and packages their required relative
-resources under `.specify/extensions/delivery/templates/skill-resources/`.
+Every shipped default and every absent map or route uses `provider: builtin`.
+The packaged `skill-routes.opt-in.yml` is a reference for projects that choose
+pinned external resources; it is never loaded as active configuration.
 Use the project's recorded entrypoint and digest exactly; do not replace a
 revision with a branch or a mutable tag.
 

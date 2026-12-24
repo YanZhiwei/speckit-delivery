@@ -16,7 +16,10 @@ adapter receives no `key=value` arguments.
 1. Resolve the active run through the shared contract. With no active run, a
    non-Feature lane, or an ambiguous selection, stop with the shared output;
    never guess a Feature from `specs/` recency.
-2. **Reuse:** when the run's bindings already name `spec`, `plan`, and `tasks`
+2. For `feature_profile: core`, return `ACTION: skipped` with
+   `REASON: workflow-binding`; the coordinator binds the exact path Core
+   supplies through `runtime/feature-binding.md`. Do not guess a directory.
+3. **Reuse:** when the run's bindings already name `spec`, `plan`, and `tasks`
    under one Feature directory and the bound `spec.md` exists at that exact
    path, report `ACTION: reused`. Do not rebind or relocate anything.
 3. **Bind from the packet:** when the canonical exploration packet contains

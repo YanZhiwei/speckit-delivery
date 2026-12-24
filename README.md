@@ -87,8 +87,8 @@ Bundle 会安装 Delivery、Decision、Ralph、Review、Simplify、Evidence、Qu
 
 已有项目运行 `speckit.delivery.sync mode=check` 查看差异，再用 `mode=apply` 审核精确的增量补丁。Sync 保留等价文档、显式配置、路径和项目自定义规则；有可靠旧基线时可预览三方合并并按 section 定位冲突。模板检查会拦截残留槽位和伪填充值。见[治理模板契约](extensions/delivery/templates/project-sync.md#governance-template-structure)。
 
-新项目默认使用 `ephemeral` 和 `task_closure_mode: batch`，也可在首次配置时指定 `artifact_policy=tracked`。已有项目沿用原配置与收口模式。通过 Doctor 后再开始 Feature。Doctor 也可以独立运行，不带 `delivery_run`，并分别报告 `installed`、`configured`、`executable` 三层就绪状态。
-`AGENTS.md` 引导阅读，宪法保存跨功能约束，`docs/` 维护架构、代码治理、测试、质量门禁、Harness 和验证地图等权威文档，ADR 记录长期取舍。已有 Git Hook 可按需接入；Doctor 区分 `installed`、`configured`、`executable`，通过后再开始 Feature。见[首次配置](快速配置.md#2-初始化项目治理)和[质量闸门](QUALITY-GATE.zh-CN.md)。
+新项目默认使用 `ephemeral` 和 `task_closure_mode: batch`，也可在首次配置时指定 `artifact_policy=tracked`。已有项目沿用原配置与收口模式。Doctor 可按需检查项目就绪状态，也可以独立运行，不带 `delivery_run`，并分别报告 `installed`、`configured`、`executable` 三层就绪状态。
+`AGENTS.md` 引导阅读，宪法保存跨功能约束，`docs/` 维护架构、代码治理、测试、质量门禁、Harness 和验证地图等权威文档，ADR 记录长期取舍。已有 Git Hook 可按需接入；Doctor 区分 `installed`、`configured`、`executable`，用于需要时的就绪诊断。见[首次配置](快速配置.md#2-初始化项目治理)和[质量闸门](QUALITY-GATE.zh-CN.md)。
 
 ### 5. 开始第一次交付
 
@@ -96,7 +96,7 @@ Bundle 会安装 Delivery、Decision、Ralph、Review、Simplify、Evidence、Qu
 /sd 为特权配置变更增加审计轨迹。
 ```
 
-路由器会检查项目并选择 Audit、Feature、Bugfix 或 Lightweight。Feature 会逐步展示 Spec Kit 过程文件并等待你确认继续。也可运行 `specify workflow run feature-delivery --input delivery_run=audit-trail-01 --input spec="为特权配置变更增加审计轨迹"`。
+路由器会检查项目并选择 Audit、Feature、Bugfix 或 Lightweight。默认 Feature 把相关 Harness 文档和 ADR 引用交给原生 Spec Kit，再由 Ralph 按 Story 执行。也可运行 `specify workflow run feature-delivery --input delivery_run=audit-trail-01 --input spec="为特权配置变更增加审计轨迹"`。
 
 Windows 使用 Python Launcher 时可加 `--input runtime_python="py -3"`，Linux/macOS 可选 `python3`；必须是项目已验证的本地解释器调用。系统 shell 的启动错误需先修复，运行时不会修改全局 shell 配置。
 
@@ -113,7 +113,7 @@ Windows 使用 Python Launcher 时可加 `--input runtime_python="py -3"`，Linu
 | 任务执行：实现提交、按配置逐 Task 或批次收口 | `speckit.ralph.run` | [Ralph](extensions/ralph/README.md) |
 | 质量门禁：按改动路径选择项目原生检查，结合 Standards 和六维评审 | `speckit.quality.brief`、`.check`、`speckit.review.standards` | [质量闸门](QUALITY-GATE.zh-CN.md) · [Quality Profile](extensions/quality/README.md#configure-a-project) |
 | 代码评审、修复与按需简化 | `speckit.review.run`、`speckit.delivery.review-fix`、`speckit.simplify.scan` | [评审契约](extensions/review/templates/reviewer.md) · [Simplify](extensions/simplify/README.md) |
-| 同一 PR/MR 发布证据与 ADR，按 Git 历史核验交付 | `speckit.evidence.collect`、`speckit.delivery.handoff`、`/sd status` | [Git 结果策略](extensions/delivery/templates/runtime.md#git-outcome-policy) · [产物生命周期](LIFECYCLE.zh-CN.md) |
+| 同一 PR/MR 收口 ADR 与交付状态，按需封存 Evidence | `core-finish`、`pr-ready`、`/sd status`、`/sd pr-link`、`/sd pr-refresh` | [运行时与 PR 收口](extensions/delivery/templates/runtime.md#default-pr-closeout-and-evidence-ownership) · [产物生命周期](LIFECYCLE.zh-CN.md) |
 | 全项目检查 ADR 和 Evidence，按报告同步确认项 | `/sd sync adr`、`/sd sync evidence`、`/sd sync adr,evidence` | [ADR 与 Evidence 同步](extensions/delivery/README.md#sync-adr-and-evidence-status) |
 | 文档同步：双语 README 读者契约、结构门禁、按范围同步与投影 | `speckit.docs-sync.run`、`.package-readme` | [Docs Sync](extensions/docs-sync/README.md) |
 | 图表：Mermaid 默认、可选渲染 | `speckit.diagram.render` | [Diagram](extensions/diagram/README.md) |
@@ -121,41 +121,34 @@ Windows 使用 Python Launcher 时可加 `--input runtime_python="py -3"`，Linu
 
 ### 交付如何闭环
 
-SDD Harness 负责长期规则、宿主入口、质量覆盖和可验证文档；Delivery 负责一次变更的范围、设计、执行和 PR 证据。Feature 主线包含三次审批，发布和合并 PR 另需授权。各阶段的阅读复核、追加任务和评审修复见 [Feature Workflow](workflows/feature-delivery/README.md)。
+默认 Feature：先带入适用的 Harness、项目文档和 ADR，再走原生 Spec／Plan／Tasks、Ralph 按 Story 提交和一次最终 Review。长期决定才从规划工件提取为 ADR，随代码进同一个 PR。Review 阻断时可在同一 Run 修复并重新提交 Review；本地候选通过后，用 `/sd pr-link` 和 `/sd pr-refresh` 关联、观察实际 PR。Doctor、Explore、Analyze、Slice、Evidence 等按需使用，发布和合并仍须另行授权。见 [Feature Workflow](workflows/feature-delivery/README.md)。
 
-![交付闭环：Doctor → Explore 检索 ADR，Design 规划，Tasks 切片，Ralph 实现，Verify 核验，Finalize 定稿 ADR，Handoff 封存证据，Close 记录 PR 结果，并可用 /sd sync 扫描 ADR 与 Evidence 后复检修复](assets/diagrams/delivery-loop.zh-CN.svg)
+![默认 Feature 闭环：Context 载入 Harness、文档和 ADR 引用，原生 Spec/Plan/Tasks 之后进行 Story handoff 和 Ralph，最终 Review 可在同一 Run 恢复，core-finish 生成 PR 候选，再通过 pr-link/pr-refresh 观察实际 PR](assets/diagrams/delivery-loop.zh-CN.svg)
 
-*图 1：三次审批、逐段取证、PR 结果收口以及可选项目级 ADR/Evidence 同步复检的交付闭环（[SVG](assets/diagrams/delivery-loop.zh-CN.svg) · [JSON 源数据](assets/diagrams/delivery-loop.zh-CN.json) · [渲染说明](assets/diagrams/README.md)）。*
+*图 1：默认 Core Feature 闭环。Bugfix、Lightweight、Audit 和 Evidence/Handoff 归档仍由各自 Lane 或显式能力负责（[SVG](assets/diagrams/delivery-loop.zh-CN.svg) · [JSON 源数据](assets/diagrams/delivery-loop.zh-CN.json) · [渲染说明](assets/diagrams/README.md)）。*
 
 <details>
-<summary>展开细节全览图</summary>
+<summary>展开默认 Core Feature 流程</summary>
 
 ```mermaid
-flowchart TD
-    agents["AGENTS.md · Agent 阅读入口"] --> constitution[".specify/memory/constitution.md<br/>跨功能工程原则"] & docs["docs/README.md · 文档索引"]
-    docs --> adr["docs/decisions/ · 架构决策"] & language["docs/development/ · 语言约定与测试策略"]
-    adr --> explore["检索 ADR → 探索当前实现"]
-    explore -->|范围确认| design["Spec → Clarify → Plan<br/>复用 ADR 或提出 Proposed ADR"]
-    design -->|设计确认| tasks["Tasks → Slice → Analyze"]
-    tasks -->|执行／切片确认| implement["Ralph 实现 → Converge → 同步适用文档"]
-    language -. 引用验证入口 .-> native["项目原生 lint、类型检查、构建与测试"]
-    profile["Quality Profile · 按改动路径选检查"] --> quality["Quality · 执行检查并阻断失败"]
-    implement & native --> quality
-    constitution & adr & language --> review["Standards / 独立 Review · 核对适用规则"]
-    quality -->|通过| review
-    review -. 有界修复并重新核验 .-> implement
-    review -->|通过| finalize["按需定稿 ADR<br/>候选有变更时刷新验证"]
-    finalize --> handoff["Evidence → Handoff"]
-    handoff -->|已合并| main["主线代码、ADR 与文档"]
-    handoff -->|核实 PR 结果| close["Close · 记录交付结果"]
-    handoff -. 按需扫描 .-> sync["/sd sync adr,evidence<br/>扫描 ADR 与 Evidence"]
-    sync -. owner 刷新后复检 .-> handoff
-    main -. 下一轮以主线为基线 .-> explore
+flowchart LR
+    context["Context<br/>Harness · docs · ADR"] --> spec["Spec<br/>原生 Spec · 范围确认"]
+    spec --> plan["Plan<br/>原生 Plan · ADR 提案"]
+    plan --> tasks["Tasks<br/>Story 分组"]
+    tasks --> handoff["Story handoff<br/>target · branch · queue"]
+    handoff --> ralph["Ralph<br/>一个 Story · 一个提交"]
+    ralph --> review["Final Review<br/>outgoing diff + ADR"]
+    review --> finish["Core finish<br/>ADR 元数据 · PR 候选"]
+    finish --> pr["PR status<br/>pr-link · pr-refresh"]
+    pr --> outcome["Provider outcome<br/>实际 PR 结果"]
+    spec -. material ambiguity .-> clarify["Clarify（可选）"]
+    clarify -.-> plan
+    review -. 阻断 .-> recovery["Same Run recovery<br/>修复后 fresh Review"]
 ```
 
 </details>
 
-- `AGENTS.md`、宪法、`docs/`、ADR 和 Harness 文档是长期资产；`tasks.md` 是当前执行队列，`slices.md` 定义本次评审和合并边界。新项目默认 `batch`，已有配置缺省时沿用 `per-task`。见[任务收口模式](extensions/delivery/README.md#task-closure-mode)。
+- `AGENTS.md`、宪法、`docs/`、ADR 和 Harness 文档是长期资产；`tasks.md` 是当前执行队列，Core Feature 的 Story handoff 固化 target、branch 和 Story 队列身份，旧版或显式 Slice 流程才使用 `slices.md` 定义评审和合并边界。新项目默认 `batch`，已有配置缺省时沿用 `per-task`。见[任务收口模式](extensions/delivery/README.md#task-closure-mode)。
 - 用 `action=status` 查看本地 Run，用 `action=resume` 恢复该 Run。见[运行时与恢复](extensions/delivery/README.md#runtime-state-resume-and-conditional-dispatch)。
 - 用 `/sd sync adr`、`/sd sync evidence` 或 `/sd sync adr,evidence` 扫描当前项目的 ADR、Delivery Evidence 和旧版 Bug Evidence；这是按需的只读盘点，不是强制 Lane。`mode=apply` 通过原有 owner 更新确认项，并在复检通过后报告 `fixed`。
 - 设计、诊断和评审可配置[方法适配](extensions/delivery/templates/method-adapter.md)。实现、测试、简化和浏览器验收可配置 [Skill 路由](extensions/delivery/templates/skill-execution.md)，浏览器截图默认关闭。
@@ -163,7 +156,7 @@ flowchart TD
 | Lane | 适用范围 | 主要路径 |
 | --- | --- | --- |
 | Audit | CI、Actions 或 SD 耗时分析，尚未授权实施 | 只读测量 → 瓶颈报告 → 推荐下一 Lane |
-| Feature | 新行为、跨模块、架构变化 | 完整 SDD 流程 + Slice |
+| Feature | 新行为、跨模块、架构变化 | 原生 SDD 规划 + Story/Ralph + 最终 Review |
 | Bugfix | 预计有界的缺陷 | 取证 → 评估/红色证据 → 修复范围确认 → 修复 → 验证 |
 | Lightweight | 机械、文档、行为不变的小改动 | 范围 → 修改 → 定向证据 |
 

@@ -28,6 +28,10 @@ inputs:
     type: string
     default: "python"
     prompt: "Verified Python 3.11+ invocation (for example python, python3, or py -3 on Windows)"
+  with_evidence:
+    type: boolean
+    default: false
+    prompt: "Use the optional governed Evidence and Handoff archive instead of normal PR closeout?"
   with_observe:
     type: boolean
     default: false
@@ -36,6 +40,18 @@ inputs:
     type: boolean
     default: false
     prompt: "Capture screenshots of the agreed screen when observation is enabled?"
+  with_simplify:
+    type: boolean
+    default: false
+    prompt: "Scan for optional simplification after this change?"
+  with_package_readme:
+    type: boolean
+    default: false
+    prompt: "Request the README check even for an otherwise skippable diff (project policy still applies)?"
+  target_ref:
+    type: string
+    default: "auto"
+    prompt: "Full intended PR target ref for README scope and readiness, or use local origin/HEAD"
   with_mature_skill_simplify:
     type: boolean
     default: false
@@ -52,7 +68,7 @@ steps:
     command: speckit.delivery.doctor
     capture: true
     integration: "{{ inputs.integration }}"
-    input: { args: "lane=lightweight delivery_run={{ inputs.delivery_run }} {{ inputs.change }}" }
+    input: { args: "lane=lightweight delivery_run={{ inputs.delivery_run }} with_mature_skill_simplify={{ inputs.with_mature_skill_simplify | to_json }} with_observe={{ inputs.with_observe | to_json }} {{ inputs.change }}" }
 
   - id: doctor-require
     type: shell
@@ -77,122 +93,136 @@ steps:
     integration: "{{ inputs.integration }}"
     input: { args: "lane=lightweight delivery_run={{ inputs.delivery_run }} {{ inputs.change }} Keep the bounded request; do not create Feature artifacts or a second queue. Resolve the artifact language per .specify/extensions/delivery/templates/language.md and write new reader-facing prose in it; keep code, paths, and machine fields literal." }
 
-  - id: mature-skill-simplify-if-requested
+  - id: simplify-if-requested
     type: if
-    condition: "{{ inputs.with_mature_skill_simplify }}"
+    condition: "{{ inputs.with_simplify or inputs.with_mature_skill_simplify }}"
     then:
-      - id: mature-skill-simplify
-        command: speckit.delivery.skill
-        capture: true
+      - id: mature-skill-simplify-if-requested
+        type: if
+        condition: "{{ inputs.with_mature_skill_simplify }}"
+        then:
+          - id: mature-skill-simplify
+            command: speckit.delivery.skill
+            capture: true
+            integration: "{{ inputs.integration }}"
+            input:
+              args: >-
+                purpose=simplify lane=lightweight delivery_run={{ inputs.delivery_run }}
+                scope=outgoing-diff {{ inputs.change }} Read the captured
+                quality-brief-before-implement result in
+                .specify/workflows/runs/{{ context.run_id }}/state.json for the exact
+                allowed paths, TEST_REUSE, and ARCHITECTURE_ENTRY. Assess the bounded
+                diff read-only. Return any supported suggestions in SKILL_OBSERVATION
+                for the native Simplify scan and its existing approval.
+
+      - id: simplify-runtime-begin
+        type: shell
+        run: >-
+          {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} begin
+          --run {{ inputs.delivery_run }} --stage simplify
+
+      - id: simplify
+        command: speckit.simplify.scan
         integration: "{{ inputs.integration }}"
         input:
           args: >-
-            purpose=simplify lane=lightweight delivery_run={{ inputs.delivery_run }}
-            scope=outgoing-diff {{ inputs.change }} Read the captured
-            quality-brief-before-implement result in
-            .specify/workflows/runs/{{ context.run_id }}/state.json for the exact
-            allowed paths, TEST_REUSE, and ARCHITECTURE_ENTRY. Assess the bounded
-            diff read-only. Return any supported suggestions in SKILL_OBSERVATION
-            for the native Simplify scan and its existing approval.
+            lane=lightweight delivery_run={{ inputs.delivery_run }} scope=diff
+            runtime_stage=simplify runtime_result=.specify/delivery/{{ inputs.delivery_run }}/runtime/result-simplify.json
+            {{ inputs.change }} Read the pending runtime input and keep the scan read-only; no Feature queue or forcedTasks.
+            Read any mature-skill-simplify suggestions from its captured output in
+            .specify/workflows/runs/{{ context.run_id }}/state.json and judge them
+            against the actual scope using the native Simplify contract.
 
-  - id: simplify-runtime-begin
-    type: shell
-    run: >-
-      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} begin
-      --run {{ inputs.delivery_run }} --stage simplify
-
-  - id: simplify
-    command: speckit.simplify.scan
-    integration: "{{ inputs.integration }}"
-    input:
-      args: >-
-        lane=lightweight delivery_run={{ inputs.delivery_run }} scope=diff
-        runtime_stage=simplify runtime_result=.specify/delivery/{{ inputs.delivery_run }}/runtime/result-simplify.json
-        {{ inputs.change }} Read the pending runtime input and keep the scan read-only; no Feature queue or forcedTasks.
-        Read any mature-skill-simplify suggestions from its captured output in
-        .specify/workflows/runs/{{ context.run_id }}/state.json and judge them
-        against the actual scope using the native Simplify contract.
-
-  - id: simplify-runtime-record
-    type: shell
-    run: >-
-      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} record
-      --run {{ inputs.delivery_run }} --stage simplify
-
-  - id: simplify-needs
-    type: shell
-    run: >-
-      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} needs
-      --run {{ inputs.delivery_run }} --kind simplification
-
-  - id: simplify-if-needed
-    type: if
-    condition: "{{ steps.simplify-needs.output.stdout == 'true' }}"
-    then:
-      - id: simplify-present
+      - id: simplify-runtime-record
         type: shell
         run: >-
-          {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} present
-          --run {{ inputs.delivery_run }} --name simplify
-          --input .specify/delivery/{{ inputs.delivery_run }}/simplifications.md
-      - id: simplify-gate
-        type: gate
-        show_file: ".specify/delivery/{{ inputs.delivery_run }}/simplifications.md"
-        message: "Approve the presented candidate IDs within the bounded Lightweight request, or reject them and continue without simplification. Behavior, compatibility, data, security, or architecture expansion requires lane escalation."
-        options: [approve, reject]
-        on_reject: skip
-      - id: simplify-decide
-        type: shell
-        run: >-
-          {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} decide
-          --run {{ inputs.delivery_run }} --name simplify
-          --choice {{ steps.simplify-gate.output.choice }} --source workflow-gate
-      - id: simplify-accepted
+          {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} record
+          --run {{ inputs.delivery_run }} --stage simplify
+
+      - id: simplify-needs
         type: shell
         run: >-
           {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} needs
-          --run {{ inputs.delivery_run }} --kind accepted-simplification
-      - id: simplify-apply-if-accepted
-        type: if
-        condition: "{{ steps.simplify-accepted.output.stdout == 'true' }}"
-        then:
-          - id: simplify-apply
-            command: speckit.delivery.route
-            integration: "{{ inputs.integration }}"
-            input:
-              args: >-
-                action=apply-simplification lane=lightweight delivery_run={{ inputs.delivery_run }}
-                {{ inputs.change }} Delegate only actual runtime-accepted candidate
-                IDs to delivery.lightweight, preserving the bounded scope and
-                immutable proposal. Do not create a Feature queue or expand behavior.
-          - id: simplify-verify-begin
-            type: shell
-            run: >-
-              {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} begin
-              --run {{ inputs.delivery_run }} --stage simplify-verify
-          - id: simplify-verify
-            command: speckit.simplify.verify
-            integration: "{{ inputs.integration }}"
-            input:
-              args: >-
-                lane=lightweight delivery_run={{ inputs.delivery_run }}
-                runtime_stage=simplify-verify runtime_result=.specify/delivery/{{ inputs.delivery_run }}/runtime/result-simplify-verify.json
-                {{ inputs.change }} Verify actual accepted candidates after lane-owned application; preserve the proposal and write the native verification report under runtime.
-          - id: simplify-verify-record
-            type: shell
-            run: >-
-              {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} record
-              --run {{ inputs.delivery_run }} --stage simplify-verify
-          - id: simplify-verify-require
-            type: shell
-            run: >-
-              {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} require
-              --run {{ inputs.delivery_run }} --kind simplify-verify
+          --run {{ inputs.delivery_run }} --kind simplification
 
-  - id: package-readme
-    command: speckit.docs-sync.package-readme
-    integration: "{{ inputs.integration }}"
-    input: { args: "delivery_run={{ inputs.delivery_run }} lane=lightweight repair=0 scope=outgoing-diff {{ inputs.change }} Judge package and project README drift and structure after accepted simplifications; emit PACKAGE_README_VERDICT, README_STRUCTURE and INPUT_IDENTITY; no-op when no package surface and no project README surface changed." }
+      - id: simplify-if-needed
+        type: if
+        condition: "{{ steps.simplify-needs.output.stdout == 'true' }}"
+        then:
+          - id: simplify-present
+            type: shell
+            run: >-
+              {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} present
+              --run {{ inputs.delivery_run }} --name simplify
+              --input .specify/delivery/{{ inputs.delivery_run }}/simplifications.md
+          - id: simplify-gate
+            type: gate
+            show_file: ".specify/delivery/{{ inputs.delivery_run }}/simplifications.md"
+            message: "Approve the presented candidate IDs within the bounded Lightweight request, or reject them and continue without simplification. Behavior, compatibility, data, security, or architecture expansion requires lane escalation."
+            options: [approve, reject]
+            on_reject: skip
+          - id: simplify-decide
+            type: shell
+            run: >-
+              {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} decide
+              --run {{ inputs.delivery_run }} --name simplify
+              --choice {{ steps.simplify-gate.output.choice }} --source workflow-gate
+          - id: simplify-accepted
+            type: shell
+            run: >-
+              {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} needs
+              --run {{ inputs.delivery_run }} --kind accepted-simplification
+          - id: simplify-apply-if-accepted
+            type: if
+            condition: "{{ steps.simplify-accepted.output.stdout == 'true' }}"
+            then:
+              - id: simplify-apply
+                command: speckit.delivery.route
+                integration: "{{ inputs.integration }}"
+                input:
+                  args: >-
+                    action=apply-simplification lane=lightweight delivery_run={{ inputs.delivery_run }}
+                    {{ inputs.change }} Delegate only actual runtime-accepted candidate
+                    IDs to delivery.lightweight, preserving the bounded scope and
+                    immutable proposal. Do not create a Feature queue or expand behavior.
+              - id: simplify-verify-begin
+                type: shell
+                run: >-
+                  {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} begin
+                  --run {{ inputs.delivery_run }} --stage simplify-verify
+              - id: simplify-verify
+                command: speckit.simplify.verify
+                integration: "{{ inputs.integration }}"
+                input:
+                  args: >-
+                    lane=lightweight delivery_run={{ inputs.delivery_run }}
+                    runtime_stage=simplify-verify runtime_result=.specify/delivery/{{ inputs.delivery_run }}/runtime/result-simplify-verify.json
+                    {{ inputs.change }} Verify actual accepted candidates after lane-owned application; preserve the proposal and write the native verification report under runtime.
+              - id: simplify-verify-record
+                type: shell
+                run: >-
+                  {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} record
+                  --run {{ inputs.delivery_run }} --stage simplify-verify
+              - id: simplify-verify-require
+                type: shell
+                run: >-
+                  {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} require
+                  --run {{ inputs.delivery_run }} --kind simplify-verify
+
+  - id: package-readme-needed
+    type: shell
+    run: >-
+      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} needs
+      --run {{ inputs.delivery_run }} --kind package-readme
+
+  - id: package-readme-if-needed
+    type: if
+    condition: "{{ steps.package-readme-needed.output.stdout == 'true' }}"
+    then:
+      - id: package-readme
+        command: speckit.docs-sync.package-readme
+        integration: "{{ inputs.integration }}"
+        input: { args: "delivery_run={{ inputs.delivery_run }} lane=lightweight repair=0 scope=outgoing-diff {{ inputs.change }} Use the intended target_ref from this Workflow for the outgoing diff; auto uses the locally known target. Judge package and project README drift and structure after accepted simplifications; emit PACKAGE_README_VERDICT, README_STRUCTURE and INPUT_IDENTITY; no-op when no package surface and no project README surface changed." }
 
   - id: quality-begin
     type: shell
@@ -486,31 +516,42 @@ steps:
             permitted artifacts under the supplied path using the shared Skill
             execution contract.
 
-  - id: evidence
-    command: speckit.evidence.collect
-    integration: "{{ inputs.integration }}"
-    input:
-      args: >-
-        lane=lightweight delivery_run={{ inputs.delivery_run }}
-        evidence=.specify/delivery/{{ inputs.delivery_run }}/evidence.md
-        with_observe={{ inputs.with_observe }} capture_screenshots={{ inputs.capture_screenshots }}
-        observation=.specify/delivery/{{ inputs.delivery_run }}/observations
-        {{ inputs.change }} Bind this run's canonical evidence to the actual reviewed
-        content, bounded request, observation result, and PR identity.
+  - id: publication-closeout
+    type: if
+    condition: "{{ inputs.with_evidence }}"
+    then:
+      - id: evidence
+        command: speckit.evidence.collect
+        integration: "{{ inputs.integration }}"
+        input:
+          args: >-
+            lane=lightweight delivery_run={{ inputs.delivery_run }}
+            evidence=.specify/delivery/{{ inputs.delivery_run }}/evidence.md
+            with_observe={{ inputs.with_observe }} capture_screenshots={{ inputs.capture_screenshots }}
+            observation=.specify/delivery/{{ inputs.delivery_run }}/observations
+            {{ inputs.change }} Bind this run's canonical evidence to the actual reviewed
+            content, bounded request, observation result, and PR identity.
 
-  - id: runtime-require-evidence
-    type: shell
-    run: >-
-      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} require
-      --run {{ inputs.delivery_run }} --kind evidence
+      - id: runtime-require-evidence
+        type: shell
+        run: >-
+          {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} require
+          --run {{ inputs.delivery_run }} --kind evidence
 
-  - id: handoff
-    command: speckit.delivery.handoff
-    integration: "{{ inputs.integration }}"
-    input: { args: "delivery_run={{ inputs.delivery_run }} lane=lightweight {{ inputs.change }} Render a truthful handoff and stop before publication; do not push, create, or merge a PR." }
+      - id: handoff
+        command: speckit.delivery.handoff
+        integration: "{{ inputs.integration }}"
+        input: { args: "delivery_run={{ inputs.delivery_run }} lane=lightweight {{ inputs.change }} Render a truthful handoff and stop before publication; do not push, create, or merge a PR." }
 
-  - id: runtime-phase-handoff
-    type: shell
-    run: >-
-      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} phase
-      --run {{ inputs.delivery_run }} --name handoff
+      - id: runtime-phase-handoff
+        type: shell
+        run: >-
+          {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} phase
+          --run {{ inputs.delivery_run }} --name handoff
+    else:
+      - id: pr-ready
+        type: shell
+        output_format: json
+        run: >-
+          {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} pr-ready
+          --run {{ inputs.delivery_run }}

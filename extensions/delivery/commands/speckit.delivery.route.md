@@ -17,7 +17,8 @@ The router also owns the small `/sd` control surface. An empty `/sd` or
 With an `adr`, `evidence`, or `adr,evidence` selector (case-insensitive, allowing
 spaces around the comma), `/sd sync <selector>` maps to
 `action=sync-artifacts target=<selector>` using the lowercase selector.
-`/sd status [run]`, `/sd resume <run>`,
+`/sd status [run]`, `/sd resume <run>`, `/sd pr-link <run> pr=<number|URL>`,
+`/sd pr-refresh <run>`,
 `/sd stage-review <run> stage=specify|clarify|plan|tasks|analyze|converge`, and
 `/sd checkpoint <run> stage=initial|converge|simplify|outgoing-repair` map to the
 corresponding actions below. Use an explicit
@@ -85,12 +86,29 @@ new delivery routing. They must not start a lane implicitly:
   `<verified-python> .specify/extensions/delivery/scripts/delivery_runtime.py status --run <id> --json`.
   With no run, use the same command without `--run` to list runs. Report pending
   owner tickets, stale results, reserved attempts, phase, and the exact next
-  action; do not infer a different run from recency.
+  action; do not infer a different run from recency. For a linked PR, show the
+  saved observation timestamp and candidate match. Plain status is local and
+  does not query GitHub.
+- `action=pr-link delivery_run=<id> pr=<number|GitHub-URL> [repo=<owner/name>]`
+  runs `delivery_runtime.py pr-link --run <id> --pr <reference> [--repo <owner/name>] --json`
+  only when the user names the Run and PR. It matches the provider repository,
+  current head SHA, source branch and target branch to the recorded `ready-for-pr`
+  candidate from `core-finish` or `pr-ready`. It cannot find a PR by recency, replace
+  a different linked PR, or link an unverified candidate.
+- `action=pr-refresh delivery_run=<id>` runs `delivery_runtime.py pr-refresh --run <id> --json`
+  to refresh only the already-linked PR. This uses the existing read-only GitHub
+  observer and saves the timestamped result locally. A moved head or target is a
+  mismatch, not a pass or merged result for this Run. After re-review and a fresh
+  closeout, explicitly link the same open PR again to bind the new candidate.
+  Neither action pushes, merges, creates a PR, or writes Evidence.
 - `action=resume delivery_run=<id>` runs `resume --run <id> --json`, then resumes
   only the reported owner/action with the same run identity. Preserve pending
-  tickets, approval receipts, and reserved attempts. For a stale Analyze ticket,
-  follow the explicit restart procedure in `templates/runtime.md`. If the run is
-  legacy/corrupt, report the recovery blocker.
+  tickets, approval receipts, and reserved attempts. If `review_recovery` is
+  present, follow **Recover final Review in the same Run** in the installed
+  `templates/runtime.md`. In particular, for an engine stopped at
+  `review-present`, record the fresh passing result before resuming that engine
+  Run. For a stale Analyze ticket, follow the restart procedure in the same
+  contract. If the run is legacy/corrupt, report the recovery blocker.
 - `action=checkpoint delivery_run=<id> stage=initial|converge|simplify|outgoing-repair`
   reads `.specify/extensions/delivery/templates/core-adapter.md` and the central
   runtime contract in full. Verify the current passing Analyze result, actual
@@ -129,23 +147,38 @@ new delivery routing. They must not start a lane implicitly:
   `.specify/delivery/<delivery_run>/runtime/core-handoff.md` and, when runtime
   arguments are supplied, use that file as the native checkpoint report/evidence
   source with the actual planning stage, approved paths, entry base, branch, and
-  authorization citation. `owner-result` freezes the manifest and nested evidence
+  authorization citation. For the initial checkpoint, consume the pending
+  `execution_identity` and write it, the verified `execution_base`, and the
+  native handoff fields defined in the Core adapter. `owner-result` freezes the manifest and nested evidence
   into the checkpoint ticket archive before recording, so a later checkpoint may
   refresh this current handoff alias without invalidating older receipts. The helper
   verifies the manifest, commit range, and unchanged Analyze content, then associates
   it with the resulting HEAD. It never commits or grants permission itself.
+- `action=prepare-design lane=feature delivery_run=<id>` prepares the required
+  design snapshot, not a decision or approval. Read the exact bound Plan, the
+  canonical packet, and the Plan checkpoint in installed `templates/exploration.md`.
+  After preflight, verify the Plan's ADR classification and any required Proposed
+  ADR baseline. Block if the required proposal is missing or stale. For `none`,
+  cite governing ADRs without creating a new decision record. Write the existing
+  fingerprint, method and input manifest in the packet and the exact `paths`
+  array (even if empty) in `runtime/design-inputs.json` as defined in
+  `templates/runtime.md`. Reuse both when their actual inputs match. The owning
+  gate still presents and records the actual choice.
 - `action=stage-review delivery_run=<id> stage=specify|clarify|plan|tasks|analyze|converge`
   is the read-only Spec Kit stage walkthrough. Resolve the exact bindings with
   `status --run <id> --json`; never guess a Feature path or scan `specs/` by
   recency. Derive sibling stage files from the bound `spec.md`/`plan.md`
-  directory. Present every existing
-  stage file in full in the conversation with its path/hash and the current HEAD,
-  using this map:
+  directory. Read each required file and report its path/hash and current HEAD.
+  With `presentation=summary` for Specify, Clarify, or Tasks, return only key
+  changes, findings, and the exact paths. The explicit stage-review command
+  defaults to full files for inspection. Use full files for Plan, Analyze, and
+  Converge. Check the current artifact against the recorded language and the
+  approved scope or design using this map:
   - `specify`: `spec.md`.
   - `clarify`: `spec.md` and the bound clarification checklist when present.
   - `plan`: use `approval_provenance.design.inputs` from runtime status as the
     exact file and hash list. Follow `templates/runtime.md` for the supporting
-    design files and the Proposed ADR baseline. Check the Plan preflight's
+    design files and any Proposed ADR baseline. Check the Plan preflight's
     actual repository evidence and whether each limitation is non-critical.
     Report a missing table, an unresolved critical gap, or changed input as
     `STAGE_REVIEW: blocked` and route back to Plan or fresh presentation.
@@ -163,14 +196,12 @@ new delivery routing. They must not start a lane implicitly:
   - `converge`: the bound `tasks.md` with appended IDs from the recorded Converge
     result, before renewed slicing. Review the fresh report as `stage=analyze`
     after Slice and before the renewed combined execution/slice gate.
-  Do not substitute a link, summary, or excerpt for a required file; split a
-  long presentation across messages rather than omit content. Resolve the
-  artifact language with `templates/language.md` and report the exact resolved
-  language. Report `STAGE_REVIEW: pending` with one continue/revise question
-  only when its stage checks pass and every required file is present in the
-  resolved artifact language. Otherwise report `STAGE_REVIEW: blocked` with
-  the reason and its owner. This walkthrough edits no files and records no
-  approvals.
+  For full presentation, split long files across messages when necessary.
+  Resolve the artifact language with `templates/language.md` and report it.
+  Report exactly one `STAGE_REVIEW: pending` when every required file is present
+  and its checks pass. In summary mode this releases the next stage without a
+  user reply. Otherwise report `STAGE_REVIEW: blocked` with the exact issue and
+  its owner. This walkthrough edits no Core files and records no approvals.
 - `action=bind-assessment lane=bugfix delivery_run=<id> bug_slug=<slug>` is the
   Delivery-owned post-gate writer. Verify the exact bound official assessment,
   actual `assessment_approval` choice, and runtime presentation bytes; append its
@@ -180,8 +211,13 @@ new delivery routing. They must not start a lane implicitly:
 - `action=apply-simplification delivery_run=<id>` consumes only the candidate IDs
   from the immutable native proposal and the actual same-run Simplify gate receipt.
   Preserve that proposal; keep execution/acceptance bookkeeping in runtime.
-  Feature routes the accepted local work through the Core task owner (regenerated
-  Tasks or append-only Converge, never the read-only scan), then renewed Slice
+  In Story mode, apply an in-scope accepted candidate through the existing
+  Feature repair owner without rewriting the approved queue or Story commits.
+  If a candidate needs new Task definitions, stop for the owning planning
+  decision; do not revive Slice. For legacy sliced Features, the route checks
+  Runtime `require --kind queue-edit` for the same run, then
+  sends accepted local work to Core Tasks without rewriting completed work.
+  The read-only scan never edits the queue. Follow with renewed Slice
   mapping, Analyze, the combined gate, the authorized planning checkpoint, and
   Ralph. Bugfix uses the assessment-bound continuation
   adapter with a reserved attempt and preserves original official fix/test reports;
@@ -263,8 +299,7 @@ prose is in another language; return it to its owner and present it again.
 ## Gate authenticity
 
 Every approval is the user's actual reply, not the assistant's judgment. At each
-formal Delivery gate (scope, design, execution/slice, simplify, review) and each
-Spec Kit stage review, present the exact current inputs and one explicit
+formal Delivery gate, present the exact current inputs and one explicit
 question, stop, and wait for the answer. Record a formal gate only with
 `decide --name <gate> --choice <actual> --source user-reply --quote "<the user's
 exact words>"`; a portable Workflow passes `--source workflow-gate` because the
@@ -277,13 +312,12 @@ the pending question.
 
 ## Runtime admission for new work
 
-For each new delivery request, run the installed Runtime `reconcile --json`
-from the project root before creating the new run. Summarize unresolved Git
-integration checks as maintenance findings; unrelated runs do not block routing.
-The check uses the locally available target refs and performs no fetch or write.
-`status` also checks sealed Git Evidence when reading a run.
+Use Runtime `reconcile --json` explicitly for sealed Evidence maintenance, not
+as a requirement for every new request. It uses local target refs without a
+fetch or write. `status` checks sealed Git Evidence where it exists; for an
+ordinary PR, use the provider's own result instead of inventing an SD record.
 
-For every new delivery run, including inline `/sd` orchestration, verify the
+For governed runs, including Bugfix and Lightweight, verify the
 installed runtime and its task/outcome companion helpers before planning or
 execution. Resolve and announce one explicit safe `delivery_run`; a new run may
 use a descriptive or generated safe ID without an extra approval question.
@@ -301,9 +335,9 @@ reported before execution with its concrete upgrade/recovery action. Version
 registration and an installed `/sd` alias alone are insufficient. Do not upgrade
 an active run by inventing task passes or resetting its repair counters. Preserve
 project configuration and already recorded approvals on a controlled update.
-Feature continuation must run `require --kind task-implementation` after Ralph
-and at Converge closure, then run final outgoing Quality/Standards/Review,
-`batch-gate`, and `require --kind task-closure` before Evidence/Handoff. The
+Governed Feature continuation must run `require --kind task-implementation` after Ralph.
+Then run final outgoing Quality/Standards/Review, `batch-gate`, and
+`require --kind task-closure` before Evidence/Handoff. No Converge receipt is required. The
 first guard resolves to committed task closures in `per-task` mode and to
 verified implementation commits in `batch` mode; the final guard enforces the
 mode's current formal closure. The central runtime contract owns this
@@ -326,7 +360,7 @@ when the Feature/bug identity later becomes known.
 
 ## Investigation and approval
 
-For Feature and Bugfix, invoke `speckit.delivery.explore` after Doctor and
+For governed Feature and Bugfix, invoke `speckit.delivery.explore` after Doctor and
 `speckit.decision.context mode=discover`. That command owns code/history/reference
 research and the scope packet format; do not duplicate its investigation or
 make GitHub/CodeGraph availability an unconditional installation requirement.
@@ -350,51 +384,46 @@ user decision, and explicitly accepted non-critical research limitations in the
 packet or preserved context. If the capability already exists, narrow the request
 instead of rebuilding it.
 
-### Spec Kit stage walkthrough
+### Governed or legacy stage walkthrough
 
-Delivery does not replace Spec Kit's staged process. Run Core stages one at a
-time; never batch Specify, Clarify, Plan, Tasks, and Analyze in a single turn.
-When the host can run the installed Feature Workflow, use it so the stage reviews
-are actual workflow stops; inline `/sd` orchestration must reproduce the same
-stops and may not replace them with one batch. After each stage, use
-`action=stage-review` for that stage, reproduce every required file in full,
-verify its reader-facing language and that it still matches the approved
-scope/design, and ask one explicit continue/revise question. Stop and wait for
-the actual reply before starting the next stage. A revision reopens that stage
-and every downstream gate whose inputs changed.
+Run Core Specify, Clarify, Plan, Tasks, and Analyze in order, checking each
+stage's actual output before starting the next. Use the installed Feature
+Workflow when the host supports it. Inline `/sd` follows the same sequence and
+stop conditions. Apply Phase handoff in
+`.specify/extensions/delivery/templates/exploration.md`
+when dispatching Core so the next command reads the applicable project sources
+from the existing packet, including when hooks are unavailable.
 
-For captured Feature walkthroughs, the Workflow requires exactly one complete
-`STAGE_REVIEW: pending` before the reading gate. Analyze streams the original
-report and uses its snapshot-bound presentation receipt before the execution
-gate. Missing or blocked evidence stops the Workflow; a gate choice cannot
-waive these blockers.
+The three planning approvals remain scope before Specify, design after Plan,
+and execution/slice after Analyze. Conditional Clarify approval still resolves
+material requirements decisions. Stage checks with `STAGE_REVIEW: blocked`
+stop before the next command. A gate choice cannot waive a blocker.
 
-These are mandatory **reading reviews**, not new Delivery approvals. The three
-planning approvals remain scope (before Specify), design (after Plan), and
-execution/slice (after Analyze). A stage review confirms that the user has seen
-the current Spec Kit artifact and wants to continue; it does not create a fourth
-approval, authorize implementation, or replace an owning gate.
+- **Specify:** Use `action=stage-review stage=specify presentation=summary` to
+  check the problem framing, approved scope, requirements, and acceptance
+  criteria. Continue to Clarify after a passing check.
+- **Clarify:** Use summary mode to check the final `spec.md` and checklist when
+  present. Ask only about a material requirements decision and record the
+  actual clarification choice when required. Continue to Plan once resolved.
+- **Plan:** Check preflight and `needs --run <id> --kind adr-proposal`. Invoke
+  Decision Propose with `snapshot_owner=delivery` only when needed. Then always
+  run `action=prepare-design` and `present --name design` per `templates/runtime.md`.
+  Show the exact files, then record the actual design choice with `decide`.
+- **Tasks:** Use summary mode to check the queue against the approved design,
+  including dependencies, affected files, and verification coverage. Continue
+  to Slice after a passing check.
+- **Analyze:** Show the current full Analyze report and queue coverage, record
+  its snapshot-bound presentation, and wait at the combined execution/slice gate.
+- **Explicit Converge only:** For an explicitly requested Core Converge, follow
+  the ownership sequence in `.specify/extensions/delivery/templates/core-adapter.md`
+  before updating Slice or resuming Ralph. Default Feature does not dispatch this
+  stage or require its receipt.
 
-The stage reviews are:
-
-- **Specify:** `spec.md`; confirm the problem framing, requirements, and
-  acceptance criteria before Clarify.
-- **Clarify:** final `spec.md` plus the checklist when present; this is the
-  requirements reading review, not a Delivery approval. Do not record a spec
-  approval; the next formal gate is design after Plan.
-- **Plan:** after Decision Propose establishes the baseline, prepare the design
-  inputs file and call `present --name design` as defined in `templates/runtime.md`.
-  Show those exact files, then record the actual design choice with `decide`.
-- **Tasks:** `tasks.md`; confirm the queue and test/verification coverage before
-  Slice.
-- **Analyze:** the current Analyze report and queue coverage; the existing
-  combined execution/slice gate then records its actual choice.
-- **Converge:** record the append-only result, then review the appended queue
-  before Slice. After Slice, use the Analyze review and the existing combined
-  gate before the next Ralph pass.
-
-A material scope change returns to scope approval; a content or language change
-returns to its stage review. Never claim the user saw a file that was not shown.
+Portable Workflow requires exactly one `STAGE_REVIEW: pending` from the complete
+captured stage review (or the original report presentation for Analyze). This
+marker means the stage check passed. It grants no approval. A material scope
+change returns to scope approval. A missing file, changed required input, or
+language mismatch returns to the affected stage for correction and recheck.
 
 For Bugfix, pass exploration to `speckit.bug.assess`, which retains ownership of
 reproduction and root-cause diagnosis. At its assessment gate, show both trees,
@@ -423,15 +452,15 @@ comparison, cooperation/context planning, and verification coverage. Before
 design approval, verify implementation-critical behavior, limits, interfaces,
 failure paths, and existing test/config baselines against repository evidence
 and record the preflight table in `plan.md`. Run Runtime
-`require --run <id> --kind plan-preflight` before Decision Propose in the
-inline Feature path. Return unresolved critical gaps to Plan. Keep the
+`require --run <id> --kind plan-preflight` before conditional Decision Propose
+in the inline Feature path. Return unresolved critical gaps to Plan. Keep the
 `Architecture constraints` table in the actual feature's
 `plan.md`; present it with the finalized tree, file responsibilities,
 interfaces, test paths/commands, risks, and scope differences at the existing
 plan gate. Pass its applicable IDs and the cooperation plan's dependencies and
 verification work into Tasks, check artifact coverage in Analyze, and carry
-those rows into the pre-edit brief and task/final review. After Decision Propose,
-record the presented snapshot before the plan gate; verify it before consuming
+those rows into the pre-edit brief and task/final review. Record the design
+snapshot before the plan gate whether or not an ADR changed; verify it before consuming
 that gate's choice, using the shared checkpoint contract. Pass explicit lane/run context and
 the canonical Feature packet or exact plan excerpts to Brief/Standards consumers;
 do not infer an active Feature from historical files. A changed constraint or verification
@@ -448,47 +477,45 @@ reopens scope/design approval; ordinary in-scope test additions do not.
 
 ## Feature
 
-Run the installed Spec Kit commands in this sequence, honoring the scope,
-clarification, plan, and analysis gates just as the Feature YAML workflow does:
+Default Feature is the Core profile: native Spec Kit planning, Ralph, one
+outgoing Review, and ADR closeout only when needed. Prefer the installed
+`feature-delivery` Workflow. For inline orchestration, initialize the exact
+Run with `init --lane feature --story-mode --core-flow`; existing Runs retain
+their original workflow/profile. Use these same steps, not the governed
+walkthrough above:
 
-`runtime init → doctor → decision.context (discover) → explore → scope approval → specify/bind → specify review → clarify → clarification approval (only for a real decision) → clarify review → decision.context (resolve) → plan → decision.propose → plan review → plan approval → tasks → tasks review → delivery.slice → analyze → analyze review → combined execution/slice approval → slice approval writer → planning checkpoint → ralph.run (task-scoped quality.brief inside each iteration) → require task-implementation → (per-task: per-task Quality/Standards/Review; batch: implementation records only) → quality.check → review.standards → converge (execute/reassess only if tasks appended) → simplify.scan (approve/apply/verify only if candidates accepted) → docs-sync.run (when configured) → docs-sync.package-readme → current Quality/Standards → guarded outgoing Review/repair → final review gate → decision.finalize → decision.check → freshness checks → batch-gate → require task-closure → evidence.collect → delivery.handoff → (after the authorized PR outcome) delivery.close`.
+1. Run Decision Context discovery once. Provide relevant SDD Harness,
+   Constitution, project documentation and active ADR references to Core
+   Specify. Use the original Spec gate. Run native Clarify only for material
+   questions; absence of a separate step is not permission to invent answers.
+2. Use native Plan with the applicable design/verification references. Create
+   Proposed ADRs only when the Plan records a changed durable decision. Bind
+   the original Plan, final Spec and its exact supporting inputs at the native
+   Plan decision. Then use native Tasks.
+3. Run `story-prepare` for the approved planning inputs and exact local target
+   ref. It preflights the current Feature checkout, pins Story order and HEAD,
+   and never stages or commits unrelated changes. If tracked planning outputs
+   are dirty, use the authorized local planning policy before retrying. Do not
+   add another execution approval, Slice or Analyze requirement. A deliberate
+   native Analyze remains available when consistency is in question.
+4. Ralph runs on the verified current branch in the same worktree, with one
+   local commit per accepted Story. Require the actual Story implementations
+   and run the existing independent outgoing Review, using real Story/project
+   verification rather than separate Quality/Standards receipts. Resolve any
+   blockers before presenting the one final Review decision, including any
+   changed ADR dispositions. Do not start a default repair loop.
+5. Run `core-finish --apply-reviewed-adrs`. Runtime applies the exact ADR
+   lifecycle updates confirmed at Review, verifies the rest of the candidate
+   against the reviewed inputs, and reports the ADR paths left to commit.
+   No separate prompt-based Finalize dispatch is needed. Keep any local ADR
+   metadata commit on the same branch for one PR, with separate Git/publication
+   authorization. Use the native Review, PR and CI as
+   evidence; no mandatory SD Evidence file or Handoff dispatch.
 
-Analyze is the bounded artifact-consistency gate defined by
-`templates/core-adapter.md`'s Analyze boundary: Spec/Plan/Tasks/Slice coverage,
-task dependencies/order, constraint IDs, and slice verification/rollback
-coverage. The Plan preflight owns design-to-repository contract validation;
-Runtime/Doctor own identity, freshness, Quality Profile and policy checks;
-Decision owns ADR lifecycle; Delivery Slice owns slice planning and mapping;
-Quality/Standards/Review/Evidence own executed behavior and delivery proof.
-Do not make Analyze repeat those owners or perform a full source-code audit.
+Explore, Slice, Simplify, Docs Sync, Evidence, and governed recovery remain
+explicit capabilities. A frozen older workflow resumes using its recorded
+inputs, rather than migrating its approvals into the Core profile.
 
-Slice planning runs after task generation so it binds real task IDs. It does not
-rewrite or replace `tasks.md`; `tasks.md` remains the only execution queue and
-`slices.md` supplies internal review boundaries plus the approved execution/
-publication plan. Present the slice table, trunk-safety evidence, resolved
-execution/publication modes, publication-group map, merge policy, and any
-exception or open decision at `slice-gate` after analysis has resolved blocking
-task-map/coverage findings. After the gate, the Delivery-owned
-`action=record-approval` writer records the actual choice and unchanged
-fingerprint; Ralph consumes that record, not a context-only or pre-analysis
-approval. A `needs_decision` result is not approval: present bounded options with
-a recommendation and stop until the user chooses. If a task spans slices,
-return to `speckit.tasks`; do not hand-edit the queue. Material scope or design
-changes reopen the relevant approval and slice planning.
-
-At each verified slice boundary, `speckit.delivery.handoff slice=<id>` may
-render an internal boundary artifact or an approved layer body; under
-`Publication mode: single` it does not imply a separate remote PR. The final
-handoff uses `mode=auto` strictly according to the approved publication groups.
-Do not push, create, or merge a PR without separate user authorization.
-
-Treat `tasks.md` as the only execution queue. When a standards, review, or convergence
-finding remains, have the Core task owner (append-only Converge or a Tasks
-regeneration) add or reopen work, then repeat the renewed Slice → Analyze →
-combined gate → approval writer → authorized planning checkpoint → Ralph →
-Quality/Standards/Review path. Never hand-edit or reorder the Core queue. A
-quality blocker, missing profile, unavailable configured check, or blocked
-standards verdict is a delivery blocker, not a passing warning.
 Keep an ADR Proposed until the reviewed repository HEAD matches it; Accepted
 ADRs must be self-contained and cannot depend on ignored Spec artifacts.
 
@@ -525,7 +552,10 @@ and every earlier finding's explicit disposition. No report prose or exit code
 replaces this gate. Reviewer fixes cannot be self-approved.
 
 Follow `templates/runtime.md#handoff-and-outcome` to present the exact Review
-report and record the user's decision before ADR finalization or a publication
+report, including the proposed dispositions for changed ADRs. Ask for one final
+Review decision covering the reviewed candidate and those named dispositions;
+do not add a separate ADR question when nothing changed or defer the decision
+to PR creation. Record the actual choice before ADR finalization or a publication
 checkpoint. After either operation, refresh any stale Quality, Standards, and
 Review receipts. Run `needs --kind review-approval` and present the refreshed
 report for a new decision if required. Keep the same repair budget. Require
@@ -539,9 +569,19 @@ choice and observation directory to Evidence.
 
 ## Outcome and retirement
 
+Default Bugfix and Lightweight end with Runtime `pr-ready` on the current
+reviewed, clean, committed candidate and exact local target ref. Use its
+`pr_summary` in the same regular PR. Core Feature produces the same fields
+through `core-finish`. Neither result authorizes publication or marks CI as
+passing. Use the actual PR and provider checks for outcome and merge readiness;
+no default Evidence file, Handoff command or follow-up recording PR is needed.
+Only `with_evidence=true` selects the governed archive described below.
+
 Handoff ends before publication. In Git mode, use the existing Review gate to obtain explicit confirmation of
-this run's named ADR dispositions. Finalize and check them in Feature and Bugfix
-before Evidence. Commit the authorized final candidate and refresh affected checks
+this run's named ADR dispositions. In Feature, use `needs --run <id> --kind adr-finalize`
+after the current approved Review to skip Finalize when no ADR record changed.
+Keep Decision Check, including governance checks for existing ADRs. In Bugfix,
+follow its existing Decision Finalize/Check path before Evidence. Commit the authorized final candidate and refresh affected checks
 before `require --kind evidence`. The Lightweight lane returns architecture
 changes to the appropriate lane. Publish the sealed Evidence with the candidate;
 subsequent SD status and startup derive integration from the target history.
@@ -578,17 +618,24 @@ Run `doctor → decision.context (discover) → explore → bug.assess → asses
 approval → decision.context (resolve) → quality.brief → bug.fix → bug.test`, then
 the Bugfix workflow's quality, standards, simplification, package README,
 bounded review/fix loop, review gate, Decision Finalize/Check, publication
-checkpoint, review freshness check, Evidence, and Handoff steps. Reuse the
-assessment as the bounded repair contract.
-do not require a full Feature spec or a second root-cause report.
+checkpoint, and review freshness check. Finish with `pr-ready` by default,
+or the explicit Evidence/Handoff archive. Reuse the
+assessment as the bounded repair contract. Run the optional regression Skill
+only when explicitly requested for this run and `skill_routes.test` selects a
+verified external provider; always run native `bug.test`.
+Do not require a full Feature spec or a second root-cause report.
 
 ## Lightweight and completion
 
-For Lightweight, follow its existing YAML sequence:
-`doctor → quality.brief → delivery.lightweight → simplify.scan (apply/verify only
-accepted candidates) → docs-sync.package-readme → quality.check →
-review.standards → bounded review/fix loop → final review gate → publication
-checkpoint → refresh stale checks → evidence.collect → delivery.handoff`.
+For Lightweight, follow the installed YAML sequence: Doctor, Brief, bounded
+implementation, optional Simplify, applicable Package README, then the existing
+Quality/Standards/Review and publication checks. Dispatch Simplify only if
+requested (including a requested Skill companion); accepted candidates still
+require their actual choice and native verification. Before Package README,
+use `needs --kind package-readme` with the intended full `--target-ref` when
+known. Dispatch the native README owner if the result is true or the user
+explicitly requests the check under an enabled project policy. Report uncertain
+changes to that owner instead of assuming no documentation impact.
 State the relevant paths and intended small scope. The local routing command
 completes at `HANDOFF_READY` when current Review/Quality/Standards and Evidence
 match the outgoing contents and a usable PR/MR body exists. Report the pending
