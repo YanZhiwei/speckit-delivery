@@ -1966,6 +1966,28 @@ class DeliveryRuntimeTest(unittest.TestCase):
         self.assertEqual(source.read_bytes(), source_before)
         self.assertEqual(self.git("status", "--short").stdout, status_before)
 
+    def test_explicit_converge_and_ralph_cannot_own_the_queue_at_the_same_time(self) -> None:
+        runtime, feature = self.feature_runtime("exclusive-queue", tasks="- [ ] T001 Implement\n")
+        tasks = (feature / "tasks.md").read_bytes()
+        branch = self.git("branch", "--show-current").stdout.strip()
+        self.assertTrue(runtime.require("queue-edit")["ready"])
+        pending = runtime.begin("converge")
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "pending queue transition"):
+            runtime.task_start("T001", branch, ["src/app.py"])
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "pending queue transition"):
+            runtime.require("queue-edit")
+        self.result_file(runtime, pending, "blocked", {"appended_tasks": []})
+        runtime.record("converge")
+
+        runtime.task_start("T001", branch, ["src/app.py"])
+        before = runtime.path.read_bytes()
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "locked by unfinished Ralph work: T001"):
+            runtime.begin("converge")
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "locked by unfinished Ralph work: T001"):
+            runtime.require("queue-edit")
+        self.assertEqual((feature / "tasks.md").read_bytes(), tasks)
+        self.assertEqual(runtime.path.read_bytes(), before)
+
     def test_converge_is_append_only_but_converged_requires_task_closure_receipts(self) -> None:
         original_tasks = (
             "# Tasks\n\n"
@@ -2678,6 +2700,307 @@ except api['ProtocolError'] as exc:
         approved = runtime.decide("design", "approve", "user-reply", "Approve the displayed limitation.")
         self.assertEqual(approved["choice"], "approve")
         self.assertTrue(runtime.require("design-approval", feature_dir=self.relative(feature))["ready"])
+
+    def test_adr_proposal_requires_one_explicit_plan_classification(self) -> None:
+        runtime, feature = self.feature_runtime("adr-proposal-selection")
+        plan = feature / "plan.md"
+        for text, decision in (
+            ("ADR_CHANGE: none\n", False),
+            ("ADR_CHANGE: required\n", True),
+            ("```text\nADR_CHANGE: required\n```\nADR_CHANGE: none\n", False),
+            ("```text\nADR_CHANGE: required\n```\n", None),
+            ("ADR_CHANGE: none\nADR_CHANGE: required\n", None),
+        ):
+            with self.subTest(text=text):
+                self.write(plan, PLAN_PREFLIGHT + "\n\n" + text)
+                if decision is None:
+                    with self.assertRaisesRegex(RUNTIME.ProtocolError, "exactly one ADR_CHANGE"):
+                        runtime.needs("adr-proposal")
+                else:
+                    self.assertIs(runtime.needs("adr-proposal"), decision)
+
+    def test_lightweight_readme_screen_keeps_uncertain_and_required_checks(self) -> None:
+        target = "refs/heads/readme-screen-target"
+        self.git("branch", "readme-screen-target")
+        # Outgoing work already committed before init still belongs to the diff.
+        self.write("tests/test_app.py", "def test_fixture():\n    assert True\n")
+        self.commit("add an ordinary regression test")
+        runtime = self.new_runtime("lightweight-readme-screen", "lightweight")
+        self.assertFalse(runtime.needs("package-readme", target_ref=target))
+        self.assertTrue(runtime.needs("package-readme", target_ref=target, with_package_readme=True))
+        self.assertTrue(runtime.needs("package-readme", target_ref="refs/heads/unknown-target"))
+
+        config = self.write(".specify/extensions/docs-sync/docs-sync-config.yml", "package_readme: required\n")
+        self.assertTrue(runtime.needs("package-readme", target_ref=target))
+        self.write(config, "package_readme: off\nproject_readme: off\n")
+        self.assertFalse(runtime.needs("package-readme", target_ref=target, with_package_readme=True))
+        self.write(config, "package_readme: auto\nproject_readme: auto\n")
+        self.git("add", "--", self.relative(config))
+        self.git("commit", "--quiet", "-m", "configure README policies")
+        self.git("branch", "readme-configured-target")
+        target = "refs/heads/readme-configured-target"
+        self.assertFalse(runtime.needs("package-readme", target_ref=target))
+        self.write("src/app.py", "VALUE = 2\n")
+        self.assertTrue(runtime.needs("package-readme", target_ref=target))
+
+    def test_pr_binding_verifies_candidate_then_records_mismatch_without_claiming_merge(self) -> None:
+        self.git("remote", "add", "origin", "https://github.com/example/project.git")
+        runtime = self.new_runtime("pr-binding", "lightweight")
+        head = self.git("rev-parse", "HEAD").stdout.strip()
+        branch = self.git("branch", "--show-current").stdout.strip()
+        candidate = {"status": "ready-for-pr", "candidate_head": head, "reviewed_head": head,
+                     "target_ref": "refs/remotes/origin/main", "branch": branch}
+        runtime._remember_pr_candidate(runtime.load(), candidate)
+        self.assertEqual(runtime.status()["status"], "ready-for-pr")
+        self.assertEqual(runtime.load()["pr_candidate"]["repository"], "example/project")
+
+        provider = mock.Mock(PrStatusError=ValueError)
+        provider.parse_pr_reference.return_value = ("example/project", 42)
+        result = {"provider": "github", "repository": "Example/Project", "number": 42,
+                  "head_revision": head, "head_ref": branch, "base_ref": "main", "status": "waiting",
+                  "state": "OPEN", "observed_at": "2026-12-24T15:00:00+00:00", "checks": {}}
+        provider.collect_status.return_value = {**result, "base_ref": "another-target"}
+        with mock.patch.object(runtime, "_component", return_value=provider):
+            with self.assertRaisesRegex(RUNTIME.ProtocolError, "does not match"):
+                runtime.pr_link("42")
+            self.assertNotIn("pr_binding", runtime.load())
+            provider.collect_status.return_value = result
+            self.assertEqual(runtime.pr_link("42")["status"], "pr-waiting")
+            provider.collect_status.assert_called_with("42", "example/project", verify_head=True)
+            calls = provider.collect_status.call_count
+            self.assertEqual(runtime.status()["status"], "pr-waiting")
+            self.assertEqual(provider.collect_status.call_count, calls)
+            provider.parse_pr_reference.return_value = ("example/project", 43)
+            with self.assertRaisesRegex(RUNTIME.ProtocolError, "another PR"):
+                runtime.pr_link("43")
+            provider.collect_status.return_value = {**result, "head_revision": "a" * 40,
+                                                    "status": "merged", "state": "MERGED"}
+            refreshed = runtime.pr_refresh()
+            self.assertEqual(refreshed["status"], "pr-candidate-mismatch")
+            self.assertFalse(refreshed["pr_binding"]["observation"]["matches_candidate"])
+            self.assertEqual(refreshed["pr_binding"]["number"], 42)
+            provider.collect_status.return_value = {**result, "status": "merged", "state": "MERGED"}
+            self.assertEqual(runtime.pr_refresh()["status"], "pr-merged")
+            self.assertFalse((runtime.directory / "evidence.md").exists())
+
+    def test_core_finish_applies_only_reviewed_adr_metadata_and_can_retry(self) -> None:
+        runtime = RUNTIME.Runtime(self.root, "apply-reviewed-adr")
+        runtime.init("feature", story_mode=True, core_flow=True)
+        name = "docs/decisions/001-contract.md"
+        path = self.write(name, "")
+        original = (
+            b"\xef\xbb\xbf<!-- sd-adr-template: 1 -->\r\n"
+            b"# ADR-001: Contract\r\n\r\n**Status**: Proposed\r\n"
+            b"**Decision date**: [DECISION_DATE_OR_PENDING]\r\n"
+            b"**Decision authority**: [AUTHORITY_AND_DURABLE_APPROVAL_OR_PENDING]\r\n"
+            b"\r\n## Decision and rationale\r\n\r\nPreserve the existing contract.\r\n"
+        )
+        path.write_bytes(original)
+        head = self.commit("reviewed decision")
+        reviewed = runtime._worktree_entry(path)
+        before = {"head": head, "files": {name: reviewed["sha256"]}, "worktree": {name: reviewed}}
+        approval = {"choice": "approve", "source": "workflow-gate", "decided_at": "2026-12-24T12:00:00+00:00"}
+
+        def closeout(*, allow_adr_commit=False):
+            current = runtime._worktree_entry(path)
+            current_head = self.git("rev-parse", "HEAD").stdout.strip()
+            return {"before": before, "now": {"head": current_head, "worktree": {name: current}},
+                    "entry": {"target_ref": "refs/heads/main", "execution_branch": "feature-fixture"},
+                    "approval": approval, "choices": {name: "accepted"}, "changed": {name} if current != reviewed else set(),
+                    "adr_commit_present": allow_adr_commit and current_head != head, "state": runtime.load()}
+
+        with mock.patch.object(runtime, "_core_reviewed_closeout", side_effect=closeout):
+            result = runtime.core_finish(apply_reviewed_adrs=True)
+            self.assertEqual(result["adr_paths_updated"], [name])
+            self.assertEqual(result["adr_paths_to_commit"], [name])
+            self.assertEqual(result["status"], "adr-commit-required")
+            self.assertIsNone(result["candidate_head"])
+            self.assertFalse(result["publication_authorized"])
+            expected = (original.replace(b"Status**: Proposed", b"Status**: Accepted")
+                        .replace(b"[DECISION_DATE_OR_PENDING]", b"2026-12-24")
+                        .replace(b"[AUTHORITY_AND_DURABLE_APPROVAL_OR_PENDING]", b"Final Review approval (Workflow gate)"))
+            self.assertEqual(path.read_bytes(), expected)
+            self.assertEqual(runtime.core_finish(apply_reviewed_adrs=True)["adr_paths_updated"], [])
+            final_head = self.commit("record approved ADR metadata")
+            final = runtime.core_finish(apply_reviewed_adrs=True)
+            self.assertEqual(final["status"], "ready-for-pr")
+            self.assertEqual(final["reviewed_head"], head)
+            self.assertEqual(final["candidate_head"], final_head)
+            self.assertEqual(final["adr_paths_to_commit"], [])
+            self.assertEqual(final["repository_checks"], "not-observed")
+            self.assertFalse((runtime.directory / "evidence.md").exists())
+            intervening = expected.replace(b"Preserve the existing contract.", b"Make an unreviewed change.")
+            path.write_bytes(intervening)
+            with self.assertRaisesRegex(RUNTIME.ProtocolError, "changed outside the approved"):
+                runtime.core_finish(apply_reviewed_adrs=True)
+            self.assertEqual(path.read_bytes(), intervening)
+
+    def test_core_status_and_pr_binding_survive_approved_adr_finalization(self) -> None:
+        self.git("branch", "adr-target")
+        self.git("remote", "add", "origin", "https://github.com/example/project.git")
+        self.write(".gitignore", "/.specify/delivery/\n")
+        runtime = RUNTIME.Runtime(self.root, "adr-closeout-status")
+        runtime.init("feature", story_mode=True, core_flow=True)
+        feature = self.root / "specs" / runtime.run
+        self.write(feature / "spec.md", "# Spec\n\n### User Story 1 - Preserve the contract\n")
+        self.write(feature / "plan.md", "# Plan\n\nADR_CHANGE: required\n")
+        tasks = self.write(feature / "tasks.md", "# Tasks\n\n- [ ] T001 [US1] Preserve the contract\n")
+        template = (ROOT / "extensions/decision/templates/adr.md").read_text(encoding="utf-8")
+        self.write(".specify/extensions/decision/templates/adr.md", template)
+        name = ".specify/decisions/001-contract.md"
+        adr = self.write(name, "<!-- sd-adr-template: 1 -->\n# ADR-001: Contract\n\n"
+                         "**Status**: Proposed\n**Decision date**: [DECISION_DATE_OR_PENDING]\n"
+                         "**Decision authority**: [AUTHORITY_AND_DURABLE_APPROVAL_OR_PENDING]\n"
+                         "\n## Decision and rationale\n\nPreserve the contract.\n")
+        self.commit("record proposed design")
+        runtime.bind(self.relative(feature), None, [])
+        runtime.present("scope", [], ["spec"], show_original=True)
+        runtime.decide("scope", "approve", "user-reply", "Approve the scope.")
+        runtime.present("design", [name], show_original=True)
+        design = runtime.decide("design", "approve", "user-reply", "Approve the proposed design.")
+        entry = runtime.prepare_stories("refs/heads/adr-target")
+
+        closure = runtime._component("tasks").TaskClosure(runtime, RUNTIME.ProtocolError)
+        closure.story_start("US1", entry["execution_branch"], ["src/app.py"])
+        self.write("src/app.py", "VALUE = 1\n# verified contract\n")
+        report = self.native_file(runtime, "runtime", "acceptance", "Acceptance passed.\n")
+        checks = self.write(runtime.local / "acceptance.json", json.dumps({
+            "story": "US1", "tasks": ["T001"], "checks": [
+                {"description": "Contract passes", "verdict": "pass", "report": self.reference(runtime, report)},
+            ],
+        }))
+        gated = closure.story_gate("US1", runtime.relative(checks))
+        tasks.write_bytes(closure._story_queue_after(gated).encode("utf-8"))
+        closure.story_record("US1", self.commit("feat: US1 preserve the contract"))
+        pending = runtime.begin("review")
+        review = {**self.review_data(runtime), "adr_dispositions": {name: "accepted"}}
+        self.result_file(runtime, pending, "pass", review)
+        runtime.record("review")
+        runtime.present("review", [])
+        runtime.decide("review", "approve", "user-reply", "Approve this Review and accept ADR-001.")
+
+        finalized = runtime.core_finish(apply_reviewed_adrs=True)
+        self.assertEqual(finalized["status"], "adr-commit-required")
+        accepted = adr.read_bytes()
+        saved_state = runtime.path.read_bytes()
+        status = runtime.status()
+        self.assertEqual(status["status"], "adr-commit-required")
+        self.assertEqual(status["adr_paths_to_commit"], [name])
+        self.assertEqual(status["pending_tasks"], [])
+        self.assertEqual(runtime.path.read_bytes(), saved_state)
+        self.assertEqual(runtime.load()["approvals"]["design"], design)
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "Presented inputs changed"):
+            runtime.require("design-approval", feature_dir=self.relative(feature))
+
+        adr.write_bytes(accepted.replace(b"Preserve the contract.", b"Change the contract."))
+        self.assertEqual(runtime.status()["status"], "verification-required")
+        adr.write_bytes(accepted)
+        final_head = self.commit("record approved ADR metadata")
+        self.assertIn("core-finish", runtime.status()["next_action"])
+        self.assertEqual(runtime.core_finish(apply_reviewed_adrs=True)["candidate_head"], final_head)
+        self.assertEqual(runtime.status()["status"], "ready-for-pr")
+
+        observation = {"head_revision": final_head, "head_ref": entry["execution_branch"],
+                       "base_ref": "adr-target", "matches_candidate": True, "observed_at": "2026-12-24T12:00:00+00:00"}
+        with mock.patch.object(runtime, "_observe_bound_pr", side_effect=[
+            {**observation, "status": "waiting"}, {**observation, "status": "merged"},
+        ]):
+            self.assertEqual(runtime.pr_link("42")["status"], "pr-waiting")
+            self.assertEqual(runtime.pr_refresh()["status"], "pr-merged")
+        self.assertEqual(runtime.status()["status"], "pr-merged")
+
+    def test_story_handoff_has_unique_ownership_and_order_without_a_dependency_graph(self) -> None:
+        runtime = RUNTIME.Runtime(self.root, "ordered-stories")
+        runtime.init("feature", story_mode=True)
+        feature = self.root / "specs" / "ordered-stories"
+        self.write(feature / "spec.md", "### User Story 1 - Export\n\n### User Story 2 - Import\n")
+        self.write(feature / "plan.md", PLAN_PREFLIGHT)
+        body = "- [ ] T001 [US2] Import\n- [ ] T002 [US2] Validate\n- [ ] T003 [US1] Export\n"
+        path = self.write(feature / "tasks.md", body)
+        runtime.bind(self.relative(feature), None, [])
+        groups = runtime._story_groups(runtime.load())
+        self.assertEqual([(group["story"], group["tasks"]) for group in groups], [("US2", ["T001", "T002"]), ("US1", ["T003"])])
+        self.assertFalse(any("depends_on" in group for group in groups))
+        for invalid, error in (
+            (body.replace("[US2] Import", "[US2] [US1] Import"), "unambiguous Story"),
+            (body.replace("[US2] Validate", "Validate"), "explicit User Story"),
+            (body.replace("[US2] Validate", "[US1] Validate").replace("[US1] Export", "[US2] Export"), "interleaved"),
+            (body.replace("- [ ] T003 [US1] Export\n", ""), "Every bound Spec Story needs task coverage"),
+        ):
+            with self.subTest(error=error):
+                self.write(path, invalid)
+                with self.assertRaisesRegex(RUNTIME.ProtocolError, error):
+                    runtime._story_groups(runtime.load())
+
+    def test_initial_execution_preflight_is_read_only_and_checks_run_and_git(self) -> None:
+        self.write(".specify/extensions/delivery/delivery-config.yml", "task_closure_mode: batch\n")
+        self.commit("configure batch mode")
+        run = "entry-preflight"
+        runtime, feature = self.feature_runtime(run, tasks="# Tasks\n\n- [ ] T001 Implement\n")
+        runtime.present("design", [])
+        runtime.decide("design", "approve", "user-reply", "Approve the feature design.")
+        head = self.git("rev-parse", "HEAD").stdout.strip()
+        git_target = "refs/heads/entry-base"
+        self.git("branch", "entry-base", head)
+        body = (f"ENTRY_RUN: {run}\nENTRY_CLOSURE_MODE: batch\n"
+                f"ENTRY_BRANCH: ralph/{run}\nENTRY_BASE_REF: {git_target}\nENTRY_BASE_HEAD: {head}\n"
+                f"- Execution mode: single\n- Target branch: {git_target}\n")
+        plan = self.write(runtime.directory / "slices.md", body)
+        before = runtime.path.read_bytes()
+        result = runtime.require("execution-preflight")
+        self.assertTrue(result["ready"])
+        self.assertEqual(result["base_head"], head)
+        self.assertIn(self.relative(plan), result["planning_paths_pending_authorization"])
+        self.assertEqual(runtime.path.read_bytes(), before)
+        self.assertEqual(plan.read_text(encoding="utf-8"), body)
+        self.assertEqual(self.git("branch", "--list", f"ralph/{run}").stdout, "")
+
+        self.git("branch", "wrong-target", head)
+        self.write(plan, body.replace(f"ENTRY_BASE_REF: {git_target}", "ENTRY_BASE_REF: refs/heads/wrong-target"))
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "does not match its declared single base"):
+            runtime.require("execution-preflight")
+        self.write(plan, body.replace(f"ENTRY_BRANCH: ralph/{run}", f"ENTRY_BRANCH: ralph/{run}/S1"))
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "does not match the resolved single execution branch"):
+            runtime.require("execution-preflight")
+
+        layered = body.replace("Execution mode: single", "Execution mode: stacked") + "- Execution order: S2, S1\n| S2 | First slice |\n"
+        self.write(plan, layered.replace(f"ENTRY_BRANCH: ralph/{run}", f"ENTRY_BRANCH: ralph/{run}/S1"))
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "does not match the resolved stacked execution branch"):
+            runtime.require("execution-preflight")
+        self.write(plan, layered.replace(f"ENTRY_BRANCH: ralph/{run}", f"ENTRY_BRANCH: ralph/{run}/S2"))
+        self.assertEqual(runtime.require("execution-preflight")["execution_branch"], f"ralph/{run}/S2")
+
+        integration = layered.replace("Execution mode: stacked", "Execution mode: integration") + "- Integration branch: refs/heads/wrong-target\n"
+        self.write(plan, integration.replace(f"ENTRY_BRANCH: ralph/{run}", f"ENTRY_BRANCH: ralph/{run}/S2"))
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "does not match its declared integration base"):
+            runtime.require("execution-preflight")
+
+        self.write(plan, body.replace("ENTRY_CLOSURE_MODE: batch", "ENTRY_CLOSURE_MODE: per-task"))
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "frozen closure mode"):
+            runtime.require("execution-preflight")
+        self.write(plan, body)
+        self.write(feature / "tasks.md", "# Tasks\n\n- [X] T001 Prior work\n")
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "Initial batch queue contains completed tasks"):
+            runtime.require("execution-preflight")
+        self.write(feature / "tasks.md", "# Tasks\n\n- [ ] T001 Implement\n")
+
+        tree = self.git("rev-parse", "HEAD^{tree}").stdout.strip()
+        ahead = self.git("commit-tree", tree, "-p", head, "-m", "target moved").stdout.strip()
+        self.git("update-ref", git_target, ahead)
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "Slice entry ref .* moved"):
+            runtime.require("execution-preflight")
+        self.write(plan, body.replace(f"ENTRY_BASE_HEAD: {head}", f"ENTRY_BASE_HEAD: {ahead}"))
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "does not contain refs/heads/entry-base"):
+            runtime.require("execution-preflight")
+        self.git("update-ref", git_target, head)
+        self.write(plan, body)
+        with tempfile.TemporaryDirectory(prefix="occupied-entry-", dir=_temporary_parent()) as checkout:
+            self.git("worktree", "add", "-b", f"ralph/{run}", checkout, head)
+            try:
+                with self.assertRaisesRegex(RUNTIME.ProtocolError, "another worktree"):
+                    runtime.require("execution-preflight")
+            finally:
+                self.git("worktree", "remove", checkout)
 
     def test_before_tasks_requires_current_design_approval_without_writes(self) -> None:
         runtime, feature = self.feature_runtime("design-before-tasks")

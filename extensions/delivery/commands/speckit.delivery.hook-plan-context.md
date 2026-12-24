@@ -13,9 +13,13 @@ adapter receives no `key=value` arguments.
 
 ## Procedure
 
-1. Resolve the active run through the shared contract. With no active run, a
-   non-Feature lane, or an ambiguous selection, stop with the shared output.
-2. Require the run's canonical exploration packet and bound Feature paths; a
+1. Resolve the active run through the shared contract. With no active run,
+   return its inline Plan context or skip. For a non-Feature lane or ambiguous
+   selection, follow the shared skip or recovery instructions.
+2. For `feature_profile: core`, reuse the existing Decision Context and the
+   applicable linked documentation, without dispatching another owner. Return
+   `ACTION: reused`, or block with the missing context path. For other runs,
+   require the canonical exploration packet and bound Feature paths; a
    missing packet or binding is `ACTION: blocked` with the exact missing input,
    not permission to invent a Feature directory.
 3. **Decision resolution:** when `.specify/delivery/<id>/decision-context.md`
@@ -31,10 +35,12 @@ adapter receives no `key=value` arguments.
    current Explore map and write only this run's `code-context.md` when a
    concrete gap remains. Its native reuse rules decide; a current Explore
    mapping without a concrete gap means no new file and no repeated discovery.
-5. Carry the installed `templates/exploration.md` Plan checkpoint into the
-   surrounding Core Plan command. That command writes the Implementation
-   contract preflight in the bound `plan.md` before the design presentation.
-   The hook records no stage ticket, presentation, or approval.
+5. Carry the current decision and code references into the surrounding Core Plan
+   using the Phase handoff in
+   `.specify/extensions/delivery/templates/exploration.md`, including
+   applicable project docs and config evidence. Core Plan records its relied-on
+   inputs and Implementation contract preflight in the bound `plan.md` for the
+   design presentation. The hook records no stage ticket, presentation, or approval.
 
 ## Completion
 

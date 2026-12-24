@@ -8,8 +8,9 @@ Read `.specify/extensions/delivery/templates/hooks.md` first. It owns run
 resolution, mutation limits, and the output block. This adapter takes no
 arguments.
 
-1. Resolve the active run using the shared contract. Stop with its skip, choice,
-   or recovery instructions when no applicable Feature run is resolved.
+1. Resolve the active run using the shared contract. With no active run,
+   return its inline Tasks context or skip. Otherwise follow its selection and
+   recovery instructions before checking approval.
 2. Resolve `FEATURE_DIR` with the read-only setup command from the installed
    Core Tasks prompt in the same project and environment. If setup cannot resolve
    the target, report `ACTION: blocked` with its error, stop Core Tasks, and
@@ -25,8 +26,13 @@ arguments.
    `ACTION: blocked` with the exact Runtime blocker. Stop Core Tasks and return
    to `/sd` to recover the bound Feature or renew the existing design approval.
    Do not change the Feature selection or bind files here.
-4. Report `ACTION: checked` and `REASON: current-design-approval` with the
-   bound files. Continue with Core Tasks for this Feature. If the Tasks setup
+4. Run `require --run <id> --kind queue-edit` before Core Tasks writes the
+   bound queue. If it is blocked, report the exact task or pending owner ticket
+   and return to `/sd`; do not regenerate `tasks.md`.
+5. Report `ACTION: checked` and `REASON: current-design-approval` with the
+   bound files and the applicable approved references from Phase handoff in
+   `.specify/extensions/delivery/templates/exploration.md`.
+   Continue with Core Tasks for this Feature. If the Tasks setup
    later resolves a different target, stop before writing `tasks.md` and return
    to `/sd`. The existing execution/slice approval still owns execution.
 

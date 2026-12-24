@@ -64,24 +64,33 @@ owner did not declare is not added by Ralph.
 Use this sequence only for the SD Feature lane. It is an adaptation around Core,
 not a second implementation workflow:
 
-1. **Tasks / initial planning — Core owns the queue and native outputs.** Run
-   the installed `speckit.tasks` command against the approved Spec, Plan, policy,
-   and any delivery slice inputs. Core writes the Feature's `tasks.md` and
-   declares the exact native-output manifest. SD may require the task shape and
-   checkpoint fields below, but it does not hand-edit, renumber, reorder, merge,
-   or invent Core task items. Run the installed `speckit.analyze` command after
-   generation and resolve blocking findings in Core planning. When slicing is
-   enabled, Delivery Slice then owns the exact task-to-slice mapping; its
-   combined execution/slice gate and approval writer must record the actual
-   choice before the initial planning-to-execution checkpoint.
-2. **Ralph — Feature execution owner.** After the checkpoint, Ralph consumes
-   `tasks.md` as the only execution queue. It selects one dependency-ready
-   TaskID, performs the task, runs the meaningful project checks, Quality,
-   Standards, and independent Review, and creates the task commit. A slice plan
-   supplies boundaries only; it cannot become another queue.
-3. **Converge — Core remains append-only.** In an SD Feature run, a completed
-   Ralph run satisfies Core Converge's precondition that implementation has run.
-   The coordinator may then invoke the installed `speckit.converge` command.
+1. **Tasks and Story handoff — Core owns Spec, Story IDs and task definitions.**
+   Story mode is the default for new ordinary Feature Runs. In multi-Story work,
+   Core Tasks assigns every Task to exactly one existing Story, using the native
+   `[US#]` tag or enclosing Story heading. Shared preparation tasks also need
+   one owning Story. Keep each Story's Task block contiguous; the order of
+   those blocks in `tasks.md` is the execution order. Do not add a second order
+   list or infer a separate graph of cross-Story dependencies. With one Story,
+   all Tasks belong to it. SD does not reorder Tasks or create Stories absent
+   from Spec.
+   The Story handoff runs `story-prepare`, Core Analyze, and one execution gate
+   bound to the existing Spec/Plan/Tasks and the machine handoff. Analyze still
+   checks coverage and consistency. The approved checkout and baseline are
+   verified by the ordinary authorized checkpoint. The machine file is local
+   evidence of the projection, not a new authored task list or a Slice.
+2. **Ralph — Feature execution owner.** In Story mode, execute and verify one
+   complete Story at a time in the same worktree, then make one local commit
+   and record all its Tasks together. `tasks.md` remains the only queue. The
+   Story's unchecked tasks and undeclared changes cannot pass the checkpoint
+   and commit audit; a blocked Story stays open. Final batch Review is still
+   required. The legacy per-Task and explicit layered Slice paths keep their
+   existing dispatch and closure rules.
+3. **Explicit Converge — not part of default SD delivery.** A completed
+   Ralph run satisfies Core's implementation precondition if the user explicitly
+   requests the installed `speckit.converge` in an SD run. Use Runtime
+   `begin --stage converge` before dispatching it; an unfinished Ralph task
+   keeps the queue locked. Do not append a task that depends on an occurrence
+   that cannot close. Preserve its queue and candidate for owner recovery.
    Converge assesses the current code against the Spec, Plan, and Tasks and may
    append a new convergence phase to `tasks.md`; it must not rewrite, renumber,
    reorder, delete, or complete an existing task, and it never edits source code.
@@ -93,8 +102,9 @@ not a second implementation workflow:
    renew the planning checkpoint before Ralph. The `after_converge` hook leaves
    `slices.md` untouched so Converge's ticket can be recorded.
 4. **Simplify and outgoing repairs — planning returns to the same handoff.** An
-   accepted Simplify result or an outgoing-review repair that creates or reopens
-   work must use the same `speckit.analyze` and checkpoint sequence. A changed
+   accepted Simplify result or an outgoing-review repair that needs new tasks
+   first requires `queue-edit`, then uses Core Tasks and the same `speckit.analyze`
+   and checkpoint sequence. No Converge result is needed for default delivery. A changed
    task map, slice assignment, approved design, requirements input, or policy
    input requires the owning planning gate to be renewed; it cannot be hidden in
    a repair commit or silently attached to an old approval.
@@ -107,7 +117,8 @@ not a second implementation workflow:
 ## Analyze boundary
 
 Within SD, the installed Core `speckit.analyze` is the read-only cross-artifact
-consistency gate over the approved Spec, Plan, Tasks, and slice plan. It owns:
+consistency gate over the approved Spec, Plan, Tasks, and Story handoff or
+explicit Slice plan. It owns:
 
 - requirement-to-task coverage, missing/duplicated/ambiguous/conflicting
   requirements, and orphan or non-independently-verifiable tasks;
@@ -143,8 +154,10 @@ planning consistency gate into a full source-code audit.
 
 ## SD task contract
 
-A task is one independently verifiable, reviewable green commit. It is not a
-TDD step, a test-only phase, or an arbitrary chunk of an implementation plan.
+In Story mode, a Task is one concrete piece of work with one owning Story, not
+an independent commit. The Story is the green commit and acceptance boundary.
+The per-Task commit rules below apply only to legacy or explicitly layered
+runs. Do not turn a Task into a TDD-only step or split it across Stories.
 The task description and its approved context must identify:
 
 - exactly one existing TaskID from `tasks.md`, its dependencies, acceptance
@@ -188,6 +201,44 @@ report reference to it). The checkpoint applies at each of these transitions:
 | `converge` | Core Converge's append-only result, Analyze's result for the resulting queue, a renewed Delivery Slice mapping/gate/writer when `appendedTaskIDs` is nonempty, and the renewed task/slice checkpoint |
 | `simplify` | Accepted Simplify result, Analyze's result for any task change, and the unchanged or renewed approved slice/design identity |
 | `outgoing-repair` | Delivery Review-Fix's task/repair mapping, Analyze's result when the queue changes, and the unchanged or renewed approval identity |
+
+### Initial execution preflight
+
+`story-prepare` records a local Story projection and runs the read-only
+execution preflight before Analyze or approval. The preflight checks the frozen
+Run, bound queue, local base ancestry, Ralph branch and linked worktrees, and
+unrelated dirty paths. Explicit Slice runs call `require --kind execution-preflight`
+after Slice using the canonical `ENTRY_*` fields instead. A new batch queue
+must not import checked tasks from another Run. Record completed work as a
+verified continuation baseline, not fabricated task receipts.
+
+The preflight lists potentially eligible dirty planning files. It does not
+approve a path, inspect remote state, create a branch or commit, or issue an
+Analyze result or checkpoint. Recover findings at their owner and rerun the
+preflight before Analyze. For a paused initial run with legacy or stale
+`ENTRY_*` fields, refresh the same canonical Slice through its owner, then
+resume the same workflow step. Do not edit the run ledger or create a new Run
+just to rerun the preflight. The existing post-approval checkpoint still checks
+Git authorization, exact content, and the actual execution branch. For the
+initial entry, `present --name execution --bind-execution-entry` binds the current
+Analyze presentation and the Story handoff (or explicit Slice) identity to the
+actual decision. Show this saved identity, not cached preflight output. A changed
+ref, SHA, branch, or handoff requires a fresh presentation.
+
+For a bound initial checkpoint, read `execution_identity` from the pending
+checkpoint. Return that exact object plus the verified `execution_base` in the
+native result data, and emit `execution_branch`, `entry_base_ref`,
+`entry_base_head`, and `execution_base` as literal fields in the native handoff.
+`branch` and `base_head` still identify the planning checkout and its pre-commit
+HEAD. They are not aliases for the eventual Ralph branch or target-branch SHA.
+Runtime compares the approved identity, authorized planning state, actual Git
+refs, and handoff before Ralph; it does not create a branch or commit. For this
+initial entry, Ralph starts from the exact recorded checkpoint commit. An
+already-existing Ralph branch at a different commit must be reconciled before
+approval. Switching to the approved branch at that same commit preserves the
+Analyze association; switching to a different branch or descendant does not.
+
+### Required post-approval checkpoint
 
 The checkpoint is a control-flow gate, not a prose acknowledgement. For the
 current `delivery_run`, record or verify all of the following before task
@@ -393,9 +444,9 @@ task/slice receipts to satisfy the per-task path.
 
 In an SD Feature run, `<promise>ALL_TASKS_DONE</promise>` means that every task
 from the current approved queue has its own verified Ralph commit and receipt,
-and that Ralph has satisfied Core Converge's "implementation has run"
-precondition. It does not mean that Converge, later Analyze, Simplify, final
-Review, evidence, or handoff may be skipped. If Converge appends work, return to
+and, for explicit Core Converge, satisfies the "implementation has run"
+precondition. Default SD proceeds to its existing Simplify, final Review,
+Evidence and Handoff without a separate Converge verdict. If Converge appends work, return to
 the checkpoint sequence above. Core remains the owner of its append-only
 Converge result and the SD coordinator remains the owner of routing that result
 back to planning and Ralph.

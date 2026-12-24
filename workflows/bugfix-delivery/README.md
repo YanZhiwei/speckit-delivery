@@ -29,6 +29,11 @@ contract changes stop this workflow and resume Feature with the same evidence;
 multiple files alone do not require escalation. See the
 [Delivery contract](../../extensions/delivery/README.md).
 
+Native `bug.test` runs for every Bugfix. To opt into an additional regression
+Skill, explicitly configure `skill_routes.test` and pass
+`with_mature_skill_test=true`. Without both, the native regression path owns
+verification. The companion never replaces it.
+
 Simplify candidates are optional: a recorded rejection skips application, while
 accepted candidates are applied through the approved Bugfix continuation and
 verified against the same assessment. Package README judgment runs after accepted
@@ -46,10 +51,17 @@ it does not re-invoke their automated-overwrite refusal paths. Each iteration
 refreshes current Quality/Standards and independently re-reviews; a current
 complete pass skips further dispatches. The final runtime guard and human gate
 both reject blocked, incomplete, or exhausted repair budgets. Decision checks
-require fresh review and evidence before handoff. See the
+require a current Review before the local PR readiness check. See the
 [Reviewer contract](../../extensions/review/templates/reviewer.md).
 
 Continuation preserves all applicable pre/post fix/test hooks. Mandatory hooks
 must actually finish using the current round's context/report paths; stale
 original-report assumptions, failures or unavailable required hooks block rather
 than silently passing or overwriting evidence.
+
+Default closeout returns the local `pr-ready` summary from approved native
+receipts. Supply the intended full `target_ref`, or use the locally configured
+`origin/HEAD`. Use that summary in one regular PR after separate authorization;
+CI and merge results come from that PR, not a required SD `evidence.md` file.
+Set `with_evidence=true` only when the project intentionally uses the original
+sealed Evidence/Handoff and outcome policy. Its repository-check rules remain.

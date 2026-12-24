@@ -23,6 +23,27 @@ the later slice that demonstrates them.
 - Artifact policy: tracked | ephemeral
 - Planning timestamp: <date>
 
+Write these literal machine fields as top-level lines in the actual plan (no
+list markers, backticks, or code fence). They describe initial execution entry,
+not approvals:
+
+```text
+ENTRY_RUN: <actual delivery_run>
+ENTRY_CLOSURE_MODE: <frozen Runtime task_closure_mode>
+ENTRY_BRANCH: <exact first Ralph branch from configured prefix, Feature slug, and resolved mode>
+ENTRY_BASE_REF: <full local or remote-tracking Git ref for the first execution base>
+ENTRY_BASE_HEAD: <full commit SHA currently resolved by ENTRY_BASE_REF>
+```
+
+Keep `Execution mode`, `Target branch`, `Integration branch`, and `Execution order`
+labels literal. For single or stacked execution, `ENTRY_BASE_REF` must equal the
+exact full `Target branch` ref. For integration, it must equal the exact full
+`Integration branch` ref. Layered branch names use the first actual Slice ID in
+`Execution order`; single execution has no Slice suffix. Do not guess an
+unresolved branch or ref. Mark the Slice as needing a
+decision until it can supply exact entry fields. Include them above the Slice
+fingerprint/approval footer so they are part of the reviewed plan.
+
 ## Execution and publication decision
 
 - `pr_slicing` request: off | single | auto | stacked | integration
@@ -32,8 +53,8 @@ the later slice that demonstrates them.
 - Publication mode: single | stacked | integration | undecided
 - Publication grouping: <one PR for all slices | one PR/layer | slice PRs plus integration rollup>
 - Publication authorization: pending — slice approval does not authorize remote publication
-- Target branch: <branch>
-- Integration branch: <branch or N/A>
+- Target branch: <exact full local or remote-tracking Git ref>
+- Integration branch: <exact full local or remote-tracking Git ref, or N/A>
 - Stack provider: github-native | ghstack | graphite | manual | N/A
 - Slice merge method: squash | rebase | merge
 - Final merge method: merge-commit | fast-forward | N/A
@@ -108,7 +129,7 @@ Do not change this map during Handoff to match available PRs.
 
 ## Merge and publication plan
 
-- Execution order: <S1, S2, ...>
+- Execution order: <actual Slice IDs in order, comma-separated>
 - Ralph branch/topology: <ordinary feature branch / ordered slice branches / integration branches>
 - Per-slice merge: <method and base, or N/A for one publication group>
 - Publication groups: <P1... with included slices and intended remote target>

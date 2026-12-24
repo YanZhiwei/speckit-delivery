@@ -12,10 +12,14 @@ This adapter receives no `key=value` arguments.
 
 ## Procedure
 
-1. Resolve the active run through the shared contract. With no active run, a
-   non-Feature lane, or an ambiguous selection, stop with the shared skipped or
-   recovery output; do not initialize a run or explore without one.
-2. Read the run's canonical `.specify/delivery/<delivery_run>/exploration.md`
+1. Resolve the active run through the shared contract. With no active run,
+   return its inline Specify context or skip. For a non-Feature lane or ambiguous
+   selection, follow the shared skip or recovery instructions.
+2. For `feature_profile: core`, reuse the decision-context file already prepared
+   by the coordinator and pass its applicable references into Specify. Do not
+   dispatch Explore or introduce a scope approval before Core Specify. Return
+   `ACTION: reused`, or block with the missing context path. For other runs,
+   read the run's canonical `.specify/delivery/<delivery_run>/exploration.md`
    and the run's recorded `scope` approval.
 3. **Reuse:** when the packet exists and the runtime records
    `scope: approve` against its current bytes (a portable workflow records this
@@ -38,6 +42,11 @@ This adapter receives no `key=value` arguments.
    surrounding Specify, and route the user back to `/sd`.
 6. A stale packet or changed scope after a recorded approval requires renewed
    exploration and presentation; never restamp the old choice onto new bytes.
+7. On either successful path, hand Core Specify the current packet's required
+   reading for Specify from Phase handoff in
+   `.specify/extensions/delivery/templates/exploration.md`.
+   Resolve only missing applicable references inline; do not reopen the packet
+   or dispatch another discovery merely to render them.
 
 ## Completion
 

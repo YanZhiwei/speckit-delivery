@@ -78,7 +78,54 @@ canonical slice plan is a blocker; do not proceed to preflight, task selection,
 Quality Brief, or editing. If `slices` is absent, preserve the existing
 non-sliced sequence below.
 
-## Sliced invocation gate
+## Story-mode execution (default for new ordinary SD Feature runs)
+
+When Runtime status reports `execution_unit: story`, follow this sequence
+instead of the legacy per-Task and Slice sections below. Read and verify the
+canonical `runtime/story-entry.json`, the actual execution approval and the
+planning handoff using `require --kind planning` on governed runs before entering
+the approved Ralph branch. For `feature_profile: core`, use the machine-checked
+`story-entry.json`, native design approval and recorded `execution_head` instead.
+The preflight is already complete on the pinned Feature branch; there is no
+second approval, checkpoint dispatch or required Analyze receipt. Story
+transitions check the active branch and commit again. Use the existing worktree; no
+per-Story branch, worktree, or parallel worker. Verify the actual branch and
+HEAD before any edit. On resume recover the exact active occurrence rather than
+resetting tracked or ignored `tasks.md` or discarding the candidate.
+
+1. Use the next Story in the approved order only after the previous Story is
+   recorded. There is no separate Story dependency graph. Read Spec acceptance and the bound Tasks;
+   select only its Task IDs, preserving task dependency order and scope. Do not
+   infer new tasks or copy the queue into a second plan.
+2. Run `story-start --run <id> --story <USi> --branch <approved-branch>` with
+   one `--input` per exact allowed Task path. This records a recoverable local
+   occurrence. Apply the existing Quality Brief and native implementation
+   rules to the relevant paths; finish every Task and verify Story acceptance.
+   Do not dispatch an implementation Skill unless `skill_routes.implement`
+   explicitly sets `provider: skill` and its local resources pass the shared
+   Skill execution contract.
+   Leave every checkbox unchanged while work or checks are pending.
+3. Write the native acceptance JSON inside the run's `runtime/` directory:
+   `story`, exact ordered `tasks`, and nonempty `checks`. Each check has
+   `description`, `verdict: pass`, and a `report` reference (`path`, `sha256`)
+   to actual test or acceptance evidence. Run `story-gate --run <id> --story
+   <USi> --file <path>` to bind that evidence to the exact implementation tree.
+   Failed or unexecuted required checks are not passing evidence.
+4. Only after the gate, mark exactly the Story's Task checkboxes `[x]`, then
+   make **one** authorized local commit naming the Story (e.g. `feat: US1 …`).
+   Stage only the Story's changed paths and the bound queue if already tracked;
+   never force-add ignored planning files. Run `story-record --run <id>
+   --story <USi> --commit <SHA>`; it verifies the exact gated tree and allowed
+   checkbox transition. If interrupted after commit, record the existing commit
+   instead of committing again. Do not advance until the record succeeds.
+5. After recording each Story, advance only to the next approved Story. At the
+   end of a Core run, hand off to Review; Runtime `begin --stage review` audits
+   the complete Story candidate before dispatch. Do not repeat that aggregate
+   audit in Ralph. For governed runs, keep the explicit `task-implementation`
+   audit and final batch Quality, Standards, Review, and closure checks. Do not
+   push, create a PR, accept ADRs, or dispatch Converge here.
+
+## Sliced invocation gate (legacy and explicit layered delivery)
 
 Apply the packaged template's sliced sequence before the preflight below. In
 particular, a sliced invocation must use the exact
@@ -273,7 +320,10 @@ the remaining dependency graph, or the configured iteration limit is reached:
    reading purpose and authority, and conditional sources with their triggers.
    Include relevant owners/callers/tests, known rejected approaches and reasons,
    conflicts/gaps, and the task's existing branch/HEAD and approved planning/input
-   identity. Reuse current Decision/Code Context and Brief outputs where supplied;
+   identity. Use the approved Phase handoff in
+   `.specify/extensions/delivery/templates/exploration.md`
+   to select the task's applicable docs, ADR IDs, config keys, and verification
+   references. Reuse current Decision/Code Context and Brief outputs where supplied;
    do not require optional reports or pass the entire implementation conversation.
    The implementer checks required sources against that identity before editing.
    A missing/stale required input or conflicting governing instruction returns

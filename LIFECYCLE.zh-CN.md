@@ -17,7 +17,7 @@
 | Review 修复检查点 | 编排器 | 与 Run 相同 | 跨恢复／新 HEAD 保留尝试次数、上限和未解决 ID |
 | Quality Verdict | Task/Ralph | 默认临时 | HEAD、范围、Profile、检查和结果 |
 | Standards Verdict | Task/Ralph | 默认临时 | HEAD、范围、语义规范判定和阻断项 |
-| Evidence 报告 | 交付运行/PR | 持久摘要 | 不可变的 Review／发布快照，加上一份由 Close 负责的当前结果块（`delivered`／`abandoned`／`superseded`） |
+| Evidence 报告（显式封存） | 交付运行/PR | 持久摘要 | 仅用于需要不可变 Review／发布快照和结果追踪的治理流程；普通交付用原生回执与同一 PR／CI |
 | `.specify/delivery/<run>/pull-request.md` | Delivery Handoff | 遵循 `artifact_policy` | 渲染后的 PR 正文和 `gh pr create --body-file` 路径；不是 GitHub UI 模板 |
 | PR 正文 | Pull Request | 持久 | 变更、风险、决策和证据 |
 | Package README | 包负责人／Docs Sync | 持久 | 面向使用者的安装／API／限制，以及面向维护者的开发／发布契约；内容取自真实包内容 |
@@ -36,6 +36,10 @@ Task 映射、prefix check 或合并策略变化后，必须刷新或废弃旧 S
 允许忽略 Spec 文件，但恢复依赖原工作区；跨 Worktree Worker 必须注入 Task Packet
 或复制相关摘录。Issue 和 PR 要保留稳定的需求与验收摘要，ADR 不能链接被忽略的
 Feature 路径。只有交接、Review 和 ADR 对齐完成后才能清理。
+
+Spec 是一个 Feature 的工作区，子任务复用同一份 `tasks.md`。正式文档记录需长期维护的
+行为、接口和配置；只有新增或替代长期架构决定才写 ADR。交付从现有 Issue、PR 和 Evidence
+保留可独立阅读的范围、验收和结果，不把 Spec 复制进 ADR。具体见 [Handoff 规则](extensions/delivery/commands/speckit.delivery.handoff.md#durable-handoff-when-specs-stay-local)。
 
 对于多人协作，跟踪模式仍然更安全。
 

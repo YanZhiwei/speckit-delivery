@@ -83,7 +83,9 @@ hypotheses, recommendations, and unresolved questions visibly separate.
 Read the installed `.specify/extensions/delivery/templates/exploration.md` before
 expanding the investigation. Use its outcome/problem-framing and concepts/boundaries/research-question sections
 to distinguish the goal from a proposed mechanism, bound the work, and ask only
-material unanswered questions. Use its phase-handoff section for each actual delegation. When
+material unanswered questions. For Feature, record the required reading for
+Specify under its phase-handoff section before scope presentation. Use that
+section for each actual delegation. When
 read-only research delegation is authorized and available, assign independent
 questions with source expectations, return evidence, and explicit resource/stop
 limits; otherwise investigate sequentially and report the limitation. The

@@ -95,6 +95,7 @@ def check_delivery_install(
             "commands/speckit.delivery.audit.md",
             "commands/speckit.delivery.skill.md",
             "templates/exploration.md",
+            "templates/hooks.md",
             "templates/focused-audits.md",
             "templates/slices.md",
             "templates/bugfix-review-repair.md",
@@ -108,6 +109,7 @@ def check_delivery_install(
             "templates/init/constitution.md",
             "templates/project-sync.md",
             "config-template.yml",
+            "skill-routes.opt-in.yml",
             "templates/skill-resources/tdd/LICENSE",
             "templates/skill-resources/tdd/SKILL.md",
             "templates/skill-resources/tdd/tests.md",
@@ -205,6 +207,11 @@ def check_delivery_install(
         ("speckit.delivery.sync", "DOCUMENTATION_OWNERS:"),
         ("speckit.delivery.sync", "GATE_COVERAGE:"),
         ("speckit.delivery.explore", "EXPLORATION_VERDICT"),
+        ("speckit.delivery.route", "presentation=summary"),
+        ("speckit.delivery.hook-explore", "inline Specify context"),
+        ("speckit.delivery.hook-plan-context", "inline Plan context"),
+        ("speckit.delivery.hook-design-check", "inline Tasks context"),
+        ("speckit.delivery.hook-brief", "inline implementation context"),
         ("speckit.delivery.method", "METHOD_STATUS"),
         ("speckit.delivery.skill", "SKILL_ROUTE"),
         ("speckit.delivery.skill", "only owner that may create or change"),
@@ -950,17 +957,12 @@ def main() -> int:
         config_path = project / ".specify/extensions/delivery/delivery-config.yml"
         ralph_config = project / ".specify/extensions/ralph/ralph-config.yml"
         delivery_config_text = config_path.read_text(encoding="utf-8")
-        for marker in (
-            "provider: skill",
-            "4ae2317ddb22b046e26455e4f9c9b3aaaf62212d",
-            "2ce8aa15d05bd57213e6f746f953aafb7ded7a8b",
-            "a582c51ee29d0f35e6ac321340796f77d43da733",
-            "2bd93655b4dbc01b2688bad2ade512482234f3f3",
-        ):
-            if marker not in delivery_config_text:
-                raise RuntimeError(
-                    f"Fresh project Delivery config lost pinned Skill binding: {marker}"
-                )
+        route_block = re.search(r"(?m)^skill_routes:\n((?: [^\n]+\n)+)", delivery_config_text)
+        if route_block is None or "provider: skill" in route_block[1]:
+            raise RuntimeError("Fresh project must use builtin Skill routes")
+        for purpose in ("implement", "test", "simplify", "observe"):
+            if f"  {purpose}:\n    provider: builtin\n" not in route_block[1]:
+                raise RuntimeError(f"Fresh project lost the builtin {purpose} route")
         for path in (config_path, ralph_config):
             config = path.read_text(encoding="utf-8")
             if not re.search(r"^artifact_policy: ephemeral$", config, re.MULTILINE):

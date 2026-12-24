@@ -25,7 +25,7 @@ import tempfile
 import uuid
 import zipfile
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Iterator
 from xml.etree import ElementTree
 
 
@@ -36,6 +36,7 @@ TRANSFER_SCHEMA = 1
 LANES = {"feature", "bugfix", "lightweight"}
 APPROVAL_SOURCES = {"workflow-gate", "user-reply", "imported", "unspecified"}
 REQUIRED_APPROVALS = {"feature": ("scope", "design", "execution"), "bugfix": ("assessment",), "lightweight": ()}
+PR_CANDIDATE_FIELDS = (("head_revision", "candidate_head"), ("head_ref", "branch"), ("base_ref", "base_ref"))
 PHASES = {"intake", "exploration", "planning", "tasks", "execution", "verification", "handoff"}
 DIMENSIONS = {
     "requirements", "code_quality", "architecture", "correctness",
@@ -156,8 +157,8 @@ def atomic_json(path: Path, value: dict[str, Any]) -> None:
             Path(temporary).unlink(missing_ok=True)
 
 
-def atomic_bytes(path: Path, value: bytes) -> None:
-    """Write immutable evidence without exposing a partial destination file."""
+def atomic_bytes(path: Path, value: bytes, *, mode: int | None = None) -> None:
+    """Replace a file without exposing partial bytes, optionally preserving its mode."""
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary: str | None = None
     try:
@@ -166,6 +167,8 @@ def atomic_bytes(path: Path, value: bytes) -> None:
             stream.write(value)
             stream.flush()
             os.fsync(stream.fileno())
+        if mode is not None:
+            os.chmod(temporary, mode)
         os.replace(temporary, path)
         temporary = None
     finally:
@@ -446,6 +449,11 @@ class Runtime:
             raise ProtocolError("Checkpoint lane/worktree mismatch; inspect the original run binding.")
         if state.get("phase") not in PHASES:
             raise ProtocolError("Checkpoint phase is invalid; recover the original owner transition instead of skipping it.")
+        if "feature_profile" in state and (state["feature_profile"] != "core" or state.get("execution_unit") != "story"):
+            raise ProtocolError("Core profile requires a frozen Story-mode Feature run.")
+        if "execution_unit" in state and (state["execution_unit"] != "story" or state.get("lane") != "feature"
+                                          or state.get("task_closure_mode") != "batch"):
+            raise ProtocolError("Story execution requires a frozen Feature batch closure mode.")
         if "task_closure_mode" in state and state["task_closure_mode"] not in TASK_CLOSURE_MODES:
             raise ProtocolError("Checkpoint task closure mode must be per-task or batch; recover the original run.")
         if "outcome_policy" in state and state["outcome_policy"] not in ("git", "tracked"):
@@ -468,6 +476,7 @@ class Runtime:
         self._validate_operations(state.get("operations", {}))
         self._validate_observation(state.get("evidence_observation"), "evidence")
         self._validate_observation(state.get("handoff_observation"), "handoff")
+        self._validate_pr_tracking(state)
         self._validate_checkpoint_history(state.get("checkpoint_history", []), state)
         for stage, pending in state["pending"].items():
             self._validate_pending(state, stage, pending)
@@ -525,6 +534,14 @@ class Runtime:
                 self.inside(path)
             if not isinstance(approval.get("presented_head"), str) or not GIT_OBJECT.fullmatch(approval["presented_head"]):
                 raise ProtocolError("Checkpoint approval HEAD is malformed; present the gate inputs again.")
+            if "execution_identity" in approval:
+                identity = approval["execution_identity"]
+                digest_key = "story_sha256" if isinstance(identity, dict) and "story_sha256" in identity else "slice_sha256"
+                keys = {"execution_mode", "execution_branch", "target_ref", "base_ref", "base_head", "closure_mode", digest_key}
+                if (name != "execution" or not isinstance(identity, dict) or set(identity) != keys
+                        or any(not isinstance(value, str) or not value for value in identity.values())
+                        or not GIT_OBJECT.fullmatch(identity["base_head"]) or not HASH.fullmatch(identity[digest_key])):
+                    raise ProtocolError("Checkpoint execution approval has a malformed execution identity; present it again.")
             if "candidate_ids" in approval:
                 candidates = approval["candidate_ids"]
                 if not isinstance(candidates, list) or not candidates or any(not isinstance(item, str) or not item.strip() for item in candidates) or len(set(candidates)) != len(candidates):
@@ -625,6 +642,16 @@ class Runtime:
         # consumer project and dirty an otherwise read-only status/checkpoint.
         exec(compile(path.read_bytes(), str(path), "exec"), module.__dict__)
         return module
+
+    def _require_no_active_tasks(self, state: dict[str, Any]) -> None:
+        if state["lane"] != "feature":
+            raise ProtocolError("Queue changes require a bound Feature run.")
+        active = self._component("tasks").TaskClosure(self, ProtocolError).pending()
+        if active:
+            tasks = ", ".join(f"{task['task']} ({task['status']} on {task['branch']})" for task in active)
+            raise ProtocolError(f"The task queue is locked by unfinished Ralph work: {tasks}. "
+                                "Preserve the queue and candidate; recover the original task without resetting its review budget. "
+                                "If closure cannot proceed, return to the coordinator for an explicit continuation from a verified baseline.")
 
     def task_start(self, task: str, branch: str, inputs: list[str]) -> dict[str, Any]:
         return self._component("tasks").TaskClosure(self, ProtocolError).start(task, branch, inputs)
@@ -1309,7 +1336,7 @@ class Runtime:
             "workflow_runs": manifest.get("workflow_runs", []),
         }
 
-    def init(self, lane: str, bug_slug: str | None = None, operation_id: str | None = None) -> dict[str, Any]:
+    def init(self, lane: str, bug_slug: str | None = None, operation_id: str | None = None, *, story_mode: bool = False, core_flow: bool = False) -> dict[str, Any]:
         if lane not in LANES:
             raise ProtocolError("Select feature, bugfix, or lightweight.")
         if lane == "bugfix":
@@ -1317,7 +1344,16 @@ class Runtime:
                 raise ProtocolError("Bugfix runs require an explicit lowercase kebab-case bug-slug.")
         elif bug_slug is not None:
             raise ProtocolError("bug-slug is valid only for the Bugfix lane.")
-        request = self._operation_request("init", {"lane": lane, "bug_slug": bug_slug})
+        if core_flow and not story_mode:
+            raise ProtocolError("Core Feature flow requires Story execution.")
+        if story_mode and lane != "feature":
+            raise ProtocolError("Story execution applies only to Feature runs.")
+        args = {"lane": lane, "bug_slug": bug_slug}
+        if story_mode:
+            args["execution_unit"] = "story"
+        if core_flow:
+            args["feature_profile"] = "core"
+        request = self._operation_request("init", args)
         if self.path.exists():
             state = self.load()
             replay = self._operation_replay(state, operation_id, "init", request)
@@ -1325,6 +1361,9 @@ class Runtime:
                 return replay
             if state["lane"] != lane or state.get("bug_slug") != bug_slug:
                 raise ProtocolError("Run identity already exists with another lane/bug mapping; resume the original run.")
+            if (story_mode != (state.get("execution_unit") == "story")
+                    or core_flow != (state.get("feature_profile") == "core")):
+                raise ProtocolError("Execution unit is frozen; resume with the original workflow.")
             self.limits()
             self.closure_mode(state)
             self._operation_store(state, operation_id, "init", request, state)
@@ -1341,7 +1380,7 @@ class Runtime:
         state = {
             "schema_version": SCHEMA, "delivery_run": self.run, "lane": lane,
             "root": str(self.root), "bug_slug": bug_slug, "phase": "intake",
-            "task_closure_mode": self.task_closure_mode() if lane == "feature" else "per-task",
+            "task_closure_mode": "batch" if story_mode else self.task_closure_mode() if lane == "feature" else "per-task",
             "outcome_policy": self._configured_outcome_policy() or "git",
             "started_head": head, "revision": 0, "bindings": {}, "stages": {},
             "pending": {}, "attempts": {}, "approvals": {}, "operations": {},
@@ -1349,6 +1388,10 @@ class Runtime:
             "evidence_observation": None, "handoff_observation": None,
             "checkpoint_history": [],
         }
+        if story_mode:
+            state["execution_unit"] = "story"
+        if core_flow:
+            state["feature_profile"] = "core"
         self.limits()
         # Only operational bookkeeping is local; planning/evidence policy is untouched.
         self._append_local_excludes()
@@ -1556,6 +1599,9 @@ class Runtime:
         self, state: dict[str, Any], simplify_noop: bool | None = None
     ) -> set[str]:
         names = set(CANONICAL_RUN_INPUT_NAMES)
+        if state.get("execution_unit") == "story":
+            names.discard("slices.md")
+            names.add("runtime/story-entry.json")
         if simplify_noop is None:
             simplify_noop = self._simplify_noop(state)
         if simplify_noop:
@@ -1730,9 +1776,12 @@ class Runtime:
         state = self.load()
         if stage not in VERDICTS:
             raise ProtocolError("Unknown owner stage.")
+        if stage == "converge":
+            self._require_no_active_tasks(state)
         safe_id(scope)
-        if restart and (stage != "analyze" or resume):
-            raise ProtocolError("Only Analyze supports --restart of a stale input; omit --resume.")
+        core_review = stage == "review" and state.get("feature_profile") == "core" and scope == "outgoing-diff"
+        if restart and (resume or (stage != "analyze" and not core_review)):
+            raise ProtocolError("Only Analyze and Core Feature outgoing Review support --restart of a stale input; omit --resume.")
         arguments = {"stage": stage, "resume": bool(resume), "scope": scope}
         if restart:
             arguments["restart"] = True
@@ -1741,21 +1790,39 @@ class Runtime:
         if replay is not None:
             return replay
         snapshot = self.snapshot(state)
+        if stage == "review" and state.get("feature_profile") == "core":
+            if not core_review or self.execution_dirty_paths():
+                raise ProtocolError("Core Feature Review requires the clean, complete Story candidate.")
+            self._require_design_approval(state)
+            entry = self._story_entry(state)
+            if self.git("branch", "--show-current").decode().strip() != entry["execution_branch"]:
+                raise ProtocolError(f"Return to the original Feature branch {entry['execution_branch']} before Review.")
+            self.audit_task_implementation(state)
+        initial_execution = None
+        if stage == "checkpoint" and state["lane"] == "feature" and state["stages"].get("checkpoint", {}).get("verdict") != "pass":
+            initial_execution = self._approved_initial_execution(state)
+            if initial_execution is not None:
+                if snapshot["head"] != state["approvals"]["execution"]["presented_head"]:
+                    raise ProtocolError("Planning HEAD changed after execution approval; refresh Analyze and execution presentation before the checkpoint.")
+                self._check_execution_branch(initial_execution, snapshot["head"])
         adr_review = self._adr_review_input(snapshot["head"]) if stage == "review" and scope == "outgoing-diff" else None
         previous = state["pending"].get(stage)
         if restart:
-            if not previous or previous["scope"] != scope or previous["input_fingerprint"] == snapshot["fingerprint"]:
-                raise ProtocolError("Restart requires a stale pending Analyze ticket in the same scope; resume an unchanged ticket.")
+            if (not previous or previous["scope"] != scope
+                    or (previous["input_fingerprint"] == snapshot["fingerprint"] and previous.get("adr_review") == adr_review)):
+                raise ProtocolError(f"Restart requires a stale pending {stage} ticket in the same scope; resume an unchanged ticket.")
         elif previous:
             pending = previous
             if pending.get("scope") != scope or (not resume and pending.get("operation_id") != operation_id):
                 raise ProtocolError(f"Unfinished {stage} input exists. Inspect status and resume the original ticket with the same occurrence key.")
+            if core_review and (pending["input_fingerprint"] != snapshot["fingerprint"] or pending.get("adr_review") != adr_review):
+                raise ProtocolError("Pending Core Feature Review inputs changed. Inspect status, then use begin --stage review --restart for a fresh ticket.")
             if not self._resume_allowed(state, stage, pending, snapshot):
                 raise ProtocolError(f"Unfinished {stage} input changed outside its permitted mutation boundary; recover the original ticket instead of replacing it.")
             if pending.get("adr_review") != adr_review:
                 raise ProtocolError("Unfinished Review ADR scope or target changed; recover the pending ticket before reviewing the new inputs.")
-            if stage == "analyze":
-                input_path = self.local / "input-analyze.json"
+            if stage == "analyze" or core_review:
+                input_path = self.local / f"input-{stage}.json"
                 if not input_path.is_file() or read_json(input_path) != pending:
                     atomic_json(input_path, pending)
             if operation_id is not None:
@@ -1777,6 +1844,8 @@ class Runtime:
             pending["operation_id"] = self._operation_id(operation_id)
         if adr_review is not None:
             pending["adr_review"] = adr_review
+        if initial_execution is not None:
+            pending["execution_identity"] = initial_execution
         if stage == "converge":
             tasks_before = self.bound_file(state, "tasks").read_bytes()
             pending["tasks_before_b64"] = base64.b64encode(tasks_before).decode("ascii")
@@ -1787,7 +1856,7 @@ class Runtime:
                 pending["checklist_before_b64"] = base64.b64encode(checklist.read_bytes()).decode("ascii")
         if restart:
             ticket = safe_id(previous["ticket"])
-            atomic_json(self.local / f"input-analyze-{ticket}.json", previous)
+            atomic_json(self.local / f"input-{stage}-{ticket}.json", previous)
         self._telemetry_begin(state, stage)
         state["pending"][stage] = pending
         atomic_json(self.local / f"input-{stage}.json", pending)
@@ -2196,6 +2265,8 @@ class Runtime:
         }
 
     def _review_dependencies_current(self, state: dict[str, Any], data: dict[str, Any]) -> bool:
+        if state.get("feature_profile") == "core":
+            return "dependencies" not in data or data["dependencies"] == {}
         dependencies = data.get("dependencies")
         if not isinstance(dependencies, dict):
             return False
@@ -2239,7 +2310,16 @@ class Runtime:
             return False
         try:
             self._validate_result_shape(state, "checkpoint", checkpoint, stored=True, dynamic=False)
-            if self.git("branch", "--show-current").decode().strip() != checkpoint.get("data", {}).get("branch"):
+            data = checkpoint.get("data", {})
+            approved = state["approvals"].get("execution", {}).get("execution_identity")
+            allowed_branches = {data.get("branch")}
+            if (data.get("planning_stage") == "initial" and isinstance(approved, dict)
+                    and data.get("execution_identity") == approved
+                    and data.get("execution_base") == latest["new_head"]):
+                # Ralph may enter the approved branch at the exact checkpoint commit.
+                # No other branch or descendant HEAD inherits this association.
+                allowed_branches.add(approved.get("execution_branch"))
+            if self.git("branch", "--show-current").decode().strip() not in allowed_branches:
                 return False
             self.references_current(analyze)
             self.references_current(checkpoint)
@@ -3060,28 +3140,33 @@ class Runtime:
                     raise ProtocolError("Review cannot pass with an unaccepted self-review or failing dimension.")
                 if any(item["blocking"] and item["status"] in {"open", "fixed-pending-review"} for item in findings):
                     raise ProtocolError("Unresolved blockers prevent Review pass.")
-                dependencies = data.get("dependencies")
-                dependency_keys = {"stage", "ticket", "input_fingerprint", "verdict", "report", "native_receipt"}
-                if not isinstance(dependencies, dict) or set(dependencies) != {"quality", "standards"}:
-                    raise ProtocolError("Review pass needs exact Quality and Standards dependency receipts.")
-                for stage_name in ("quality", "standards"):
-                    dependency = dependencies[stage_name]
-                    if not isinstance(dependency, dict) or set(dependency) != dependency_keys or dependency.get("stage") != stage_name or dependency.get("verdict") != "pass":
-                        raise ProtocolError("Review pass dependency receipt shape is malformed.")
-                    if not isinstance(dependency.get("ticket"), str) or not HASH.fullmatch(dependency.get("input_fingerprint", "")):
-                        raise ProtocolError("Review pass dependency receipt identity is malformed.")
-                    self.reference(dependency["report"])
-                    self.reference(dependency["native_receipt"])
-                    # A persisted old Review may become stale when Quality or
-                    # Standards is refreshed. Loading it must remain possible
-                    # so the pending owner can be recovered; only a new record
-                    # or a current/require check demands exact equality.
-                    if not structural_only:
-                        owner = state["stages"].get(stage_name)
-                        if not isinstance(owner, dict) or owner.get("verdict") != "pass" or dependency != self._dependency_receipt(owner):
-                            raise ProtocolError("Review pass dependency receipt is not the exact current owner result.")
-                        if dynamic and not self.current(state, stage_name, "pass"):
-                            raise ProtocolError("Review pass needs current Quality and Standards owner evidence.")
+                if state.get("feature_profile") == "core":
+                    if result.get("scope") != "outgoing-diff" or not self._review_dependencies_current(state, data):
+                        raise ProtocolError("Core Review needs the outgoing Story candidate without synthetic Quality or Standards receipts.")
+                    self._validate_core_adr_choices(state, data, verify=dynamic)
+                else:
+                    dependencies = data.get("dependencies")
+                    dependency_keys = {"stage", "ticket", "input_fingerprint", "verdict", "report", "native_receipt"}
+                    if not isinstance(dependencies, dict) or set(dependencies) != {"quality", "standards"}:
+                        raise ProtocolError("Review pass needs exact Quality and Standards dependency receipts.")
+                    for stage_name in ("quality", "standards"):
+                        dependency = dependencies[stage_name]
+                        if not isinstance(dependency, dict) or set(dependency) != dependency_keys or dependency.get("stage") != stage_name or dependency.get("verdict") != "pass":
+                            raise ProtocolError("Review pass dependency receipt shape is malformed.")
+                        if not isinstance(dependency.get("ticket"), str) or not HASH.fullmatch(dependency.get("input_fingerprint", "")):
+                            raise ProtocolError("Review pass dependency receipt identity is malformed.")
+                        self.reference(dependency["report"])
+                        self.reference(dependency["native_receipt"])
+                        # A persisted old Review may become stale when Quality or
+                        # Standards is refreshed. Loading it must remain possible
+                        # so the pending owner can be recovered; only a new record
+                        # or a current/require check demands exact equality.
+                        if not structural_only:
+                            owner = state["stages"].get(stage_name)
+                            if not isinstance(owner, dict) or owner.get("verdict") != "pass" or dependency != self._dependency_receipt(owner):
+                                raise ProtocolError("Review pass dependency receipt is not the exact current owner result.")
+                            if dynamic and not self.current(state, stage_name, "pass"):
+                                raise ProtocolError("Review pass needs current Quality and Standards owner evidence.")
         if stage == "converge":
             try:
                 before = base64.b64decode(pending["tasks_before_b64"], validate=True)
@@ -3183,6 +3268,24 @@ class Runtime:
                     raise ProtocolError("Planning checkpoint content fingerprint is not the exact entry snapshot.")
                 self.references_current(analyze)
                 current_head = self.git("rev-parse", "HEAD").decode().strip()
+                pending_identity = pending.get("execution_identity")
+                if dynamic and (pending_identity is not None or data["planning_stage"] == "initial"):
+                    identity = self._approved_initial_execution(state)
+                    if identity is not None or pending_identity is not None:
+                        if (data["planning_stage"] != "initial" or identity is None
+                                or pending_identity != identity or data.get("execution_identity") != identity):
+                            raise ProtocolError("Initial checkpoint must carry exactly the approved execution identity.")
+                        self._check_execution_branch(identity, current_head)
+                        execution_base = current_head
+                        if data.get("execution_base") != execution_base:
+                            raise ProtocolError("Initial checkpoint execution_base does not match the verified Ralph branch or planning HEAD.")
+                        report_fields = fields(self.reference(result["report"]))
+                        expected_fields = {
+                            "execution_branch": identity["execution_branch"], "execution_base": execution_base,
+                            "entry_base_ref": identity["base_ref"], "entry_base_head": identity["base_head"],
+                        }
+                        if any(report_fields.get(key) != value for key, value in expected_fields.items()):
+                            raise ProtocolError("The native planning handoff does not match the approved execution branch and base.")
                 if current_head != pending["snapshot"]["head"]:
                     self.git("merge-base", "--is-ancestor", pending["snapshot"]["head"], current_head)
                     changed = {os.fsdecode(item).replace("\\", "/") for item in self.git("diff", "--name-only", "-z", pending["snapshot"]["head"], current_head).split(b"\0") if item}
@@ -3208,6 +3311,8 @@ class Runtime:
         pending = state["pending"].get(stage)
         if not pending:
             raise ProtocolError(f"No pending {stage} input; begin the owner stage before recording it.")
+        if stage == "converge":
+            self._require_no_active_tasks(state)
         manifest_path: Path | None = None
         if stage == "checkpoint":
             manifest_path = self._checkpoint_manifest_path(pending, planning_manifest)
@@ -3413,8 +3518,9 @@ class Runtime:
                     raise ProtocolError("Feature repair needs this run's recorded design and execution approvals.")
                 arguments.extend((
                     "design_approval=approve", "checkpoint_stage=outgoing-repair",
-                    f"exploration={run_dir}/exploration.md", f"slices={run_dir}/slices.md",
-                    "slice_approval=approve", f"with_docs_sync={json.dumps(inputs.get('with_docs_sync', True))}",
+                    f"exploration={run_dir}/exploration.md",
+                    *( ("execution_unit=story",) if state.get("execution_unit") == "story"
+                       else (f"slices={run_dir}/slices.md", "slice_approval=approve") ), f"with_docs_sync={json.dumps(inputs.get('with_docs_sync', True))}",
                 ))
             if recovery:
                 arguments.append("resume_attempt=true")
@@ -3443,8 +3549,83 @@ class Runtime:
                 raise ProtocolError(f"Repair dispatch did not complete; recover attempt {attempt}.")
             return {"attempt": attempt, "dispatch": "completed", "reused": False}
 
-    def needs(self, kind: str) -> bool:
+    def _needs_lightweight_package_readme(self, state: dict[str, Any], target_ref: str, requested: bool) -> bool:
+        """Skip only obvious test-only/empty changes; Docs Sync owns the verdict."""
+        if state["lane"] != "lightweight":
+            raise ProtocolError("Conditional Package README dispatch is only for Lightweight delivery.")
+        try:
+            config = self.inside(".specify/extensions/docs-sync/docs-sync-config.yml")
+            text = config.read_text(encoding="utf-8-sig") if config.is_file() else ""
+            # Only infer a skip from the simple top-level YAML form this helper
+            # can read. The owner handles quoted keys, merges and other formats.
+            active = [line for line in text.splitlines() if line.strip() and not line.lstrip().startswith("#")]
+            if (active and active[0][0].isspace()) or any(
+                not re.match(r"^[a-z][a-z0-9_]*[ \t]*:", line) for line in active if not line[0].isspace()
+            ):
+                return True
+            policy = []
+            for key in ("package_readme", "project_readme"):
+                values = re.findall(rf"^{key}[ \t]*:[ \t]*([^\r\n#]*)", text, re.MULTILINE)
+                value = re.fullmatch(r"([\"']?)(auto|required|off)\1", values[0].strip()) if len(values) == 1 else None
+                policy.append(value[2] if value else "auto" if not values else "unknown")
+            if policy == ["off", "off"]:
+                return False
+            if requested or any(value not in {"auto", "off"} for value in policy):
+                return True
+            readmes = {self.relative(self.inside(path)) for path in self._config_list(text, "readme_paths")}
+            if target_ref == "auto":
+                target_ref = self.git("symbolic-ref", "refs/remotes/origin/HEAD").decode().strip()
+            target = self._integration_target(target_ref)
+            branch = self.git("branch", "--show-current").decode().strip()
+            if not branch or target_ref == f"refs/heads/{branch}" or target_ref.removeprefix("refs/remotes/").partition("/")[2] == branch:
+                return True
+            head = self.git("rev-parse", "HEAD").decode().strip()
+            base = self.git("merge-base", target, head).decode().strip()
+            outgoing = self.git("diff", "--name-only", "--no-renames", "-z", base, head, "--")
+            changed = {os.fsdecode(path) for path in outgoing.split(b"\0") if path}
+            changed.update(self.execution_dirty_paths())
+            changed = {name for name in changed if not self._operational_record(name)}
+        except (ProtocolError, OSError, UnicodeError):
+            return True  # An unknown target or policy is not proof of no impact.
+
+        test_file = re.compile(r"(?:test_[^/]+\.py|[^/]+_test\.(?:py|go)|[^/]+\.(?:test|spec)\.(?:[cm]?[jt]sx?))$")
+        for name in changed:
+            path = Path(name)
+            if name in readmes or not (set(path.parts[:-1]) & {"test", "tests", "__tests__"}) or not test_file.fullmatch(path.name):
+                return True
+        return False
+
+    def needs(self, kind: str, *, target_ref: str = "auto", with_package_readme: bool = False) -> bool:
         state = self.load()
+        if kind == "package-readme":
+            return self._needs_lightweight_package_readme(state, target_ref, with_package_readme)
+        if kind == "adr-proposal":
+            if state["lane"] != "feature":
+                raise ProtocolError("ADR proposal selection requires the bound Feature Plan.")
+            if state.get("feature_profile") != "core":
+                self._require_plan_preflight(state)
+            text = self.bound_file(state, "plan").read_text(encoding="utf-8-sig")
+            markers = []
+            for _, line in self._plan_prose(text):
+                if line.startswith("ADR_CHANGE:"):
+                    markers.append(line.removeprefix("ADR_CHANGE:").strip())
+            if markers not in (["required"], ["none"]):
+                raise ProtocolError("Return to Plan and record exactly one ADR_CHANGE: required or ADR_CHANGE: none.")
+            return markers == ["required"]
+        if kind == "adr-finalize":
+            self.require("review-approval")
+            if state.get("feature_profile") == "core":
+                return any(self._adr_status(self.inside(path).read_text(encoding="utf-8-sig")) != status
+                           for path, status in state["stages"]["review"]["data"]["adr_dispositions"].items())
+            roots, _, _ = self._adr_resolution_policy()
+            def adr_path(name: str) -> bool:
+                path = self.root / name
+                return self._is_adr_record(path) and any(path.is_relative_to(root) for root in roots)
+
+            paths = self.git("diff", "--name-only", "--no-renames", "-z", state["started_head"], "--")
+            changed = {os.fsdecode(path) for path in paths.split(b"\0") if path}
+            changed.update(self.execution_dirty_paths())
+            return any(adr_path(name) for name in changed)
         if kind in {"review", "quality", "standards"}:
             return not self.current(state, kind, "pass", scope="outgoing-diff" if kind == "review" else None)
         if kind == "review-approval":
@@ -3558,8 +3739,363 @@ class Runtime:
             return "pending", status
         return ("settled" if status in settled else "invalid"), status
 
-    def _require_final_adrs(self, base: str, reviewed: str) -> None:
+    def _adr_status(self, text: str) -> str | None:
+        matches = self._component("outcome").ADR_STATUS.findall(text)
+        return matches[0].lower() if len(matches) == 1 else None
+
+    def _validate_core_adr_choices(self, state: dict[str, Any], data: dict[str, Any], *, verify: bool) -> None:
+        choices = data.get("adr_dispositions")
+        roots, _, settled = self._adr_resolution_policy()
+        if not isinstance(choices, dict) or any(not isinstance(value, str) or value not in settled for value in choices.values()):
+            raise ProtocolError("Core Review needs adr_dispositions mapping changed ADR paths to settled statuses (empty if none).")
+        for name in choices:
+            path = self.inside(name)
+            if self.relative(path) != name or not self._is_adr_record(path) or not any(path.is_relative_to(root) for root in roots):
+                raise ProtocolError(f"Invalid changed ADR disposition path: {name}")
+        if verify:
+            head = self.git("rev-parse", "HEAD").decode().strip()
+            entry = self._story_entry(state)
+            if self.git("branch", "--show-current").decode().strip() != entry["execution_branch"]:
+                raise ProtocolError(f"Return to the original Feature branch {entry['execution_branch']} before Review.")
+            base = self.git("merge-base", entry["base_head"], head).decode().strip()
+            changed = self.git("diff", "--name-only", "--no-renames", "-z", base, head, "--")
+            added = {os.fsdecode(part) for part in self.git(
+                "diff", "--name-only", "--diff-filter=A", "--no-renames", "-z", base, head, "--",
+            ).split(b"\0") if part}
+            records = set()
+            for part in filter(None, changed.split(b"\0")):
+                name = os.fsdecode(part)
+                path = self.inside(name)
+                if self._is_adr_record(path) and any(path.is_relative_to(root) for root in roots):
+                    if not path.is_file():
+                        raise ProtocolError(f"Keep changed ADR {name} as a decision record before Review.")
+                    if name in added:
+                        template = self.inside(".specify/extensions/decision/templates/adr.md")
+                        marker = re.search(r"<!-- sd-adr-template: \d+ -->", template.read_text(encoding="utf-8")) if template.is_file() else None
+                        if marker is None or marker[0] not in path.read_text(encoding="utf-8-sig"):
+                            raise ProtocolError(f"New decision {name} must use the installed Decision ADR template.")
+                    records.add(name)
+            if records != choices.keys():
+                raise ProtocolError("Core Review must state a disposition for exactly the ADRs changed against the approved target base.")
+
+    def _core_reviewed_closeout(self, *, allow_adr_commit: bool = False) -> dict[str, Any]:
+        state = self.load()
+        if state.get("feature_profile") != "core":
+            raise ProtocolError("Core finish is only for the minimal Feature flow.")
+        if "review" in state["pending"]:
+            raise ProtocolError("Finish the pending Review and obtain its actual human approval before publication.")
+        implementation = self.audit_task_implementation(state)
+        entry = self._story_entry(state)
+        approval = state["approvals"].get("review", {})
+        review = state["stages"].get("review", {})
+        if (review.get("verdict") != "pass" or approval.get("choice") != "approve"
+                or approval.get("source") not in {"workflow-gate", "user-reply"}
+                or approval.get("review_identity") != self._review_identity(review)):
+            raise ProtocolError("The original passing Review and actual human approval are required before publication.")
+        self._check_approval_inputs(state, "review", approval)
+        self.references_current(review)
+        data = review["data"]
+        self._validate_core_adr_choices(state, data, verify=True)
+        choices = data["adr_dispositions"]
+        before, now = review["output_snapshot"], self.snapshot(state)
+        committed = before["head"] != now["head"]
+        if self.git("branch", "--show-current").decode().strip() != entry["execution_branch"]:
+            raise ProtocolError("Branch changed after Review; obtain a fresh Review before publication.")
+        if committed:
+            if not allow_adr_commit or self.execution_dirty_paths():
+                raise ProtocolError("HEAD changed after Review; verify the exact clean ADR metadata commit or obtain a fresh Review.")
+            parents = self.git("rev-list", "--parents", "-n", "1", now["head"]).decode().split()
+            paths = self._git_changed_paths(before["head"], now["head"])
+            if parents != [now["head"], before["head"]] or not paths or not paths <= choices.keys():
+                raise ProtocolError("Only one exact ADR metadata commit may follow the reviewed HEAD without a fresh Review.")
+        elif before["index"] != now["index"]:
+            raise ProtocolError("Index changed after Review; leave it untouched or obtain a fresh Review before publication.")
+        changed = self._changed_snapshot_paths(before, now)
+        if not changed <= choices.keys():
+            raise ProtocolError("Non-ADR content changed after Review; obtain a fresh Review before publication.")
+        return {"before": before, "now": now, "entry": entry, "approval": approval, "choices": choices,
+                "changed": changed, "adr_commit_present": committed, "implementation": implementation, "state": state}
+
+    def _core_adr_reviewed_bytes(self, name: str, current: bytes, before: dict[str, Any]) -> bytes:
+        if digest(current) == before["files"].get(name):
+            return current
+        blob = self.git("show", f"{before['head']}:{name}")
+        lf = blob.replace(b"\r\n", b"\n")
+        for candidate in (blob, lf, lf.replace(b"\n", b"\r\n")):
+            if digest(candidate) == before["files"].get(name):
+                return candidate
+        raise ProtocolError(f"Cannot recover the exact reviewed bytes of {name}; obtain a fresh Review.")
+
+    def _render_core_adr_status(
+        self, name: str, original: bytes, target: str, approval: dict[str, Any], proposed: set[str],
+    ) -> bytes:
+        text = original.decode("utf-8-sig")
+        current_status = self._adr_status(text)
+        if current_status == target:
+            return original
+        if current_status is None:
+            raise ProtocolError(f"ADR {name} needs one unambiguous reviewed Status field.")
+        lines = text.splitlines(keepends=True)
+        field = re.compile(
+            r"(?P<prefix>[ \t]*(?:[-*][ \t]+)?(?:\*\*)?(?P<key>Status|Decision date|Decision authority)"
+            r"(?:\*\*)?[ \t]*:[ \t]*)(?P<value>[^\r\n]*?)(?P<tail>[ \t]*(?:\r\n|\n|\r)?)$", re.I,
+        )
+        metadata = {}
+        for i, line in enumerate(lines):
+            if re.match(r"^#{2,6}\s", line) or re.match(r"^\s*(?:```|~~~)", line):
+                break
+            match = field.fullmatch(line)
+            if match:
+                key = match["key"].lower()
+                if key in metadata:
+                    raise ProtocolError(f"ADR {name} has repeated {key} metadata; resolve it in Review.")
+                metadata[key] = (i, match)
+        status = metadata.get("status")
+        if status is None or status[1]["value"].lower() != current_status:
+            raise ProtocolError(f"ADR {name} needs a plain Status field in its reviewed header for automatic finalization.")
+        changes = {"status": target.capitalize()}
+        templated = re.search(r"^<!-- sd-adr-template: \d+ -->\r?$", text, re.M)
+        if templated and current_status in proposed:
+            if not {"decision date", "decision authority"} <= metadata.keys():
+                raise ProtocolError(f"ADR {name} is missing the template's lifecycle metadata.")
+            try:
+                accepted_on = datetime.fromisoformat(approval.get("decided_at", "")).date().isoformat()
+            except (TypeError, ValueError) as exc:
+                raise ProtocolError("Use the original timestamped Review approval to finalize the ADR.") from exc
+            authority = ("Final Review approval (Workflow gate)" if approval["source"] == "workflow-gate"
+                         else "Final Review approval (explicit user decision)")
+            for key, value in (("decision date", accepted_on), ("decision authority", authority)):
+                prior = metadata[key][1]["value"]
+                if not prior or prior.lower() == "pending" or re.fullmatch(r"\[[A-Z_]*PENDING\]", prior):
+                    changes[key] = value
+        for key, value in changes.items():
+            i, match = metadata[key]
+            lines[i] = match["prefix"] + value + match["tail"]
+        bom = b"\xef\xbb\xbf" if original.startswith(b"\xef\xbb\xbf") else b""
+        return bom + "".join(lines).encode("utf-8")
+
+    def _pr_target_identity(self, target_ref: str) -> tuple[str, str | None]:
+        """Use local Git configuration without querying a provider or guessing a repo."""
+        try:
+            target_ref = self.git("symbolic-ref", "--quiet", target_ref).decode().strip()
+        except ProtocolError:
+            pass
+        remote = "origin"
+        if target_ref.startswith("refs/heads/"):
+            base_ref = target_ref.removeprefix("refs/heads/")
+        elif target_ref.startswith("refs/remotes/"):
+            tracking = target_ref.removeprefix("refs/remotes/")
+            # Remote names can themselves contain a slash.
+            remotes = self.git("remote").decode().splitlines()
+            remote = max((name for name in remotes if tracking.startswith(name + "/")),
+                         key=len, default=tracking.partition("/")[0])
+            base_ref = tracking.removeprefix(remote + "/")
+        else:
+            raise ProtocolError("Verified PR candidates need a full local or remote-tracking target ref.")
+        try:
+            url = self.git("remote", "get-url", remote).decode().strip()
+        except ProtocolError:
+            return base_ref, None
+        match = re.fullmatch(r"(?:https://github\.com/|ssh://git@github\.com/|git@github\.com:)"
+                             r"([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?", url)
+        return base_ref, match[1] if match else None
+
+    def _remember_pr_candidate(self, state: dict[str, Any], result: dict[str, Any]) -> dict[str, Any]:
+        if result["status"] != "ready-for-pr":
+            return result
+        base_ref, repository = self._pr_target_identity(result["target_ref"])
+        candidate = {key: result[key] for key in ("branch", "target_ref", "reviewed_head", "candidate_head")}
+        candidate.update(base_ref=base_ref, repository=repository)
+        if candidate != state.get("pr_candidate"):
+            state["pr_candidate"] = candidate
+            self.save(state)
+        return result
+
+    @staticmethod
+    def _validate_pr_tracking(state: dict[str, Any]) -> None:
+        def valid_candidate(candidate: Any) -> bool:
+            return (isinstance(candidate, dict)
+                    and all(isinstance(candidate.get(key), str) and candidate[key] for key in (
+                        "branch", "target_ref", "base_ref", "reviewed_head", "candidate_head",
+                    ))
+                    and candidate["target_ref"].startswith(("refs/heads/", "refs/remotes/"))
+                    and all(GIT_OBJECT.fullmatch(candidate[key]) for key in ("reviewed_head", "candidate_head"))
+                    and (candidate.get("repository") is None or isinstance(candidate["repository"], str)))
+
+        if "pr_candidate" in state and not valid_candidate(state["pr_candidate"]):
+            raise ProtocolError("Invalid saved PR candidate; recheck the exact local closeout.")
+        if "pr_binding" not in state:
+            return
+        binding = state["pr_binding"]
+        if (not isinstance(binding, dict) or not valid_candidate(binding.get("candidate"))
+                or not isinstance(binding.get("repository"), str) or not binding["repository"]
+                or type(binding.get("number")) is not int or binding["number"] < 1):
+            raise ProtocolError("Invalid saved PR binding; recover the original Run association.")
+        observation = binding.get("observation")
+        if (not isinstance(observation, dict) or type(observation.get("matches_candidate")) is not bool
+                or observation.get("status") not in {"ready", "waiting", "blocked", "merged", "closed", "unverified"}
+                or not isinstance(observation.get("observed_at"), str)):
+            raise ProtocolError("Invalid saved PR observation; recover the original Run association.")
+        if observation["matches_candidate"] != all(observation.get(key) == binding["candidate"][field]
+                                                   for key, field in PR_CANDIDATE_FIELDS):
+            raise ProtocolError("Saved PR observation disagrees with its bound candidate identity.")
+
+    def _observe_bound_pr(self, repository: str, number: int, candidate: dict[str, Any]) -> dict[str, Any]:
+        provider = self._component("pr_status")
+        try:
+            result = provider.collect_status(str(number), repository, verify_head=True)
+        except (provider.PrStatusError, ValueError) as exc:
+            raise ProtocolError(f"Unable to observe the linked PR; the last saved observation is unchanged: {exc}") from exc
+        if (result.get("provider") != "github" or not isinstance(result.get("repository"), str)
+                or result["repository"].lower() != repository.lower() or result.get("number") != number):
+            raise ProtocolError("The provider result does not identify the requested GitHub PR.")
+        matches = all(result.get(key) == candidate[field] for key, field in PR_CANDIDATE_FIELDS)
+        return {
+            **{key: result.get(key) for key in (
+                "url", "head_revision", "head_ref", "base_ref", "status", "state", "observed_at",
+                "merged_at", "review_decision", "blockers", "limitations", "next_action",
+            )},
+            "matches_candidate": matches,
+            "checks": {key: result["checks"].get(key) for key in (
+                "required_source", "required_contexts", "failed", "missing", "pending",
+            )},
+        }
+
+    def pr_link(self, pr: str, repo: str | None = None) -> dict[str, Any]:
+        state = self.load()
+        candidate = state.get("pr_candidate")
+        if not candidate:
+            raise ProtocolError("Verify the exact clean PR candidate with Core finish or pr-ready before linking a PR.")
+        provider = self._component("pr_status")
+        try:
+            url_repo, number = provider.parse_pr_reference(pr)
+        except provider.PrStatusError as exc:
+            raise ProtocolError(str(exc)) from exc
+        repository = candidate.get("repository") or self._pr_target_identity(candidate["target_ref"])[1]
+        if not repository:
+            raise ProtocolError("Configure the approved target's local GitHub remote before linking a PR.")
+        if any(value is not None and value.strip().lower() != repository.lower() for value in (url_repo, repo)):
+            raise ProtocolError("The requested PR repository does not match the verified candidate's target remote.")
+        previous = state.get("pr_binding")
+        if previous is not None:
+            if (previous["repository"].lower(), previous["number"]) != (repository.lower(), number):
+                raise ProtocolError("This Run is already associated with another PR; do not replace its delivery history.")
+            if previous["candidate"] != candidate and previous["observation"]["status"] in {"merged", "closed"}:
+                raise ProtocolError("A terminal PR cannot be rebound to a different reviewed candidate.")
+        observation = self._observe_bound_pr(repository, number, candidate)
+        if not observation["matches_candidate"]:
+            raise ProtocolError("The PR head SHA, source branch, or target does not match the verified Run candidate; no association was changed.")
+        state["pr_binding"] = {"repository": repository, "number": number, "candidate": candidate, "observation": observation}
+        self.save(state)
+        return self.status(state)
+
+    def pr_refresh(self) -> dict[str, Any]:
+        state = self.load()
+        binding = state.get("pr_binding")
+        if not binding:
+            raise ProtocolError("Use pr-link to associate the explicitly selected PR before refreshing it.")
+        binding["observation"] = self._observe_bound_pr(binding["repository"], binding["number"], binding["candidate"])
+        self.save(state)
+        return self.status(state)
+
+    def _pr_closeout_result(
+        self, *, lane: str, branch: str, target_ref: str, reviewed_head: str,
+        candidate_head: str | None, adr_paths: list[str], adr_paths_to_commit: list[str],
+        verification: list[str],
+    ) -> dict[str, Any]:
+        ready = candidate_head is not None
+        lines = ["### Verification", f"- Final Review passed for `{reviewed_head}`.", *verification]
+        if ready and candidate_head != reviewed_head:
+            lines.append(f"- PR candidate `{candidate_head}` adds only the approved ADR metadata.")
+        if adr_paths:
+            lines.extend(["", "### Architecture decisions", *(f"- `{path}`" for path in adr_paths)])
+        lines.extend(["", "### Repository checks", "- Use the checks on this PR's actual head. No remote result is asserted here."])
+        return {
+            "delivery_run": self.run, "lane": lane, "status": "ready-for-pr" if ready else "adr-commit-required",
+            "branch": branch, "target_ref": target_ref, "reviewed_head": reviewed_head,
+            "candidate_head": candidate_head, "adr_paths_to_commit": adr_paths_to_commit,
+            "pr_summary": "\n".join(lines), "repository_checks": "not-observed",
+            "publication_authorized": False,
+            "next_action": (
+                "With separate authorization, push this exact candidate and open one regular PR. Require its configured CI before merging."
+                if ready else "Under separate authorization, commit only the listed ADR metadata and rerun Core finish to verify the exact PR candidate."
+            ),
+        }
+
+    def _core_finish_result(self, closeout: dict[str, Any], updated: list[str]) -> dict[str, Any]:
+        pending = [] if closeout.get("adr_commit_present") else sorted(closeout["changed"])
+        story_commits: dict[str, str] = {}
+        for record in closeout.get("implementation", {}).get("tasks", []):
+            story_commits[record["story"]] = record["commit"]
+        result = self._pr_closeout_result(
+            lane="feature", branch=closeout["entry"]["execution_branch"], target_ref=closeout["entry"]["target_ref"],
+            reviewed_head=closeout["before"]["head"], candidate_head=None if pending else closeout["now"]["head"],
+            adr_paths=sorted(closeout["choices"]), adr_paths_to_commit=pending,
+            verification=[f"- Story `{story}`: recorded acceptance verified at `{commit}`."
+                          for story, commit in story_commits.items()],
+        )
+        return self._remember_pr_candidate(closeout["state"], {**result, "adr_paths_updated": updated})
+
+    def _core_adr_updates(self, closeout: dict[str, Any]) -> tuple[dict[str, bytes], list[tuple[str, bytes, bytes, int]]]:
+        before, now = closeout["before"], closeout["now"]
+        _, proposed, _ = self._adr_resolution_policy()
+        expected, updates = {}, []
+        for name, target in sorted(closeout["choices"].items()):
+            current = self.inside(name).read_bytes()
+            original = self._core_adr_reviewed_bytes(name, current, before)
+            desired = self._render_core_adr_status(name, original, target, closeout["approval"], proposed)
+            mode = before["worktree"][name]["mode"]
+            if current not in (original, desired) or now["worktree"][name]["mode"] != mode:
+                raise ProtocolError(f"ADR {name} changed outside the approved automatic update; obtain a fresh Review.")
+            expected[name] = desired
+            if current != desired:
+                if closeout["adr_commit_present"]:
+                    raise ProtocolError(f"The ADR commit does not contain the full approved disposition for {name}.")
+                updates.append((name, current, desired, mode))
+        return expected, updates
+
+    def core_finish(self, *, apply_reviewed_adrs: bool = False) -> dict[str, Any]:
+        if not apply_reviewed_adrs:
+            # Frozen workflows may still use the native ADR finalizer first.
+            closeout = self._core_reviewed_closeout()
+            before, now = closeout["before"], closeout["now"]
+            choices, changed = closeout["choices"], closeout["changed"]
+            # Only the already-confirmed lifecycle metadata may change after Review.
+            # Preserve the rationale, constraints, and each reviewed record's mode.
+            metadata = re.compile(r"^(?:\*\*)?(?:Status|Decision date|Decision authority)(?:\*\*)?[ \t]*:.*$", re.I | re.M)
+            for path, status in choices.items():
+                current = self.inside(path).read_text(encoding="utf-8-sig")
+                if self._adr_status(current) != status:
+                    raise ProtocolError(f"Apply the approved {status} disposition to {path} before publication.")
+                if path in changed:
+                    old = self.git("show", f"{before['head']}:{path}").decode("utf-8-sig").replace("\r\n", "\n")
+                    if (metadata.sub("", old) != metadata.sub("", current)
+                            or before["worktree"][path]["mode"] != now["worktree"][path]["mode"]):
+                        raise ProtocolError(f"ADR {path} changed beyond approved lifecycle metadata; obtain a fresh Review.")
+            return self._core_finish_result(closeout, [])
+
+        with self._exclusive_lock(self.local / "core-adr.lock", "Another process is finalizing this Run's ADRs."):
+            closeout = self._core_reviewed_closeout(allow_adr_commit=True)
+            expected, updates = self._core_adr_updates(closeout)
+            # Validate the entire set before the first write. A retry can accept
+            # completed replacements, but never overwrite an intervening edit.
+            for name, current, desired, mode in updates:
+                path = self.inside(name)
+                if path.read_bytes() != current or stat.S_IMODE(path.stat().st_mode) != mode:
+                    raise ProtocolError(f"ADR {name} changed during finalization; recover it before retrying.")
+                atomic_bytes(path, desired, mode=mode)
+            if updates:
+                verified = self._core_reviewed_closeout()
+                if verified["approval"] != closeout["approval"]:
+                    raise ProtocolError("Review approval changed during ADR finalization.")
+                closeout = verified
+            if any(self.inside(name).read_bytes() != data for name, data in expected.items()):
+                raise ProtocolError("An ADR no longer matches the approved finalization; recover before publication.")
+            return self._core_finish_result(closeout, [item[0] for item in updates])
+
+    def _require_final_adrs(self, base: str, reviewed: str) -> list[str]:
         roots, proposed, settled = self._adr_resolution_policy()
+        records = []
         status_pattern = self._component("outcome").ADR_STATUS
         changed_paths = self.git("diff", "--name-only", "--no-renames", "-z", base, reviewed, "--")
         for raw_path in filter(None, changed_paths.split(b"\0")):
@@ -3576,6 +4112,44 @@ class Runtime:
                 raise ProtocolError(f"ADR must be UTF-8: {name}.") from exc
             if self._classify_adr_status(status_pattern.findall(text), proposed, settled)[0] != "settled":
                 raise ProtocolError(f"Finish Decision Finalize/Check and commit the approved ADR in this PR/MR: {name}.")
+            records.append(name)
+        return records
+
+    def pr_ready(self, target_ref: str = "auto") -> dict[str, Any]:
+        state = self.load()
+        if state["lane"] not in {"bugfix", "lightweight"}:
+            raise ProtocolError("Use core-finish for Core Feature, or the original Handoff for a governed legacy Feature.")
+        self.require("approval-provenance")
+        self.require("review-approval")
+        dirty = self.execution_dirty_paths()
+        if dirty:
+            raise ProtocolError("Commit only the approved candidate under project authorization before preparing a PR:\n" + "\n".join(dirty))
+        if target_ref == "auto":
+            try:
+                target_ref = self.git("symbolic-ref", "refs/remotes/origin/HEAD").decode().strip()
+            except ProtocolError:
+                raise ProtocolError("Pass the exact target_ref; this project has no local origin/HEAD.") from None
+        target = self._integration_target(target_ref)
+        branch = self.git("branch", "--show-current").decode().strip()
+        target_branch = (target_ref.removeprefix("refs/heads/") if target_ref.startswith("refs/heads/")
+                         else target_ref.removeprefix("refs/remotes/").partition("/")[2])
+        if not branch or branch == target_branch:
+            raise ProtocolError("Prepare a named PR source branch, not the target branch or a detached HEAD.")
+        head = self.git("rev-parse", "HEAD").decode().strip()
+        base = self.git("merge-base", target, head).decode().strip()
+        review = state["stages"]["review"]
+        if review["output_snapshot"]["head"] != head or review["output_fingerprint"] != self.snapshot(state)["fingerprint"]:
+            raise ProtocolError("PR candidate changed after Review; refresh the native checks and Review.")
+        adr_review = review["data"].get("adr_review")
+        if adr_review and (adr_review["target"] != target or adr_review["base"] != base):
+            raise ProtocolError("The PR target/base differs from the approved outgoing ADR Review.")
+        adrs = self._require_final_adrs(base, head)
+        result = self._pr_closeout_result(
+            lane=state["lane"], branch=branch, target_ref=target_ref, reviewed_head=head, candidate_head=head,
+            adr_paths=adrs, adr_paths_to_commit=[],
+            verification=["- Current Quality and Standards receipts match the final outgoing Review."],
+        )
+        return self._remember_pr_candidate(state, result)
 
     def _seal_integration_evidence(self, state: dict[str, Any]) -> None:
         if self.outcome_policy(state) != "git":
@@ -3597,7 +4171,10 @@ class Runtime:
         dirty = self.execution_dirty_paths()
         if dirty:
             raise ProtocolError("Commit all reviewed Git changes under project authorization and refresh verification before Evidence:\n" + "\n".join(dirty))
-        target = self._integration_target(header.get("integration_target", ""))
+        target_ref = header.get("integration_target", "")
+        if state.get("execution_unit") == "story" and target_ref != self._story_entry(state, check_ref=False)["target_ref"]:
+            raise ProtocolError("Evidence must use the approved Story handoff target ref.")
+        target = self._integration_target(target_ref)
         if self.git("ls-tree", target, "--", f":(top,literal){self.relative(path)}"):
             raise ProtocolError("The target already carries this run's Evidence. Reconcile the existing run or use a new run ID.")
         base = self.git("merge-base", target, reviewed).decode().strip()
@@ -3871,6 +4448,289 @@ class Runtime:
                 blockers.append("Terminal Evidence outcome does not match its status.")
         return status, blockers
 
+    def _ralph_branch_prefix(self) -> str:
+        config = self.inside(".specify/extensions/ralph/ralph-config.yml")
+        prefixes = re.findall(r"^branch_prefix[ \t]*:[ \t]*([^\r\n#]+)",
+                              config.read_text(encoding="utf-8-sig") if config.is_file() else "", re.MULTILINE)
+        if len(prefixes) > 1:
+            raise ProtocolError("Ralph configuration must declare at most one branch_prefix.")
+        return prefixes[0].strip().strip("\"'") if prefixes else "ralph/"
+
+    def _story_groups(self, state: dict[str, Any]) -> list[dict[str, Any]]:
+        spec = self.bound_file(state, "spec").read_text(encoding="utf-8-sig")
+        titles: dict[str, str] = {}
+        heading = re.compile(r"^#{2,6}\s+(?:User Story\s*|用户故事\s*|US)([1-9]\d*)\b\s*[-—–:：.]?\s*(.*)$", re.I)
+        for _, line in self._plan_prose(spec):
+            match = heading.match(line)
+            if match:
+                story = f"US{match[1]}"
+                if story in titles:
+                    raise ProtocolError(f"Spec repeats the Story heading for {story}.")
+                titles[story] = match[2] or story
+        if not titles:
+            raise ProtocolError("The bound Spec needs explicit User Story headings (for example, `### User Story 1 - Outcome`).")
+        tasks = self.bound_file(state, "tasks").read_text(encoding="utf-8-sig")
+        rows: list[tuple[str, str | None]] = []
+        task_ids: set[str] = set()
+        section_stories: list[str] = []
+        for _, line in self._plan_prose(tasks):
+            if line.startswith("#"):
+                # Accept native headings such as `## Phase 3: User Story 1 ...`.
+                section_stories = re.findall(r"(?:User Story\s*|用户故事\s*|\bUS)([1-9]\d*)\b", line, re.I)
+            match = TASK.match(line)
+            if not match:
+                continue
+            task = match[2]
+            prefix = re.match(r"(?:\s*\[[^\]]+\])+", line[match.end():])
+            tags = re.findall(r"\[(US[1-9]\d*)\]", prefix[0]) if prefix else []
+            section = f"US{section_stories[0]}" if len(section_stories) == 1 else None
+            if len(section_stories) > 1 or len(tags) > 1 or (tags and section and tags[0] != section) or task in task_ids:
+                raise ProtocolError(f"Core Tasks must give {task} one unambiguous Story and unique ID.")
+            story = tags[0] if tags else section
+            if story is not None and story not in titles:
+                raise ProtocolError(f"Task {task} refers to {story}, which is not in the bound Spec.")
+            task_ids.add(task)
+            rows.append((task, story))
+        if not rows:
+            raise ProtocolError("Core Tasks must provide a nonempty task queue before Story handoff.")
+
+        groups = []
+        for task, story in rows:
+            if story is None:
+                if len(titles) != 1:
+                    raise ProtocolError(f"Task {task} needs exactly one explicit User Story when the Spec has multiple Stories.")
+                story = next(iter(titles))
+            if not groups or groups[-1]["story"] != story:
+                if any(group["story"] == story for group in groups):
+                    raise ProtocolError(f"Tasks for {story} are interleaved with another Story; return to Core Tasks instead of reordering the queue.")
+                groups.append({"story": story, "title": titles[story], "tasks": []})
+            groups[-1]["tasks"].append(task)
+        if {group["story"] for group in groups} != set(titles):
+            raise ProtocolError("Every bound Spec Story needs task coverage; return to Core Tasks.")
+
+        # Contiguous blocks in the bound task queue are already in execution order.
+        return groups
+
+    def _story_queue_identity(self, state: dict[str, Any]) -> str:
+        text = self.bound_file(state, "tasks").read_bytes().decode("utf-8")
+        for mark in reversed(list(TASK.finditer(text))):
+            text = text[:mark.start(1)] + " " + text[mark.end(1):]
+        return digest(text.encode("utf-8"))
+
+    def _story_entry(self, state: dict[str, Any], *, check_ref: bool = True) -> dict[str, Any]:
+        path = self.inside(self.local / "story-entry.json")
+        if not path.is_file():
+            raise ProtocolError("Prepare this run's Story handoff before Analyze.")
+        entry = read_json(path)
+        groups = self._story_groups(state)
+        spec = self.bound_file(state, "spec")
+        base_ref = entry.get("target_ref")
+        base_head = entry.get("base_head")
+        if not isinstance(base_ref, str) or not base_ref.startswith(("refs/heads/", "refs/remotes/")) or not isinstance(base_head, str) or not GIT_OBJECT.fullmatch(base_head):
+            raise ProtocolError("Story handoff needs an exact target ref and base commit.")
+        self.git("check-ref-format", base_ref)
+        if (entry.get("delivery_run") != self.run or entry.get("groups") != groups
+                or entry.get("spec_sha256") != digest(spec.read_bytes())
+                or entry.get("tasks_sha256") != self._story_queue_identity(state)):
+            raise ProtocolError("Story handoff no longer matches the bound Spec and Tasks; prepare and approve it again.")
+        branch = (entry.get("execution_branch") if state.get("feature_profile") == "core"
+                  else self._ralph_branch_prefix() + self.bound_file(state, "tasks").parent.name)
+        if not isinstance(branch, str) or not branch:
+            raise ProtocolError("Story execution requires an exact named feature branch.")
+        self.git("check-ref-format", f"refs/heads/{branch}")
+        target_branch = (base_ref.removeprefix("refs/heads/") if base_ref.startswith("refs/heads/")
+                         else base_ref.removeprefix("refs/remotes/").partition("/")[2])
+        if base_ref == f"refs/heads/{branch}" or (state.get("feature_profile") == "core" and branch == target_branch):
+            raise ProtocolError("The Story execution branch cannot be the publication target.")
+        if entry.get("execution_branch") != branch:
+            raise ProtocolError("The configured Ralph branch changed; prepare and approve the Story handoff again.")
+        if check_ref and self.git("rev-parse", "--verify", f"{base_ref}^{{commit}}").decode().strip() != base_head:
+            raise ProtocolError(f"Story target ref {base_ref} moved; prepare and approve the handoff again.")
+        entry["identity"] = {"execution_mode": "single", "execution_branch": branch,
+                             "target_ref": base_ref, "base_ref": base_ref, "base_head": base_head,
+                             "closure_mode": "batch", "story_sha256": digest(path.read_bytes())}
+        return entry
+
+    def prepare_stories(self, target_ref: str) -> dict[str, Any]:
+        state = self.load()
+        if state.get("execution_unit") != "story":
+            raise ProtocolError("Story handoff requires a Feature run initialized in Story mode.")
+        self._require_design_approval(state)
+        self._require_no_active_tasks(state)
+        if (self.local / "story-closures").exists() or state.get("execution_head"):
+            raise ProtocolError("Story execution has started; preserve this handoff and resume the original occurrence.")
+        if target_ref == "auto":
+            try:
+                target_ref = self.git("symbolic-ref", "refs/remotes/origin/HEAD").decode().strip()
+            except ProtocolError:
+                raise ProtocolError("Pass the exact target_ref; this project has no local origin/HEAD.") from None
+        if not target_ref.startswith(("refs/heads/", "refs/remotes/")):
+            raise ProtocolError("Story handoff target_ref must be a full local or remote-tracking Git ref.")
+        self.git("check-ref-format", target_ref)
+        groups = self._story_groups(state)
+        entry = {"delivery_run": self.run, "groups": groups, "target_ref": target_ref,
+                 "base_head": self.git("rev-parse", "--verify", f"{target_ref}^{{commit}}").decode().strip(),
+                 "execution_branch": (self.git("branch", "--show-current").decode().strip()
+                                      if state.get("feature_profile") == "core"
+                                      else self._ralph_branch_prefix() + self.bound_file(state, "tasks").parent.name),
+                 "spec_sha256": digest(self.bound_file(state, "spec").read_bytes()),
+                 "tasks_sha256": self._story_queue_identity(state)}
+        atomic_json(self.local / "story-entry.json", entry)
+        preflight = self._execution_preflight(state)
+        if state.get("feature_profile") == "core":
+            if state["approvals"].get("scope", {}).get("choice") != "approve":
+                raise ProtocolError("Approve the native Spec before starting Core Feature execution.")
+            planning = preflight["planning_paths_pending_authorization"]
+            if planning:
+                raise ProtocolError("Commit the authorized native planning files or use the project's approved local artifact policy before Ralph: "
+                                    + ", ".join(planning))
+            state["execution_head"] = preflight["planning_head"]
+            state["core_execution_identity"] = self._story_entry(state)["identity"]
+            state["phase"] = "execution"
+            self.save(state)
+        return entry
+
+    def _initial_execution_identity(self, state: dict[str, Any], *, required: bool = True) -> dict[str, str] | None:
+        if state.get("execution_unit") == "story":
+            if not required and not (self.local / "story-entry.json").is_file():
+                return None
+            return self._story_entry(state)["identity"]
+        plan = self.inside(self.directory / "slices.md")
+        if not plan.is_file():
+            if not required:
+                return None
+            raise ProtocolError("Prepare this run's canonical slices.md before execution preflight.")
+        text = plan.read_text(encoding="utf-8-sig")
+        keys = {"ENTRY_RUN", "ENTRY_CLOSURE_MODE", "ENTRY_BRANCH", "ENTRY_BASE_REF", "ENTRY_BASE_HEAD"}
+        topology_keys = {"Execution mode", "Merge mode", "Target branch", "Integration branch", "Execution order"}
+        rows = [line.removeprefix("- ").partition(":") for _, line in self._plan_prose(text)]
+        if not required and not any(separator and key in keys for key, separator, _ in rows):
+            return None
+        entry: dict[str, str] = {}
+        for key, separator, value in rows:
+            if not separator or key not in keys | topology_keys:
+                continue
+            if key in entry or not value.strip():
+                raise ProtocolError(f"Slice must record one non-empty {key}; refresh this run's plan.")
+            entry[key] = value.strip().strip("`")
+        if not keys <= entry.keys() or entry["ENTRY_RUN"] != self.run or entry["ENTRY_CLOSURE_MODE"] != self.closure_mode(state):
+            raise ProtocolError("Refresh canonical slices.md with the initial entry fields for this exact run and frozen closure mode.")
+
+        mode = entry.get("Execution mode")
+        if mode not in {"single", "stacked", "integration"} or entry.get("Merge mode", mode) != mode:
+            raise ProtocolError("The Slice needs one resolved Execution mode consistent with its Merge mode.")
+        target = entry.get("Target branch", "")
+        base_ref = entry["ENTRY_BASE_REF"]
+        expected_ref = entry.get("Integration branch", "") if mode == "integration" else target
+        for ref in {target, expected_ref, base_ref}:
+            if not ref.startswith(("refs/heads/", "refs/remotes/")):
+                raise ProtocolError("Slice target and initial base must use full local or remote-tracking Git refs.")
+            self.git("check-ref-format", ref)
+        if base_ref != expected_ref:
+            raise ProtocolError(f"Slice entry base {base_ref} does not match its declared {mode} base {expected_ref}.")
+
+        prefix = self._ralph_branch_prefix()
+        expected_branch = prefix + self.bound_file(state, "tasks").parent.name
+        if mode != "single":
+            order = [value.strip() for value in entry.get("Execution order", "").split(",")]
+            if any(not re.fullmatch(r"S[1-9]\d*", value) for value in order) or len(order) != len(set(order)):
+                raise ProtocolError("Layered Slice execution needs an explicit comma-separated Execution order of unique Slice IDs.")
+            first_slice = order[0]
+            if not re.search(r"^\|\s*" + re.escape(first_slice) + r"\s*\|", text, re.MULTILINE):
+                raise ProtocolError(f"The first entry slice {first_slice} is missing from the Slice table.")
+            # The authored branch supplies the case used by the host's Git ref.
+            suffix = entry["ENTRY_BRANCH"].rsplit("/", 1)[-1]
+            expected_branch += "/" + (suffix if suffix.upper() == first_slice else first_slice)
+        branch = entry["ENTRY_BRANCH"]
+        if branch != expected_branch:
+            raise ProtocolError(f"Slice entry branch {branch} does not match the resolved {mode} execution branch {expected_branch}.")
+        self.git("check-ref-format", f"refs/heads/{branch}")
+        base = self.git("rev-parse", "--verify", f"{base_ref}^{{commit}}").decode().strip()
+        if base != entry["ENTRY_BASE_HEAD"]:
+            raise ProtocolError(f"Slice entry ref {base_ref} moved from {entry['ENTRY_BASE_HEAD']} to {base}; refresh the Slice and its approval.")
+        return {
+            "execution_mode": mode, "execution_branch": branch, "target_ref": target,
+            "base_ref": base_ref, "base_head": base, "closure_mode": entry["ENTRY_CLOSURE_MODE"],
+            "slice_sha256": digest(self._snapshot_bytes(self.relative(plan), plan)),
+        }
+
+    def _approved_initial_execution(self, state: dict[str, Any]) -> dict[str, str] | None:
+        receipt = state["approvals"].get("execution", {})
+        identity = self._initial_execution_identity(state, required="execution_identity" in receipt)
+        if identity is None:
+            return None  # Existing runs whose Slice predates the entry contract.
+        if (receipt.get("choice") != "approve" or receipt.get("source") not in {"workflow-gate", "user-reply"}
+                or receipt.get("execution_identity") != identity):
+            raise ProtocolError("The current Slice needs an actual initial execution approval bound to its branch and base.")
+        slice_path = self.relative(self.directory / "slices.md")
+        # The native Slice approval writer can change its footer, not its body.
+        self._check_approval_inputs(state, "execution", {
+            "inputs": {path: value for path, value in receipt["inputs"].items() if path != slice_path},
+        })
+        return identity
+
+    def _check_execution_branch(self, entry: dict[str, str], head: str) -> None:
+        branch, base_ref, base = (entry[key] for key in ("execution_branch", "base_ref", "base_head"))
+        branch_ref = f"refs/heads/{branch}"
+        if self._git_changed_paths(base, head) is None:
+            raise ProtocolError(f"Planning HEAD {head} does not contain {base_ref} at {base}. Confirm the correct execution baseline.")
+
+        worktree: Path | None = None
+        for item in self.git("worktree", "list", "--porcelain", "-z").split(b"\0"):
+            if not item:
+                worktree = None
+            elif item.startswith(b"worktree "):
+                worktree = Path(os.fsdecode(item[9:])).resolve()
+            elif os.fsdecode(item) == f"branch {branch_ref}" and worktree != self.root:
+                raise ProtocolError(f"Ralph branch {branch} is checked out in another worktree: {worktree}. Resolve branch ownership before Analyze.")
+        refs = dict(line.split(" ", 1) for line in os.fsdecode(self.git(
+            "for-each-ref", "--format=%(refname) %(objectname)", branch_ref,
+        )).splitlines())
+        existing = refs.get(branch_ref)
+        if existing and existing != head:
+            raise ProtocolError(f"Existing Ralph branch {branch} is at {existing}, not the verified planning HEAD {head}. "
+                                "Prepare planning on the intended branch before approving this execution entry.")
+
+    def _execution_preflight(self, state: dict[str, Any]) -> dict[str, Any]:
+        """Check initial Feature entry without creating a Git or approval checkpoint."""
+        if state["lane"] != "feature":
+            raise ProtocolError("Execution preflight requires a Feature run.")
+        self._require_design_approval(state)
+        tasks = self.bound_file(state, "tasks")
+        if self.closure_mode(state) == "batch":
+            inherited = [task for mark, task in TASK.findall(tasks.read_text(encoding="utf-8-sig")) if mark != " "]
+            if inherited:
+                raise ProtocolError("Initial batch queue contains completed tasks: " + ", ".join(inherited)
+                                    + ". Preserve prior commits as baseline evidence and have Core Tasks bind only remaining work.")
+        identity = self._initial_execution_identity(state)
+        assert identity is not None
+        head = self.git("rev-parse", "HEAD").decode().strip()
+        if not self.git("branch", "--show-current").strip():
+            raise ProtocolError("Execution preflight requires a named planning branch, not detached HEAD.")
+        self._check_execution_branch(identity, head)
+        git_dir = Path(os.fsdecode(self.git("rev-parse", "--absolute-git-dir").strip()))
+        operations = [name for name in ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply")
+                      if (git_dir / name).exists()]
+        if operations or self.git("ls-files", "--unmerged").strip():
+            raise ProtocolError("Resolve the in-progress Git operation or unmerged index before Analyze: "
+                                + (", ".join(operations) or "unmerged paths"))
+
+        # These are candidates for the later authorized manifest, not a commit allowlist.
+        design = state["approvals"]["design"]["inputs"]
+        planning, unrelated = [], []
+        for name in self.execution_dirty_paths():
+            path = self.inside(name)
+            eligible = path.is_file() and (
+                self._planning_path_allowed(state, name, "core")
+                or (name in design and self._planning_path_allowed(state, name, "decision"))
+            )
+            (planning if eligible else unrelated).append(name)
+        if unrelated:
+            raise ProtocolError("Unrelated dirty paths prevent execution entry; resolve them without discarding user work:\n"
+                                + "\n".join(sorted(unrelated)))
+        return {"required": "execution-preflight", "ready": True, "planning_head": head,
+                **identity, "planning_paths_pending_authorization": sorted(planning)}
+
     def require(
         self,
         kind: str,
@@ -3881,6 +4741,15 @@ class Runtime:
         feature_dir: str | None = None,
     ) -> dict[str, Any]:
         state = self.load()
+        if kind == "execution-preflight":
+            return self._execution_preflight(state)
+        if kind == "queue-edit":
+            self._require_no_active_tasks(state)
+            if "converge" in state["pending"]:
+                raise ProtocolError("Converge still owns a pending queue transition; record or recover its original ticket before invoking Tasks.")
+            if state.get("execution_unit") == "story" and state.get("execution_head"):
+                raise ProtocolError("Story execution already has an approved checkout; preserve the queue and return to planning for an explicit continuation.")
+            return {"required": kind, "ready": True}
         if kind == "doctor":
             if not workflow_run:
                 raise ProtocolError("Doctor requires the actual --workflow-run and its captured result.")
@@ -3910,8 +4779,8 @@ class Runtime:
             verdicts = re.findall(r"^STAGE_REVIEW:[ \t]*([^\r\n]*)", report, re.MULTILINE)
             if [value.strip().lower() for value in verdicts] != ["pending"]:
                 raise ProtocolError(
-                    f"Stage Review {review_stage} must return exactly one STAGE_REVIEW: pending before its reading gate. "
-                    "Resolve the reported blocker and present the stage again.\n" + report
+                    f"Stage Review {review_stage} must return exactly one STAGE_REVIEW: pending before continuing. "
+                    "Resolve the reported blocker and rerun the stage review.\n" + report
                 )
         elif kind == "analyze":
             analysis = self._analyze_recovery(state)
@@ -3941,7 +4810,16 @@ class Runtime:
                 self.bound_file(state, name)
             if not self.current(state, "checkpoint", "pass"):
                 raise ProtocolError("Record a current passing SD Core planning checkpoint through Delivery Route before Ralph.")
-            state["execution_head"] = self.git("rev-parse", "HEAD").decode().strip()
+            checkpoint_data = state["stages"]["checkpoint"]["data"]
+            head = self.git("rev-parse", "HEAD").decode().strip()
+            if "execution_identity" in checkpoint_data:
+                identity = self._approved_initial_execution(state)
+                if identity is None or identity != checkpoint_data["execution_identity"]:
+                    raise ProtocolError("Initial checkpoint no longer matches the approved execution identity.")
+                self._check_execution_branch(identity, head)
+                if head != checkpoint_data.get("execution_base"):
+                    raise ProtocolError("The Ralph branch changed since the planning checkpoint; recheck before execution.")
+            state["execution_head"] = head
             self.save(state)
         elif kind == "task-closure":
             return {"required": kind, "ready": True, **self.audit_task_closure(state)}
@@ -4200,21 +5078,25 @@ class Runtime:
             raise ProtocolError("The Simplify approval has no candidate identity; present and record the actual choice.")
         return candidates
 
-    def _require_plan_preflight(self, state: dict[str, Any]) -> None:
-        plan = self.bound_file(state, "plan")
-        label = f"{self.relative(plan)}: Implementation contract preflight"
-        lines = plan.read_text(encoding="utf-8").splitlines()
-        headings = []
+    @staticmethod
+    def _plan_prose(text: str) -> Iterator[tuple[int, str]]:
         fence = ""
-        for index, line in enumerate(lines):
+        for index, line in enumerate(text.splitlines()):
             marker = re.fullmatch(r" {0,3}(`{3,}|~{3,})(.*)", line)
             if fence:
                 if marker and marker[1].startswith(fence) and not marker[2].strip():
                     fence = ""
             elif marker:
                 fence = marker[1]
-            elif line.rstrip() == "## Implementation contract preflight":
-                headings.append(index)
+            else:
+                yield index, line
+
+    def _require_plan_preflight(self, state: dict[str, Any]) -> None:
+        plan = self.bound_file(state, "plan")
+        label = f"{self.relative(plan)}: Implementation contract preflight"
+        text = plan.read_text(encoding="utf-8-sig")
+        lines = text.splitlines()
+        headings = [index for index, line in self._plan_prose(text) if line.rstrip() == "## Implementation contract preflight"]
         if len(headings) != 1:
             raise ProtocolError(f"{label} needs exactly one ## Implementation contract preflight section; return to Plan.")
 
@@ -4326,27 +5208,70 @@ class Runtime:
         except (ProtocolError, OSError):
             return False
 
-    def present(self, name: str, inputs: list[str], bindings: list[str] | None = None, operation_id: str | None = None, file: str | None = None) -> dict[str, Any]:
+    def present(self, name: str, inputs: list[str], bindings: list[str] | None = None, operation_id: str | None = None, file: str | None = None, *, bind_execution_entry: bool = False, show_original: bool = False) -> dict[str, Any]:
         state = self.load()
         request = self._operation_request("present", {"name": name, "inputs": list(inputs), "bindings": list(bindings or [])})
+        if bind_execution_entry:
+            if name != "execution" or state["lane"] != "feature":
+                raise ProtocolError("Only a Feature execution presentation can bind its initial entry.")
+            request["bind_execution_entry"] = True
+        if show_original:
+            if state["lane"] != "feature" or not (name in {"scope", "design"} or (name == "execution" and bind_execution_entry)):
+                raise ProtocolError("Direct originals require a Feature design or bound execution presentation.")
+            request["show_original"] = True
         if file is not None:
             if name != "design":
                 raise ProtocolError("Only design presentation accepts a design inputs file.")
             request["file"] = file
         if state["lane"] == "feature":
-            if name == "design":
+            if name == "design" and state.get("feature_profile") != "core":
                 self._require_plan_preflight(state)
+            elif name == "design" and re.search(r"\[NEEDS CLARIFICATION(?::|\])", self.bound_file(state, "spec").read_text(encoding="utf-8"), re.I):
+                raise ProtocolError("Core Feature Spec has unresolved clarification; resolve it before design approval.")
             elif name == "execution":
                 self._require_design_approval(state)
+                if state.get("execution_unit") == "story" and not bind_execution_entry:
+                    raise ProtocolError("Story execution requires a bound Story execution presentation.")
         review = None
         if name == "review":
             if not self.current(state, "review", "pass", scope="outgoing-diff"):
+                recovery = self._core_review_recovery(state)
+                if recovery:
+                    report = recovery.get("report", {}).get("path")
+                    findings = recovery.get("blocking_findings", [])
+                    details = [recovery["next_action"]]
+                    if report:
+                        details.append(f"Original Review report: {report}.")
+                    if findings:
+                        details.append("Blocking findings: " + ", ".join(findings) + ".")
+                    raise ProtocolError(" ".join(details))
                 raise ProtocolError("Present a current passing outgoing Review before asking for approval.")
             review = state["stages"]["review"]
+        identity = None
+        analysis = None
+        original = None
+        if bind_execution_entry:
+            if show_original:
+                self.require("analyze")
+                analysis = self._analyze_identity(state)
+                original = analysis["report"]["path"]
+            else:
+                self.require("stage-review", review_stage="analyze")
+                analysis = state["analyze_presentation"]
+            identity = self._initial_execution_identity(state)
+            assert identity is not None
+        elif show_original:
+            original = self.relative(self.bound_file(state, "spec" if name == "scope" else "plan"))
         replay = self._operation_replay(state, operation_id, "present", request)
         if replay is not None:
-            if name in {"design", "review"}:
+            if name in {"design", "review"} or identity is not None:
                 self._check_approval_inputs(state, name, replay)
+            if identity is not None and (
+                replay.get("execution_identity") != identity
+                or replay.get("analyze_presentation") != analysis
+                or replay["presented_head"] != self.git("rev-parse", "HEAD").decode().strip()
+            ):
+                raise ProtocolError("Execution entry changed since the previous presentation; present it again.")
             if review and replay.get("review_identity") != self._review_identity(review):
                 raise ProtocolError("Review changed since the previous presentation; present it again.")
             return replay
@@ -4355,6 +5280,10 @@ class Runtime:
             resolved_inputs.extend(self._design_files(state))
             if file is not None:
                 resolved_inputs.extend(self._design_review_inputs(file))
+            if show_original:
+                checklist = state["bindings"].get("clarification_checklist")
+                if checklist and self.inside(checklist).is_file():
+                    resolved_inputs.append(checklist)
         if review:
             resolved_inputs.extend(review[key]["path"] for key in ("report", "native_receipt"))
         safe_id(name)
@@ -4367,6 +5296,18 @@ class Runtime:
                 raise ProtocolError(f"Presented input is missing or is not a regular file: {value}")
             hashes[self.relative(path)] = digest(path.read_bytes())
         receipt: dict[str, Any] = {"choice": "pending", "inputs": hashes, "presented_head": self.git("rev-parse", "HEAD").decode().strip()}
+        if original is not None:
+            receipt["show_file"] = original
+            receipt["input_paths"] = "\n".join(f"- {path}" for path in hashes)
+        if identity is not None:
+            required_paths = {self.relative(self.bound_file(state, name)) for name in ("spec", "plan", "tasks")}
+            entry_path = self.local / "story-entry.json" if state.get("execution_unit") == "story" else self.directory / "slices.md"
+            required_paths.add(self.relative(entry_path))
+            if not required_paths <= hashes.keys():
+                raise ProtocolError("Present the bound Spec, Plan, Tasks and canonical execution entry for the initial execution decision.")
+            receipt["execution_identity"] = identity
+            receipt["analyze_presentation"] = analysis
+            self._check_execution_branch(identity, receipt["presented_head"])
         if review:
             receipt["review_identity"] = self._review_identity(review)
             receipt["review_report"] = review["report"]["path"]
@@ -4424,6 +5365,15 @@ class Runtime:
                     raise ProtocolError("The Workflow choice does not cover the current Review presentation; obtain a fresh approval.")
             elif source != "user-reply":
                 raise ProtocolError("Review approval requires the actual Workflow gate or an exact user reply.")
+        if name == "scope" and receipt and "show_file" in receipt and workflow_run:
+            gate = self._workflow_state(workflow_run).get("step_results", {}).get("spec-gate", {})
+            output = gate.get("output", {})
+            shown = self._workflow_step_output(workflow_run, "spec-present").get("data")
+            if (source != "workflow-gate" or workflow_step != "spec-gate" or gate.get("status") != "completed"
+                    or output.get("choice") != choice or output.get("show_file") != receipt["show_file"]
+                    or not isinstance(shown, dict) or shown.get("inputs") != receipt["inputs"]
+                    or shown.get("operation_id") != receipt.get("presentation_id", receipt.get("operation_id"))):
+                raise ProtocolError("Use the actual Spec gate decision for the original bound Spec.")
         if name == "design":
             if not receipt:
                 raise ProtocolError("Present the complete design before recording its approval.")
@@ -4437,8 +5387,54 @@ class Runtime:
                 shown = output.get("data")
                 if not isinstance(shown, dict) or shown.get("inputs") != receipt["inputs"]:
                     raise ProtocolError("This Workflow gate did not present the current design; obtain a fresh approval for the new presentation.")
+                if "show_file" in receipt:
+                    gate = self._workflow_state(workflow_run).get("step_results", {}).get("plan-gate", {})
+                    gate_output = gate.get("output", {})
+                    presentation_id = receipt.get("presentation_id", receipt.get("operation_id"))
+                    if (source != "workflow-gate" or workflow_step != "plan-gate"
+                            or gate.get("status") != "completed" or gate_output.get("choice") != choice
+                            or gate_output.get("show_file") != receipt["show_file"]
+                            or shown.get("show_file") != receipt["show_file"]
+                            or shown.get("operation_id") != presentation_id
+                            or (replay is not None and replay.get("presentation_id") != presentation_id)):
+                        raise ProtocolError("The Workflow choice does not cover the original design presentation.")
             if replay is not None and replay.get("inputs") != receipt["inputs"]:
                 raise ProtocolError("The previous design decision does not cover the new presentation; obtain a fresh approval.")
+        if name == "execution" and receipt and "execution_identity" in receipt:
+            identity = self._initial_execution_identity(state)
+            assert identity is not None
+            if (receipt["execution_identity"] != identity
+                    or receipt["presented_head"] != self.git("rev-parse", "HEAD").decode().strip()):
+                raise ProtocolError("The execution identity changed; present the current Slice and obtain a fresh decision.")
+            self._check_approval_inputs(state, name, receipt)
+            if "show_file" in receipt:
+                self.require("analyze")
+                analysis = self._analyze_identity(state)
+                if receipt["show_file"] != analysis["report"]["path"]:
+                    raise ProtocolError("The original Analyze report changed; obtain a fresh execution decision.")
+            else:
+                self.require("stage-review", review_stage="analyze")
+                analysis = state["analyze_presentation"]
+            if receipt.get("analyze_presentation") != analysis:
+                raise ProtocolError("The presented Analyze result changed; obtain a fresh execution decision.")
+            self._check_execution_branch(identity, receipt["presented_head"])
+            expected_gate = "execution-gate" if state.get("execution_unit") == "story" else "slice-gate"
+            if source == "workflow-gate" and workflow_run and workflow_step == expected_gate:
+                gate = self._workflow_state(workflow_run).get("step_results", {}).get(workflow_step, {})
+                shown = self._workflow_step_output(workflow_run, "execution-present").get("data")
+                presentation_id = receipt.get("presentation_id", receipt.get("operation_id"))
+                output = gate.get("output", {})
+                display = receipt.get("show_file") or self.relative(self.local / "story-entry.json" if state.get("execution_unit") == "story" else self.directory / "slices.md")
+                if (gate.get("status") != "completed" or output.get("choice") != choice
+                        or output.get("show_file") != display
+                        or ("show_file" in receipt and (not isinstance(shown, dict) or shown.get("show_file") != display))
+                        or not isinstance(shown, dict) or any(shown.get(key) != receipt.get(key) for key in (
+                            "inputs", "execution_identity", "analyze_presentation", "presented_head",
+                        )) or shown.get("operation_id") != presentation_id
+                        or (replay is not None and replay.get("presentation_id") != presentation_id)):
+                    raise ProtocolError("The Workflow choice does not cover the current execution presentation; obtain a fresh approval.")
+            elif source != "user-reply":
+                raise ProtocolError("Initial execution approval requires the actual Workflow gate choice or an exact user reply.")
         if replay is not None:
             return replay
         if not receipt or receipt["choice"] != "pending" or choice not in {"approve", "reject"}:
@@ -4447,9 +5443,9 @@ class Runtime:
             raise ProtocolError("Record a real choice against an existing pending presentation.")
         if name != "design":
             self._check_approval_inputs(state, name, receipt)
-        elif choice == "approve" and state["lane"] == "feature":
+        elif choice == "approve" and state["lane"] == "feature" and state.get("feature_profile") != "core":
             self._require_plan_preflight(state)
-        if name == "review" and operation_id is not None:
+        if (name == "review" or "show_file" in receipt or (name == "execution" and "execution_identity" in receipt)) and operation_id is not None:
             receipt["presentation_id"] = receipt.get("operation_id")
         receipt["choice"] = choice
         receipt["source"] = source
@@ -4910,6 +5906,62 @@ class Runtime:
             "next_action": "Analyze inputs changed or its recorded result is no longer valid; review the changed inputs, then run a fresh Core Analyze.",
         }
 
+    def _core_review_recovery(self, state: dict[str, Any]) -> dict[str, Any] | None:
+        if state.get("feature_profile") != "core":
+            return None
+        pending = state["pending"].get("review")
+        result = state.get("outgoing_review") or state["stages"].get("review")
+        if result and result["scope"] != "outgoing-diff":
+            result = None
+        if not pending and not result:
+            return None
+        details: dict[str, Any] = {"owner": "speckit.review.run", "scope": "outgoing-diff"}
+        if result:
+            details.update(
+                recorded_ticket=result["ticket"], report=result["report"], recorded_verdict=result["verdict"],
+                blocking_findings=[
+                    item["id"] for item in result["data"]["findings"]
+                    if item["blocking"] and item["status"] in {"open", "fixed-pending-review"}
+                ],
+            )
+        if pending:
+            details["pending_ticket"] = pending["ticket"]
+            now = self.snapshot(state)
+            try:
+                adr_review = self._adr_review_input(now["head"])
+            except (ProtocolError, OSError) as exc:
+                return {**details, "status": "blocked-input", "next_action": str(exc)}
+            if pending["input_fingerprint"] == now["fingerprint"] and pending.get("adr_review") == adr_review:
+                return {**details, "status": "pending", "next_action": (
+                    "Recover the Review result for this ticket, or use begin --stage review --resume in the same Run. "
+                    "Record the matching result before presenting it for approval."
+                )}
+            details["changed_inputs"] = sorted(self._changed_snapshot_paths(pending["snapshot"], now))
+            if pending["snapshot"]["head"] != now["head"]:
+                details["changed_inputs"].insert(0, "HEAD")
+            return {**details, "status": "stale-pending", "next_action": (
+                "The pending Review inputs changed. On the original clean Feature branch, use begin --stage review --restart "
+                "in the same Run to archive the stale ticket and review the current candidate."
+            )}
+        verdict = result["verdict"]
+        if self.current(state, "review", verdict, scope="outgoing-diff"):
+            if verdict == "pass":
+                return {**details, "status": "pass", "next_action": (
+                    "Continue the original Workflow at review-present if it stopped there, then obtain the actual final Review decision."
+                )}
+            status = verdict
+        else:
+            status = "stale"
+            before, now = result["output_snapshot"], self.snapshot(state)
+            details["changed_inputs"] = sorted(self._changed_snapshot_paths(before, now))
+            if before["head"] != now["head"]:
+                details["changed_inputs"].insert(0, "HEAD")
+        return {**details, "status": status, "next_action": (
+            f"Core Feature Review is {status}. Inspect the original report and resolve outstanding findings, "
+            "then use begin --stage review in the same Run against the clean candidate. Run speckit.review.run and record --stage review. "
+            "After a passing result, resume the original Workflow if it stopped at review-present. See Default Core Feature profile in templates/runtime.md."
+        )}
+
     def status(self, state: dict[str, Any] | None = None) -> dict[str, Any]:
         integration = self.integration_status()
         if integration and integration["status"] == "integrated":
@@ -4966,6 +6018,19 @@ class Runtime:
             or analysis.get("recorded_verdict") in {"blocked", "incomplete"}
         ):
             blockers.append(analysis["next_action"])
+        review = None
+        approved_review = None
+        if not terminal and phase != "handoff" and state.get("feature_profile") == "core":
+            approval = state["approvals"].get("review", {})
+            recorded = state["stages"].get("review")
+            # The exact approved Review can still own ADR closeout after its
+            # original snapshot has changed by the approved metadata update.
+            if (recorded and approval.get("choice") == "approve"
+                    and approval.get("review_identity") == self._review_identity(recorded)):
+                approved_review = recorded
+            if "review" in state["pending"] or (not approved_review and not state.get("pr_binding")):
+                review = self._core_review_recovery(state)
+        adr_paths_to_commit: list[str] = []
         pending = list(state["pending"])
         pending_tasks = self._component("tasks").TaskClosure(self, ProtocolError).pending() if state["lane"] == "feature" else []
         reservations = {key: value for key, value in state["attempts"].items() if value["pending"] is not None}
@@ -4975,14 +6040,56 @@ class Runtime:
             next_action = "Outcome recorded; retain durable evidence."
         elif reservations:
             next_action = "Resume the named reserved pass; do not allocate or reset its attempt."
+        elif review:
+            next_action = review["next_action"]
         elif pending:
             next_action = "Recover the pending owner result or explicitly resume its unchanged input ticket."
         elif pending_tasks:
             task = pending_tasks[0]
-            if task.get("mode") == "batch":
+            if task.get("mode") == "story":
+                next_action = f"Recover Story {task['task']} ({task['status']}) on {task['branch']}; retain its queue, acceptance evidence, and original commit. Use story-record for an already-created commit."
+            elif task.get("mode") == "batch":
                 next_action = f"Recover task {task['task']} ({task['status']}) on {task['branch']}; retain its original task-start HEAD and commit with task-implement."
             else:
                 next_action = f"Recover task {task['task']} ({task['status']}) on {task['branch']}; retain its original HEAD/owner receipts and use task-record for an already-created closure commit."
+        elif status == "active" and state.get("pr_binding"):
+            binding = state["pr_binding"]
+            observed = binding["observation"]
+            if not observed["matches_candidate"] or binding["candidate"] != state.get("pr_candidate"):
+                status = "pr-candidate-mismatch"
+                next_action = "Verify the actual PR head and target again. After a fresh approved closeout, explicitly link the same PR; do not reuse the old result."
+            else:
+                status = f"pr-{observed['status']}"
+                if observed["status"] in {"merged", "closed"}:
+                    next_action = "GitHub reported a terminal result for the linked candidate; no ordinary SD Evidence or Close step is required."
+                elif observed["status"] == "ready":
+                    next_action = "Refresh the linked PR head and checks before any separately authorized merge."
+                else:
+                    next_action = observed.get("next_action") or "Refresh the saved PR observation explicitly when needed."
+        elif status == "active" and state.get("pr_candidate"):
+            candidate = state["pr_candidate"]
+            if (self.git("rev-parse", "HEAD").decode().strip() == candidate["candidate_head"]
+                    and self.git("branch", "--show-current").decode().strip() == candidate["branch"]
+                    and not self.execution_dirty_paths()):
+                status = "ready-for-pr"
+                next_action = "Publish with separate authorization, then link the actual PR with pr-link."
+            else:
+                next_action = "The last verified PR candidate is not the current clean checkout; recheck closeout before publishing."
+        elif approved_review and approved_review["data"].get("adr_dispositions"):
+            try:
+                closeout = self._core_reviewed_closeout(allow_adr_commit=True)
+                _, updates = self._core_adr_updates(closeout)
+            except (ProtocolError, OSError, UnicodeError) as exc:
+                status = "verification-required"
+                next_action = str(exc)
+                blockers.append(next_action)
+            else:
+                if not closeout["adr_commit_present"] and closeout["changed"] and not updates:
+                    status = "adr-commit-required"
+                    adr_paths_to_commit = sorted(closeout["changed"])
+                    next_action = "Under separate authorization, commit only the listed ADR metadata and rerun core-finish --apply-reviewed-adrs."
+                else:
+                    next_action = "Run core-finish --apply-reviewed-adrs to complete the approved ADR closeout and verify the PR candidate."
         elif status == "handoff-ready":
             next_action = (
                 "Publish the sealed Evidence in this PR/MR. SD will check target integration when the target ref is available."
@@ -4993,6 +6100,8 @@ class Runtime:
         return {
             "schema_version": SCHEMA, "delivery_run": self.run, "lane": state["lane"],
             "task_closure_mode": self.closure_mode(state),
+            "execution_unit": state.get("execution_unit", "task"),
+            "feature_profile": state.get("feature_profile", "governed"),
             "outcome_policy": self.outcome_policy(state),
             "phase": phase, "status": status, "bindings": state["bindings"],
             "approvals": {key: value["choice"] for key, value in state["approvals"].items()},
@@ -5003,6 +6112,7 @@ class Runtime:
                     "decided_at": value.get("decided_at"),
                     "presented_head": value["presented_head"],
                     "inputs": value["inputs"],
+                    **({"execution_identity": value["execution_identity"]} if "execution_identity" in value else {}),
                 }
                 for key, value in state["approvals"].items()
             },
@@ -5010,7 +6120,11 @@ class Runtime:
             "pending_tasks": pending_tasks,
             "blockers": blockers, "next_action": next_action,
             **({"analyze": analysis} if analysis else {}),
+            **({"review_recovery": review} if review else {}),
+            **({"adr_paths_to_commit": adr_paths_to_commit} if adr_paths_to_commit else {}),
             **({"integration": integration} if integration else {}),
+            **({"pr_candidate": state["pr_candidate"]} if "pr_candidate" in state else {}),
+            **({"pr_binding": state["pr_binding"]} if "pr_binding" in state else {}),
         }
 
 
@@ -5020,6 +6134,7 @@ def main(argv: list[str] | None = None) -> int:
         "init", "bind", "phase", "begin", "record", "owner-result", "needs", "require",
         "reserve", "complete", "present", "decide", "status", "resume", "active", "outcome",
         "task-start", "task-implement", "task-gate", "task-record", "batch-gate",
+        "story-prepare", "story-start", "story-gate", "story-record", "core-finish", "pr-ready", "pr-link", "pr-refresh",
         "verify-publication", "close-record", "reconcile", "sync-artifacts",
         "slice-record", "slice-check", "handoff-check", "dispatch-review-fix", "analyze-present",
         "export", "import", "metrics",
@@ -5049,6 +6164,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--sync-completed", action="append", default=[], metavar="ACTION:PATH",
                         help="approved repair result to recheck: adr, refresh, close, or blocked")
     parser.add_argument("--review-stage")
+    parser.add_argument("--bind-execution-entry", action="store_true", help="bind the verified initial Slice branch and base to the execution presentation")
+    parser.add_argument("--show-original", action="store_true", help="present the original Plan or Analyze report at the Feature gate")
     parser.add_argument("--workflow-step")
     parser.add_argument("--scope", default="outgoing-diff")
     parser.add_argument("--name")
@@ -5058,10 +6175,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--attempt", type=int)
     parser.add_argument("--repair-slots", type=int)
     parser.add_argument("--resume", nargs="?", const=True, type=int)
-    parser.add_argument("--restart", action="store_true", help="archive a stale pending Analyze input and begin a fresh ticket")
+    parser.add_argument("--restart", action="store_true", help="archive a stale pending Analyze or Core Feature outgoing Review input and begin a fresh ticket")
     parser.add_argument("--outcome", choices=("merged", "closed", "superseded", "unverified"))
     parser.add_argument("--verified", action="store_true")
     parser.add_argument("--pr")
+    parser.add_argument("--repo", help="explicit GitHub owner/repository for PR association")
     parser.add_argument("--adr-sync", choices=("synced", "pending", "not-applicable"), default="not-applicable",
                         help="state of the run's architecture decisions written to the Evidence current block")
     parser.add_argument("--adr-ref", action="append", default=[],
@@ -5069,6 +6187,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--base", help="observed PR base commit for final publication verification")
     parser.add_argument("--head", help="observed PR source commit for final publication verification")
     parser.add_argument("--reviewed-head", help="historical commit supplied by the approved Review/Handoff")
+    parser.add_argument("--story-mode", action="store_true")
+    parser.add_argument("--apply-reviewed-adrs", action="store_true", help="apply only the approved ADR metadata at Core finish")
+    parser.add_argument("--core-flow", action="store_true")
+    parser.add_argument("--story")
+    parser.add_argument("--target-ref", default="auto")
     parser.add_argument("--task", help="exact bound Task ID for a Ralph closure transition")
     parser.add_argument("--branch", help="approved execution branch required before task edits")
     parser.add_argument("--commit", help="exact task closure commit to associate with pre-commit evidence")
@@ -5109,7 +6232,7 @@ def main(argv: list[str] | None = None) -> int:
                 # the caller stops for recovery instead of guessing another run.
                 active = [
                     item for item in runs
-                    if item.get("status") in {"active", "handoff-ready", "verification-required", "legacy"}
+                    if item.get("status") in {"active", "adr-commit-required", "handoff-ready", "verification-required", "legacy"}
                 ]
                 result = {
                     "selection": "single" if len(active) == 1 else "none" if not active else "ambiguous",
@@ -5139,7 +6262,7 @@ def main(argv: list[str] | None = None) -> int:
             if args.workflow_run and operation in mutation_operations:
                 operation_id = runtime.workflow_operation_id(args.workflow_run, operation, vars(args))
             if operation == "init":
-                runtime.init(args.lane, args.bug_slug, operation_id)
+                runtime.init(args.lane, args.bug_slug, operation_id, story_mode=args.story_mode, core_flow=args.core_flow)
                 result = runtime.status()
             elif operation == "bind":
                 if args.feature_from_packet and (args.feature_dir or args.assessment):
@@ -5163,7 +6286,16 @@ def main(argv: list[str] | None = None) -> int:
                     operation_id,
                 )
             elif operation == "needs":
-                sys.stdout.write("true" if runtime.needs(args.kind) else "false")
+                options: dict[str, Any] = {}
+                if args.kind == "package-readme":
+                    options["target_ref"] = args.target_ref
+                    if args.workflow_run:
+                        inputs = runtime._workflow_state(args.workflow_run)["inputs"]
+                        options["target_ref"] = inputs.get("target_ref", args.target_ref)
+                        options["with_package_readme"] = inputs.get("with_package_readme", False)
+                        if not isinstance(options["target_ref"], str) or type(options["with_package_readme"]) is not bool:
+                            raise ProtocolError("Package README selection needs a string target_ref and boolean with_package_readme.")
+                sys.stdout.write("true" if runtime.needs(args.kind, **options) else "false")
                 return 0
             elif operation == "require":
                 result = runtime.require(
@@ -5193,7 +6325,8 @@ def main(argv: list[str] | None = None) -> int:
             elif operation == "metrics":
                 result = runtime.metrics()
             elif operation == "present":
-                result = runtime.present(args.name, args.input, args.binding, operation_id, args.file)
+                result = runtime.present(args.name, args.input, args.binding, operation_id, args.file,
+                                         bind_execution_entry=args.bind_execution_entry, show_original=args.show_original)
             elif operation == "decide":
                 if args.source == "workflow-gate" and not args.workflow_run:
                     raise ProtocolError("workflow-gate approval requires --workflow-run from the actual workflow gate.")
@@ -5211,6 +6344,39 @@ def main(argv: list[str] | None = None) -> int:
                 result = runtime.close_record(
                     args.outcome, args.verified, args.pr, args.file, args.adr_sync, args.adr_ref
                 )
+            elif operation == "core-finish":
+                result = runtime.core_finish(apply_reviewed_adrs=args.apply_reviewed_adrs)
+            elif operation == "pr-link":
+                if not args.pr:
+                    raise ProtocolError("Use pr-link with an explicit GitHub PR number or URL.")
+                result = runtime.pr_link(args.pr, args.repo)
+            elif operation == "pr-refresh":
+                if args.pr or args.repo:
+                    raise ProtocolError("PR refresh uses the Run's saved PR; use pr-link to explicitly associate it.")
+                result = runtime.pr_refresh()
+            elif operation == "pr-ready":
+                target = args.target_ref
+                if args.workflow_run:
+                    target = runtime._workflow_state(args.workflow_run).get("inputs", {}).get("target_ref", target)
+                if not isinstance(target, str):
+                    raise ProtocolError("PR readiness target_ref must be a string.")
+                result = runtime.pr_ready(target)
+            elif operation == "story-prepare":
+                target = args.target_ref
+                if args.workflow_run:
+                    target = runtime._workflow_state(args.workflow_run).get("inputs", {}).get("target_ref", target)
+                if not isinstance(target, str):
+                    raise ProtocolError("Story handoff target_ref must be a string.")
+                result = runtime.prepare_stories(target)
+            elif operation in {"story-start", "story-gate", "story-record"}:
+                closure = runtime._component("tasks").TaskClosure(runtime, ProtocolError)
+                with runtime._exclusive_lock(runtime.local / "story.lock", "Another Story transition is in progress."):
+                    if operation == "story-start":
+                        result = closure.story_start(args.story, args.branch, args.input)
+                    elif operation == "story-gate":
+                        result = closure.story_gate(args.story, args.file)
+                    else:
+                        result = closure.story_record(args.story, args.commit)
             elif operation == "task-start":
                 result = runtime.task_start(args.task, args.branch, args.input)
             elif operation == "task-implement":

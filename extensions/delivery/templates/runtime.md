@@ -134,10 +134,15 @@ requirements with `--binding spec|plan|tasks|assessment` when their real paths a
 already bound.
 
 For Feature design, `require --kind plan-preflight` checks the bound Plan's
-Implementation contract preflight before Proposed ADR preparation. The same
+Implementation contract preflight before conditional Proposed ADR preparation. The same
 check runs on design presentation and a new approval. Missing or malformed
 rows and `unresolved` states return to Plan. The review checks evidence and
-accepts any non-critical limitations. `present --name design` includes the
+accepts any non-critical limitations. `needs --kind adr-proposal` reads the
+bound Plan's explicit classification; a missing or ambiguous classification
+blocks. Delivery prepares design inputs either way. After approved outgoing
+Review, `needs --kind adr-finalize` checks actual changed ADR records under the
+configured roots, not whether the Plan initially called Propose. A false result
+skips Finalize, not Decision Check or Evidence. `present --name design` includes the
 bound Spec and Plan, existing `research.md`, `data-model.md`, `quickstart.md`,
 and all regular files
 under the Plan's `contracts/` directory. The coordinator writes this run's
@@ -438,7 +443,7 @@ rejects `task-implement` and skips `batch-gate`.
    branch. Layered `stacked`/`integration` publication keeps the slice template's
    boundary receipt sequence. Final outgoing checks verify the combined candidate
    in either case.
-5. Before `ALL_TASKS_DONE`, Converge closure, Evidence and Handoff, run
+5. Before `ALL_TASKS_DONE`, Evidence and Handoff (and explicit Converge closure when invoked), run
    `require --run <run> --kind task-closure`. Every checked Task ID must have its
    own complete, reachable, hash-valid committed association in queue order.
    Checkbox-only completion, a final outgoing-diff report, missing/tampered
@@ -475,7 +480,7 @@ rejects `task-implement` and skips `batch-gate`.
    task box is checked, every task has a unique reachable verified
    implementation commit, task definitions/order are append-only, and the
    worktree is clean. It does not claim final delivery closure. The Feature
-   workflow repeats this audit at Converge closure.
+   workflow repeats this audit before Evidence.
 7. After code and documentation are complete, the normal Feature workflow runs
    configured Docs Sync, package README judgment, outgoing Quality, Standards,
    and independent Review once against the same
@@ -541,7 +546,15 @@ pending runtime checkpoint ticket it cannot record. Ralph consumes the native
 handoff. Initial/converge/simplify checkpoints still use the recorded runtime
 stage.
 
-Convergence starts with one Core assessment. Record it before updating
+The default Feature workflow neither dispatches nor requires Converge. The
+Runtime convergence stages and attempt operations remain available for existing
+runs and explicit dispatches. For an explicit SD Converge, `begin --stage converge`
+and `record --stage converge` block while a Ralph task is unfinished. A pending
+Converge ticket also blocks `task-start` and `require --kind queue-edit` until the
+ticket is recorded or recovered. Before regenerating Tasks for Feature repair
+or simplification, run `require --kind queue-edit` on the exact bound Run.
+
+For an explicit Converge, record the Core assessment before updating
 `slices.md`, since the Converge ticket allows only append-only changes to
 `tasks.md`. A `tasks-appended` result enters the renewal sequence in the
 [Core adapter](core-adapter.md#ownership-and-compatibility-sequence) within the configured
@@ -560,19 +573,138 @@ changed proposals require renewed presentation. Record native `simplify-verify`
 and require its pass after application. `needs --kind simplification-verification`
 refreshes only accepted candidates when their verified inputs become stale.
 
+In Lightweight, only an explicitly requested native Simplify scan (or its
+requested companion) creates a Simplify ticket. Use `needs --kind
+package-readme` after optional edits to dispatch the existing Docs Sync owner
+where applicable. The conservative path screen may skip a verified empty or
+obvious test-only outgoing diff; an uncertain target or policy, a possible
+reader-facing change, or required policy still invokes the owner. The screen
+neither judges README coverage nor relaxes existing Quality/Review requirements.
+
 `needs --kind quality|standards|review` detects missing/stale owner receipts.
 `needs --kind tasks` reads the bound queue for unchecked tasks but does not select,
 reorder, or close them. No candidates/appended tasks means downstream model
 processes can be skipped. Project-required approvals remain mandatory.
 
+## Default Core Feature profile
+
+New ordinary Feature work freezes `init --lane feature --story-mode --core-flow`.
+The native Spec and Plan gates remain. Decision Context is the only default
+pre-Spec enrichment; provide applicable Harness/docs/ADR references without
+copying their policy. `story-prepare` validates the approved Spec/Plan/Tasks,
+checks the current Feature branch and local target, and records the exact
+`core_execution_identity` and `execution_head` without fabricating a second
+approval or performing Git writes. Ralph's Story transitions retain their own
+acceptance evidence and exact commit binding.
+
+`begin --stage review` is the single Core completion audit before dispatch:
+it requires a clean candidate and verifies every Story implementation receipt.
+Do not add a separate post-Ralph `task-implementation` dispatch. The outgoing
+Review uses actual Story verification and any project-required results. Core
+mode does not require separate Quality/Standards owner receipts.
+Its passing native report and machine data show `adr_dispositions`, a map of
+exact outgoing changed ADR paths to the proposed settled status (empty when
+none). The final human Review decision confirms those choices. The default
+Workflow invokes `core-finish --apply-reviewed-adrs`. Runtime checks the exact
+reviewed candidate and precomputes every approved ADR replacement before
+writing any. It updates only Status and fills pending Decision date/authority
+from the recorded Review on a templated Proposed record. A retry accepts the
+same completed replacements, not intervening edits. With no status transition,
+no ADR file is written. `core-finish` without the flag remains verification-only
+for old workflows. Separate Git authorization is still required for any local
+commit or PR publication.
+There is no mandatory distributed Evidence or Handoff stage for Core flow.
+
+### Recover final Review in the same Run
+
+`status` and `resume` show `review_recovery` with the recorded verdict, original
+report and ticket, unresolved blocking finding IDs, and any pending ticket. Use
+this path when Review was blocked, incomplete, or became stale before approval.
+
+1. Read the original Review and address its findings within the approved design
+   on the original Feature branch and target. Rerun the affected acceptance and
+   project-required checks. Have the repair committed under the applicable Git
+   authorization and verify a clean checkout. Reuse the unchanged scope and
+   design decisions and verified Story commits/receipts as historical evidence.
+   Changes to approved planning inputs or the Story queue need their owning
+   planning path before Review. The old verdict, any previous Review decision,
+   and results for changed behavior cannot approve the new candidate.
+2. Use the same `--run <id>` on every runtime call. For a recorded blocked,
+   incomplete or stale Review, call `begin --stage review --scope outgoing-diff`
+   with no old Workflow occurrence key. For an unchanged pending ticket, recover
+   its original result or use `begin --stage review --resume`. For a stale
+   pending ticket, use `begin --stage review --restart` to archive its
+   input before issuing a new ticket. A fresh ticket requires an independent
+   `speckit.review.run lane=feature delivery_run=<id> scope=outgoing-diff runtime_stage=review runtime_result=.specify/delivery/<id>/runtime/result-review.json`.
+   Review the entire current outgoing diff, cite the fresh verification and
+   account for prior unresolved finding IDs with evidence. Run
+   `record --stage review` for this ticket. Leave recording to the engine if
+   resuming at `review-initial-record`; if it stopped at the owner step
+   `review-initial`, resume there with the valid pending ticket so the engine
+   produces and records that result itself.
+3. After recording a fresh pass when the engine stopped at `review-present`,
+   run `specify workflow resume <engine-run-id>` using the original engine Run
+   ID. The existing gate shows the new report and obtains a new decision on it
+   and its ADR dispositions. If the engine cannot present a new report at that
+   node (for example, an earlier report was already shown), use
+   `present --name review` in the shared session, show the exact original report
+   it names, and use `decide --name review --source user-reply --choice <approve|reject> --quote <exact-reply>`
+   for the actual decision. Only after approval run
+   `core-finish --apply-reviewed-adrs`. Preserve the engine ledger.
+
+
+## Default PR closeout and evidence ownership
+
+Default delivery reuses existing evidence instead of creating another report.
+Core Feature uses the Story and Review receipts; Bugfix and Lightweight use
+their current native Quality, Standards and Review receipts. `core-finish` and
+`pr-ready` return a short `pr_summary` with the reviewed HEAD, actual verified
+results and changed ADR references. Use that summary in the one ordinary PR;
+do not copy local receipt files or test logs into an ADR or PR body.
+
+`ready-for-pr` is a local verification result, not permission to publish and
+not a claim that repository CI passed. With separate authority, publish the
+exact candidate on the named branch, then use provider checks and PR status as
+the sources for CI and the observed outcome. A Core run with approved ADR edits
+still to commit reports `adr-commit-required` in both `core-finish` and `status`,
+with the exact paths to commit. `status` reads completed Story receipts as history
+and checks the pending ADR closeout against the approved Review. It does not
+record a new design approval or write ADRs. After the authorized local ADR
+commit, rerun `core-finish --apply-reviewed-adrs`; only one direct commit whose
+ADR contents match the already approved metadata can retain the original Review.
+Do not change source or tests in that commit.
+
+Bugfix/Lightweight keep the original archive path behind `with_evidence=true`.
+Use it for a project that deliberately needs a durable verification snapshot,
+sealed Git integration proof, or tracked Evidence/Close. Its Handoff and
+provider-check policies still apply when selected. The default branch never
+uses absence of an `evidence.md` file as a reason to wait for the first PR or CI.
+Git reconciliation applies to sealed Evidence only; ordinary PR outcomes come
+from the provider without backfilling a second SD record.
+
+On `ready-for-pr`, Runtime saves the verified candidate's branch, target,
+reviewed HEAD and candidate HEAD alongside existing receipts. Explicit
+`pr-link --run <id> --pr <number-or-GitHub-URL>` matches the target repository
+configured in local Git and the observed PR number, source/base branches and
+exact candidate HEAD. `pr-refresh --run <id>` observes only that saved PR,
+using the existing read-only GitHub helper. An observed mismatch is not
+approval or successful delivery. The same still-open PR may be explicitly
+relinked after a fresh verified closeout; never overwrite another PR or carry a
+terminal observation onto a new candidate. Plain `status` shows the timestamped
+last observation without a network query. A matched `pr-merged` is a provider
+observation, not the content-equivalence proof of sealed Git Evidence.
+
 ## Handoff and outcome
 
-All lanes use `present --name review` before the final human gate. Read the
+Governed Evidence/Handoff runs use `present --name review` before the final human gate. Read the
 returned `review_report` and record the actual subsequent reply with
 `decide --name review --choice approve --source user-reply --quote <actual reply>`.
 Workflows bind the corresponding presentation and gate result by step ID. The
 record is bound to the Review occurrence, native receipt, and project snapshot.
-If content changes during the gate, present a new passing Review and ask again.
+For changed ADRs, the report shows the exact proposed dispositions and the same
+human decision confirms them. An unchanged ADR has no disposition to confirm.
+Do not add a separate ADR gate during publication. If content changes during the
+gate, present a new passing Review and ask again.
 
 After authorized ADR finalization or the publication checkpoint, refresh any
 stale Quality, Standards, and Review. `needs --kind review-approval` requests a
@@ -629,7 +761,11 @@ committed candidate, and the final status of changed ADRs in the configured
 Decision roots. Evidence names the approved local full `integration_target`
 ref. Runtime records `integration_base` from its merge base with `reviewed_head`
 and seals `integration_diff_digest` as SHA-256 of the Git raw tree diff excluding
-only this Evidence file. Include the sealed Evidence in the original PR/MR.
+only this Evidence file. Keep the single or final publication candidate and its
+finalized ADR commits local until the sealed Evidence and Handoff are ready.
+With separate publication authorization, push it and open its PR/MR, or update
+the existing draft on the same branch. Do not open a separate ADR status PR or publish an
+intermediate version merely to ask for its disposition.
 
 `reconcile [--run <id>] --json` is read-only and uses existing Git objects and
 refs. It verifies the target's canonical Evidence and the first-parent commit

@@ -21,11 +21,14 @@ block. This adapter receives no `key=value` arguments.
    reviews the queue and then renews the slice mapping. Resume the same ticket
    when applicable. If the event cannot be established, report `ACTION: skipped`
    with `REASON: event-unknown` and leave the mapping untouched.
-3. For `after_tasks`, require the bound `tasks.md`, current design approval,
+3. For `after_tasks` on a Story-mode Run (`execution_unit: story` in Runtime
+   status), return `ACTION: skipped` and `REASON: story-handoff`. The coordinator
+   owns its handoff; do not dispatch Slice. Otherwise require the bound `tasks.md`, current design approval,
    and canonical `.specify/delivery/<id>/exploration.md`. Without them,
    report `ACTION: blocked` with the missing prerequisite.
 4. Reuse a slice plan whose `SLICE_PLAN_FINGERPRINT` matches the current
-   approved plan/tasks and maps every Task ID exactly once. Otherwise dispatch
+   approved plan/tasks, maps every Task ID exactly once, and has the current
+   `ENTRY_*` fields from the Slice template. Otherwise dispatch
    `speckit.delivery.slice` with `lane=feature delivery_run=<id>
    exploration=<packet> slices=.specify/delivery/<id>/slices.md
    design_approval=approve` and report its result, including `needs_decision`

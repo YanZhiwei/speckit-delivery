@@ -342,6 +342,7 @@ def collect_status(
     timeout: float = 30.0,
     run_command: RunCommand = _run_command,
     observed_at: str | None = None,
+    verify_head: bool = False,
 ) -> dict[str, Any]:
     url_repo, number = parse_pr_reference(pr)
     repository = _resolve_repository(repo, url_repo, timeout, run_command)
@@ -397,30 +398,51 @@ def collect_status(
             next_action=terminal_action,
             observed_at=observed_at,
         )
-    checks_raw = _gh_json(
-        [
-            "pr",
-            "checks",
-            str(number),
-            *_repo_arguments(repository),
-            "--json",
-            "name,state,bucket,workflow,link,startedAt,completedAt",
-        ],
-        timeout,
-        run_command,
-    )
+    check_error = None
+    try:
+        checks_raw = _gh_json(
+            [
+                "pr",
+                "checks",
+                str(number),
+                *_repo_arguments(repository),
+                "--json",
+                "name,state,bucket,workflow,link,startedAt,completedAt",
+            ],
+            timeout,
+            run_command,
+        )
+    except PrStatusError as exc:
+        if not verify_head:
+            raise
+        # The PR identity may still be linkable even when the CI query is not.
+        # Missing results must not be treated as a passing set of checks.
+        check_error = str(exc)
+        checks_raw = []
     required_contexts, required_source, limitations = _read_required_contexts(
         repository,
         base_ref,
         timeout,
         run_command,
     )
+    if check_error is not None:
+        limitations.append(f"Checks for this head could not be observed: {check_error}")
+        required_source = "unavailable"
     checks = _checks_summary(checks_raw, required_contexts, required_source, limitations)
+    if check_error is not None:
+        checks["source"] = "unavailable"
     try:
         review_threads = _read_review_threads(repository, number, timeout, run_command)
     except PrStatusError as exc:
         review_threads = {"status": "unavailable", "total": None, "unresolved": None}
         limitations.append(str(exc))
+    if verify_head:
+        current = _gh_json(view_args, timeout, run_command)
+        if not isinstance(current, dict) or any(current.get(key) != pull_request.get(key) for key in (
+            "headRefOid", "headRefName", "baseRefName", "state", "isDraft", "reviewDecision",
+            "mergeable", "mergeStateStatus",
+        )):
+            raise PrStatusError("The PR changed during observation; refresh its checks for the new snapshot.")
     status, blockers, next_action = _classify(
         pull_request,
         checks,

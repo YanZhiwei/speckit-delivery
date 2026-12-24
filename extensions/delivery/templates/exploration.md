@@ -253,6 +253,38 @@ existing input/output. Do not rewrite the approved packet to log routine dispatc
 or repeat an earlier decision. A change to relied-on evidence, scope, or design
 requires the affected owner's normal freshness and approval handling.
 
+### Project context for Spec Kit stages
+
+Start with the current request or bound Core artifacts and the affected paths.
+Use the applicable `AGENTS.md` (or the actual project entry), Constitution,
+Delivery `context_files`, and the project documentation index (`docs/README.md`
+when present) to locate relevant Markdown sections. Follow links that apply to
+this work. Use Decision Context and configured ADR roots for the applicable ADR
+IDs, statuses, constraints, and conflicts. Reuse a current result. With no
+Delivery run, read relevant ADRs inline from the same project sources.
+
+For configuration, follow the owning code or project docs to the actual
+repository settings, schema/defaults, examples, and verified test or CI entry.
+Record exact project-relative paths and keys, the non-sensitive defaults or
+constraints where relevant, and how to verify them. Cite a checked-in schema,
+default definition, or sanitized example when the effective config contains
+secrets. Keep private `.env` contents and machine-local overrides out of the
+handoff and the design presentation. A sample or schema does not prove the
+effective runtime value.
+
+At Specify, carry only terminology, observable behavior, and binding limits.
+At Plan, include the applicable Markdown sections, decisions and design-relevant
+configuration baselines. Put relied-on project files in the existing design
+input manifest and link their constraints from the actual `plan.md`. At Tasks
+and before edits, narrow the approved references to the task's paths and
+verification commands. Cite each source as path plus section, ADR ID, or config
+key, with its relevance and authority. Keep this reading map in the existing
+phase handoff, or inline for Core without a run. Avoid repository-wide document
+reads, extra reports, and new approval prompts. For managed Delivery, route
+missing or conflicting decision-critical inputs to the owning stage. Optional
+sources can be absent. For plain Core, report only relevant gaps inline and
+let the surrounding command apply its own prerequisites.
+
 ## Plan checkpoint (later, not an exploration deliverable)
 
 Keep exact design in `plan.md`; reference this packet instead of duplicating it.
@@ -260,14 +292,24 @@ At the existing plan gate, present the finalized change tree with file
 responsibilities, interfaces/data flow, test paths and verification commands,
 compatibility/migration/security risks, and differences from the approved scope.
 Include the architecture checkpoint below in the same plan and approval. Plan
-records its actual path in the canonical exploration packet. After Decision
-Propose establishes the Proposed ADR baseline, the pre-gate coordinator records
-the final presented content fingerprint there: hash method, input manifest, and
-digest covering the plan, clarified requirements, cited governing policy/ADRs,
-and Proposed ADR baseline. Present that final design/ADR/constraint snapshot for
-the existing gate. Do not freeze the approval baseline before Propose can change
-its inputs. A shared-session router may preserve the same exact reference and
-identity in context. The receiving Tasks consumer recomputes that identity before
+records its actual path in the canonical exploration packet. Write exactly one
+literal `ADR_CHANGE: required` or `ADR_CHANGE: none` line in the Plan, outside
+code fences, with a short rationale and applicable existing ADR references.
+Use Decision Propose's ADR-worthy criteria. Reusing a governing ADR, editing a
+documented setting, or making a local implementation choice is not a reason to
+create an ADR. Unresolved material decisions return to Plan, not `none`.
+Identify which existing tracked user-facing sections or contract sources must
+change for lasting behavior, interface, or config changes. Carry that work and
+its checks into the existing Tasks; do not create a duplicate document or bind
+an output as a design source merely because it will be edited.
+
+After preflight, run Decision Propose only for `required`. Delivery always
+prepares the design inputs and records the presented hash method, input manifest,
+and digest in this packet. Cover the Plan, clarified requirements, cited policy
+and governing ADRs, and any Proposed ADR baseline. When Proposal applies,
+freeze only after it has prepared its final inputs. Present the exact snapshot
+at the existing gate. A shared-session router may preserve the same exact
+reference and identity in context. The receiving Tasks consumer recomputes that identity before
 recording the actual plan-gate choice against it. Missing baseline, changed inputs, or missing choice
 stops progression for refreshed presentation/approval; never rewrite the presented
 fingerprint to make an old choice fit. Later consumers preserve the approved

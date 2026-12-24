@@ -92,7 +92,7 @@ scope approval before specify, and that Bugfix consumes exploration before its
 assessment/scope gate. The existing Feature plan gate must require presentation
 of the finalized tree, responsibilities, interfaces, tests, and the template's
 Architecture constraints coverage. Verify the final presented plan/input identity
-is recorded after Decision Propose and before the plan gate, Tasks validates it
+is recorded before the plan gate even without an ADR change, Tasks validates it
 before binding the actual choice, and the workflow carries the exact packet/plan
 reference, constraint IDs, and verification work into later consumers. Brief and
 Standards invocations must carry explicit lane/run context; Feature supplies its
@@ -154,9 +154,11 @@ source of task selection and ordering.
 Verify Docs Sync ships `speckit.docs-sync.run`,
 `speckit.docs-sync.package-readme`, and
 `.specify/extensions/docs-sync/templates/package-readme.md`, and that
-all three lane workflows place `package-readme` after the final code-affecting
-step and before `review-loop`. A workflow without it is stale for package
-changes. Verify the shared `.specify/extensions/docs-sync/templates/readme-contract.md`,
+governed workflows place applicable `package-readme` after the final
+code-affecting step and before current Quality/Review. Lightweight may guard
+its dispatch with the outgoing-scope check; this is not a missing capability.
+The default Core Feature flow does not require a Package README dispatch.
+Verify the shared `.specify/extensions/docs-sync/templates/readme-contract.md`,
 English `.specify/extensions/docs-sync/templates/readme.md` and Chinese
 `.specify/extensions/docs-sync/templates/readme.zh-CN.md` forms.
 Package/project profiles must reference that owner. Check README reader coverage
@@ -255,13 +257,15 @@ unknown key is invalid. For `provider: skill`, require a project-relative or
 absolute `entrypoint`, `origin`, immutable `revision`, a non-empty resources
 list, and one lowercase SHA-256 digest for every unique local resource. Verify
 the exact local bytes before reporting `skill-verified`. A `provider: builtin`
-entry must not claim external resources. The shipped Delivery template binds
-all four routes to fixed revisions with `fallback: block`, so a missing or
-changed bundled resource is a current setup blocker. Clean Bundle installation
-must provide the recorded bytes under
-`.specify/extensions/delivery/templates/skill-resources/`. Never fetch or
-install a Skill during Doctor. Record each route as `skill-verified`, `blocked`,
-or `builtin` with its concrete remediation.
+entry must not claim external resources. Builtin is the default for all four
+routes and never depends on any bundled Skill. When checking a specific
+workflow run, validate local resource availability only for the selected
+purpose. `with_mature_skill_test`, `with_mature_skill_simplify` and
+`with_observe` explicitly select their optional companions; an unused external
+route is `not-selected` rather than a readiness blocker. Invalid entries are
+still configuration errors. Standalone readiness can report configured routes
+and their resource status without enabling them. Never fetch or install a
+Skill during Doctor.
 
 CodeGraph, network access, and GitHub credentials are investigation capabilities,
 not unconditional installation prerequisites. Exploration reports fallback or
@@ -387,7 +391,7 @@ SLICE_POLICY:
 METHOD_ADAPTERS:
 - <design|diagnose|review>: builtin | skill-verified | builtin-fallback | blocked — <origin/revision/entrypoint, resource status, fallback reason>
 SKILL_ROUTES:
-- <implement|test|simplify|observe>: builtin | skill-verified | fallback | blocked — <origin/revision/entrypoint, resource status, fallback reason>
+- <implement|test|simplify|observe>: builtin | not-selected | skill-verified | fallback | blocked — <origin/revision/entrypoint, resource status, fallback reason>
 CURRENT_RUN_BLOCKERS:
 - <id or none>: <remediation>
 UNRELATED_RUN_MAINTENANCE:

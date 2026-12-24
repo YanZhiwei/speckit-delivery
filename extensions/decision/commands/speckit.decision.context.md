@@ -37,7 +37,14 @@ Classify results as:
 - open decisions the plan must resolve; and
 - missing evidence.
 
-In pre-spec discovery mode, return terminology and constraints without selecting a solution. In pre-plan resolve mode, follow relevant ADR dependencies and compare their claims with current code.
+In pre-spec discovery mode, return terminology and constraints without selecting a solution.
+Use the Project context for Spec Kit stages section of the installed Delivery
+`templates/exploration.md` when available. Follow applicable SDD Harness and
+project-documentation links from the project entry and Constitution. For Specify,
+provide only the relevant guidance for requirements and acceptance; for Plan,
+reference the design, configuration and verification sections when applicable.
+Report exact headings, config keys or ADR IDs/statuses and why they matter,
+not copied document bodies or private effective environment values. In pre-plan resolve mode, follow relevant ADR dependencies and compare their claims with current code.
 
 When `delivery_run` is supplied, write or update only
 `.specify/delivery/<delivery_run>/decision-context.md`; never derive the path

@@ -152,21 +152,14 @@ trees remain required, and AI image generation is not used.
 
 ## Checkpoints and handoff
 
-Feature runs Doctor and decision discovery, then Explore and a **scope gate before
-specify**. Core stages then run one at a time with a **reading review** after
-each: Specify shows `spec.md`; Clarify shows the final spec and checklist; Plan
-shows `plan.md` plus the actual research/data-model/contracts/quickstart files
-before the **plan gate**; Tasks shows `tasks.md`; Analyze shows its report and
-task coverage before the combined execution/slice gate. Each review reproduces
-every required file in full, checks the recorded artifact language, and stops for
-the user's actual continue/revise choice. A revision reopens the affected stage
-and downstream gates.
-
-These are reading reviews, not new Delivery approvals. The three formal gates
-remain scope before Specify, design after Plan, and execution/slice after
-Analyze. The stage review confirms the user saw the current Spec Kit artifact;
-it does not approve design, execution, or implementation. Material expansion
-renews its owning approval rather than silently growing the task queue.
+The default [Feature workflow](../../workflows/feature-delivery/README.md) uses
+Core Spec Kit planning with focused Harness/documentation and ADR references,
+Ralph Story execution, and one final Review. Proposed ADRs are extracted from
+native planning outputs only where a durable decision changed. Finalize those
+records locally after confirmation in the same Review, before the same PR.
+There is no mandatory Explore, Slice, extra execution gate or SD Evidence
+report. The remaining checkpoint contracts in this section apply to governed
+and frozen legacy runs or explicitly invoked capabilities.
 
 The [Plan checkpoint](templates/exploration.md#implementation-contract-preflight) also owns
 an `Implementation contract preflight` table in the actual feature's `plan.md`.
@@ -202,17 +195,18 @@ not an automatic multi-agent scheduler or a new runtime receipt schema.
 The manifest registers argument-less `speckit.delivery.hook-*` adapters so a
 direct Core/Bug command invocation keeps the active run's governance instead of
 bypassing it. The shared [hook contract](templates/hooks.md) owns run
-resolution, reuse, and limits. Each adapter resolves the single active run with
-the read-only `delivery_runtime.py active` operation: no active run is a no-op,
-multiple active runs require a user choice, and a lane that does not own the
-surrounding command is skipped.
+resolution, reuse, and limits. Each adapter resolves the active run with
+`delivery_runtime.py active`. Without a run, the Core context adapters pass
+applicable docs, ADRs, and configuration references inline and other hooks skip.
+Multiple active runs require a choice. An unrelated lane is skipped. See
+[Project context for Spec Kit stages](templates/exploration.md#project-context-for-spec-kit-stages).
 
 | Event | Adapter | Optional | Native preparation (reused when current) |
 | --- | --- | --- | --- |
 | `before_specify` | `hook-explore` | no | Decision discovery + exploration packet; records the actual direct-path scope choice |
 | `after_specify` | `hook-bind-feature` | no | Bind the actual Core Feature directory |
 | `before_plan` | `hook-plan-context` | no | ADR resolution + gap-only code context |
-| `after_plan` | `hook-propose` | no | Verify Plan preflight, then prepare the Proposed ADR baseline and design snapshot |
+| `after_plan` | `hook-propose` | no | Verify Plan preflight and prepare the design snapshot, with a Proposed ADR baseline only when required |
 | `before_tasks` | `hook-design-check` | no | Read-only check that Core Tasks targets the bound Feature and its design approval is current |
 | `after_tasks` | `hook-slice` | no | Slice plan mapped to real Task IDs |
 | `after_converge` | `hook-slice` | no | Defers slice changes until the coordinator records Converge and reviews the appended tasks |
@@ -261,23 +255,25 @@ use a mature Skill directly. It does not create a second workflow. The shared
 entrypoint, immutable revision, resource digests, allowed paths, fallback, and
 result block.
 
-| Route | Native owner | Bound mature Skill |
+| Route | Native owner | Optional pinned Skill |
 | --- | --- | --- |
-| `implement` | Ralph task or approved lane implementation | Matt Pocock `tdd` at `4ae2317d` |
-| `test` | named regression or acceptance owner | Superpowers `writing-good-tests` at `2ce8aa15` |
+| `implement` | Ralph or approved lane implementation | Matt Pocock `tdd` at `4ae2317d` |
+| `test` | Named regression or acceptance owner | Superpowers `writing-good-tests` at `2ce8aa15` |
 | `simplify` | Lightweight Simplify scan and approval | Sentry `code-simplifier` at `a582c51e` |
 | `observe` | Optional final acceptance observation before Evidence | Playwright CLI at `2bd93655` |
 
-New Delivery configurations bind these four fixed revisions with
-`provider: skill` and `fallback: block`. The exact entrypoints and relative
-references are shipped under
-`.specify/extensions/delivery/templates/skill-resources/`; clean Bundle
-installation makes them available before the first workflow, together with the
-upstream licenses and attribution notice in the corresponding resource folders.
-Doctor verifies
-their SHA-256 digests without fetching or installing mutable instructions.
-Existing project configurations keep their current route selection until they
-are explicitly updated. Invalid configuration blocks.
+New Delivery configurations use `provider: builtin` in every route. To opt in,
+copy only the desired entry from [the pinned examples](skill-routes.opt-in.yml)
+into project configuration. Resources remain bundled with their upstream
+licenses for existing explicit bindings; builtin routes do not check or load
+those resources. Doctor verifies the resource digests of selected external
+routes without fetching or installing them. Existing project configuration is
+not rewritten on upgrade.
+
+Bugfix runs native `bug.test` by default; the test Skill companion needs both
+an explicit project binding and `with_mature_skill_test=true` on that run.
+Lightweight's Simplify companion and browser observation also remain explicit
+run choices.
 
 The direct route can edit only the owner-provided source, test, documentation,
 or evidence paths. It cannot edit Spec/Plan/Tasks, runtime records, approvals,
@@ -305,9 +301,12 @@ with the same evidence.
 
 Lightweight states relevant paths and runs targeted checks without full
 exploration, external research, or two approval rounds. Its native implementation
-node remains responsible for the change. The native Simplify scan is the default
-Lightweight owner; set `with_mature_skill_simplify=true` to opt into the pinned
-`speckit.delivery.skill purpose=simplify` companion before that scan. Bugfix keeps
+node remains responsible for the change. Set `with_simplify=true` for the
+optional native scan, or `with_mature_skill_simplify=true` to also run the
+configured `speckit.delivery.skill purpose=simplify` companion before that
+scan. The Package README command is dispatched when the outgoing-scope guard
+selects it; unknown scope or required policy still runs the native owner.
+Bugfix keeps
 the official `bug.test` node after the optional `purpose=test` companion. Historical `0.1.x`
 release notes described gates as guided human checkpoints; current `0.6.x`
 transport is conditional and machine-checked for identity/freshness/completeness,
@@ -347,10 +346,10 @@ The `/sd` control surface supports the run-safe actions below:
   input ticket, approval, or reserved attempt without resetting identity or
   allocating a replacement.
 - `action=stage-review delivery_run=<id> stage=specify|clarify|plan|tasks|analyze|converge`
-  is the read-only Spec Kit stage walkthrough. It reproduces the stage's actual
-  files in full, reports paths/hashes/HEAD, checks the recorded artifact
-  language, and leaves the continue/revise choice to its gate. It never edits a
-  file or records approval.
+  is the read-only Spec Kit stage walkthrough. It shows the full files by
+  default. `presentation=summary` gives Specify, Clarify, and Tasks a concise
+  result after checking their actual files, paths, hashes, and language. The
+  walkthrough edits no Core files and records no approvals.
 - `action=checkpoint delivery_run=<id> stage=initial|converge|simplify|outgoing-repair`
   follows the [Core/Ralph adapter](templates/core-adapter.md), checking approved
   paths, fingerprints, Git authorization, the current Analyze result, and a clean
@@ -396,7 +395,9 @@ Feature execution reads the SD-scoped Core compatibility contract at
 [`templates/core-adapter.md`](templates/core-adapter.md). Core Tasks/Analyze/
 Converge and Ralph retain their owners, `tasks.md` remains the only queue, and the
 clean planning-to-execution checkpoint requires explicit approved paths,
-fingerprints, Git authorization, and a clean execution entry. After slice planning,
+fingerprints, Git authorization, and a clean execution entry. Default Feature
+runs do not dispatch or require Converge; explicit Core use remains available.
+After slice planning,
 the [Analyze boundary](templates/core-adapter.md#analyze-boundary) limits Analyze
 to read-only artifact consistency and coverage across Spec/Plan/Tasks/Slices;
 Plan owns the design-to-repository preflight, Runtime/Doctor own identity,
