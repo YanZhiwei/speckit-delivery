@@ -1810,7 +1810,8 @@ class Runtime:
         if restart:
             if (not previous or previous["scope"] != scope
                     or (previous["input_fingerprint"] == snapshot["fingerprint"] and previous.get("adr_review") == adr_review)):
-                raise ProtocolError(f"Restart requires a stale pending {stage} ticket in the same scope; resume an unchanged ticket.")
+                restart_stage = "Analyze" if stage == "analyze" else "Core Feature outgoing Review"
+                raise ProtocolError(f"Restart requires a stale pending {restart_stage} ticket in the same scope; resume an unchanged ticket.")
         elif previous:
             pending = previous
             if pending.get("scope") != scope or (not resume and pending.get("operation_id") != operation_id):
