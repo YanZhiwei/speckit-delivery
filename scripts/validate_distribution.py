@@ -655,15 +655,25 @@ def _check_core_feature_workflow(workflow: dict[str, Any], errors: list[str]) ->
             child.get("command") == command and not child.get("continue_on_error") for child in _walk_steps(node.get("then", []))
         ):
             errors.append(f"{label}: {command} must remain conditional under {key}")
+    for step_id in ("decision-discover", "decision-context"):
+        node = top.get(step_id, {})
+        if node.get("command") == "speckit.decision.context":
+            args = str(node.get("input", {}).get("args", ""))
+            if "lane=feature " not in args:
+                errors.append(f"{label}: {step_id} must forward the actual lane")
     allowed_commands = set(commands.values()) | {"speckit.clarify", "speckit.decision.propose"}
     for node in _walk_steps(steps):
         command = node.get("command")
-        if command and command not in allowed_commands:
-            errors.append(f"{label}: {command} is an optional capability, not part of the default Feature flow")
         run = str(node.get("run", ""))
+        if "delivery_runtime.py" in run and " decide" in run and "--source workflow-gate" not in run:
+            errors.append(f"{label}: {node.get('id')} decide must record workflow-gate provenance")
+        if command == "speckit.converge" or re.search(r"--kind\s+convergence\b", run):
+            errors.append(f"{label}: default Feature must not make Converge a required step or receipt")
+        elif command and command not in allowed_commands:
+            errors.append(f"{label}: {command} is an optional capability, not part of the default Feature flow")
         if re.search(r"--kind\s+task-implementation\b", run):
             errors.append(f"{label}: Core Story completion is audited at Review admission, not in a separate step")
-        if node.get("id") == "execution-gate" or re.search(r"--kind (?:convergence|evidence|planning|task-closure)\b", run):
+        if node.get("id") == "execution-gate" or re.search(r"--kind\s+(?:evidence|planning|task-closure)\b", run):
             errors.append(f"{label}: default Feature must not require an extra execution gate or governed closeout")
 
 
