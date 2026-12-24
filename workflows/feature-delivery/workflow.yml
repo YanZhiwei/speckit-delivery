@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: "feature-delivery"
   name: "Spec Kit Feature Delivery"
-  version: "0.10.10"
+  version: "0.11.0"
   author: "Yan Zhiwei"
   description: "Native Spec Kit planning, Ralph Story execution, and optional ADR closeout."
 
