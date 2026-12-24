@@ -159,7 +159,7 @@ class FakeConsumers:
         pending = state["pending"].get(stage)
         if not pending:
             raise AssertionError(f"fake owner called without pending {stage} ticket")
-        run_dir = self.root / ".specify" / "delivery" / pending["delivery_run"]
+        run_dir = runtime.local
         if stage == "quality":
             report = run_dir / f"native-quality-{len(self.calls)}.yml"
             evidence = run_dir / f"quality-check-{len(self.calls)}.txt"
@@ -183,7 +183,7 @@ class FakeConsumers:
             data = {"coverage": "complete"}
             verdict = "pass"
         elif stage == "simplify":
-            report = run_dir / "simplifications.md"
+            report = runtime.directory / "simplifications.md"
             data = {"candidates": []}
             verdict = "none"
         elif stage == "converge":
@@ -300,6 +300,9 @@ class FakeConsumers:
             state = self._runtime().load()
             if self.token(args, "lane") != state["lane"] or self.token(args, "review_approval") != "approve":
                 raise AssertionError(f"invalid publication checkpoint: {args}")
+            if self._runtime().outcome_policy(state) == "git":
+                self._runtime().git("add", "--", "src/app.py")
+                self._runtime().git("commit", "--quiet", "-m", "authorized candidate checkpoint")
         elif command == "speckit.delivery.doctor":
             return {"exit_code": 0, "stdout": self.doctor_report, "stderr": ""}
         elif command == "speckit.delivery.skill":
@@ -835,7 +838,14 @@ class FullWorkflowConsumers(FakeConsumers):
                 }]}), encoding="utf-8")
                 existing = closure.story_gate(story, runtime.relative(evidence))
                 tasks.write_bytes(closure._story_queue_after(existing).encode("utf-8"))
-                self._git("add", "--", self._relative(source), runtime.relative(tasks))
+                staged_paths = [self._relative(source)]
+                try:
+                    runtime.git("ls-files", "--error-unmatch", "--", runtime.relative(tasks))
+                except RUNTIME.ProtocolError:
+                    pass
+                else:
+                    staged_paths.append(runtime.relative(tasks))
+                self._git("add", "--", *staged_paths)
                 self._git("commit", "--quiet", "-m", f"feat: {story} verified Story")
                 closure.story_record(story, self._git("rev-parse", "HEAD").stdout.strip())
             if state.get("feature_profile") != "core":
@@ -1793,9 +1803,9 @@ class WorkflowRuntimeTest(unittest.TestCase):
 
     def test_one_repair_stops_after_passing_rereview(self):
         fake = FakeConsumers(Path("."), repairs_to_resolve=1)
-        _, _, state = self.run_lightweight(fake)
+        _, _, state = self.run_lightweight(fake, git_outcome=True)
         self.assert_workflow_status(state, "completed")
-        self.assertEqual(fake.calls.count("speckit.review.run"), 2)
+        self.assertEqual(fake.calls.count("speckit.review.run"), 3)
         self.assertEqual(fake.repair_calls, 1)
 
     def test_configured_and_hard_caps_fail_without_handoff(self):
@@ -1942,7 +1952,7 @@ class WorkflowRuntimeTest(unittest.TestCase):
                 (fake.root / "src/app.py").write_text("VALUE = 9\n", encoding="utf-8")
             return "approve"
 
-        _, root, state = self.run_lightweight(fake, run="review-drift", gate_prompt=approve)
+        _, root, state = self.run_lightweight(fake, run="review-drift", gate_prompt=approve, git_outcome=True)
         self.assert_workflow_status(state, "failed")
         self.assertEqual(state.current_step_id, "review-decide")
         self.assertEqual(fake.review_calls, 1)
@@ -2002,6 +2012,7 @@ class WorkflowRuntimeTest(unittest.TestCase):
                     fake,
                     run=f"lightweight-simplify-{enabled}",
                     with_mature_skill_simplify=enabled,
+                    git_outcome=True,
                 )
                 self.assert_workflow_status(state, "completed")
                 simplify_calls = [

@@ -707,7 +707,7 @@ class Runtime:
             if relative.split("/", 1)[0] in {"runtime", "reviews", "receipts", "checks"}:
                 return True
             if relative in {
-                "task-verdicts.yml", "slice-verdicts.yml", "evidence.md",
+                "task-verdicts.yml", "slice-verdicts.yml", "simplifications.md", "evidence.md",
             } or re.fullmatch(r"pull-request(?:-[A-Za-z0-9._-]+)?\.md", relative):
                 return True
         return name.startswith(".specify/workflows/runs/")
@@ -1810,7 +1810,7 @@ class Runtime:
         if restart:
             if (not previous or previous["scope"] != scope
                     or (previous["input_fingerprint"] == snapshot["fingerprint"] and previous.get("adr_review") == adr_review)):
-                restart_stage = "Analyze" if stage == "analyze" else "Core Feature outgoing Review"
+                restart_stage = "Analyze" if stage == "analyze" else "review"
                 raise ProtocolError(f"Restart requires a stale pending {restart_stage} ticket in the same scope; resume an unchanged ticket.")
         elif previous:
             pending = previous
