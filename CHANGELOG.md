@@ -30,6 +30,7 @@ Changes for the next release will be recorded here.
 - Reject target ref movement or mismatch before a bound Run silently reviews against a different base.
 - Preserve the approved Core Review target across safe fast-forward recovery and block target races during closeout or optional PR linking.
 - Validate Core Story headings before the Spec gate and Task-to-Story ownership before Story handoff.
+- Reuse a saved Story gate after an interruption when the implementation and acceptance results still match, including after marking that Story's checkboxes.
 - Preserve native Spec Kit planning templates and rendered commands during clean Bundle installation.
 - Distinguish a failed Windows shell step from a paused Workflow gate and preserve the same engine Run for recovery.
 

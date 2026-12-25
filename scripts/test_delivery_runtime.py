@@ -3011,8 +3011,21 @@ except api['ProtocolError'] as exc:
             ],
         }))
         gated = closure.story_gate("US1", runtime.relative(checks))
+        self.assertEqual(closure.story_gate("US1", None), gated)
         tasks.write_bytes(closure._story_queue_after(gated).encode("utf-8"))
-        closure.story_record("US1", self.commit("feat: US1 preserve the contract"))
+        self.assertIn("story-gate without --file", runtime.status()["next_action"])
+        self.assertEqual(closure.story_gate("US1", None), gated)
+        app = self.root / "src/app.py"
+        verified = app.read_bytes()
+        try:
+            app.write_bytes(verified + b"# changed after gate\n")
+            with self.assertRaisesRegex(RUNTIME.ProtocolError, "differ from the saved gate"):
+                closure.story_gate("US1", None)
+        finally:
+            app.write_bytes(verified)
+        commit = self.commit("feat: US1 preserve the contract")
+        self.assertIn("story-record with the existing commit", runtime.status()["next_action"])
+        closure.story_record("US1", commit)
         pending = runtime.begin("review")
         review = {**self.review_data(runtime), "adr_dispositions": {name: "accepted", amended_name: "accepted"}}
         self.result_file(runtime, pending, "pass", review)

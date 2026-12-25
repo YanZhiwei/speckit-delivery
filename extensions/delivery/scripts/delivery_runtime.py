@@ -6356,7 +6356,15 @@ class Runtime:
         elif pending_tasks:
             task = pending_tasks[0]
             if task.get("mode") == "story":
-                next_action = f"Recover Story {task['task']} ({task['status']}) on {task['branch']}; retain its queue, acceptance evidence, and original commit. Use story-record for an already-created commit."
+                story = task["task"]
+                branch = task["branch"]
+                if task["status"] == "gated":
+                    next_action = (
+                        f"Resume Story {story} on {branch}. If already committed, use story-record with the existing commit. "
+                        "Otherwise reuse the saved acceptance with story-gate without --file, then finish the checkbox and commit steps."
+                    )
+                else:
+                    next_action = f"Resume Story {story} on {branch} from its current worktree and completed checks before saving its acceptance."
             elif task.get("mode") == "batch":
                 next_action = f"Recover task {task['task']} ({task['status']}) on {task['branch']}; retain its original task-start HEAD and commit with task-implement."
             else:

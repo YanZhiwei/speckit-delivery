@@ -90,8 +90,12 @@ The preflight is already complete on the pinned Feature branch; there is no
 second approval, checkpoint dispatch or required Analyze receipt. Story
 transitions check the active branch and commit again. Use the existing worktree; no
 per-Story branch, worktree, or parallel worker. Verify the actual branch and
-HEAD before any edit. On resume recover the exact active occurrence rather than
-resetting tracked or ignored `tasks.md` or discarding the candidate.
+HEAD before any edit. On resume read Runtime `status` and the active Story
+receipt before selecting work. Recover on the same branch and worktree:
+
+- `started`: continue from the current edits and reuse actual check results whose inputs can still be verified. Save the acceptance once the required checks pass.
+- `gated` with HEAD at the recorded parent: run `story-gate --run <id> --story <USi>` without `--file` to verify the saved gate. Keep its original acceptance and any exact checkbox changes already made, then finish step 4. If inputs changed, verify the affected checks before writing a fresh gate.
+- `gated` with a Story commit already at HEAD: try `story-record` with that SHA. If validation fails, report the mismatch and preserve the commit and worktree for recovery.
 
 1. Use the next Story in the approved order only after the previous Story is
    recorded. There is no separate Story dependency graph. Read Spec acceptance and the bound Tasks;
@@ -110,9 +114,10 @@ resetting tracked or ignored `tasks.md` or discarding the candidate.
 3. Write the native acceptance JSON inside the run's `runtime/` directory:
    `story`, exact ordered `tasks`, and nonempty `checks`. Each check has
    `description`, `verdict: pass`, and a `report` reference (`path`, `sha256`)
-   to actual test or acceptance evidence. Run `story-gate --run <id> --story
-   <USi> --file <path>` to bind that evidence to the exact implementation tree.
-   Failed or unexecuted required checks are not passing evidence.
+   to actual test or acceptance output. Reuse the original run-local output for
+   every check it covers. Run `story-gate --run <id> --story <USi> --file <path>`
+   to bind the results to the exact implementation tree. A passing receipt
+   requires actual successful execution of the applicable checks.
 4. Only after the gate, mark exactly the Story's Task checkboxes `[x]`, then
    make **one** authorized local commit naming the Story (e.g. `feat: US1 …`).
    Stage only the Story's changed paths and the bound queue if already tracked;
