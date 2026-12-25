@@ -2918,6 +2918,24 @@ except api['ProtocolError'] as exc:
         adr.write_bytes(accepted)
         final_head = self.commit("record approved ADR metadata")
         self.assertIn("core-finish", runtime.status()["next_action"])
+
+        raced_head = self.git(
+            "commit-tree", f"{advanced}^{{tree}}", "-p", advanced, "-m", "advance during closeout",
+        ).stdout.strip()
+        resolve_target = runtime._core_review_target
+
+        def resolve_then_advance(*args, **kwargs):
+            bound_target = resolve_target(*args, **kwargs)
+            if bound_target["target_head"] == advanced:
+                self.git("update-ref", entry["target_ref"], raced_head, advanced)
+            return bound_target
+
+        with mock.patch.object(runtime, "_core_review_target", side_effect=resolve_then_advance):
+            with self.assertRaisesRegex(RUNTIME.ProtocolError, "Core Review target advanced"):
+                runtime.core_finish(apply_reviewed_adrs=True)
+        self.assertNotIn("pr_candidate", runtime.load())
+        self.git("update-ref", entry["target_ref"], advanced, raced_head)
+
         ready = runtime.core_finish(apply_reviewed_adrs=True)
         self.assertEqual(ready["candidate_head"], final_head)
         self.assertEqual(ready["target_head"], advanced)
