@@ -19,12 +19,19 @@ from typing import Any
 
 
 def _json_output(raw: str) -> dict[str, Any]:
-    for line in reversed(raw.splitlines()):
-        line = line.strip()
-        if not line:
+    text = raw.lstrip("\ufeff").strip()
+    try:
+        value = json.loads(text)
+    except json.JSONDecodeError:
+        value = None
+    if isinstance(value, dict):
+        return value
+    decoder = json.JSONDecoder()
+    for index, character in enumerate(text):
+        if character != "{":
             continue
         try:
-            value = json.loads(line)
+            value, _end = decoder.raw_decode(text, index)
         except json.JSONDecodeError:
             continue
         if isinstance(value, dict):
