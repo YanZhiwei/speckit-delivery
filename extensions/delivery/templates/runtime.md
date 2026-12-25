@@ -599,6 +599,15 @@ acceptance evidence and exact commit binding.
 
 `begin --stage review` is the single Core completion audit before dispatch:
 it requires a clean candidate and verifies every Story implementation receipt.
+The Story handoff and receipts keep their original execution base. The pending
+`core_review_target` binds the outgoing Review to the Story's named target ref,
+its current `target_head`, and its `merge_base` with the candidate. A target
+advance is eligible when it descends from the Story base and the candidate
+merges cleanly. If Git cannot verify a clean merge, integrate the target on the
+original Feature branch and resolve any conflicts before Review. A rewritten
+target requires an explicit planning recovery. If the target moves again before
+closeout or PR association, obtain a fresh outgoing Review and human decision.
+The original Story handoff, receipts, and repair attempts remain intact.
 Do not add a separate post-Ralph `task-implementation` dispatch. The outgoing
 Review uses actual Story verification and any project-required results. Core
 mode does not require separate Quality/Standards owner receipts.

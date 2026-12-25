@@ -28,8 +28,11 @@ run, use verified Story acceptance and actual project-required checks rather
 than separate owner receipts. Omit `dependencies` and supply `data.adr_dispositions`
 as a map of exact changed ADR paths to their proposed settled statuses, or `{}`
 when none changed. Present the same dispositions in the native report.
-When the pending outgoing input includes `adr_review`, give it to the same
-reviewer and carry the reviewer-authored `data.adr_review` through unchanged
+When a Core outgoing input includes `core_review_target`, use its `target_head`
+and `merge_base` for the reviewed range and report both commits. The Story
+receipts still describe the original execution baseline. When the pending
+outgoing input includes `adr_review`, give it to the same reviewer and carry the
+reviewer-authored `data.adr_review` through unchanged
 using the runtime contract. Use the reviewer's results from this ticket only.
 Never fabricate an envelope, change a fingerprint, or treat a successful
 model/host exit as a review pass. Translate the native Reviewer report into the envelope without changing its

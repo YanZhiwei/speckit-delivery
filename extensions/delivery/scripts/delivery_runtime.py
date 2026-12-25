@@ -1790,14 +1790,24 @@ class Runtime:
         if replay is not None:
             return replay
         snapshot = self.snapshot(state)
+        core_target = None
         if stage == "review" and state.get("feature_profile") == "core":
             if not core_review or self.execution_dirty_paths():
                 raise ProtocolError("Core Feature Review requires the clean, complete Story candidate.")
             self._require_design_approval(state)
-            entry = self._story_entry(state)
+            entry = self._story_entry(state, check_ref=False)
             if self.git("branch", "--show-current").decode().strip() != entry["execution_branch"]:
                 raise ProtocolError(f"Return to the original Feature branch {entry['execution_branch']} before Review.")
             self.audit_task_implementation(state)
+            previous_review = state.get("stages", {}).get("review")
+            prior_target = (
+                previous_review.get("core_review_target", {}).get("target_head")
+                if isinstance(previous_review, dict)
+                else None
+            )
+            core_target = self._core_review_target(
+                entry, snapshot["head"], check_merge=True, previous_target=prior_target
+            )
         initial_execution = None
         if stage == "checkpoint" and state["lane"] == "feature" and state["stages"].get("checkpoint", {}).get("verdict") != "pass":
             initial_execution = self._approved_initial_execution(state)
@@ -1805,18 +1815,20 @@ class Runtime:
                 if snapshot["head"] != state["approvals"]["execution"]["presented_head"]:
                     raise ProtocolError("Planning HEAD changed after execution approval; refresh Analyze and execution presentation before the checkpoint.")
                 self._check_execution_branch(initial_execution, snapshot["head"])
-        adr_review = self._adr_review_input(snapshot["head"]) if stage == "review" and scope == "outgoing-diff" else None
         previous = state["pending"].get(stage)
+        target_changed = bool(core_target and previous and not self._core_target_matches(previous, entry, core_target))
+        adr_target = core_target["target_head"] if core_target and (not previous or restart or "core_review_target" in previous) else None
+        adr_review = self._adr_review_input(snapshot["head"], target=adr_target) if stage == "review" and scope == "outgoing-diff" else None
         if restart:
             if (not previous or previous["scope"] != scope
-                    or (previous["input_fingerprint"] == snapshot["fingerprint"] and previous.get("adr_review") == adr_review)):
+                    or (previous["input_fingerprint"] == snapshot["fingerprint"] and previous.get("adr_review") == adr_review and not target_changed)):
                 restart_stage = "Analyze" if stage == "analyze" else "review"
                 raise ProtocolError(f"Restart requires a stale pending {restart_stage} ticket in the same scope; resume an unchanged ticket.")
         elif previous:
             pending = previous
             if pending.get("scope") != scope or (not resume and pending.get("operation_id") != operation_id):
                 raise ProtocolError(f"Unfinished {stage} input exists. Inspect status and resume the original ticket with the same occurrence key.")
-            if core_review and (pending["input_fingerprint"] != snapshot["fingerprint"] or pending.get("adr_review") != adr_review):
+            if core_review and (pending["input_fingerprint"] != snapshot["fingerprint"] or pending.get("adr_review") != adr_review or target_changed):
                 raise ProtocolError("Pending Core Feature Review inputs changed. Inspect status, then use begin --stage review --restart for a fresh ticket.")
             if not self._resume_allowed(state, stage, pending, snapshot):
                 raise ProtocolError(f"Unfinished {stage} input changed outside its permitted mutation boundary; recover the original ticket instead of replacing it.")
@@ -1845,6 +1857,8 @@ class Runtime:
             pending["operation_id"] = self._operation_id(operation_id)
         if adr_review is not None:
             pending["adr_review"] = adr_review
+        if core_target is not None:
+            pending["core_review_target"] = core_target
         if initial_execution is not None:
             pending["execution_identity"] = initial_execution
         if stage == "converge":
@@ -2694,14 +2708,15 @@ class Runtime:
                 raise ProtocolError(f"{ADR_REVIEW_POLICY} needs Markdown ADR paths mapped to literal file paths or slash-terminated directories.")
         return rules
 
-    def _adr_review_input(self, head: str) -> dict[str, Any] | None:
-        refs = dict(
-            line.split() for line in self.git(
-                "for-each-ref", "--format=%(refname) %(objectname)",
-                "refs/remotes/origin/HEAD", "refs/remotes/origin/main",
-            ).decode().splitlines()
-        )
-        target = refs.get("refs/remotes/origin/HEAD") or refs.get("refs/remotes/origin/main")
+    def _adr_review_input(self, head: str, *, target: str | None = None) -> dict[str, Any] | None:
+        if target is None:
+            refs = dict(
+                line.split() for line in self.git(
+                    "for-each-ref", "--format=%(refname) %(objectname)",
+                    "refs/remotes/origin/HEAD", "refs/remotes/origin/main",
+                ).decode().splitlines()
+            )
+            target = refs.get("refs/remotes/origin/HEAD") or refs.get("refs/remotes/origin/main")
         policy = self.inside(ADR_REVIEW_POLICY)
         if not policy.exists():
             if (
@@ -2711,7 +2726,7 @@ class Runtime:
                 raise ProtocolError(f"Restore {ADR_REVIEW_POLICY}; final Review cannot discard the project ADR policy.")
             return None
         if not policy.is_file() or not target:
-            raise ProtocolError(f"{ADR_REVIEW_POLICY} needs a regular file and the Git target origin/HEAD or origin/main.")
+            raise ProtocolError(f"{ADR_REVIEW_POLICY} needs a regular file and a locally resolvable Git target.")
         rules = self._adr_review_rules(policy.read_bytes())
         base = self.git("merge-base", target, head).decode().strip()
         changed: set[str] = set()
@@ -2739,12 +2754,13 @@ class Runtime:
 
     def _validate_adr_review(
         self, result: dict[str, Any], pending: dict[str, Any], *, dynamic: bool, stored: bool,
+        target: str | None = None,
     ) -> None:
         data = result["data"]
         receipt = data.get("adr_review")
         expected = None
         if dynamic and result["scope"] == "outgoing-diff":
-            expected = self._adr_review_input(pending["snapshot"]["head"])
+            expected = self._adr_review_input(pending["snapshot"]["head"], target=target)
             if not stored and pending.get("adr_review") != expected:
                 raise ProtocolError("ADR Review target or impacted paths changed; review the new inputs.")
         if receipt is None and (not dynamic or expected is None):
@@ -3135,7 +3151,28 @@ class Runtime:
                 findings=known,
                 required=require_governance,
             )
-            self._validate_adr_review(result, pending, dynamic=dynamic, stored="input_snapshot" in result)
+            stored_review = "input_snapshot" in result
+            core_target = None
+            adr_target = None
+            if dynamic and state.get("feature_profile") == "core" and result.get("scope") == "outgoing-diff":
+                binding = result if stored_review else pending
+                prior_target = None
+                previous_review = state.get("stages", {}).get("review")
+                if isinstance(previous_review, dict):
+                    prior_target = previous_review.get("core_review_target", {}).get("target_head")
+                if isinstance(binding.get("core_review_target"), dict):
+                    prior_target = binding["core_review_target"].get("target_head")
+                entry = self._story_entry(state, check_ref=False)
+                core_target = self._core_review_target(
+                    entry, pending["snapshot"]["head"], previous_target=prior_target
+                )
+                if "core_review_target" not in binding:
+                    raise ProtocolError("Core Review result must bind its target ref, target head and merge base.")
+                if binding["core_review_target"] != core_target:
+                    raise ProtocolError("Core Review result target binding does not match the pending target.")
+                if "core_review_target" in binding:
+                    adr_target = core_target["target_head"]
+            self._validate_adr_review(result, pending, dynamic=dynamic, stored=stored_review, target=adr_target)
             if verdict == "pass":
                 if independence == "self-review" or any(value != "pass" for value in dimensions.values()):
                     raise ProtocolError("Review cannot pass with an unaccepted self-review or failing dimension.")
@@ -3144,7 +3181,7 @@ class Runtime:
                 if state.get("feature_profile") == "core":
                     if result.get("scope") != "outgoing-diff" or not self._review_dependencies_current(state, data):
                         raise ProtocolError("Core Review needs the outgoing Story candidate without synthetic Quality or Standards receipts.")
-                    self._validate_core_adr_choices(state, data, verify=dynamic)
+                    self._validate_core_adr_choices(state, data, review_base=core_target["merge_base"] if core_target else None)
                 else:
                     dependencies = data.get("dependencies")
                     dependency_keys = {"stage", "ticket", "input_fingerprint", "verdict", "report", "native_receipt"}
@@ -3376,6 +3413,8 @@ class Runtime:
             "output_fingerprint": now["fingerprint"],
             "output_snapshot": now,
         }
+        if stage == "review" and state.get("feature_profile") == "core" and "core_review_target" in pending:
+            stored["core_review_target"] = pending["core_review_target"]
         if stage == "checkpoint":
             if manifest_path is None:
                 raise ProtocolError("Checkpoint record did not resolve its ticket-specific planning manifest.")
@@ -3744,7 +3783,49 @@ class Runtime:
         matches = self._component("outcome").ADR_STATUS.findall(text)
         return matches[0].lower() if len(matches) == 1 else None
 
-    def _validate_core_adr_choices(self, state: dict[str, Any], data: dict[str, Any], *, verify: bool) -> None:
+    def _core_review_target(
+        self, entry: dict[str, Any], head: str, *, check_merge: bool = False,
+        previous_target: str | None = None,
+    ) -> dict[str, str]:
+        """Resolve the outgoing target without changing the Story's execution identity."""
+        target_ref = entry["target_ref"]
+        if not target_ref.startswith(("refs/heads/", "refs/remotes/")):
+            raise ProtocolError("Core Review target must be a full local or remote-tracking Git ref.")
+        try:
+            target_ref = self.git("symbolic-ref", "--quiet", target_ref).decode().strip()
+        except ProtocolError:
+            pass
+        target = self.git("rev-parse", "--verify", f"{target_ref}^{{commit}}").decode().strip()
+        story_base = entry["base_head"]
+        floor = previous_target or story_base
+        if target != floor:
+            try:
+                self.git("merge-base", "--is-ancestor", floor, target)
+            except ProtocolError as exc:
+                raise ProtocolError(f"Core Review target {target_ref} is not a fast-forward from its last bound target; obtain an explicit planning recovery.") from exc
+        base = self.git("merge-base", target, head).decode().strip()
+        if check_merge and base != target:
+            try:
+                self.git("merge-tree", "--write-tree", target, head)
+            except ProtocolError as exc:
+                raise ProtocolError(f"Cannot verify a clean merge with Core Review target {target_ref}; resolve conflicts or confirm Git supports merge-tree --write-tree before Review.") from exc
+        return {"target_ref": target_ref, "target_head": target, "merge_base": base}
+
+    @staticmethod
+    def _core_target_matches(binding: dict[str, Any], entry: dict[str, Any], target: dict[str, str]) -> bool:
+        if "core_review_target" in binding:
+            return binding["core_review_target"] == target
+        return entry["base_head"] == target["target_head"]
+
+    def _require_core_review_target(self, state: dict[str, Any], binding: dict[str, Any], head: str) -> dict[str, str]:
+        entry = self._story_entry(state, check_ref=False)
+        prior_target = binding.get("core_review_target", {}).get("target_head")
+        target = self._core_review_target(entry, head, previous_target=prior_target)
+        if not self._core_target_matches(binding, entry, target):
+            raise ProtocolError("Core Review target advanced after the reviewed snapshot; obtain a fresh outgoing Review in the same Run.")
+        return target
+
+    def _validate_core_adr_choices(self, state: dict[str, Any], data: dict[str, Any], *, review_base: str | None) -> None:
         choices = data.get("adr_dispositions")
         roots, _, settled = self._adr_resolution_policy()
         if not isinstance(choices, dict) or any(not isinstance(value, str) or value not in settled for value in choices.values()):
@@ -3753,15 +3834,14 @@ class Runtime:
             path = self.inside(name)
             if self.relative(path) != name or not self._is_adr_record(path) or not any(path.is_relative_to(root) for root in roots):
                 raise ProtocolError(f"Invalid changed ADR disposition path: {name}")
-        if verify:
+        if review_base is not None:
             head = self.git("rev-parse", "HEAD").decode().strip()
-            entry = self._story_entry(state)
+            entry = self._story_entry(state, check_ref=False)
             if self.git("branch", "--show-current").decode().strip() != entry["execution_branch"]:
                 raise ProtocolError(f"Return to the original Feature branch {entry['execution_branch']} before Review.")
-            base = self.git("merge-base", entry["base_head"], head).decode().strip()
-            changed = self.git("diff", "--name-only", "--no-renames", "-z", base, head, "--")
+            changed = self.git("diff", "--name-only", "--no-renames", "-z", review_base, head, "--")
             added = {os.fsdecode(part) for part in self.git(
-                "diff", "--name-only", "--diff-filter=A", "--no-renames", "-z", base, head, "--",
+                "diff", "--name-only", "--diff-filter=A", "--no-renames", "-z", review_base, head, "--",
             ).split(b"\0") if part}
             records = set()
             for part in filter(None, changed.split(b"\0")):
@@ -3786,7 +3866,7 @@ class Runtime:
         if "review" in state["pending"]:
             raise ProtocolError("Finish the pending Review and obtain its actual human approval before publication.")
         implementation = self.audit_task_implementation(state)
-        entry = self._story_entry(state)
+        entry = self._story_entry(state, check_ref=False)
         approval = state["approvals"].get("review", {})
         review = state["stages"].get("review", {})
         if (review.get("verdict") != "pass" or approval.get("choice") != "approve"
@@ -3796,9 +3876,13 @@ class Runtime:
         self._check_approval_inputs(state, "review", approval)
         self.references_current(review)
         data = review["data"]
-        self._validate_core_adr_choices(state, data, verify=True)
-        choices = data["adr_dispositions"]
         before, now = review["output_snapshot"], self.snapshot(state)
+        target = self._require_core_review_target(state, review, before["head"])
+        final_target = self._core_review_target(
+            entry, now["head"], check_merge=True, previous_target=target["target_head"]
+        )
+        self._validate_core_adr_choices(state, data, review_base=final_target["merge_base"])
+        choices = data["adr_dispositions"]
         committed = before["head"] != now["head"]
         if self.git("branch", "--show-current").decode().strip() != entry["execution_branch"]:
             raise ProtocolError("Branch changed after Review; obtain a fresh Review before publication.")
@@ -3815,7 +3899,8 @@ class Runtime:
         if not changed <= choices.keys():
             raise ProtocolError("Non-ADR content changed after Review; obtain a fresh Review before publication.")
         return {"before": before, "now": now, "entry": entry, "approval": approval, "choices": choices,
-                "changed": changed, "adr_commit_present": committed, "implementation": implementation, "state": state}
+                "changed": changed, "adr_commit_present": committed, "implementation": implementation,
+                "core_review_target": final_target, "state": state}
 
     def _core_adr_reviewed_bytes(self, name: str, current: bytes, before: dict[str, Any]) -> bytes:
         if digest(current) == before["files"].get(name):
@@ -3907,6 +3992,8 @@ class Runtime:
         base_ref, repository = self._pr_target_identity(result["target_ref"])
         candidate = {key: result[key] for key in ("branch", "target_ref", "reviewed_head", "candidate_head")}
         candidate.update(base_ref=base_ref, repository=repository)
+        if "target_head" in result:
+            candidate["target_head"] = result["target_head"]
         if candidate != state.get("pr_candidate"):
             state["pr_candidate"] = candidate
             self.save(state)
@@ -3921,6 +4008,8 @@ class Runtime:
                     ))
                     and candidate["target_ref"].startswith(("refs/heads/", "refs/remotes/"))
                     and all(GIT_OBJECT.fullmatch(candidate[key]) for key in ("reviewed_head", "candidate_head"))
+                    and ("target_head" not in candidate or (isinstance(candidate["target_head"], str)
+                         and GIT_OBJECT.fullmatch(candidate["target_head"])))
                     and (candidate.get("repository") is None or isinstance(candidate["repository"], str)))
 
         if "pr_candidate" in state and not valid_candidate(state["pr_candidate"]):
@@ -3962,11 +4051,25 @@ class Runtime:
             )},
         }
 
+    def _pr_candidate_target_current(self, state: dict[str, Any], candidate: dict[str, Any]) -> bool:
+        try:
+            expected = candidate.get("target_head")
+            if expected is None and state.get("feature_profile") == "core":
+                expected = self._story_entry(state, check_ref=False)["base_head"]
+            if expected is None:
+                return True
+            target = self.git("rev-parse", "--verify", f"{candidate['target_ref']}^{{commit}}").decode().strip()
+        except ProtocolError:
+            return False
+        return target == expected
+
     def pr_link(self, pr: str, repo: str | None = None) -> dict[str, Any]:
         state = self.load()
         candidate = state.get("pr_candidate")
         if not candidate:
             raise ProtocolError("Verify the exact clean PR candidate with Core finish or pr-ready before linking a PR.")
+        if not self._pr_candidate_target_current(state, candidate):
+            raise ProtocolError("The Core Review target changed since closeout; obtain a fresh outgoing Review before linking the PR.")
         provider = self._component("pr_status")
         try:
             url_repo, number = provider.parse_pr_reference(pr)
@@ -4028,14 +4131,24 @@ class Runtime:
         story_commits: dict[str, str] = {}
         for record in closeout.get("implementation", {}).get("tasks", []):
             story_commits[record["story"]] = record["commit"]
+        target = closeout.get("core_review_target") or closeout["entry"]
+        candidate_head = None if pending else closeout["now"]["head"]
+        if candidate_head is not None and "target_head" in target:
+            self._core_review_target(
+                closeout["entry"], candidate_head, check_merge=True,
+                previous_target=target["target_head"],
+            )
         result = self._pr_closeout_result(
-            lane="feature", branch=closeout["entry"]["execution_branch"], target_ref=closeout["entry"]["target_ref"],
+            lane="feature", branch=closeout["entry"]["execution_branch"], target_ref=target["target_ref"],
             reviewed_head=closeout["before"]["head"], candidate_head=None if pending else closeout["now"]["head"],
             adr_paths=sorted(closeout["choices"]), adr_paths_to_commit=pending,
             verification=[f"- Story `{story}`: recorded acceptance verified at `{commit}`."
                           for story, commit in story_commits.items()],
         )
-        return self._remember_pr_candidate(closeout["state"], {**result, "adr_paths_updated": updated})
+        result["adr_paths_updated"] = updated
+        if "target_head" in target:
+            result["target_head"] = target["target_head"]
+        return self._remember_pr_candidate(closeout["state"], result)
 
     def _core_adr_updates(self, closeout: dict[str, Any]) -> tuple[dict[str, bytes], list[tuple[str, bytes, bytes, int]]]:
         before, now = closeout["before"], closeout["now"]
@@ -5178,10 +5291,13 @@ class Runtime:
     @staticmethod
     def _review_identity(review: dict[str, Any]) -> dict[str, Any]:
         adr = review["data"].get("adr_review", {})
+        core_target = review.get("core_review_target", {})
         return {
             "ticket": review["ticket"], "fingerprint": review["output_fingerprint"],
             "worktree": digest(encoded(review["output_snapshot"]["worktree"])),
-            "target": adr.get("target"), "base": adr.get("base"),
+            "target_ref": core_target.get("target_ref"),
+            "target": core_target.get("target_head", adr.get("target")),
+            "base": core_target.get("merge_base", adr.get("base")),
         }
 
     def _review_approval_current(self, state: dict[str, Any]) -> bool:
@@ -5929,15 +6045,21 @@ class Runtime:
             details["pending_ticket"] = pending["ticket"]
             now = self.snapshot(state)
             try:
-                adr_review = self._adr_review_input(now["head"])
+                entry = self._story_entry(state, check_ref=False)
+                target = self._core_review_target(entry, now["head"])
+                target_matches = self._core_target_matches(pending, entry, target)
+                adr_target = target["target_head"] if "core_review_target" in pending else None
+                adr_review = self._adr_review_input(now["head"], target=adr_target)
             except (ProtocolError, OSError) as exc:
                 return {**details, "status": "blocked-input", "next_action": str(exc)}
-            if pending["input_fingerprint"] == now["fingerprint"] and pending.get("adr_review") == adr_review:
+            if target_matches and pending["input_fingerprint"] == now["fingerprint"] and pending.get("adr_review") == adr_review:
                 return {**details, "status": "pending", "next_action": (
                     "Recover the Review result for this ticket, or use begin --stage review --resume in the same Run. "
                     "Record the matching result before presenting it for approval."
                 )}
             details["changed_inputs"] = sorted(self._changed_snapshot_paths(pending["snapshot"], now))
+            if not target_matches:
+                details["changed_inputs"].insert(0, target["target_ref"])
             if pending["snapshot"]["head"] != now["head"]:
                 details["changed_inputs"].insert(0, "HEAD")
             return {**details, "status": "stale-pending", "next_action": (
@@ -6069,7 +6191,11 @@ class Runtime:
                     next_action = observed.get("next_action") or "Refresh the saved PR observation explicitly when needed."
         elif status == "active" and state.get("pr_candidate"):
             candidate = state["pr_candidate"]
-            if (self.git("rev-parse", "HEAD").decode().strip() == candidate["candidate_head"]
+            if not self._pr_candidate_target_current(state, candidate):
+                status = "verification-required"
+                next_action = "The Core Review target changed since closeout; obtain a fresh outgoing Review in the same Run."
+                blockers.append(next_action)
+            elif (self.git("rev-parse", "HEAD").decode().strip() == candidate["candidate_head"]
                     and self.git("branch", "--show-current").decode().strip() == candidate["branch"]
                     and not self.execution_dirty_paths()):
                 status = "ready-for-pr"
