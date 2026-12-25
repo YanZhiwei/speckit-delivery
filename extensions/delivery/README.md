@@ -328,8 +328,9 @@ results, approval receipts, phase, fingerprints, and bounded-attempt counters on
 under the exact `.specify/delivery/<run>/runtime/` directory. Each approval
 receipt records its actual source (`workflow-gate`, `user-reply`, `imported`, or
 legacy `unspecified`) and, for a shared-session reply, the user's exact quoted
-words. A workflow gate cannot be represented as a user reply, and an inline
-reply cannot omit its quote. `init` adds that
+words and the current `presentation_id`. A workflow gate cannot be represented
+as a user reply, and an inline reply cannot omit its quote or presentation ID;
+re-presenting a gate creates a new ID. `init` adds that
 exact directory and Spec Kit's operational `.specify/workflows/runs/` ledger to
 Git's local `.git/info/exclude`, preserving existing entries; tracked files stay
 tracked. Exploration, slices, code-context, simplifications, receipts, and

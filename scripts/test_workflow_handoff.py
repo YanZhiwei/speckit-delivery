@@ -28,13 +28,13 @@ ROOT = Path(__file__).resolve().parents[1]
 class WorkflowHandoffTest(unittest.TestCase):
     def test_disconnected_launch_pauses_without_recording_a_rejection(self) -> None:
         launcher = runpy.run_path(str(ROOT / "extensions/delivery/scripts/delivery_workflow.py"))
-        with patch("subprocess.run", return_value=subprocess.CompletedProcess([], 0)) as run:
+        with patch("subprocess.run", return_value=subprocess.CompletedProcess([], 0)) as run, patch("sys.stdin.isatty", return_value=True), patch("sys.stdout.isatty", return_value=True):
             self.assertEqual(launcher["main"](["run", "feature-delivery", "--json"]), 0)
         args, kwargs = run.call_args
         self.assertEqual(args[0], ["specify", "workflow", "run", "feature-delivery", "--json"])
         self.assertEqual(kwargs["input"], b"")
         options_first = ["run", "--input", "delivery_run=demo", "feature-delivery", "--json"]
-        with patch("subprocess.run", return_value=subprocess.CompletedProcess([], 0)) as run:
+        with patch("subprocess.run", return_value=subprocess.CompletedProcess([], 0)) as run, patch("sys.stdin.isatty", return_value=True), patch("sys.stdout.isatty", return_value=True):
             self.assertEqual(launcher["main"](options_first), 0)
         self.assertEqual(run.call_args.args[0], ["specify", "workflow", *options_first])
 
@@ -67,6 +67,10 @@ class WorkflowHandoffTest(unittest.TestCase):
             feature_spec = feature_dir / "spec.md"
             feature_binding = root / ".specify/delivery/probe-run-1/runtime/feature-binding.md"
             sentinel = "Evidence survives a new host process: custom-route consumer traced."
+            language_context = (
+                "\n- Python `backend/`: `docs/development/python-conventions.md` — Types, for Plan.\n"
+                "- C# `client/`: `docs/development/csharp-conventions.md` — Null responses, for Specify.\n"
+            )
             assessment = root / ".specify/bugs/actual-bug-not-run-id/assessment.md"
             # Multiple unrelated assessments prevent single-candidate guessing.
             for slug in ("unrelated-one", "unrelated-two"):
@@ -83,15 +87,19 @@ class WorkflowHandoffTest(unittest.TestCase):
                     if command == "speckit.decision.context":
                         self.assertIn("lane=feature", args)
                         self.assertIn("decision-context.md", args)
+                        self.assertIn("Applicable language conventions", args)
                         if not omit_packet:
                             packet.parent.mkdir(parents=True)
-                            packet.write_text(sentinel + "\n", encoding="utf-8")
+                            packet.write_text(sentinel + language_context, encoding="utf-8")
                     elif command == "speckit.specify":
                         self.assertIn("lane=feature", args)
                         self.assertIn("decision-context.md", args)
                         if not packet.is_file():
                             return {"exit_code": 1, "stdout": "", "stderr": "missing persisted Decision Context"}
-                        self.assertIn(sentinel, packet.read_text(encoding="utf-8"))
+                        context_text = packet.read_text(encoding="utf-8")
+                        self.assertIn(sentinel, context_text)
+                        self.assertIn(language_context, context_text)
+                        self.assertIn("path-scoped language guidance", args)
                         feature_spec.parent.mkdir(parents=True)
                         feature_spec.write_text(sentinel + "\n### User Story 1 - Probe\n", encoding="utf-8")
                         feature_binding.parent.mkdir(parents=True)
@@ -115,6 +123,9 @@ class WorkflowHandoffTest(unittest.TestCase):
                     self.assertIn(sentinel, text)
                     if command == "speckit.bug.assess":
                         self.assertTrue(args.startswith("slug=actual-bug-not-run-id "))
+                        self.assertIn("Bugfix assessment traceability", args)
+                        self.assertIn("proposed ADR dispositions", args)
+                        self.assertIn(".specify/extensions/delivery/templates/exploration.md", args)
                         original_packet = reference.read_bytes()
                         # Respect the actual official assessment write boundary:
                         # no external Delivery packet write by this consumer.
@@ -352,6 +363,33 @@ class WorkflowHandoffTest(unittest.TestCase):
                     )
 
 
+    def test_core_feature_passes_adr_dispositions_from_plan_to_story_tasks(self):
+        workflow = yaml.safe_load(
+            (ROOT / "workflows/feature-delivery/workflow.yml").read_text(encoding="utf-8")
+        )
+        steps = {step["id"]: step for step in workflow["steps"]}
+        plan = steps["plan"]["input"]["args"]
+        self.assertIn("Feature design decisions and research", plan)
+        self.assertIn(".specify/extensions/delivery/templates/exploration.md", plan)
+        self.assertIn("immutable governing reference", plan)
+        self.assertIn("approved ADR amendment paths", steps["tasks"]["input"]["args"])
+
+    def test_core_feature_binds_language_rules_to_plan_and_task_paths(self):
+        path = ROOT / "workflows/feature-delivery/workflow.yml"
+        workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+        steps = {step["id"]: step for step in workflow["steps"]}
+        plan = " ".join(steps["plan"]["input"]["args"].split())
+        self.assertIn("Applicable language conventions", plan)
+        self.assertIn("runtime/design-inputs.json", plan)
+        self.assertIn("check or Review owner in plan.md", plan)
+        self.assertIn("Native Feature artifacts", plan)
+        self.assertIn("Use Harness facts for the native quickstart.md validation guide", plan)
+        tasks = " ".join(steps["tasks"]["input"]["args"].split())
+        self.assertIn("applicable quickstart.md scenarios", tasks)
+        self.assertIn("native queue format", tasks)
+        self.assertIn("Plan language constraints and verification from each affected task", tasks)
+        self.assertIn("scoped to its paths", tasks)
+
     def test_core_feature_uses_story_handoff_without_slice_approval(self):
         workflow = yaml.safe_load(
             (ROOT / "workflows/feature-delivery/workflow.yml").read_text(encoding="utf-8")
@@ -360,9 +398,12 @@ class WorkflowHandoffTest(unittest.TestCase):
         self.assertIn("story-handoff", ids)
         self.assertNotIn("slice-approval", ids)
         self.assertNotIn("execution-gate", ids)
+        init = next(item for item in workflow["steps"] if item.get("id") == "runtime-init")
+        self.assertIn("--target-ref {{ inputs.target_ref }}", init.get("run", ""))
         handoff = next(item for item in workflow["steps"] if item.get("id") == "story-handoff")
         self.assertEqual(handoff.get("type"), "shell")
         self.assertIn("story-prepare", handoff.get("run", ""))
+        self.assertIn("--workflow-run {{ context.run_id }}", handoff.get("run", ""))
 
 
 if __name__ == "__main__":

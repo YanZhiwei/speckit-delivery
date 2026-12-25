@@ -68,7 +68,7 @@ specify init . --integration opencode --script sh
 ### 3. 安装 Bundle
 
 ```bash
-base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.11.0/catalogs
+base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.11.1/catalogs
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
 specify workflow catalog add "$base/workflows.json" --name speckit-delivery
 specify bundle catalog add "$base/bundles.json" --id speckit-delivery --policy install-allowed
@@ -113,7 +113,7 @@ Windows 使用 Python Launcher 时可加 `--input runtime_python="py -3"`，Linu
 | 任务执行：实现提交、按配置逐 Task 或批次收口 | `speckit.ralph.run` | [Ralph](extensions/ralph/README.md) |
 | 质量门禁：按改动路径选择项目原生检查，结合 Standards 和六维评审 | `speckit.quality.brief`、`.check`、`speckit.review.standards` | [质量闸门](QUALITY-GATE.zh-CN.md) · [Quality Profile](extensions/quality/README.md#configure-a-project) |
 | 代码评审、修复与按需简化 | `speckit.review.run`、`speckit.delivery.review-fix`、`speckit.simplify.scan` | [评审契约](extensions/review/templates/reviewer.md) · [Simplify](extensions/simplify/README.md) |
-| 同一 PR/MR 收口 ADR 与交付状态，按需封存 Evidence | `core-finish`、`pr-ready`、`/sd status`、`/sd pr-link`、`/sd pr-refresh` | [运行时与 PR 收口](extensions/delivery/templates/runtime.md#default-pr-closeout-and-evidence-ownership) · [产物生命周期](LIFECYCLE.zh-CN.md) |
+| 同一个 PR／MR 交付代码、ADR 与验收结果，按需封存 Evidence | `core-finish`、`pr-ready`、`/sd status` | [平台无关的收口示例](examples/downstream-ci/README.md#default-closeout-in-your-repository) · [运行时与 PR 收口](extensions/delivery/templates/runtime.md#default-pr-closeout-and-evidence-ownership) |
 | 全项目检查 ADR 和 Evidence，按报告同步确认项 | `/sd sync adr`、`/sd sync evidence`、`/sd sync adr,evidence` | [ADR 与 Evidence 同步](extensions/delivery/README.md#sync-adr-and-evidence-status) |
 | 文档同步：双语 README 读者契约、结构门禁、按范围同步与投影 | `speckit.docs-sync.run`、`.package-readme` | [Docs Sync](extensions/docs-sync/README.md) |
 | 图表：Mermaid 默认、可选渲染 | `speckit.diagram.render` | [Diagram](extensions/diagram/README.md) |
@@ -121,11 +121,11 @@ Windows 使用 Python Launcher 时可加 `--input runtime_python="py -3"`，Linu
 
 ### 交付如何闭环
 
-默认 Feature：先带入适用的 Harness、项目文档和 ADR，再走原生 Spec／Plan／Tasks、Ralph 按 Story 提交和一次最终 Review。长期决定才从规划工件提取为 ADR，随代码进同一个 PR。Review 阻断时可在同一 Run 修复并重新提交 Review；本地候选通过后，用 `/sd pr-link` 和 `/sd pr-refresh` 关联、观察实际 PR。Doctor、Explore、Analyze、Slice、Evidence 等按需使用，发布和合并仍须另行授权。见 [Feature Workflow](workflows/feature-delivery/README.md)。
+默认 Feature：先带入适用的 Harness、项目文档和 ADR，再走原生 Spec／Plan／Tasks、Ralph 按 Story 提交和一次最终 Review。长期决定才从规划工件提取为 ADR。Review 阻断时可在同一 Run 修复并重新提交 Review。本地候选通过后，用项目现有 Git 流程，在同一个 PR／MR 交付代码、已批准的 ADR 和验收证据，并查看实际 CI 与合并结果。GitHub 项目可选用 `/sd pr-link` 和 `/sd pr-refresh` 观察状态。Doctor、Explore、Analyze、Slice、Evidence 等按需使用，发布和合并须另行授权。见 [Feature Workflow](workflows/feature-delivery/README.md)。
 
-![默认 Feature 闭环：Context 载入 Harness、文档和 ADR 引用，原生 Spec/Plan/Tasks 之后进行 Story handoff 和 Ralph，最终 Review 可在同一 Run 恢复，core-finish 生成 PR 候选，再通过 pr-link/pr-refresh 观察实际 PR](assets/diagrams/delivery-loop.zh-CN.svg)
+![默认 Feature 闭环：Context 载入 Harness、文档和 ADR 引用，原生 Spec/Plan/Tasks 之后进行 Story handoff 和 Ralph，最终 Review 可在同一 Run 恢复，core-finish 形成一个 PR/MR 候选，随后由项目现有 Git 流程承载代码、ADR、验收证据和 CI 结果](assets/diagrams/delivery-loop.zh-CN.svg)
 
-*图 1：默认 Core Feature 闭环。Bugfix、Lightweight、Audit 和 Evidence/Handoff 归档仍由各自 Lane 或显式能力负责（[SVG](assets/diagrams/delivery-loop.zh-CN.svg) · [JSON 源数据](assets/diagrams/delivery-loop.zh-CN.json) · [渲染说明](assets/diagrams/README.md)）。*
+*图 1：默认 Core Feature 闭环，图中的 GitHub 状态观察为可选能力。Bugfix、Lightweight、Audit 和 Evidence/Handoff 归档由各自 Lane 或显式能力负责（[SVG](assets/diagrams/delivery-loop.zh-CN.svg) · [JSON 源数据](assets/diagrams/delivery-loop.zh-CN.json) · [渲染说明](assets/diagrams/README.md)）。*
 
 <details>
 <summary>展开默认 Core Feature 流程</summary>
@@ -139,7 +139,7 @@ flowchart LR
     handoff --> ralph["Ralph<br/>一个 Story · 一个提交"]
     ralph --> review["Final Review<br/>outgoing diff + ADR"]
     review --> finish["Core finish<br/>ADR 元数据 · PR 候选"]
-    finish --> pr["PR status<br/>pr-link · pr-refresh"]
+    finish --> pr["项目已有 PR／MR 流程<br/>GitHub 可选状态观察"]
     pr --> outcome["Provider outcome<br/>实际 PR 结果"]
     spec -. material ambiguity .-> clarify["Clarify（可选）"]
     clarify -.-> plan

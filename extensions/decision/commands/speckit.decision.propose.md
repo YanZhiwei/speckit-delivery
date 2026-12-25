@@ -19,6 +19,9 @@ work: ownership boundaries, public contracts, durable formats, security
 policy, storage/cache consistency, long-lived dependencies, or supersession.
 Do not copy the Spec, Task list, or full Plan. If these inputs do not establish
 a choice or its material trade-offs, return to Plan instead of inventing them.
+When the Plan lists ADR dispositions, use its new and superseding decisions for
+this command. Carry references and explanation-only amendments through the
+approved Plan and Story work.
 
 For a new ADR, start from `.specify/extensions/decision/templates/adr.md`. Preserve
 its fixed fields, section order and default guidance. Fill the slots from the

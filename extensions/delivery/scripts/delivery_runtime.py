@@ -404,6 +404,36 @@ class Runtime:
             raise ProtocolError(f"Workflow step {step} has no completed output for this run; repeat that step before continuing.")
         return output
 
+    def workflow_target_ref(self, explicit: str, workflow_run: str | None, label: str) -> str:
+        if workflow_run is None:
+            return explicit
+        saved = self._workflow_state(workflow_run).get("inputs", {}).get("target_ref", explicit)
+        if not isinstance(saved, str):
+            raise ProtocolError(f"{label} must be a string in the Workflow checkpoint.")
+        if explicit != "auto" and saved != explicit:
+            raise ProtocolError(f"{label} differs between the Workflow input and the shell step; resume with one target ref.")
+        return saved
+
+    def _target_for_state(self, state: dict[str, Any], label: str = "Delivery target_ref") -> tuple[str, str, str]:
+        binding = state.get("delivery_target")
+        if isinstance(binding, dict):
+            ref = binding.get("target_ref")
+            target_head = binding.get("target_head")
+            merge_base = binding.get("merge_base")
+            if not all(isinstance(value, str) and GIT_OBJECT.fullmatch(value) for value in (target_head, merge_base)):
+                raise ProtocolError(f"{label} binding is malformed; recover the original Run.")
+            current_ref, current_head = self._resolve_target_ref(ref, label)
+            if current_head != target_head:
+                raise ProtocolError(f"{label} moved since this Run was initialized; refresh the Run with an explicit new target.")
+            current_base = self.git("merge-base", target_head, state["started_head"]).decode().strip()
+            if current_base != merge_base:
+                raise ProtocolError(f"{label} merge base changed since this Run was initialized; recover the original Run.")
+            return current_ref, target_head, merge_base
+        # Legacy Runs deliberately keep their old lazy origin/HEAD behavior.
+        ref, target_head = self._resolve_target_ref("auto", label)
+        merge_base = self.git("merge-base", target_head, state["started_head"]).decode().strip()
+        return ref, target_head, merge_base
+
     def workflow_operation_id(self, workflow_run: str, operation: str, arguments: dict[str, Any]) -> str:
         """Derive one replay key from the engine's persisted active occurrence."""
         engine = self._workflow_state(workflow_run)
@@ -1336,7 +1366,7 @@ class Runtime:
             "workflow_runs": manifest.get("workflow_runs", []),
         }
 
-    def init(self, lane: str, bug_slug: str | None = None, operation_id: str | None = None, *, story_mode: bool = False, core_flow: bool = False) -> dict[str, Any]:
+    def init(self, lane: str, bug_slug: str | None = None, operation_id: str | None = None, *, story_mode: bool = False, core_flow: bool = False, target_ref: str | None = None) -> dict[str, Any]:
         if lane not in LANES:
             raise ProtocolError("Select feature, bugfix, or lightweight.")
         if lane == "bugfix":
@@ -1348,7 +1378,10 @@ class Runtime:
             raise ProtocolError("Core Feature flow requires Story execution.")
         if story_mode and lane != "feature":
             raise ProtocolError("Story execution applies only to Feature runs.")
+        requested_target_ref = target_ref
         args = {"lane": lane, "bug_slug": bug_slug}
+        if requested_target_ref is not None:
+            args["target_ref"] = requested_target_ref
         if story_mode:
             args["execution_unit"] = "story"
         if core_flow:
@@ -1364,6 +1397,12 @@ class Runtime:
             if (story_mode != (state.get("execution_unit") == "story")
                     or core_flow != (state.get("feature_profile") == "core")):
                 raise ProtocolError("Execution unit is frozen; resume with the original workflow.")
+            if requested_target_ref is not None and isinstance(state.get("delivery_target"), dict):
+                bound_ref = state["delivery_target"].get("target_ref")
+                if requested_target_ref != "auto":
+                    requested_ref, _ = self._resolve_target_ref(requested_target_ref, "Delivery target_ref")
+                    if requested_ref != bound_ref:
+                        raise ProtocolError("Run target_ref differs from the existing delivery target binding; resume the original Run with its bound target.")
             self.limits()
             self.closure_mode(state)
             self._operation_store(state, operation_id, "init", request, state)
@@ -1375,6 +1414,17 @@ class Runtime:
         if self.directory.exists() and any(path not in lock_scaffold for path in self.directory.rglob("*")):
             raise ProtocolError("Legacy or interrupted artifacts already exist without this checkpoint. Use status and recover their identity/counters; do not reset them with init.")
         head = self.git("rev-parse", "HEAD").decode().strip()
+        delivery_target = None
+        if requested_target_ref is not None:
+            bound_ref, target_head = self._resolve_target_ref(requested_target_ref, "Delivery target_ref")
+            merge_base = self.git("merge-base", target_head, head).decode().strip()
+            if not GIT_OBJECT.fullmatch(merge_base):
+                raise ProtocolError("Delivery target_ref has no merge base with the starting checkout.")
+            delivery_target = {
+                "target_ref": bound_ref,
+                "target_head": target_head,
+                "merge_base": merge_base,
+            }
         if bug_slug is not None:
             safe_id(bug_slug)
         state = {
@@ -1384,6 +1434,7 @@ class Runtime:
             "outcome_policy": self._configured_outcome_policy() or "git",
             "started_head": head, "revision": 0, "bindings": {}, "stages": {},
             "pending": {}, "attempts": {}, "approvals": {}, "operations": {},
+            **({"delivery_target": delivery_target} if delivery_target is not None else {}),
             "telemetry": self._new_telemetry(),
             "evidence_observation": None, "handoff_observation": None,
             "checkpoint_history": [],
@@ -1805,7 +1856,15 @@ class Runtime:
                 if snapshot["head"] != state["approvals"]["execution"]["presented_head"]:
                     raise ProtocolError("Planning HEAD changed after execution approval; refresh Analyze and execution presentation before the checkpoint.")
                 self._check_execution_branch(initial_execution, snapshot["head"])
-        adr_review = self._adr_review_input(snapshot["head"]) if stage == "review" and scope == "outgoing-diff" else None
+        review_target_ref = None
+        review_target_head = None
+        review_merge_base = None
+        if stage == "review" and scope == "outgoing-diff" and state.get("delivery_target"):
+            review_target_ref, review_target_head, review_merge_base = self._target_for_state(state)
+        adr_review = (
+            self._adr_review_input(snapshot["head"], review_target_ref, review_target_head, review_merge_base)
+            if stage == "review" and scope == "outgoing-diff" else None
+        )
         previous = state["pending"].get(stage)
         if restart:
             if (not previous or previous["scope"] != scope
@@ -1845,6 +1904,10 @@ class Runtime:
             pending["operation_id"] = self._operation_id(operation_id)
         if adr_review is not None:
             pending["adr_review"] = adr_review
+        if review_target_ref is not None:
+            pending["target_ref"] = review_target_ref
+            pending["target_head"] = review_target_head
+            pending["merge_base"] = review_merge_base
         if initial_execution is not None:
             pending["execution_identity"] = initial_execution
         if stage == "converge":
@@ -2694,14 +2757,18 @@ class Runtime:
                 raise ProtocolError(f"{ADR_REVIEW_POLICY} needs Markdown ADR paths mapped to literal file paths or slash-terminated directories.")
         return rules
 
-    def _adr_review_input(self, head: str) -> dict[str, Any] | None:
-        refs = dict(
-            line.split() for line in self.git(
-                "for-each-ref", "--format=%(refname) %(objectname)",
-                "refs/remotes/origin/HEAD", "refs/remotes/origin/main",
-            ).decode().splitlines()
-        )
-        target = refs.get("refs/remotes/origin/HEAD") or refs.get("refs/remotes/origin/main")
+    def _adr_review_input(self, head: str, target_ref: str | None = None, target_head: str | None = None, merge_base: str | None = None) -> dict[str, Any] | None:
+        target = target_head
+        if target_ref is None:
+            refs = dict(
+                line.split() for line in self.git(
+                    "for-each-ref", "--format=%(refname) %(objectname)",
+                    "refs/remotes/origin/HEAD", "refs/remotes/origin/main",
+                ).decode().splitlines()
+            )
+            target = refs.get("refs/remotes/origin/HEAD") or refs.get("refs/remotes/origin/main")
+        elif target is None:
+            _, target = self._resolve_target_ref(target_ref, "ADR Review target_ref")
         policy = self.inside(ADR_REVIEW_POLICY)
         if not policy.exists():
             if (
@@ -2713,7 +2780,7 @@ class Runtime:
         if not policy.is_file() or not target:
             raise ProtocolError(f"{ADR_REVIEW_POLICY} needs a regular file and the Git target origin/HEAD or origin/main.")
         rules = self._adr_review_rules(policy.read_bytes())
-        base = self.git("merge-base", target, head).decode().strip()
+        base = merge_base or self.git("merge-base", target, head).decode().strip()
         changed: set[str] = set()
         common = ("diff", "--name-only", "-z", "--no-renames", "--ignore-submodules=none")
         for arguments in (
@@ -2744,7 +2811,9 @@ class Runtime:
         receipt = data.get("adr_review")
         expected = None
         if dynamic and result["scope"] == "outgoing-diff":
-            expected = self._adr_review_input(pending["snapshot"]["head"])
+            expected = self._adr_review_input(
+                pending["snapshot"]["head"], pending.get("target_ref"), pending.get("target_head"), pending.get("merge_base")
+            )
             if not stored and pending.get("adr_review") != expected:
                 raise ProtocolError("ADR Review target or impacted paths changed; review the new inputs.")
         if receipt is None and (not dynamic or expected is None):
@@ -3552,8 +3621,8 @@ class Runtime:
 
     def _needs_lightweight_package_readme(self, state: dict[str, Any], target_ref: str, requested: bool) -> bool:
         """Skip only obvious test-only/empty changes; Docs Sync owns the verdict."""
-        if state["lane"] != "lightweight":
-            raise ProtocolError("Conditional Package README dispatch is only for Lightweight delivery.")
+        if state["lane"] not in {"lightweight", "bugfix"}:
+            raise ProtocolError("Conditional Package README dispatch is only for Bugfix or Lightweight delivery.")
         try:
             config = self.inside(".specify/extensions/docs-sync/docs-sync-config.yml")
             text = config.read_text(encoding="utf-8-sig") if config.is_file() else ""
@@ -3574,9 +3643,13 @@ class Runtime:
             if requested or any(value not in {"auto", "off"} for value in policy):
                 return True
             readmes = {self.relative(self.inside(path)) for path in self._config_list(text, "readme_paths")}
-            if target_ref == "auto":
-                target_ref = self.git("symbolic-ref", "refs/remotes/origin/HEAD").decode().strip()
-            target = self._integration_target(target_ref)
+            if state.get("delivery_target"):
+                bound_ref, target, _ = self._target_for_state(state, "Package README target_ref")
+                if target_ref != "auto" and target_ref != bound_ref:
+                    raise ProtocolError("Package README target_ref differs from the Run's bound target ref.")
+                target_ref = bound_ref
+            else:
+                target_ref, target = self._resolve_target_ref(target_ref, "Package README target_ref")
             branch = self.git("branch", "--show-current").decode().strip()
             if not branch or target_ref == f"refs/heads/{branch}" or target_ref.removeprefix("refs/remotes/").partition("/")[2] == branch:
                 return True
@@ -3695,11 +3768,37 @@ class Runtime:
             {},
         )
 
+    def _resolve_target_ref(self, ref: Any, label: str) -> tuple[str, str]:
+        if not isinstance(ref, str) or not ref:
+            raise ProtocolError(f"{label} must be a string full Git ref or `auto`.")
+        if ref == "auto":
+            try:
+                ref = self.git("symbolic-ref", "refs/remotes/origin/HEAD").decode().strip()
+            except ProtocolError:
+                raise ProtocolError(f"Pass the exact {label}; this project has no local origin/HEAD.") from None
+        if "\x00" in ref or not ref.startswith(("refs/heads/", "refs/remotes/")):
+            raise ProtocolError(f"{label} must be the exact full Git ref of the intended target branch.")
+        if ref.startswith("refs/remotes/"):
+            try:
+                symbolic = self.git("symbolic-ref", "--quiet", ref).decode().strip()
+            except ProtocolError:
+                symbolic = ""
+            if symbolic:
+                ref = symbolic
+        try:
+            self.git("check-ref-format", ref)
+            object_id = self.git("show-ref", "--verify", "--hash", ref).decode().strip()
+            if not GIT_OBJECT.fullmatch(object_id):
+                raise ProtocolError("the target ref did not resolve to one Git object")
+            commit = self.git("rev-parse", "--verify", f"{ref}^{{commit}}").decode().strip()
+        except ProtocolError as exc:
+            raise ProtocolError(f"{label} is not an existing commit ref: {ref} ({exc})") from exc
+        if not GIT_OBJECT.fullmatch(commit):
+            raise ProtocolError(f"{label} did not resolve to a commit: {ref}")
+        return ref, commit
+
     def _integration_target(self, ref: str) -> str:
-        if not ref.startswith(("refs/heads/", "refs/remotes/")):
-            raise ProtocolError("Evidence integration_target must be the exact full Git ref of the intended target branch.")
-        self.git("check-ref-format", ref)
-        return self.git("rev-parse", "--verify", f"{ref}^{{commit}}").decode().strip()
+        return self._resolve_target_ref(ref, "Evidence integration_target")[1]
 
     def _integration_diff(self, base: str, head: str) -> bytes:
         evidence = self.relative(self.directory / "evidence.md")
@@ -3758,7 +3857,10 @@ class Runtime:
             entry = self._story_entry(state)
             if self.git("branch", "--show-current").decode().strip() != entry["execution_branch"]:
                 raise ProtocolError(f"Return to the original Feature branch {entry['execution_branch']} before Review.")
-            base = self.git("merge-base", entry["base_head"], head).decode().strip()
+            if state.get("delivery_target"):
+                _, _, base = self._target_for_state(state, "Core ADR Review target_ref")
+            else:
+                base = self.git("merge-base", entry["base_head"], head).decode().strip()
             changed = self.git("diff", "--name-only", "--no-renames", "-z", base, head, "--")
             added = {os.fsdecode(part) for part in self.git(
                 "diff", "--name-only", "--diff-filter=A", "--no-renames", "-z", base, head, "--",
@@ -4125,19 +4227,21 @@ class Runtime:
         dirty = self.execution_dirty_paths()
         if dirty:
             raise ProtocolError("Commit only the approved candidate under project authorization before preparing a PR:\n" + "\n".join(dirty))
-        if target_ref == "auto":
-            try:
-                target_ref = self.git("symbolic-ref", "refs/remotes/origin/HEAD").decode().strip()
-            except ProtocolError:
-                raise ProtocolError("Pass the exact target_ref; this project has no local origin/HEAD.") from None
-        target = self._integration_target(target_ref)
+        if state.get("delivery_target"):
+            bound_ref, target, bound_base = self._target_for_state(state, "PR readiness target_ref")
+            if target_ref != "auto" and target_ref != bound_ref:
+                raise ProtocolError("PR readiness target_ref differs from the Run's bound target ref.")
+            target_ref, base = bound_ref, bound_base
+        else:
+            target_ref, target = self._resolve_target_ref(target_ref, "PR readiness target_ref")
         branch = self.git("branch", "--show-current").decode().strip()
         target_branch = (target_ref.removeprefix("refs/heads/") if target_ref.startswith("refs/heads/")
                          else target_ref.removeprefix("refs/remotes/").partition("/")[2])
         if not branch or branch == target_branch:
             raise ProtocolError("Prepare a named PR source branch, not the target branch or a detached HEAD.")
         head = self.git("rev-parse", "HEAD").decode().strip()
-        base = self.git("merge-base", target, head).decode().strip()
+        if not state.get("delivery_target"):
+            base = self.git("merge-base", target, head).decode().strip()
         review = state["stages"]["review"]
         if review["output_snapshot"]["head"] != head or review["output_fingerprint"] != self.snapshot(state)["fingerprint"]:
             raise ProtocolError("PR candidate changed after Review; refresh the native checks and Review.")
@@ -4173,12 +4277,19 @@ class Runtime:
         if dirty:
             raise ProtocolError("Commit all reviewed Git changes under project authorization and refresh verification before Evidence:\n" + "\n".join(dirty))
         target_ref = header.get("integration_target", "")
-        if state.get("execution_unit") == "story" and target_ref != self._story_entry(state, check_ref=False)["target_ref"]:
-            raise ProtocolError("Evidence must use the approved Story handoff target ref.")
-        target = self._integration_target(target_ref)
+        if state.get("delivery_target"):
+            bound_ref, target, bound_base = self._target_for_state(state, "Evidence integration_target")
+            if target_ref and target_ref != bound_ref:
+                raise ProtocolError("Evidence integration_target differs from the Run's bound target ref.")
+            target_ref = bound_ref
+            base = bound_base
+        else:
+            if state.get("execution_unit") == "story" and target_ref != self._story_entry(state, check_ref=False)["target_ref"]:
+                raise ProtocolError("Evidence must use the approved Story handoff target ref.")
+            target = self._integration_target(target_ref)
+            base = self.git("merge-base", target, reviewed).decode().strip()
         if self.git("ls-tree", target, "--", f":(top,literal){self.relative(path)}"):
             raise ProtocolError("The target already carries this run's Evidence. Reconcile the existing run or use a new run ID.")
-        base = self.git("merge-base", target, reviewed).decode().strip()
         self._require_final_adrs(base, reviewed)
         expected = digest(self._integration_diff(base, reviewed))
         keys = {"outcome_policy": "git", "integration_base": base, "integration_diff_digest": expected}
@@ -4457,7 +4568,7 @@ class Runtime:
             raise ProtocolError("Ralph configuration must declare at most one branch_prefix.")
         return prefixes[0].strip().strip("\"'") if prefixes else "ralph/"
 
-    def _story_groups(self, state: dict[str, Any]) -> list[dict[str, Any]]:
+    def _story_titles(self, state: dict[str, Any]) -> dict[str, str]:
         spec = self.bound_file(state, "spec").read_text(encoding="utf-8-sig")
         titles: dict[str, str] = {}
         heading = re.compile(r"^#{2,6}\s+(?:User Story\s*|用户故事\s*|US)([1-9]\d*)\b\s*[-—–:：.]?\s*(.*)$", re.I)
@@ -4470,6 +4581,10 @@ class Runtime:
                 titles[story] = match[2] or story
         if not titles:
             raise ProtocolError("The bound Spec needs explicit User Story headings (for example, `### User Story 1 - Outcome`).")
+        return titles
+
+    def _story_groups(self, state: dict[str, Any]) -> list[dict[str, Any]]:
+        titles = self._story_titles(state)
         tasks = self.bound_file(state, "tasks").read_text(encoding="utf-8-sig")
         rows: list[tuple[str, str | None]] = []
         task_ids: set[str] = set()
@@ -4527,9 +4642,9 @@ class Runtime:
         spec = self.bound_file(state, "spec")
         base_ref = entry.get("target_ref")
         base_head = entry.get("base_head")
-        if not isinstance(base_ref, str) or not base_ref.startswith(("refs/heads/", "refs/remotes/")) or not isinstance(base_head, str) or not GIT_OBJECT.fullmatch(base_head):
+        if not isinstance(base_ref, str) or not isinstance(base_head, str) or not GIT_OBJECT.fullmatch(base_head):
             raise ProtocolError("Story handoff needs an exact target ref and base commit.")
-        self.git("check-ref-format", base_ref)
+        base_ref, current_base = self._resolve_target_ref(base_ref, "Story handoff target_ref")
         if (entry.get("delivery_run") != self.run or entry.get("groups") != groups
                 or entry.get("spec_sha256") != digest(spec.read_bytes())
                 or entry.get("tasks_sha256") != self._story_queue_identity(state)):
@@ -4545,7 +4660,7 @@ class Runtime:
             raise ProtocolError("The Story execution branch cannot be the publication target.")
         if entry.get("execution_branch") != branch:
             raise ProtocolError("The configured Ralph branch changed; prepare and approve the Story handoff again.")
-        if check_ref and self.git("rev-parse", "--verify", f"{base_ref}^{{commit}}").decode().strip() != base_head:
+        if check_ref and current_base != base_head:
             raise ProtocolError(f"Story target ref {base_ref} moved; prepare and approve the handoff again.")
         entry["identity"] = {"execution_mode": "single", "execution_branch": branch,
                              "target_ref": base_ref, "base_ref": base_ref, "base_head": base_head,
@@ -4560,17 +4675,10 @@ class Runtime:
         self._require_no_active_tasks(state)
         if (self.local / "story-closures").exists() or state.get("execution_head"):
             raise ProtocolError("Story execution has started; preserve this handoff and resume the original occurrence.")
-        if target_ref == "auto":
-            try:
-                target_ref = self.git("symbolic-ref", "refs/remotes/origin/HEAD").decode().strip()
-            except ProtocolError:
-                raise ProtocolError("Pass the exact target_ref; this project has no local origin/HEAD.") from None
-        if not target_ref.startswith(("refs/heads/", "refs/remotes/")):
-            raise ProtocolError("Story handoff target_ref must be a full local or remote-tracking Git ref.")
-        self.git("check-ref-format", target_ref)
         groups = self._story_groups(state)
+        target_ref, base_head = self._resolve_target_ref(target_ref, "Story handoff target_ref")
         entry = {"delivery_run": self.run, "groups": groups, "target_ref": target_ref,
-                 "base_head": self.git("rev-parse", "--verify", f"{target_ref}^{{commit}}").decode().strip(),
+                 "base_head": base_head,
                  "execution_branch": (self.git("branch", "--show-current").decode().strip()
                                       if state.get("feature_profile") == "core"
                                       else self._ralph_branch_prefix() + self.bound_file(state, "tasks").parent.name),
@@ -5225,6 +5333,10 @@ class Runtime:
                 raise ProtocolError("Only design presentation accepts a design inputs file.")
             request["file"] = file
         if state["lane"] == "feature":
+            if state.get("feature_profile") == "core" and name in {"scope", "design"}:
+                # Validate the native Story shape before the first formal gate;
+                # Tasks ownership is checked again at Story handoff.
+                self._story_titles(state)
             if name == "design" and state.get("feature_profile") != "core":
                 self._require_plan_preflight(state)
             elif name == "design" and re.search(r"\[NEEDS CLARIFICATION(?::|\])", self.bound_file(state, "spec").read_text(encoding="utf-8"), re.I):
@@ -5296,7 +5408,16 @@ class Runtime:
             if not path.is_file() or path.is_symlink():
                 raise ProtocolError(f"Presented input is missing or is not a regular file: {value}")
             hashes[self.relative(path)] = digest(path.read_bytes())
-        receipt: dict[str, Any] = {"choice": "pending", "inputs": hashes, "presented_head": self.git("rev-parse", "HEAD").decode().strip()}
+        presented_head = self.git("rev-parse", "HEAD").decode().strip()
+        presentation_id = (
+            self._operation_id(operation_id)
+            if operation_id is not None
+            else f"presentation-{name}-{state['revision']}-{digest(encoded({'name': name, 'inputs': hashes, 'head': presented_head}))[:16]}"
+        )
+        receipt: dict[str, Any] = {
+            "choice": "pending", "inputs": hashes, "presented_head": presented_head,
+            "presentation_id": presentation_id,
+        }
         if original is not None:
             receipt["show_file"] = original
             receipt["input_paths"] = "\n".join(f"- {path}" for path in hashes)
@@ -5326,7 +5447,7 @@ class Runtime:
         self.save(state)
         return receipt
 
-    def decide(self, name: str, choice: str, source: str = "unspecified", quote: str | None = None, operation_id: str | None = None, workflow_run: str | None = None, workflow_step: str | None = None) -> dict[str, Any]:
+    def decide(self, name: str, choice: str, source: str = "unspecified", quote: str | None = None, operation_id: str | None = None, workflow_run: str | None = None, workflow_step: str | None = None, presentation_id: str | None = None) -> dict[str, Any]:
         state = self.load()
         if source not in APPROVAL_SOURCES:
             raise ProtocolError("Unknown approval source; use workflow-gate, user-reply, imported, or unspecified.")
@@ -5339,9 +5460,16 @@ class Runtime:
             request_payload["quote"] = quote
         if workflow_step is not None:
             request_payload["workflow_step"] = workflow_step
+        if presentation_id is not None:
+            request_payload["presentation_id"] = presentation_id
+        receipt = state["approvals"].get(name)
+        if source == "user-reply":
+            if not isinstance(presentation_id, str) or not presentation_id:
+                raise ProtocolError("A user-reply approval requires --presentation-id from the current presentation.")
+            if not isinstance(receipt, dict) or receipt.get("presentation_id") != presentation_id:
+                raise ProtocolError("The user reply does not cover the current presentation; present the current gate again.")
         request = self._operation_request("decide", request_payload)
         replay = self._operation_replay(state, operation_id, "decide", request)
-        receipt = state["approvals"].get(name)
         if name == "review":
             if (not receipt or not self.current(state, "review", "pass", scope="outgoing-diff")
                     or receipt.get("review_identity") != self._review_identity(state["stages"]["review"])):
@@ -5929,7 +6057,13 @@ class Runtime:
             details["pending_ticket"] = pending["ticket"]
             now = self.snapshot(state)
             try:
-                adr_review = self._adr_review_input(now["head"])
+                pending_target_ref = pending.get("target_ref")
+                pending_target_head = pending.get("target_head")
+                if pending_target_ref is None and isinstance(state.get("delivery_target"), dict):
+                    pending_target_ref, pending_target_head, _ = self._target_for_state(state)
+                adr_review = self._adr_review_input(
+                    now["head"], pending_target_ref, pending_target_head, pending.get("merge_base")
+                )
             except (ProtocolError, OSError) as exc:
                 return {**details, "status": "blocked-input", "next_action": str(exc)}
             if pending["input_fingerprint"] == now["fingerprint"] and pending.get("adr_review") == adr_review:
@@ -6104,6 +6238,7 @@ class Runtime:
             "execution_unit": state.get("execution_unit", "task"),
             "feature_profile": state.get("feature_profile", "governed"),
             "outcome_policy": self.outcome_policy(state),
+            "delivery_target": state.get("delivery_target"),
             "phase": phase, "status": status, "bindings": state["bindings"],
             "approvals": {key: value["choice"] for key, value in state["approvals"].items()},
             "approval_provenance": {
@@ -6112,6 +6247,7 @@ class Runtime:
                     "quote": value.get("quote"),
                     "decided_at": value.get("decided_at"),
                     "presented_head": value["presented_head"],
+                    "presentation_id": value.get("presentation_id"),
                     "inputs": value["inputs"],
                     **({"execution_identity": value["execution_identity"]} if "execution_identity" in value else {}),
                 }
@@ -6173,6 +6309,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--choice", choices=("approve", "reject"))
     parser.add_argument("--source", choices=sorted(APPROVAL_SOURCES), default="unspecified", help="actual origin of the recorded gate choice")
     parser.add_argument("--quote", help="exact user reply for --source user-reply")
+    parser.add_argument("--presentation-id", help="presentation id returned by the current present operation for --source user-reply")
     parser.add_argument("--attempt", type=int)
     parser.add_argument("--repair-slots", type=int)
     parser.add_argument("--resume", nargs="?", const=True, type=int)
@@ -6192,7 +6329,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--apply-reviewed-adrs", action="store_true", help="apply only the approved ADR metadata at Core finish")
     parser.add_argument("--core-flow", action="store_true")
     parser.add_argument("--story")
-    parser.add_argument("--target-ref", default="auto")
+    parser.add_argument("--target-ref")
     parser.add_argument("--task", help="exact bound Task ID for a Ralph closure transition")
     parser.add_argument("--branch", help="approved execution branch required before task edits")
     parser.add_argument("--commit", help="exact task closure commit to associate with pre-commit evidence")
@@ -6263,7 +6400,11 @@ def main(argv: list[str] | None = None) -> int:
             if args.workflow_run and operation in mutation_operations:
                 operation_id = runtime.workflow_operation_id(args.workflow_run, operation, vars(args))
             if operation == "init":
-                runtime.init(args.lane, args.bug_slug, operation_id, story_mode=args.story_mode, core_flow=args.core_flow)
+                runtime.init(
+                    args.lane, args.bug_slug, operation_id,
+                    story_mode=args.story_mode, core_flow=args.core_flow,
+                    target_ref=args.target_ref,
+                )
                 result = runtime.status()
             elif operation == "bind":
                 if args.feature_from_packet and (args.feature_dir or args.assessment):
@@ -6289,10 +6430,10 @@ def main(argv: list[str] | None = None) -> int:
             elif operation == "needs":
                 options: dict[str, Any] = {}
                 if args.kind == "package-readme":
-                    options["target_ref"] = args.target_ref
+                    options["target_ref"] = args.target_ref or "auto"
                     if args.workflow_run:
                         inputs = runtime._workflow_state(args.workflow_run)["inputs"]
-                        options["target_ref"] = inputs.get("target_ref", args.target_ref)
+                        options["target_ref"] = inputs.get("target_ref", args.target_ref or "auto")
                         options["with_package_readme"] = inputs.get("with_package_readme", False)
                         if not isinstance(options["target_ref"], str) or type(options["with_package_readme"]) is not bool:
                             raise ProtocolError("Package README selection needs a string target_ref and boolean with_package_readme.")
@@ -6331,7 +6472,10 @@ def main(argv: list[str] | None = None) -> int:
             elif operation == "decide":
                 if args.source == "workflow-gate" and not args.workflow_run:
                     raise ProtocolError("workflow-gate approval requires --workflow-run from the actual workflow gate.")
-                result = runtime.decide(args.name, args.choice, args.source, args.quote, operation_id, args.workflow_run, args.workflow_step)
+                result = runtime.decide(
+                    args.name, args.choice, args.source, args.quote, operation_id,
+                    args.workflow_run, args.workflow_step, args.presentation_id,
+                )
             elif operation == "outcome":
                 result = runtime.outcome(args.outcome, args.verified, args.pr)
             elif operation == "reconcile":
@@ -6356,18 +6500,10 @@ def main(argv: list[str] | None = None) -> int:
                     raise ProtocolError("PR refresh uses the Run's saved PR; use pr-link to explicitly associate it.")
                 result = runtime.pr_refresh()
             elif operation == "pr-ready":
-                target = args.target_ref
-                if args.workflow_run:
-                    target = runtime._workflow_state(args.workflow_run).get("inputs", {}).get("target_ref", target)
-                if not isinstance(target, str):
-                    raise ProtocolError("PR readiness target_ref must be a string.")
+                target = runtime.workflow_target_ref(args.target_ref or "auto", args.workflow_run, "PR readiness target_ref")
                 result = runtime.pr_ready(target)
             elif operation == "story-prepare":
-                target = args.target_ref
-                if args.workflow_run:
-                    target = runtime._workflow_state(args.workflow_run).get("inputs", {}).get("target_ref", target)
-                if not isinstance(target, str):
-                    raise ProtocolError("Story handoff target_ref must be a string.")
+                target = runtime.workflow_target_ref(args.target_ref or "auto", args.workflow_run, "Story handoff target_ref")
                 result = runtime.prepare_stories(target)
             elif operation in {"story-start", "story-gate", "story-record"}:
                 closure = runtime._component("tasks").TaskClosure(runtime, ProtocolError)

@@ -6,6 +6,32 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 Changes for the next release will be recorded here.
 
+## [0.11.1] - 2026-12-25
+
+### Added
+
+- Bind a new Workflow Run to one canonical target ref, target head, and merge base at Runtime initialization; Review, ADR checks, Package README screening, Evidence, and PR readiness reuse the same target identity.
+- Add presentation-bound `user-reply` approvals with a fresh `presentation_id`, preventing a response from an older gate presentation from approving a new snapshot.
+- Add Feature language-convention handoff from project `docs/` to Decision Context, Spec, Plan, Tasks, and Review while preserving the official Spec Kit templates and native command ownership.
+- Add long-term ADR guidance and a Chinese Python ORM selection example covering code boundaries, dependency direction, invariants, risks, and drift detection.
+- Add a provider-neutral downstream closeout example for delivering code, approved ADRs, acceptance evidence, CI, and merge results in one PR/MR; GitHub PR observation remains optional.
+- Add a model-free Windows launcher pause/resume smoke for clean-project installation validation.
+
+### Changed
+
+- Make Bugfix Code Context and Simplify opt-in, while keeping native `bug.test`, Quality, Standards, and independent Review on the default path.
+- Screen Bugfix Package README work from the outgoing diff and policy instead of dispatching it unconditionally.
+- Expand governance templates for Story/worktree execution, Spec/Plan/Tasks-to-document handoff, ADR ownership, Harness recovery, and language-specific quality rules.
+- Optimize Story tree snapshots by batching Git change detection and reusing clean index blobs.
+- Update the default diagrams and README closeout flow to show the project's existing PR/MR process as the primary integration path.
+
+### Fixed
+
+- Reject target ref movement or mismatch before a bound Run silently reviews against a different base.
+- Validate Core Story headings before the Spec gate and Task-to-Story ownership before Story handoff.
+- Preserve native Spec Kit planning templates and rendered commands during clean Bundle installation.
+- Distinguish a failed Windows shell step from a paused Workflow gate and preserve the same engine Run for recovery.
+
 ## [0.11.0] - 2026-12-24
 
 ### Added

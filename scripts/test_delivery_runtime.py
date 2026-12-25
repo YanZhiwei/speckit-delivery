@@ -163,6 +163,12 @@ class DeliveryRuntimeTest(unittest.TestCase):
         runtime.init(lane, bug_slug)
         return runtime
 
+    def decide_user(self, runtime: Any, name: str, choice: str, quote: str) -> dict[str, Any]:
+        presentation_id = runtime.load()["approvals"][name]["presentation_id"]
+        return runtime.decide(
+            name, choice, "user-reply", quote, presentation_id=presentation_id
+        )
+
     def feature_runtime(
         self,
         run: str = "feature-run",
@@ -420,7 +426,7 @@ class DeliveryRuntimeTest(unittest.TestCase):
         runtime.record("quality")
 
         runtime.present("execution", ["README.md"])
-        runtime.decide("execution", "approve", source="user-reply", quote="approve")
+        self.decide_user(runtime, "execution", "approve", "approve")
         runtime.reserve("review", "outgoing-diff")
         runtime.complete("review", "outgoing-diff", 1)
 
@@ -2547,12 +2553,13 @@ except api['ProtocolError'] as exc:
 
     def test_decide_records_approval_provenance_and_requires_user_quote(self) -> None:
         runtime = self.new_runtime("provenance-run")
-        self.cli(
+        presented = json.loads(self.cli(
             "present",
             "provenance-run",
             name="plan-gate",
             input=["src/app.py"],
-        )
+        ).stdout)
+        self.assertTrue(presented["presentation_id"])
         fake_workflow = self.cli(
             "decide",
             "provenance-run",
@@ -2574,6 +2581,16 @@ except api['ProtocolError'] as exc:
         self.assertEqual(
             runtime.load()["approvals"]["plan-gate"]["choice"], "pending"
         )
+        missing_id = self.cli(
+            "decide",
+            "provenance-run",
+            name="plan-gate",
+            choice="approve",
+            source="user-reply",
+            quote="继续，按这个方案做",
+            expected=1,
+        )
+        self.assertIn("requires --presentation-id", missing_id.stderr)
         decided = json.loads(
             self.cli(
                 "decide",
@@ -2582,11 +2599,40 @@ except api['ProtocolError'] as exc:
                 choice="approve",
                 source="user-reply",
                 quote="继续，按这个方案做",
+                presentation_id=presented["presentation_id"],
             ).stdout
         )
         self.assertEqual(decided["source"], "user-reply")
         self.assertEqual(decided["quote"], "继续，按这个方案做")
         self.assertTrue(decided["decided_at"])
+        refreshed = json.loads(self.cli(
+            "present",
+            "provenance-run",
+            name="plan-gate",
+            input=["src/app.py"],
+        ).stdout)
+        self.assertNotEqual(refreshed["presentation_id"], presented["presentation_id"])
+        stale = self.cli(
+            "decide",
+            "provenance-run",
+            name="plan-gate",
+            choice="approve",
+            source="user-reply",
+            quote="继续，按这个方案做",
+            presentation_id=presented["presentation_id"],
+            expected=1,
+        )
+        self.assertIn("does not cover the current presentation", stale.stderr)
+        self.assertEqual(runtime.load()["approvals"]["plan-gate"]["choice"], "pending")
+        self.cli(
+            "decide",
+            "provenance-run",
+            name="plan-gate",
+            choice="approve",
+            source="user-reply",
+            quote="继续，按这个方案做",
+            presentation_id=refreshed["presentation_id"],
+        )
         status = json.loads(
             self.cli("status", "provenance-run").stdout
         )
@@ -2597,6 +2643,37 @@ except api['ProtocolError'] as exc:
             status["approval_provenance"]["plan-gate"]["quote"],
             "继续，按这个方案做",
         )
+        self.assertEqual(
+            status["approval_provenance"]["plan-gate"]["presentation_id"],
+            refreshed["presentation_id"],
+        )
+
+    def test_init_binds_target_ref_and_rejects_moved_target(self) -> None:
+        self.git("branch", "bound-target")
+        runtime = RUNTIME.Runtime(self.root, "bound-target-run")
+        runtime.init("lightweight", target_ref="refs/heads/bound-target")
+        binding = runtime.load()["delivery_target"]
+        self.assertEqual(binding["target_ref"], "refs/heads/bound-target")
+        self.assertEqual(binding["target_head"], binding["merge_base"])
+        self.write("src/change.py", "VALUE = 2\n")
+        self.commit("advance source")
+        self.git("branch", "-f", "bound-target", "HEAD")
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "moved since"):
+            runtime._target_for_state(runtime.load())
+
+    def test_workflow_target_ref_must_match_persisted_input(self) -> None:
+        runtime = self.new_runtime("workflow-target-ref")
+        with mock.patch.object(
+            runtime,
+            "_workflow_state",
+            return_value={"inputs": {"target_ref": "refs/heads/main"}},
+        ):
+            self.assertEqual(
+                runtime.workflow_target_ref("auto", "engine-run", "Story handoff target_ref"),
+                "refs/heads/main",
+            )
+            with self.assertRaisesRegex(RUNTIME.ProtocolError, "differs between"):
+                runtime.workflow_target_ref("refs/heads/dev", "engine-run", "Story handoff target_ref")
 
     def test_approval_provenance_require_blocks_unspecified_source(self) -> None:
         runtime = self.new_runtime("provenance-require")
@@ -2619,12 +2696,12 @@ except api['ProtocolError'] as exc:
             expected=1,
         )
         self.assertIn("no actual user/workflow provenance", blocked.stderr)
-        self.cli(
+        presented = json.loads(self.cli(
             "present",
             "provenance-require",
             name="plan-gate",
             input=["src/app.py"],
-        )
+        ).stdout)
         self.cli(
             "decide",
             "provenance-require",
@@ -2632,6 +2709,7 @@ except api['ProtocolError'] as exc:
             choice="approve",
             source="user-reply",
             quote="可以继续",
+            presentation_id=presented["presentation_id"],
         )
         ready = json.loads(
             self.cli(
@@ -2680,10 +2758,11 @@ except api['ProtocolError'] as exc:
             "choice": "pending",
             "inputs": {name: RUNTIME.digest((self.root / name).read_bytes()) for name in runtime._design_files(state)},
             "presented_head": self.git("rev-parse", "HEAD").stdout.strip(),
+            "presentation_id": "legacy-presentation",
         }
         runtime.save(state)
         with self.assertRaisesRegex(RUNTIME.ProtocolError, "unresolved contract"):
-            runtime.decide("design", "approve", "user-reply", "Approve this design.")
+            self.decide_user(runtime, "design", "approve", "Approve this design.")
 
         # An actual approval recorded before the upgrade still covers its exact design.
         state["approvals"]["design"].update(
@@ -2697,7 +2776,7 @@ except api['ProtocolError'] as exc:
         self.write(plan, limited.replace("src/app.py `VALUE`", r"src/app.py `VALUE \| DEFAULT`"))
         self.assertTrue(runtime.require("plan-preflight")["ready"])
         runtime.present("design", [])
-        approved = runtime.decide("design", "approve", "user-reply", "Approve the displayed limitation.")
+        approved = self.decide_user(runtime, "design", "approve", "Approve the displayed limitation.")
         self.assertEqual(approved["choice"], "approve")
         self.assertTrue(runtime.require("design-approval", feature_dir=self.relative(feature))["ready"])
 
@@ -2706,7 +2785,10 @@ except api['ProtocolError'] as exc:
         plan = feature / "plan.md"
         for text, decision in (
             ("ADR_CHANGE: none\n", False),
-            ("ADR_CHANGE: required\n", True),
+            ("ADR_CHANGE: none\n\nADR-001: Reference only.\n", False),
+            ("ADR_CHANGE: none\n\nADR-001: Amend explanation and add a verification link.\n", False),
+            ("ADR_CHANGE: required\n\nPropose a new decision for the connector boundary.\n", True),
+            ("ADR_CHANGE: required\n\nSupersede ADR-001 and preserve its history.\n", True),
             ("```text\nADR_CHANGE: required\n```\nADR_CHANGE: none\n", False),
             ("```text\nADR_CHANGE: required\n```\n", None),
             ("ADR_CHANGE: none\nADR_CHANGE: required\n", None),
@@ -2742,6 +2824,17 @@ except api['ProtocolError'] as exc:
         self.assertFalse(runtime.needs("package-readme", target_ref=target))
         self.write("src/app.py", "VALUE = 2\n")
         self.assertTrue(runtime.needs("package-readme", target_ref=target))
+
+        self.git("add", "--", "src/app.py")
+        self.git("commit", "--quiet", "-m", "record bug source change")
+        bug_target = "refs/heads/bugfix-readme-screen-target"
+        self.git("branch", "bugfix-readme-screen-target")
+        self.write("tests/test_bug.py", "def test_bug():\n    assert True\n")
+        self.commit("add bug regression test")
+        bug_runtime = self.new_runtime("bugfix-readme-screen", "bugfix", "bug-readme")
+        self.assertFalse(bug_runtime.needs("package-readme", target_ref=bug_target))
+        self.write("src/app.py", "VALUE = 3\n")
+        self.assertTrue(bug_runtime.needs("package-readme", target_ref=bug_target))
 
     def test_pr_binding_verifies_candidate_then_records_mismatch_without_claiming_merge(self) -> None:
         self.git("remote", "add", "origin", "https://github.com/example/project.git")
@@ -2836,33 +2929,55 @@ except api['ProtocolError'] as exc:
             self.assertEqual(path.read_bytes(), intervening)
 
     def test_core_status_and_pr_binding_survive_approved_adr_finalization(self) -> None:
+        amended_name = ".specify/decisions/000-existing.md"
+        amended = self.write(
+            amended_name,
+            "# ADR-000: Existing boundary\n\n**Status**: Accepted\n"
+            "**Decision date**: 2026-01-01\n**Decision authority**: Maintainers\n"
+            "\n## Decision and rationale\n\nKeep the existing boundary.\n",
+        )
+        original_amended = amended.read_bytes()
+        governing_revision = self.commit("record existing accepted decision")
         self.git("branch", "adr-target")
-        self.git("remote", "add", "origin", "https://github.com/example/project.git")
+        self.git("remote", "add", "origin", "https://gitlab.example.invalid/team/project.git")
         self.write(".gitignore", "/.specify/delivery/\n")
         runtime = RUNTIME.Runtime(self.root, "adr-closeout-status")
         runtime.init("feature", story_mode=True, core_flow=True)
         feature = self.root / "specs" / runtime.run
         self.write(feature / "spec.md", "# Spec\n\n### User Story 1 - Preserve the contract\n")
-        self.write(feature / "plan.md", "# Plan\n\nADR_CHANGE: required\n")
-        tasks = self.write(feature / "tasks.md", "# Tasks\n\n- [ ] T001 [US1] Preserve the contract\n")
+        self.write(
+            feature / "plan.md",
+            "# Plan\n\nADR_CHANGE: required\n\n"
+            "## Design decisions and ADR dispositions\n\n"
+            f"- Amend `{amended_name}` to explain the current check. "
+            f"Governing decision: `{governing_revision}:{amended_name}`.\n"
+            "- Propose a distinct decision for the contract.\n",
+        )
+        tasks = self.write(
+            feature / "tasks.md",
+            "# Tasks\n\n- [ ] T001 [US1] Preserve the contract and document its check\n",
+        )
         template = (ROOT / "extensions/decision/templates/adr.md").read_text(encoding="utf-8")
         self.write(".specify/extensions/decision/templates/adr.md", template)
         name = ".specify/decisions/001-contract.md"
-        adr = self.write(name, "<!-- sd-adr-template: 1 -->\n# ADR-001: Contract\n\n"
+        marker = next(line for line in template.splitlines() if line.startswith("<!-- sd-adr-template: "))
+        adr = self.write(name, f"{marker}\n# ADR-001: Contract\n\n"
                          "**Status**: Proposed\n**Decision date**: [DECISION_DATE_OR_PENDING]\n"
                          "**Decision authority**: [AUTHORITY_AND_DURABLE_APPROVAL_OR_PENDING]\n"
                          "\n## Decision and rationale\n\nPreserve the contract.\n")
         self.commit("record proposed design")
         runtime.bind(self.relative(feature), None, [])
         runtime.present("scope", [], ["spec"], show_original=True)
-        runtime.decide("scope", "approve", "user-reply", "Approve the scope.")
+        self.decide_user(runtime, "scope", "approve", "Approve the scope.")
         runtime.present("design", [name], show_original=True)
-        design = runtime.decide("design", "approve", "user-reply", "Approve the proposed design.")
+        design = self.decide_user(runtime, "design", "approve", "Approve the proposed design.")
         entry = runtime.prepare_stories("refs/heads/adr-target")
 
         closure = runtime._component("tasks").TaskClosure(runtime, RUNTIME.ProtocolError)
-        closure.story_start("US1", entry["execution_branch"], ["src/app.py"])
+        closure.story_start("US1", entry["execution_branch"], ["src/app.py", amended_name])
         self.write("src/app.py", "VALUE = 1\n# verified contract\n")
+        amended_bytes = original_amended + b"\n## Verification\n\nThe contract check covers src/app.py.\n"
+        amended.write_bytes(amended_bytes)
         report = self.native_file(runtime, "runtime", "acceptance", "Acceptance passed.\n")
         checks = self.write(runtime.local / "acceptance.json", json.dumps({
             "story": "US1", "tasks": ["T001"], "checks": [
@@ -2873,14 +2988,16 @@ except api['ProtocolError'] as exc:
         tasks.write_bytes(closure._story_queue_after(gated).encode("utf-8"))
         closure.story_record("US1", self.commit("feat: US1 preserve the contract"))
         pending = runtime.begin("review")
-        review = {**self.review_data(runtime), "adr_dispositions": {name: "accepted"}}
+        review = {**self.review_data(runtime), "adr_dispositions": {name: "accepted", amended_name: "accepted"}}
         self.result_file(runtime, pending, "pass", review)
         runtime.record("review")
         runtime.present("review", [])
-        runtime.decide("review", "approve", "user-reply", "Approve this Review and accept ADR-001.")
+        self.decide_user(runtime, "review", "approve", "Approve the ADR-000 clarification and accept ADR-001.")
 
         finalized = runtime.core_finish(apply_reviewed_adrs=True)
         self.assertEqual(finalized["status"], "adr-commit-required")
+        self.assertEqual(finalized["adr_paths_updated"], [name])
+        self.assertEqual(amended.read_bytes(), amended_bytes)
         accepted = adr.read_bytes()
         saved_state = runtime.path.read_bytes()
         status = runtime.status()
@@ -2897,9 +3014,17 @@ except api['ProtocolError'] as exc:
         adr.write_bytes(accepted)
         final_head = self.commit("record approved ADR metadata")
         self.assertIn("core-finish", runtime.status()["next_action"])
-        self.assertEqual(runtime.core_finish(apply_reviewed_adrs=True)["candidate_head"], final_head)
+        ready = runtime.core_finish(apply_reviewed_adrs=True)
+        self.assertEqual(ready["candidate_head"], final_head)
+        self.assertEqual(ready["repository_checks"], "not-observed")
+        self.assertIn(name, ready["pr_summary"])
+        self.assertIn(amended_name, ready["pr_summary"])
         self.assertEqual(runtime.status()["status"], "ready-for-pr")
+        self.assertIsNone(runtime.load()["pr_candidate"]["repository"])
+        self.assertNotIn("pr_binding", runtime.load())
 
+        # Exercise the optional GitHub observation after provider-neutral closeout.
+        self.git("remote", "set-url", "origin", "https://github.com/example/project.git")
         observation = {"head_revision": final_head, "head_ref": entry["execution_branch"],
                        "base_ref": "adr-target", "matches_candidate": True, "observed_at": "2026-12-24T12:00:00+00:00"}
         with mock.patch.object(runtime, "_observe_bound_pr", side_effect=[
@@ -2908,6 +3033,33 @@ except api['ProtocolError'] as exc:
             self.assertEqual(runtime.pr_link("42")["status"], "pr-waiting")
             self.assertEqual(runtime.pr_refresh()["status"], "pr-merged")
         self.assertEqual(runtime.status()["status"], "pr-merged")
+
+    def test_core_story_headings_are_validated_before_scope_presentation(self) -> None:
+        runtime = RUNTIME.Runtime(self.root, "story-heading-preflight")
+        runtime.init("feature", story_mode=True, core_flow=True)
+        feature = self.root / "specs" / runtime.run
+        self.write(feature / "spec.md", "# Spec\n\n### User Story 001 - Invalid numbering\n")
+        self.write(feature / "plan.md", "# Plan\n")
+        self.write(feature / "tasks.md", "# Tasks\n\n- [ ] T001 [US1] Implement\n")
+        runtime.bind(self.relative(feature), None, [])
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "explicit User Story headings"):
+            runtime.present("scope", [], ["spec"])
+        self.assertNotIn("scope", runtime.load()["approvals"])
+
+    def test_story_handoff_validates_tasks_before_target_ref(self) -> None:
+        runtime = RUNTIME.Runtime(self.root, "story-task-preflight")
+        runtime.init("feature", story_mode=True, core_flow=True)
+        feature = self.root / "specs" / runtime.run
+        self.write(feature / "spec.md", "# Spec\n\n### User Story 1 - Export\n")
+        self.write(feature / "plan.md", "# Plan\n")
+        self.write(feature / "tasks.md", "# Tasks\n\n- [ ] T001 [US2] Wrong ownership\n")
+        runtime.bind(self.relative(feature), None, [])
+        runtime.present("scope", [], ["spec"])
+        self.decide_user(runtime, "scope", "approve", "Approve the scope.")
+        runtime.present("design", [], ["spec", "plan"])
+        self.decide_user(runtime, "design", "approve", "Approve the design.")
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "refers to US2"):
+            runtime.prepare_stories("refs/heads/missing-target")
 
     def test_story_handoff_has_unique_ownership_and_order_without_a_dependency_graph(self) -> None:
         runtime = RUNTIME.Runtime(self.root, "ordered-stories")
@@ -2938,7 +3090,7 @@ except api['ProtocolError'] as exc:
         run = "entry-preflight"
         runtime, feature = self.feature_runtime(run, tasks="# Tasks\n\n- [ ] T001 Implement\n")
         runtime.present("design", [])
-        runtime.decide("design", "approve", "user-reply", "Approve the feature design.")
+        self.decide_user(runtime, "design", "approve", "Approve the feature design.")
         head = self.git("rev-parse", "HEAD").stdout.strip()
         git_target = "refs/heads/entry-base"
         self.git("branch", "entry-base", head)
@@ -3022,7 +3174,7 @@ except api['ProtocolError'] as exc:
         runtime.decide("design", "approve")
         self.assertIn("actual provenance", check(1).stderr)
         runtime.present("design", [])
-        runtime.decide("design", "approve", "user-reply", "Approve the displayed design.")
+        self.decide_user(runtime, "design", "approve", "Approve the displayed design.")
         self.assertEqual(json.loads(check().stdout), {"required": "design-approval", "ready": True})
         other_feature = feature.with_name("other-feature")
         self.write(other_feature / "spec.md", "# Other spec\n")
@@ -3032,7 +3184,7 @@ except api['ProtocolError'] as exc:
         self.write(plan, "# Revised plan\n\n" + PLAN_PREFLIGHT)
         self.assertIn(f"Presented inputs changed: {self.relative(plan)}", check(1).stderr)
         runtime.present("design", [])
-        runtime.decide("design", "approve", "user-reply", "Approve the revised design.")
+        self.decide_user(runtime, "design", "approve", "Approve the revised design.")
         check()
         self.write(feature / "contracts" / "api.md", "# New contract\n")
         self.assertIn("Design files were added or omitted", check(1).stderr)
@@ -3051,7 +3203,7 @@ except api['ProtocolError'] as exc:
             return runtime.present("design", [], file=self.relative(manifest))
 
         def approve():
-            return runtime.decide("design", "approve", "user-reply", "同意本次展示的设计")
+            return self.decide_user(runtime, "design", "approve", "同意本次展示的设计")
 
         original = present()
         self.assertIn(self.relative(contract), original["inputs"])
@@ -3089,7 +3241,7 @@ except api['ProtocolError'] as exc:
         with self.assertRaisesRegex(RUNTIME.ProtocolError, "obtain a fresh approval"):
             runtime.decide("design", "approve", "workflow-gate", workflow_run="paused-design")
         self.assertEqual(runtime.load()["approvals"]["design"]["choice"], "pending")
-        reapproved = runtime.decide("design", "approve", "user-reply", "同意新合同返回 204")
+        reapproved = self.decide_user(runtime, "design", "approve", "同意新合同返回 204")
         resumed = runtime.decide("design", "approve", "workflow-gate", workflow_run="paused-design")
         self.assertEqual(resumed, reapproved)
         self.assertEqual(runtime.status()["approval_provenance"]["design"]["inputs"], reapproved["inputs"])
@@ -3859,7 +4011,7 @@ checks: []
         )
         runtime.record("review")
         runtime.present("review", [])
-        runtime.decide("review", "approve", "user-reply", "Approve this Review snapshot")
+        self.decide_user(runtime, "review", "approve", "Approve this Review snapshot")
 
         for checks in ("failed", "pending", "unavailable"):
             current = evidence.read_text(encoding="utf-8")
@@ -3870,7 +4022,7 @@ checks: []
             with self.assertRaisesRegex(RUNTIME.ProtocolError, checks):
                 runtime.phase("handoff")
         runtime.present("repository-checks", [self.relative(evidence)])
-        runtime.decide("repository-checks", "approve", "user-reply", "Accept this unavailable check")
+        self.decide_user(runtime, "repository-checks", "approve", "Accept this unavailable check")
         runtime.handoff_check(self.relative(draft), record_ready=True)
         evidence.write_text(evidence.read_text(encoding="utf-8").replace("Required fixture check.", "Different check."), encoding="utf-8")
         runtime.require("evidence")

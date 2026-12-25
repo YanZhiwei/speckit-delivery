@@ -99,8 +99,10 @@ resetting tracked or ignored `tasks.md` or discarding the candidate.
    infer new tasks or copy the queue into a second plan.
 2. Run `story-start --run <id> --story <USi> --branch <approved-branch>` with
    one `--input` per exact allowed Task path. This records a recoverable local
-   occurrence. Apply the existing Quality Brief and native implementation
-   rules to the relevant paths; finish every Task and verify Story acceptance.
+   occurrence. Read the applicable approved Plan language constraints for the
+   Story's exact Task paths. Apply them with the Quality Brief and native
+   implementation rules, and include the selected checks in Story acceptance.
+   Finish every Task and verify Story acceptance before committing.
    Do not dispatch an implementation Skill unless `skill_routes.implement`
    explicitly sets `provider: skill` and its local resources pass the shared
    Skill execution contract.

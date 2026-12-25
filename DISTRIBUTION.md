@@ -98,7 +98,10 @@ repair-docs, review-fix, and Ralph slice resources survive packaging/installatio
 the active host renders the commands, and all three installed workflows match source.
 Where supported, it checks that the `sd` alias shares the router body/input and
 registry owner. All hosts check entry restoration/removal and configuration preservation.
-Its default host is OpenCode; `--integration all` checks all six native hosts,
+The Windows OpenCode matrix also runs the installed launcher through a real
+model-free Workflow shell step, pauses/resumes the same gate occurrence, and
+verifies that post-gate work does not run without an operator choice. Its
+standard host is OpenCode; `--integration all` checks all six native hosts,
 including Skills layouts and Gemini's parsed TOML prompt/native argument input.
 The local release-shaped catalogs are served over ephemeral HTTPS because current
 Spec Kit CLI catalog validation requires HTTPS. The probe needs `openssl`; on
@@ -157,11 +160,12 @@ manifest, and refuses to mark the comparison executed until both real Smoke
 records are present. The checked-in template under `evals/smoke-records/` is
 intentionally `not-executed`.
 
-The consumer-facing downstream CI example is
-`examples/downstream-ci/.github/workflows/speckit-delivery.yml`. It reads the
-machine fields in the Handoff PR body, runs `verify-publication` against the
-actual base/source/reviewed commits, and uploads the resulting publication
-verification packet. `metrics --run` remains a local-Run operation because it
+The [downstream closeout example](examples/downstream-ci/README.md) shows the
+ordinary PR or MR path and the optional sealed Evidence path on any Git host.
+The accompanying GitHub Actions example reads the Handoff fields, runs
+`verify-publication` against the actual base/source/reviewed commits, and
+uploads its verification packet with the existing CI run. `metrics --run`
+remains a local-Run operation because it
 reads `.specify/delivery/<run>/runtime/state.json`. Its telemetry block reports
 elapsed stage timing, repeated checks, human interventions, and bounded repair
 resolution efficiency. The template validates

@@ -253,6 +253,36 @@ existing input/output. Do not rewrite the approved packet to log routine dispatc
 or repeat an earlier decision. A change to relied-on evidence, scope, or design
 requires the affected owner's normal freshness and approval handling.
 
+### Applicable language conventions
+
+Before Specify, use the request and repository evidence to identify the affected
+components and their repository-relative paths, including separately owned
+languages in a multi-language change. Resolve the applicable language rules from
+project instructions and the documentation owners they link. Check path-scoped
+`AGENTS.md` and the project's precedence for any overlapping rules. Mark a path
+that still needs confirmation as provisional and update it when Plan fixes the
+scope. Keep research proportional to the affected paths.
+
+In the existing Decision Context (inline when there is no Run), map each
+applicable rule to the affected path, its authoritative document and section, and
+the receiving stage. Group paths that follow the same rule. Record missing or
+conflicting required guidance and send it to its owner. Use that map as follows:
+
+- **Specify** carries observable behavior, acceptance criteria, and binding
+  product or compatibility limits. Preserve references to implementation rules
+  for Plan, such as Python `Any` policy or C# nullable-type conventions.
+- **Plan** confirms the affected paths and records the applicable language
+  constraints, their implementation response, and a verified check or Review
+  owner in the existing Plan. Include relied-on policy files in the existing
+  design input manifest. Match each check to the project's actual config and
+  path scope. Record a required check that cannot run as a gap.
+- **Tasks and implementation** pass each affected Story or Task only the rules
+  for its paths, together with the selected checks. Keep `tasks.md` as the
+  execution queue and link to the approved Plan.
+- **Review** compares each applicable rule with the changed paths and current
+  verification. Use the project's existing governance traceability and finding
+  handling for violations, missing evidence, or approved exceptions.
+
 ### Project context for Spec Kit stages
 
 Start with the current request or bound Core artifacts and the affected paths.
@@ -260,8 +290,10 @@ Use the applicable `AGENTS.md` (or the actual project entry), Constitution,
 Delivery `context_files`, and the project documentation index (`docs/README.md`
 when present) to locate relevant Markdown sections. Follow links that apply to
 this work. Use Decision Context and configured ADR roots for the applicable ADR
-IDs, statuses, constraints, and conflicts. Reuse a current result. With no
-Delivery run, read relevant ADRs inline from the same project sources.
+IDs, statuses, constraints, and conflicts. Include the path-specific rules from
+[Applicable language conventions](#applicable-language-conventions). Reuse a
+current result. With no Delivery run, provide the applicable rules and ADR
+references inline from the same project sources.
 
 For configuration, follow the owning code or project docs to the actual
 repository settings, schema/defaults, examples, and verified test or CI entry.
@@ -272,23 +304,137 @@ secrets. Keep private `.env` contents and machine-local overrides out of the
 handoff and the design presentation. A sample or schema does not prove the
 effective runtime value.
 
-At Specify, carry only terminology, observable behavior, and binding limits.
-At Plan, include the applicable Markdown sections, decisions and design-relevant
-configuration baselines. Put relied-on project files in the existing design
-input manifest and link their constraints from the actual `plan.md`. At Tasks
-and before edits, narrow the approved references to the task's paths and
-verification commands. Cite each source as path plus section, ADR ID, or config
-key, with its relevance and authority. Keep this reading map in the existing
-phase handoff, or inline for Core without a run. Avoid repository-wide document
-reads, extra reports, and new approval prompts. For managed Delivery, route
-missing or conflicting decision-critical inputs to the owning stage. Optional
-sources can be absent. For plain Core, report only relevant gaps inline and
-let the surrounding command apply its own prerequisites.
+Cite each source as path plus section, ADR ID, or config key, with its relevance
+and authority. Keep this reading map in the existing phase handoff, or inline
+for Core without a run. Follow [Native Feature artifacts](#native-feature-artifacts)
+when carrying the relevant information into the generated files. For managed
+Delivery, route missing or conflicting decision-critical inputs to the owning
+stage. Optional missing sources remain explicit limitations. For plain Core,
+report relevant gaps inline and let the surrounding command apply its prerequisites.
+
+### Native Feature artifacts
+
+Use the installed official Spec Kit commands and templates in place. Preserve
+their required content, section meanings, and machine-readable structure in
+generated files, including Story and requirement IDs, Task IDs, tags, and
+checkboxes. Supplement the relevant sections with project-specific information
+and cite the authoritative project documents. Keep the policy text in `docs/`,
+`AGENTS.md` or the Constitution according to ownership. Keep additional run
+metadata in the existing Delivery workspace.
+
+| Native artifact | Project context to carry into it |
+| --- | --- |
+| `spec.md` | Observable behavior, terminology, acceptance scenarios, and binding product or compatibility limits from the relevant docs and ADR clauses. Carry the user-visible outcome of a rule into the existing requirement or acceptance scenario. |
+| `plan.md` | Applicable Constitution principles in the native Constitution Check. Cite relevant architecture, ADR, and language rules with the affected paths, design response, and verification. Use the applicable Harness environment and capability facts for this design. Keep relied-on files in the existing design input manifest. |
+| `quickstart.md` | The native Plan validation guide. Use relevant Harness prerequisites, startup and readiness instructions, and reproducible scenarios from the verification map when available. Give the actual entry point, working directory, commands or steps, and expected observable result. Label planned checks as planned and record execution results with their existing verification owner. |
+| `tasks.md` | The approved Story's paths, implementation steps, and checks. Reference the applicable Plan constraint or Quickstart scenario from the relevant Task and keep the native queue format. |
+| `research.md`, `data-model.md`, `contracts/` | Use these native supporting artifacts as applicable for research evidence and trade-offs, the data model, and interface contracts. Cite the authoritative project sources for relevant constraints. |
+
+## Bugfix assessment traceability
+
+The official `speckit.bug.assess` owner adds a short Related code and design
+section (localized using the run's artifact language) to its `assessment.md`
+before the existing assessment gate. Reuse the Explore evidence and verify that
+these references apply to the reproduced defect:
+
+- Expected behavior and its source, such as an existing Spec criterion, public
+  contract, or test. If no maintained source exists, identify the evidence for
+  the expectation and any remaining uncertainty.
+- The entry point and failing code path, with the relevant repository-relative
+  paths or symbols and the reproduction evidence that connects them.
+- Design constraints and the bounded repair. Cite applicable Plan or interface
+  clauses and name the boundary the repair preserves.
+- The regression scenario, its observable expected result, and the test path
+  or verified command when known. Label a planned test as planned.
+
+### ADR disposition in Bugfix
+
+For each applicable ADR, record its path or ID, relevant clause, disposition,
+reason, and the code or regression evidence used to check it. If no ADR applies,
+record that result after checking the configured decision roots. Use one of these
+proposed dispositions:
+
+- **Reference only** for a fix that restores or preserves the existing decision.
+  Keep the bug-specific evidence in the assessment and regression report.
+- **Amend explanation** for a durable clarification of an existing decision's
+  implementation, invariant, or verification. List the exact ADR path in the
+  repair scope and name the section and proposed clarification in the
+  assessment. After scope approval, include the bounded
+  edit in the candidate before independent Review. Keep the original decision,
+  rationale, status, date, and authority intact. Cite maintained repository files
+  or tests from the ADR so it remains understandable on its own.
+- **Supersede with a new ADR** when the remedy changes the accepted decision.
+  Carry the same evidence into Feature through the normal lane change. Preserve
+  the original decision in the ADR history and link the replacement. Apply the
+  same lane change if the remedy changes a public contract.
+
+Show the proposed dispositions with the assessment at the existing scope gate.
+In every outgoing Bugfix Review, verify them against the current diff and
+regression evidence. Show the exact ADR paths and sections amended in the Review
+report and include them in the existing final Review decision. If a later finding
+requires a different decision or an amendment outside the approved scope, return
+to the owning scope or Feature stage. Decision Finalize owns confirmed lifecycle
+metadata, and Decision Check verifies the final candidate. Publish approved ADR
+updates with the fix in the same PR.
+
+## Feature design decisions and research
+
+Use this section in native Core Plan and in the governed Plan checkpoint. First
+compare the requested behavior with the current implementation and applicable
+ADRs. In `plan.md`, summarize each decision that affects the design or its
+verification using these columns, or a short entry with the same facts:
+
+| Decision | Evidence and applicable ADR clause | Disposition and reason | Verification |
+| --- | --- | --- | --- |
+| <chosen boundary, mechanism, or constraint> | <verified code, ADR, or research reference> | <outcome below and why> | <affected path, observable behavior, and test/check> |
+
+- **Reference only.** Cite each active ADR that the design follows and keep its
+  governing file in the design inputs. A local implementation choice can stay
+  in Plan.
+- **Amend explanation.** Name the existing ADR path, section, and durable
+  clarification. Preserve the accepted decision, rationale, status, and
+  authority. For a record intentionally edited by a Story, anchor the existing
+  governing clause to a verified immutable `<commit>:<path>` in the approved
+  Plan. Include that path as the planned output and carry it into Tasks. The
+  pinned revision supplies the design evidence for this output. Include other
+  applicable live governing files in `design-inputs.json` as usual.
+- **Propose a new decision.** Explain which constraint or responsibility will
+  govern future work, and identify realistic alternatives and the deciding
+  trade-off. Set `ADR_CHANGE: required` and use the original Decision Propose
+  step to create a template-based Proposed ADR before design approval.
+- **Supersede a decision.** Identify the old ADR and affected clause, explain
+  why it no longer fits, and classify the replacement as `ADR_CHANGE: required`.
+  Preserve the old decision's historical text, link the replacement, and carry
+  any required reciprocal link into the approved work. Use the immutable
+  governing reference above when that work edits the old record. The final
+  Review confirms the exact lifecycle dispositions.
+
+Write exactly one literal line outside code fences in the Plan. Use
+`ADR_CHANGE: required` when at least one Proposed ADR is needed, or
+`ADR_CHANGE: none` with the reason when no proposal is needed. Return unresolved
+durable choices to Plan.
+
+Use the existing Plan research for unfamiliar mechanisms, material trade-offs,
+new boundaries, or explicit reference requests. In `research.md` or the Plan,
+name the local design gap, the relevant external repository and pinned version
+or revision, the implementation path read, and the idea adopted, adapted, or
+rejected with its reason. Record an unavailable reference and its impact if the
+research cannot be verified. Keep the deciding trade-offs in Plan. Include any
+research file that informs a decision in the existing design snapshot.
+
+Carry in-scope ADR amendments and verification into the approved Tasks and Story.
+In outgoing Feature Review, trace each material decision to changed code and
+observable regression evidence. Identify exact changed ADR paths and sections,
+including explanation-only edits with the existing status. Send material design
+changes back to Plan. At closeout, Decision or Runtime applies the lifecycle
+metadata approved in Review. The final ADR stands on maintained code, contracts,
+tests, and other decision records.
 
 ## Plan checkpoint (later, not an exploration deliverable)
 
-Keep exact design in `plan.md`; reference this packet instead of duplicating it.
-At the existing plan gate, present the finalized change tree with file
+Keep exact design in `plan.md` and apply Feature design decisions and research
+above. Reference this packet in the Plan. At the existing plan gate, present the
+finalized change tree with file
 responsibilities, interfaces/data flow, test paths and verification commands,
 compatibility/migration/security risks, and differences from the approved scope.
 Include the architecture checkpoint below in the same plan and approval. Plan

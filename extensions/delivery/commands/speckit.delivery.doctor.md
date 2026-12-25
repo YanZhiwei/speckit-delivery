@@ -81,9 +81,10 @@ Read `.specify/extensions.yml`, extension and workflow registries, installed
 component manifests, `delivery-config.yml`, `ralph-config.yml` when Ralph is
 applicable, `quality-config.yml`, and the
 active integration. Verify that Delivery, Decision, Ralph, Review, Simplify,
-Evidence, and Quality are installed when their selected lane needs them, and that
-Docs Sync is installed for every lane because each one runs the package README
-node. For Bugfix, also verify the official Bug extension and its assess/fix/test
+Evidence, Quality, and Docs Sync are installed when their selected lane needs
+those owners. Bugfix and Lightweight screen the Package README node from the
+outgoing diff; an explicit request or required policy still needs Docs Sync.
+For Bugfix, also verify the official Bug extension and its assess/fix/test
 commands. Verify that Feature, Bugfix, and Lightweight workflows reference the
 installed commands rather than an obsolete copy. Feature and Bugfix need the
 installed `speckit.delivery.explore` command and its

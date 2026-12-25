@@ -1431,8 +1431,8 @@ class WorkflowRuntimeTest(unittest.TestCase):
                 stream.write("\n.specify/features/\n.specify/delivery/\n")
             self.git(root, "add", "--", ".gitignore")
             self.git(root, "commit", "--quiet", "-m", "keep native planning fixtures local")
-            self.git(root, "branch", "delivery-target-fixture")
-            inputs = {**inputs, "target_ref": "refs/heads/delivery-target-fixture"}
+        self.git(root, "branch", "delivery-target-fixture")
+        inputs = {**inputs, "target_ref": "refs/heads/delivery-target-fixture"}
         engine = WorkflowEngine(root)
         self.assertEqual(engine.validate(definition), [])
         with (
@@ -1483,6 +1483,9 @@ class WorkflowRuntimeTest(unittest.TestCase):
         cap: int = 3,
         with_observe: bool = False,
         with_evidence: bool = True,
+        with_code_context: bool = False,
+        with_simplify: bool = False,
+        with_package_readme: bool = False,
     ):
         fake.bug_slug = bug_slug
         return self._run_full_workflow(
@@ -1496,6 +1499,9 @@ class WorkflowRuntimeTest(unittest.TestCase):
                 "runtime_python": self.runtime_python(),
                 "with_observe": with_observe,
                 "with_evidence": with_evidence,
+                "with_code_context": with_code_context,
+                "with_simplify": with_simplify,
+                "with_package_readme": with_package_readme,
             },
             cap=cap,
         )
@@ -1599,7 +1605,10 @@ class WorkflowRuntimeTest(unittest.TestCase):
 
         updated = runtime.present("design", list(receipt["inputs"]), show_original=True)
         self.assertNotEqual(updated["inputs"], receipt["inputs"])
-        reapproved = runtime.decide("design", "approve", "user-reply", "Approve the revised 204 contract.")
+        reapproved = runtime.decide(
+            "design", "approve", "user-reply", "Approve the revised 204 contract.",
+            presentation_id=updated["presentation_id"],
+        )
         engine = WorkflowEngine(root)
         with (
             self.shell_transport(),
@@ -1822,6 +1831,7 @@ class WorkflowRuntimeTest(unittest.TestCase):
     def run_lightweight_with_cap(self, fake: FakeConsumers, cap: int):
         definition = WorkflowDefinition.from_yaml(ROOT / "workflows/lightweight-delivery/workflow.yml")
         temporary, root = self.temporary_project(cap=cap)
+        self.git(root, "branch", "delivery-target")
         fake.root = root
         engine = WorkflowEngine(root)
         self.assertEqual(engine.validate(definition), [])
@@ -1839,6 +1849,7 @@ class WorkflowRuntimeTest(unittest.TestCase):
                     "change": "bounded change",
                     "integration": "generic",
                     "runtime_python": self.runtime_python(),
+                    "target_ref": "refs/heads/delivery-target",
                 },
                 run_id="host-run",
             )
@@ -1964,8 +1975,11 @@ class WorkflowRuntimeTest(unittest.TestCase):
             fake.current_args = f"delivery_run=review-drift runtime_result=.specify/delivery/review-drift/runtime/result-{stage}.json"
             fake._write_stage_result(stage)
             runtime.record(stage)
-        runtime.present("review", [])
-        approved = runtime.decide("review", "approve", "user-reply", "Approve the corrected candidate.")
+        presented = runtime.present("review", [])
+        approved = runtime.decide(
+            "review", "approve", "user-reply", "Approve the corrected candidate.",
+            presentation_id=presented["presentation_id"],
+        )
         engine = WorkflowEngine(root)
         with (
             self.shell_transport(),
@@ -2033,6 +2047,8 @@ class WorkflowRuntimeTest(unittest.TestCase):
         self.assert_workflow_status(state, "completed")
         self.assert_runtime_finished(root, "bugfix-initial")
         self.assertNotIn("speckit.delivery.skill", fake.calls)
+        self.assertNotIn("speckit.delivery.context", fake.calls)
+        self.assertNotIn("speckit.simplify.scan", fake.calls)
         self.assertEqual(fake.calls.count("speckit.bug.fix"), 1)
         self.assertEqual(fake.calls.count("speckit.bug.test"), 1)
         self.assertEqual(fake.review_calls, 1)
@@ -2044,6 +2060,21 @@ class WorkflowRuntimeTest(unittest.TestCase):
         self.assertTrue(fake.assessment_path.is_file())
         self.assertIn("speckit.delivery.handoff", fake.calls)
         self.assertFalse((root / ".specify" / "features").exists())
+
+    def test_bugfix_optional_context_and_simplify_are_opt_in(self):
+        fake = FullWorkflowConsumers(Path("."), lane="bugfix", bug_slug="bug-opt-in")
+        _, _, state = self.run_bugfix(
+            fake,
+            run="bugfix-opt-in",
+            bug_slug="bug-opt-in",
+            with_code_context=True,
+            with_simplify=True,
+            with_evidence=True,
+        )
+        self.assert_workflow_status(state, "completed")
+        self.assertIn("speckit.delivery.context", fake.calls)
+        self.assertIn("speckit.simplify.scan", fake.calls)
+        self.assertEqual(fake.calls.count("speckit.bug.test"), 1)
 
     def test_full_bugfix_bounded_repair_preserves_original_fix_and_test_reports(self):
         fake = FullWorkflowConsumers(

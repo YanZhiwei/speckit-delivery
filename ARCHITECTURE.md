@@ -110,10 +110,13 @@ Runtime seals validation in the original PR/MR and derives integration from
 locally available Git history. Installation, upgrade, and bootstrap records
 remain operational one-offs owned by the project's evidence root.
 
-Package README is owned by Docs Sync and runs before review in every lane. It
-derives content from the package manifest and public surface; comparable-project
-research informs structure, not copied prose. Projection sync still owns
-generated documentation, and review still owns correctness judgment.
+Package README is owned by Docs Sync and is screened before review in every
+lane. Bugfix and Lightweight dispatch it only for a README-affecting, uncertain,
+required, or explicitly requested surface; Feature keeps its governed package
+README contract. It derives content from the package manifest and public
+surface; comparable-project research informs structure, not copied prose.
+Projection sync still owns generated documentation, and review still owns
+correctness judgment.
 
 Direct workflows pass explicit `delivery_run`, a canonical on-disk packet path,
 and the actual gate choice across host processes. Only a shared-session router
@@ -125,10 +128,13 @@ The portable runtime helper is installed at
 `.specify/extensions/delivery/scripts/delivery_runtime.py`. It stores only
 coordinator bookkeeping under `.specify/delivery/<delivery_run>/runtime/`, keeps
 canonical planning/evidence artifacts at the run root, and persists pending owner
-inputs/results across host processes. It can skip a dispatch only from a current
-valid result; missing, stale, malformed, or tampered evidence blocks instead of
-becoming a pass. Quality, Standards, Reviewer, Core, Ralph, Evidence, and Close
-remain the owners of semantic judgments and product/Git/remote mutations.
+inputs/results across host processes. New Workflow Runs bind one target ref,
+target head, and merge base at init; Review, ADR, README, Evidence, and PR
+closeout reuse that identity while legacy Runs retain their recorded behavior.
+It can skip a dispatch only from a current valid result; missing, stale,
+malformed, or tampered evidence blocks instead of becoming a pass. Quality,
+Standards, Reviewer, Core, Ralph, Evidence, and Close remain the owners of
+semantic judgments and product/Git/remote mutations.
 The outgoing Review Fix dispatch runs through the Runtime's per-run lock. Spec
 Kit still invokes the native repair owner. Recovery retains its original attempt.
 The packaged task-close companion validates the configured Feature closure

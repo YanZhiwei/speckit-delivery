@@ -376,7 +376,8 @@ block Handoff. If checks are `unavailable`, stop unless project policy allows
 acceptance and the user has accepted the exact Evidence limitation. In a shared
 session use `present --name repository-checks --input <canonical evidence path>`
 and wait for the user's reply. Record it with `decide --name repository-checks
---choice approve --source user-reply --quote <actual reply>`, then rerun Handoff.
+--choice approve --source user-reply --quote <actual reply> \
+--presentation-id <current-presentation-id>`, then rerun Handoff.
 
 For a run-bound ready result, invoke `handoff-check --record-result --run
 <delivery_run> --file <exact-body-path>` only after completing these checks.

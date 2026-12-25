@@ -4,7 +4,7 @@
 未配置的命令写为“未配置”或 UNRESOLVED，不能编造命令或把未执行写成通过。
 -->
 
-<!-- sd-governance: quality-gates@3 -->
+<!-- sd-governance: quality-gates@4 -->
 # [PROJECT_NAME] 质量门
 
 本文件拥有项目的实际检查入口、前提、责任边界和已知限制。语言语义约定放在
@@ -37,7 +37,7 @@
 | 格式、lint、类型、复杂度、测试收集 | 项目原生工具与 CI | `[NATIVE_TOOL_CONFIGS]` |
 | 测试分层、发现、选择与隔离 | 测试策略与原生 runner | `docs/development/testing-policy.md` 或已有等价文档 |
 | DRY、职责、依赖方向、公共契约 | Standards Review、Simplify 或 ADR | `docs/README.md`、`docs/architecture/`、`docs/decisions/README.md` |
-| 需求与任务验收 | Spec、Plan、Tasks 与项目验收流程 | `[FEATURE_AND_TASK_PATHS]` |
+| 需求、缺陷与任务验收 | Feature 的 Spec、Plan、Tasks，或 Bugfix 的评估与回归 | `[FEATURE_AND_TASK_PATHS]` 和实际绑定的 Bug 评估 |
 | README 与长期文档结构 | Docs Sync 与文档结构守卫 | `docs/README.md`、`.specify/extensions/docs-sync/docs-sync-config.yml` |
 | 交付证据与例外 | Delivery 或项目证据拥有者及审批规则 | `.specify/memory/constitution.md`、`[EVIDENCE_POLICY]` |
 
@@ -47,7 +47,11 @@
 ## 3. SDD 与交付门禁
 
 - Feature、Bugfix 和 Lightweight 的路线选择、计划与审批遵守 Constitution 和
-  `AGENTS.md`；Spec、Plan、Tasks 与 Evidence 按项目 artifact policy 管理。
+  `AGENTS.md`。工件管理和原生收口遵循项目 `artifact_policy` 及已安装 Delivery 协议。
+- Story 验收按已绑定 Spec 的场景和 Plan 的约束选用项目真实检查，在当前候选记录
+  命令、工作目录、结果和覆盖范围。Bugfix 回归对照评估中的复现与修复前后结果。
+  最终候选按实际改动核对跨 Story、跨模块及项目要求的检查。远端 CI 结论取自实际
+  PR 的对应候选提交。分别注明哪些证据属于 Story、最终候选或远端 CI。
 - [INSTALLED_DELIVERY_CONFIG_AND_HOOKS]：记录实际安装的 Delivery 配置、宿主入口、
   必选与可选 Hook，以及未启用能力的限制。
 - [QUALITY_PROFILE_SELECTION]：记录各源码族的 Quality Profile、匹配路径、发现文件、

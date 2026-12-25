@@ -3,6 +3,9 @@
 Keeps architectural decisions durable while Spec Kit feature artifacts evolve. Configure ADR and context paths in the installed `decision-config.yml`.
 
 New decisions always start from the same [ADR template](templates/adr.md).
+中文项目可参考 [Python ORM 选型 ADR 示例](examples/python-orm-selection.md)，其中展示
+代码职责、Repository 依赖方向、事务边界、迁移风险、长期不变量和设计漂移检测的写法。
+该文件是教学示例；实际使用时必须替换为项目已经核实的路径、契约、版本和测试。
 Extract a durable decision from the native Spec, Plan, and relevant supporting
 files only when it changes a long-lived contract or mechanism. Do not create
 an ADR just to record a Feature, or duplicate an applicable existing decision.

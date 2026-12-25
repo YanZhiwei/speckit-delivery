@@ -9,10 +9,12 @@ that packet and owns reproduction, root-cause diagnosis, and red evidence; it do
 not repeat structural research or require a full Feature spec.
 
 Supply required `delivery_run=<safe-id>`, a separate normalized `bug_slug`, and a
-verified `runtime_python` invocation, reusing them on resume. Explore persists the
-canonical packet and expected Bug reference before exit. Official Assess writes
-only its Bug assessment, not the external packet. Runtime binds and presents that
-exact expected file plus the proposal; the Delivery
+verified `runtime_python` invocation, reusing them on resume. `target_ref` is
+bound at runtime initialization when supplied by the Workflow and is reused by
+Review, ADR checks, README screening, Evidence, and `pr-ready`. Explore persists
+the canonical packet and expected Bug reference before exit. Official Assess
+writes only its Bug assessment, not the external packet. Runtime binds and
+presents that exact expected file plus the proposal; the Delivery
 `action=bind-assessment` coordinator then verifies the actual assessment, records
 its reference/hash and the real assessment-gate choice in the run packet. Decision
 Context writes only its own context. A fresh run stops on slug/output collision;
@@ -22,8 +24,16 @@ it never guesses another or latest Bug.
 specify workflow run bugfix-delivery --input delivery_run=retry-fix-01 --input bug_slug=duplicate-retry --input report="Retries duplicate notifications"
 ```
 
-The assessment gate shows current/candidate directory trees, fault path, evidence,
-repair/test scope, exclusions, and risks before approval. Missing reproduction or
+The assessment gate shows the current and candidate trees, the official
+assessment's related code and design section, reproduction evidence, repair/test
+scope, exclusions, and risks. The section follows the shared
+[assessment traceability contract](../../extensions/delivery/templates/exploration.md#bugfix-assessment-traceability).
+For each applicable ADR, the assessment proposes whether to reference it,
+amend its explanation in the reviewed candidate, or supersede it through
+Feature. The existing final Review covers the exact ADR amendments in the same
+PR as the fix. See [ADR disposition in Bugfix](../../extensions/delivery/templates/exploration.md#adr-disposition-in-bugfix).
+
+Missing reproduction or
 critical evidence blocks fixing. New capability, material architecture, or durable
 contract changes stop this workflow and resume Feature with the same evidence;
 multiple files alone do not require escalation. See the
@@ -33,6 +43,13 @@ Native `bug.test` runs for every Bugfix. To opt into an additional regression
 Skill, explicitly configure `skill_routes.test` and pass
 `with_mature_skill_test=true`. Without both, the native regression path owns
 verification. The companion never replaces it.
+
+`with_code_context=true` opts into a focused post-Explore context refresh;
+Explore and the official assessment remain mandatory. `with_simplify=true` opts
+into the Simplify scan and its bounded approval/application path; it is not part
+of the default Bugfix cost. Package README judgment is screened from the actual
+outgoing diff and runs only for a README-affecting/uncertain/required surface, or
+when `with_package_readme=true` is requested.
 
 Simplify candidates are optional: a recorded rejection skips application, while
 accepted candidates are applied through the approved Bugfix continuation and

@@ -49,9 +49,11 @@ a new protocol run; do not give interrupted work a new run ID to reset budgets.
 ## Start, bind, and resume
 
 1. `init --run <id> --lane feature|bugfix|lightweight` creates one checkpoint or
-   validates the same existing identity. A Bugfix run also requires its explicit
-   lowercase kebab-case `--bug-slug`; other lanes reject one. Init does not
-   fabricate final evidence.
+   validates the same existing identity. New Workflow Runs also pass
+   `--target-ref`; Runtime stores its canonical ref, target head, and merge base
+   before owner stages. A Bugfix run requires its explicit lowercase kebab-case
+   `--bug-slug`; other lanes reject one. Init does not fabricate final evidence.
+   Legacy checkpoints without a target binding keep their recorded behavior.
 2. After Core Specify, the coordinator runs `bind --run <id> --feature-dir <path>`
    with the **actual** Feature path returned by Core. A portable workflow may instead
    use `bind --run <id> --feature-from-packet <run>/exploration.md` only when that
@@ -67,7 +69,9 @@ a new protocol run; do not give interrupted work a new run ID to reset budgets.
    than guessing one. `resume --run <id> [--json]` returns the same authoritative
    status plus the pending owner/action. Neither command executes that action or
    reopens valid approvals. Unfinished reservations and missing/stale results are
-   explicit blockers or next actions, not an empty budget.
+   explicit blockers or next actions, not an empty budget. A failed Workflow
+   shell step is not a paused gate: inspect its captured stderr, repair the host
+   command or interpreter, and resume the same engine occurrence with this Run.
 5. `active` (no `--run`) is read-only run discovery for the argument-less Spec
    Kit hook adapters in `templates/hooks.md`. It returns `selection:
    single|none|ambiguous`, full status for every non-terminal run under
@@ -116,16 +120,19 @@ Inline Route must likewise stop for a blocked or missing Doctor verdict.
 ## Present and record an actual decision
 
 Before a human gate, `present --run <id> --name <gate> --input <path> ...` stores
-exact hashes of the files being shown. After the gate, `decide --run <id>
---name <gate> --choice approve|reject --source workflow-gate|user-reply|imported`
-verifies those same bytes and records the actual supplied choice plus its source.
-A portable Workflow uses `workflow-gate`; a shared-session reply uses
-`user-reply` and must include `--quote "<the user's exact words>"`. `imported`
-is for an explicitly migrated historical decision; `unspecified` is legacy and
-is reported as missing provenance. `workflow-gate` requires the actual
-`--workflow-run` engine identity; do not use it for an inline self-approval. A
-changed file requires a fresh presentation;
-do not replace the pre-gate fingerprint to make an old choice fit.
+exact hashes of the files being shown and returns a `presentation_id`. After the
+gate, `decide --run <id> --name <gate> --choice approve|reject
+--source workflow-gate|user-reply|imported` verifies those same bytes and records
+the actual supplied choice plus its source. A portable Workflow uses
+`workflow-gate`; a shared-session reply uses `user-reply`, must include
+`--quote "<the user's exact words>"`, and must pass the `presentation_id` from
+the current question. Re-presenting the same bytes creates a new ID, so an old
+reply cannot be attached to the new gate. `imported` is for an explicitly
+migrated historical decision; `unspecified` is legacy and is reported as
+missing provenance. `workflow-gate` requires the actual `--workflow-run` engine
+identity; do not use it for an inline self-approval. A changed file requires a
+fresh presentation; do not replace the pre-gate fingerprint to make an old
+choice fit.
 
 The native scope/design/Slice writer still records its required receipt and
 semantic input manifest. Runtime decision receipts record what was presented and
@@ -358,10 +365,12 @@ remain current. Review depends on current Quality and Standards results.
 A project opts in by tracking `.specify/adr-review.json`. It maps each
 project-relative ADR Markdown path to an array of literal project-relative file
 paths or directory prefixes ending in `/`. The ADR file itself is implicit.
-Use the repository's target branch as `origin/HEAD` (falling back to
-`origin/main`) and keep that remote-tracking ref current before final Review.
-Delivery uses the target SHA and its merge base with HEAD. It checks committed,
-staged, unstaged and nonignored untracked paths, including both sides of renames.
+New Workflow Runs bind `target_ref`, its `target_head`, and `merge_base` during
+Runtime init; ADR Review, README screening, Evidence and PR readiness reuse that
+same binding. A legacy Run without the binding keeps the previous `origin/HEAD`
+(falling back to `origin/main`) behavior. Bound target movement blocks instead of
+silently changing the reviewed base. Delivery checks committed, staged, unstaged
+and nonignored untracked paths, including both sides of renames.
 Editing the map requires reviewing all ADRs registered by the old or new map.
 
 When the pending outgoing-diff input has `adr_review`, it provides `target`,
@@ -648,7 +657,7 @@ this path when Review was blocked, incomplete, or became stale before approval.
    and its ADR dispositions. If the engine cannot present a new report at that
    node (for example, an earlier report was already shown), use
    `present --name review` in the shared session, show the exact original report
-   it names, and use `decide --name review --source user-reply --choice <approve|reject> --quote <exact-reply>`
+   it names, and use `decide --name review --source user-reply --choice <approve|reject> --quote <exact-reply> --presentation-id <current-presentation-id>`
    for the actual decision. Only after approval run
    `core-finish --apply-reviewed-adrs`. Preserve the engine ledger.
 
@@ -659,13 +668,16 @@ Default delivery reuses existing evidence instead of creating another report.
 Core Feature uses the Story and Review receipts; Bugfix and Lightweight use
 their current native Quality, Standards and Review receipts. `core-finish` and
 `pr-ready` return a short `pr_summary` with the reviewed HEAD, actual verified
-results and changed ADR references. Use that summary in the one ordinary PR;
-do not copy local receipt files or test logs into an ADR or PR body.
+results and changed ADR references. Use that summary in the repository's PR,
+MR, or existing integration record. Add a concise acceptance summary with shared
+references to the checks actually run. Keep native receipt files and logs with
+their owner. Publish implementation and approved ADR changes as one candidate.
 
 `ready-for-pr` is a local verification result, not permission to publish and
 not a claim that repository CI passed. With separate authority, publish the
-exact candidate on the named branch, then use provider checks and PR status as
-the sources for CI and the observed outcome. A Core run with approved ADR edits
+exact candidate on the named branch through the project's existing Git workflow.
+Use that change record for CI observations on its actual candidate, and retain
+its observed merge or close outcome there. A Core run with approved ADR edits
 still to commit reports `adr-commit-required` in both `core-finish` and `status`,
 with the exact paths to commit. `status` reads completed Story receipts as history
 and checks the pending ADR closeout against the approved Review. It does not
@@ -677,13 +689,15 @@ Do not change source or tests in that commit.
 Bugfix/Lightweight keep the original archive path behind `with_evidence=true`.
 Use it for a project that deliberately needs a durable verification snapshot,
 sealed Git integration proof, or tracked Evidence/Close. Its Handoff and
-provider-check policies still apply when selected. The default branch never
-uses absence of an `evidence.md` file as a reason to wait for the first PR or CI.
-Git reconciliation applies to sealed Evidence only; ordinary PR outcomes come
-from the provider without backfilling a second SD record.
+provider-check policies still apply when selected. With Git outcome policy, seal
+Evidence against the reviewed candidate before publication and include it in the
+same PR or MR as the implementation and ADR. Git `reconcile` uses the sealed
+record and locally available target history. Ordinary changes can record CI and
+integration in the original change record.
 
 On `ready-for-pr`, Runtime saves the verified candidate's branch, target,
-reviewed HEAD and candidate HEAD alongside existing receipts. Explicit
+reviewed HEAD and candidate HEAD alongside existing receipts. GitHub projects
+can optionally use the read-only observation commands. Explicit
 `pr-link --run <id> --pr <number-or-GitHub-URL>` matches the target repository
 configured in local Git and the observed PR number, source/base branches and
 exact candidate HEAD. `pr-refresh --run <id>` observes only that saved PR,
@@ -698,7 +712,7 @@ observation, not the content-equivalence proof of sealed Git Evidence.
 
 Governed Evidence/Handoff runs use `present --name review` before the final human gate. Read the
 returned `review_report` and record the actual subsequent reply with
-`decide --name review --choice approve --source user-reply --quote <actual reply>`.
+`decide --name review --choice approve --source user-reply --quote <actual reply> --presentation-id <current-presentation-id>`. The ID must be copied from the current `present` result.
 Workflows bind the corresponding presentation and gate result by step ID. The
 record is bound to the Review occurrence, native receipt, and project snapshot.
 For changed ADRs, the report shows the exact proposed dispositions and the same

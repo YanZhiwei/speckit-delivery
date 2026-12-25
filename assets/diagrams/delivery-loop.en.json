@@ -6,7 +6,7 @@
   "width": 1120,
   "height": 760,
   "title": "Default Feature closure",
-  "subtitle": "Native Spec/Plan/Tasks · Story/Ralph · one final Review · PR observation",
+  "subtitle": "Native Spec/Plan/Tasks · Story/Ralph · one final Review · one PR/MR · CI outcome",
   "nodes": [
     {
       "id": "context",
@@ -119,8 +119,8 @@
       "y": 520,
       "width": 220,
       "height": 78,
-      "label": "PR status",
-      "sublabel": "pr-link · pr-refresh · status",
+      "label": "PR / MR",
+      "sublabel": "code · ADRs · acceptance evidence · project Git flow",
       "fill": "#f0fdfa",
       "stroke": "#14b8a6",
       "flat": true
@@ -132,8 +132,8 @@
       "y": 520,
       "width": 220,
       "height": 78,
-      "label": "Outcome",
-      "sublabel": "actual PR · merge / close",
+      "label": "Actual outcome",
+      "sublabel": "CI · merge / close · project change record",
       "fill": "#f8fafc",
       "stroke": "#64748b",
       "flat": true
@@ -248,7 +248,7 @@
   "legend": [
     { "flow": "control", "label": "Planning + approval" },
     { "flow": "write", "label": "Story implementation" },
-    { "flow": "read", "label": "Review + PR outcome" },
+    { "flow": "read", "label": "Review · PR/MR · CI outcome" },
     { "flow": "feedback", "label": "Recovery path" }
   ],
   "footer": "fireworks-tech-graph · Style 1",

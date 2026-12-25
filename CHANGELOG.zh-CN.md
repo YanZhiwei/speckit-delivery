@@ -7,6 +7,32 @@
 
 下一版本的变化将在这里记录。
 
+## [0.11.1] - 2026-12-25
+
+### 新增
+
+- 新 Run 在 Runtime 初始化时绑定唯一的目标 ref、目标提交和 merge base；Review、ADR 检查、Package README 筛选、Evidence 和 PR readiness 复用同一目标身份。
+- 为 `user-reply` 审批增加绑定当前展示的 `presentation_id`，旧展示的回复不能审批新快照。
+- 将项目 `docs/` 中的语言规范通过 Decision Context 传递到 Spec、Plan、Tasks 和 Review，同时保持官方 Spec Kit 模板和原生命令归属不变。
+- 增强 ADR 长期维护填写引导，新增中文 Python ORM 选型示例，覆盖代码边界、依赖方向、不变量、风险和设计漂移检测。
+- 新增平台无关的下游收口示例，说明如何在同一个 PR/MR 中交付代码、已批准 ADR、验收证据、CI 和合并结果；GitHub PR 观察保持可选。
+- 为干净项目安装验证增加无模型 Windows launcher 暂停/恢复 smoke。
+
+### 变更
+
+- Bugfix 的 Code Context 和 Simplify 改为按需启用；Native `bug.test`、Quality、Standards 和独立 Review 仍保留在默认路径。
+- Bugfix 的 Package README 改为根据 outgoing diff 和项目策略筛选，不再无条件派发。
+- 扩充治理模板，覆盖 Story/worktree 执行、Spec/Plan/Tasks 到长期文档的沉淀、ADR 归属、Harness 恢复和语言规范质量门。
+- Story 快照改为批量识别 Git 变化，干净路径复用 index blob，减少逐文件 Git 调用。
+- README 和默认闭环图改为以项目已有 PR/MR 流程为主线，GitHub 状态观察作为可选能力。
+
+### 修复
+
+- 绑定 Run 的目标 ref 发生移动或传入不一致时，在 Review 前阻断，避免静默改用另一条基线。
+- 在 Spec Gate 前校验 Core Story 标题，在 Story handoff 前校验 Task 到 Story 的归属和连续性。
+- 干净 Bundle 安装保持官方 Spec Kit 规划模板和渲染命令不变。
+- 区分 Windows shell 步骤失败和 Workflow Gate 暂停，并保留同一 engine Run 供恢复。
+
 ## [0.11.0] - 2026-12-24
 
 ### 新增

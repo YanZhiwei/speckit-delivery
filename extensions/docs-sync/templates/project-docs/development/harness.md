@@ -4,7 +4,7 @@ Git 策略及实际验证实例化到 docs/development/harness.md。已有等价
 删除本注释与不适用行，替换所有占位符；安装、可发现、可执行必须分别核实。
 -->
 
-<!-- sd-governance: harness@2 -->
+<!-- sd-governance: harness@3 -->
 # [PROJECT_NAME] Harness 使用契约
 
 本文件拥有本项目编码宿主的入口、指令可达性、共享文件、恢复前提与验证能力。
@@ -45,10 +45,15 @@ Git 策略及实际验证实例化到 docs/development/harness.md。已有等价
 使用；具体规则见 Agent 入口和宪法。记录本项目实际能力及限制：
 [VERIFIED_TOOL_AND_PERMISSION_BOUNDARIES]。宿主配置不能绕过项目授权。
 
-并行 worktree、跨会话及恢复前提：[VERIFIED_WORKSPACE_AND_RESUME_REQUIREMENTS]。
-引用已安装 SD 的原生协议和项目 artifact policy；不要复制状态字段、重建审批、
-重置尝试预算或从最近文件猜测活动 Run。未支持的跨工作区恢复明确标注。
-秘密与个人绝对路径不进入共享文档或安装示例。
+项目支持的并行隔离、跨会话和恢复方式见 [VERIFIED_WORKSPACE_AND_RESUME_REQUIREMENTS]。
+恢复时通过已安装 SD 的状态入口核对确切 Run、当前分支、工作区和检查点。Feature 核对
+绑定的 Spec 目录与当前 Story，Bugfix 核对正式评估路径及待处理阶段。已有 Story 提交
+或待核验结果时，从原检查点继续。
+
+`ephemeral` 模式的规划工件和本地 Runtime 状态依赖原工作区。需要迁移时，遵循已安装
+Runtime 的跨工作区导出、导入协议，核对目标工作区的 Git 基准和相关文件。`tracked`
+模式可从 Git 获取已跟踪工件，本地 Runtime 状态仍需按协议迁移。无法恢复的输入应列为
+明确阻塞，保留原有批准和尝试次数。共享文档和安装示例使用脱敏或项目相对路径。
 
 <!-- sd-section: reproducible-verification -->
 ## 4. 可复现验证

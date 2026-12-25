@@ -216,14 +216,15 @@ def run_planning_checkpoint_smoke(
     )
     approved = [bindings[name] for name in ("spec", "plan", "tasks")]
     presentation_inputs = [item for name in decision_docs for item in ("--input", name)]
-    json_output(runtime_cli(
+    presentation = json_output(runtime_cli(
         helper, project, "present", "--run", run, "--name", "design",
         *presentation_inputs, "--json",
     ))
     json_output(runtime_cli(
         helper, project, "decide", "--run", run, "--name", "design",
         "--choice", "approve", "--source", "user-reply",
-        "--quote", "Approve these design files for the installation fixture.", "--json",
+        "--quote", "Approve these design files for the installation fixture.",
+        "--presentation-id", presentation["presentation_id"], "--json",
     ))
 
     analyze = json_output(

@@ -629,7 +629,7 @@ def _check_core_feature_workflow(workflow: dict[str, Any], errors: list[str]) ->
         "runtime-init": ("--story-mode", "--core-flow"),
         "spec-present": ("--name scope", "--binding spec", "--show-original"),
         "design-present": ("--name design", "--show-original"),
-        "story-handoff": (" story-prepare ",),
+        "story-handoff": (" story-prepare ", "--workflow-run {{ context.run_id }}", "--target-ref {{ inputs.target_ref }}"),
         "review-initial-begin": (" begin ", "--stage review"),
         "review-initial-record": (" record ", "--stage review"),
         "core-finish": (" core-finish ", "--apply-reviewed-adrs"),
@@ -1114,6 +1114,10 @@ def _check_review_workflow(
         slug_input = workflow.get("inputs", {}).get("bug_slug", {})
         if slug_input.get("type") != "string" or slug_input.get("required") is not True:
             errors.append(f"{label}: bug_slug must be an explicit required string input")
+        for optional in ("with_code_context", "with_simplify", "with_package_readme"):
+            option = workflow.get("inputs", {}).get(optional, {})
+            if option.get("type") != "boolean" or option.get("default") is not False:
+                errors.append(f"{label}: {optional} must default to false")
         for step_id in ("assess", "fix", "regression-test"):
             for step in by_id.get(step_id, []):
                 if "slug={{ inputs.bug_slug }}" not in str(step.get("input", {}).get("args", "")):
@@ -1169,6 +1173,8 @@ def _check_runtime_guards(
 
     if "runtime-init" not in top or "delivery_runtime.py" not in str(top["runtime-init"].get("run", "")) or " init " not in str(top["runtime-init"].get("run", "")):
         errors.append(f"{label}: runtime-init must initialize the Delivery runtime")
+    if "target_ref" in workflow.get("inputs", {}) and "--target-ref {{ inputs.target_ref }}" not in str(top.get("runtime-init", {}).get("run", "")):
+        errors.append(f"{label}: runtime-init must bind the declared target_ref before owner stages")
     step_ids = list(top)
     doctor = top.get("delivery-doctor", {})
     doctor_guard = top.get("doctor-require", {})
@@ -1277,17 +1283,21 @@ def _check_runtime_guards(
         simplify_if = candidates[0] if len(candidates) == 1 else None
         if not simplify_if or simplify_if.get("type") != "if" or "steps.simplify-needs.output.stdout == 'true'" not in str(simplify_if.get("condition")):
             errors.append(f"{label}: simplification verification must be conditional")
-        if workflow_id == "lightweight-delivery":
+        if workflow_id in {"lightweight-delivery", "bugfix-delivery"}:
             request = top.get("simplify-if-requested", {})
             requested_steps = _walk_steps(request.get("then", []))
             scan = by_id.get("simplify", [])
+            expected_condition = (
+                "{{ inputs.with_simplify or inputs.with_mature_skill_simplify }}"
+                if workflow_id == "lightweight-delivery" else "{{ inputs.with_simplify }}"
+            )
             if (request.get("type") != "if"
-                    or request.get("condition") != "{{ inputs.with_simplify or inputs.with_mature_skill_simplify }}"
+                    or request.get("condition") != expected_condition
                     or workflow.get("inputs", {}).get("with_simplify", {}).get("default") is not False
                     or len(scan) != 1 or scan[0] not in requested_steps
                     or simplify_if not in requested_steps
                     or not all(node in requested_steps for node in by_id.get("simplify-needs", []))):
-                errors.append(f"{label}: default Lightweight must not dispatch a Simplify scan without a request")
+                errors.append(f"{label}: default {workflow_id} must not dispatch a Simplify scan without a request")
 
 
 def _check_package_readme_workflow(
@@ -1309,7 +1319,7 @@ def _check_package_readme_workflow(
             by_id.setdefault(str(step.get("id")), []).append((index, step))
 
     matches = by_id.get("package-readme", [])
-    if workflow_id == "lightweight-delivery":
+    if workflow_id in {"lightweight-delivery", "bugfix-delivery"}:
         gates = by_id.get("package-readme-if-needed", [])
         guards = by_id.get("package-readme-needed", [])
         dispatches = [step for step in _walk_steps(steps) if step.get("command") == "speckit.docs-sync.package-readme"]

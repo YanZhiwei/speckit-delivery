@@ -38,9 +38,11 @@ Classify results as:
 - missing evidence.
 
 In pre-spec discovery mode, return terminology and constraints without selecting a solution.
-Use the Project context for Spec Kit stages section of the installed Delivery
-`templates/exploration.md` when available. Follow applicable SDD Harness and
-project-documentation links from the project entry and Constitution. For Specify,
+Use Project context for Spec Kit stages and Applicable language conventions in
+the installed Delivery `templates/exploration.md` when available. Follow the SDD
+Harness and project-documentation links from the project entry and Constitution.
+Record the affected paths, applicable language rules with exact document sections,
+and the stages that need each rule in the existing Decision Context. For Specify,
 provide only the relevant guidance for requirements and acceptance; for Plan,
 reference the design, configuration and verification sections when applicable.
 Report exact headings, config keys or ADR IDs/statuses and why they matter,

@@ -86,8 +86,10 @@ observation request and no result is `not-run`.
 
 ### 2. Bind evidence to this reviewed change
 
-Resolve the live base, `reviewed_head`, merge-base, outgoing diff, and changed
-paths, including staged, unstaged, deleted, and relevant untracked content. Read
+For a newly bound Run, use Runtime's `delivery_target.target_head` and
+`delivery_target.merge_base`; legacy Runs may resolve their live base from the
+recorded target ref. Bind `reviewed_head`, the outgoing diff, and changed paths,
+including staged, unstaged, deleted, and relevant untracked content. Read
 the applicable project verification configuration, CI definitions, hooks, and
 changed code. Map every material surface to the narrowest credible evidence:
 build or typecheck for compiled code, focused tests for behavior, integration or

@@ -3,8 +3,10 @@
 This is the SD-scoped compatibility contract for the installed Core Spec Kit
 commands. It is installed at `.specify/extensions/delivery/templates/core-adapter.md`.
 Read this file in full when an SD Feature run crosses a Core planning stage into
-Ralph execution, or when the caller supplies a Core-stage result. It adapts the
-installed prompts; it does not replace or edit them.
+Ralph execution, or when the caller supplies a Core-stage result. Pass SD context
+through the native commands and preserve the installed official prompts and
+Core templates. Follow [Native Feature artifacts](exploration.md#native-feature-artifacts)
+when supplementing the generated Markdown with project context.
 
 ## Artifact language
 

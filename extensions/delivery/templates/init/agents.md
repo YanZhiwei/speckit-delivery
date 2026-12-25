@@ -4,7 +4,7 @@
 不要把模板中的目录、命令或规则当成项目已存在的事实。
 -->
 
-<!-- sd-governance: agents@2 -->
+<!-- sd-governance: agents@4 -->
 # [PROJECT_NAME] 项目协作与工程规则
 
 本文件是 Agent 在 [PROJECT_NAME] 仓库的工作入口。`.specify/memory/constitution.md`
@@ -22,7 +22,8 @@ Tasks 和 Analyze 遵守宪法和适用的项目规则。
 2. `[PROJECT_ARCHITECTURE_DOCS]`：当前实现地图、边界与设计取舍。
 3. `[PROJECT_QUALITY_DOC]`：实际质量入口、前提、CI 覆盖与已知限制。
 4. `[PROJECT_TESTING_POLICY]` 与 `[PROJECT_HARNESS_DOC]`：测试策略、宿主入口和能力限制。
-5. `[LANGUAGE_STYLE_DOCS]`：本项目实际使用语言的语义约定。
+5. `[LANGUAGE_STYLE_DOCS]`：按本项目实际模块或路径关联适用语言规范。跨语言改动分别
+   查阅受影响路径的约定，按项目优先级核对更深层的指令。
 6. `docs/README.md` 与 `docs/decisions/README.md`：文档与 ADR 规则。
 7. [PROJECT_CODE_GOVERNANCE_REFERENCE_OR_REASON]：跨语言代码设计、重构与维护规则。
 
@@ -61,9 +62,14 @@ Feature 评估。
 <!-- sd-section: planning-and-evidence -->
 ### 0.2 规划、执行与证据
 
-- 使用 Core 实际绑定的 Feature 目录，`tasks.md` 是唯一执行队列；按已安装 SD
-  协议核对依赖、前置条件、审批与收口，不另建队列。
+- 开始或恢复前确认已绑定的 Run 和 Feature 目录或 Bug 评估。Feature 的 `tasks.md`
+  是唯一执行队列。Bugfix 按已批准的 `assessment.md`、复现证据和回归范围继续。
+- Feature 使用 Story 模式时，在已绑定的分支和 worktree 按 `tasks.md` 顺序执行。
+  已在 Feature worktree 时继续使用该工作区。每个 Story 通过验收后，在已有授权下
+  提交一次，提交信息包含 Story ID。禁止为单个 Story 开分支或子 worktree。
+  验收、入账和恢复细节见已安装 Ralph 的 Story 模式协议。
 - 并行 Agent 工作仅在用户或适用规则明确要求时使用；先解决路径重叠和共享契约。
+  项目实际支持的隔离和恢复方式见 `[PROJECT_HARNESS_DOC]`。
 - 工件策略、长期记录与例外按 Constitution 和项目配置执行；文档与 ADR 按各自
   索引维护。证据写入 `[PROJECT_EVIDENCE_OWNER]`，不创建第二份权威记录。
 - 按质量文档记录真实执行和未覆盖范围；范围、HEAD 或相关输入变化后刷新受影响证据。

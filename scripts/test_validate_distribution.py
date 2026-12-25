@@ -650,7 +650,7 @@ class DistributionContractTest(unittest.TestCase):
         root = self.fixture()
         path = root / "workflows/bugfix-delivery/workflow.yml"
         workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
-        node = next(step for step in workflow["steps"] if step.get("id") == "package-readme")
+        node = next(step for step in validator._walk_steps(workflow["steps"]) if step.get("id") == "package-readme")
         node["input"]["args"] = node["input"]["args"].replace("lane=bugfix ", "")
         path.write_text(
             yaml.safe_dump(workflow, sort_keys=False, allow_unicode=True),
@@ -734,7 +734,7 @@ class DistributionContractTest(unittest.TestCase):
                 root = self.fixture()
                 path = root / "workflows" / workflow_id / "workflow.yml"
                 workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
-                expected = "package-readme-if-needed" if workflow_id == "lightweight-delivery" else "package-readme"
+                expected = "package-readme-if-needed"
                 workflow["steps"] = [step for step in workflow["steps"] if step.get("id") != expected]
                 path.write_text(
                     yaml.safe_dump(workflow, sort_keys=False, allow_unicode=True),
@@ -772,8 +772,9 @@ class DistributionContractTest(unittest.TestCase):
         path = root / "workflows" / "bugfix-delivery" / "workflow.yml"
         workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
         steps = workflow["steps"]
-        node = next(step for step in steps if step.get("id") == "package-readme")
-        steps.remove(node)
+        gate = next(step for step in steps if step.get("id") == "package-readme-if-needed")
+        node = next(step for step in gate.get("then", []) if step.get("id") == "package-readme")
+        gate["then"].remove(node)
         steps.append(node)
         path.write_text(
             yaml.safe_dump(workflow, sort_keys=False, allow_unicode=True),
@@ -781,7 +782,7 @@ class DistributionContractTest(unittest.TestCase):
         )
         errors = validator.validate(root)
         self.assertTrue(
-            any("before review-loop" in error for error in errors), errors
+            any("package-readme" in error for error in errors), errors
         )
 
     def test_package_readme_command_and_template_must_ship(self) -> None:

@@ -302,8 +302,9 @@ Every approval is the user's actual reply, not the assistant's judgment. At each
 formal Delivery gate, present the exact current inputs and one explicit
 question, stop, and wait for the answer. Record a formal gate only with
 `decide --name <gate> --choice <actual> --source user-reply --quote "<the user's
-exact words>"`; a portable Workflow passes `--source workflow-gate` because the
-engine gate supplied the choice. A stage review continues without creating a
+exact words>" --presentation-id <current-presentation-id>`; the ID comes from the
+current `present` result and changes whenever the gate is presented again. A
+portable Workflow passes `--source workflow-gate` because the engine gate supplied the choice. A stage review continues without creating a
 Delivery approval. Never run `present` and `decide --choice approve` in
 the same turn; never infer approval from a ready verdict, passing checks, a
 recommendation, elapsed time, or an earlier conversation. A presentation whose
@@ -351,9 +352,12 @@ the command/template's transport contract; context alone does not cross processe
 From a host tool without a live operator terminal, invoke `specify workflow
 run` or `resume` through the installed
 `.specify/extensions/delivery/scripts/delivery_workflow.py` launcher. It gives
-Spec Kit non-interactive stdin so a pending gate pauses. Use a live operator
-terminal to answer that gate, or the shared-session route with a new actual
-reply and the valid existing SD checkpoint. Preserve any aborted engine ledger.
+Spec Kit non-interactive stdin so a pending gate pauses. A failed shell step is
+not a paused gate: inspect its captured stderr, especially on Windows for cmd
+AutoRun or Python-interpreter resolution, fix the host command, and resume the
+same engine Run with the same Delivery ID. Use a live operator terminal to
+answer a paused gate, or the shared-session route with a new actual reply and
+the valid existing SD checkpoint. Preserve any aborted engine ledger.
 In shared-session orchestration, explicitly preserved context remains allowed
 until a real run location is assigned. Never move an assigned canonical packet
 when the Feature/bug identity later becomes known.
@@ -425,14 +429,16 @@ marker means the stage check passed. It grants no approval. A material scope
 change returns to scope approval. A missing file, changed required input, or
 language mismatch returns to the affected stage for correction and recheck.
 
-For Bugfix, pass exploration to `speckit.bug.assess`, which retains ownership of
-reproduction and root-cause diagnosis. At its assessment gate, show both trees,
-the fault path, red evidence, proposed repair, and excluded scope before asking
-for scope approval. Missing reproduction is not a confirmed diagnosis or
-permission to fix. Escalate to Feature only for new capability, material
-architecture, or durable-contract decisions; carry evidence forward rather than
-repeating the investigation. If a direct workflow must change lanes, stop it and
-resume the appropriate workflow after explaining the reason.
+For Bugfix, pass exploration and the Bugfix assessment traceability section of
+`.specify/extensions/delivery/templates/exploration.md` to `speckit.bug.assess`.
+The official assessor owns reproduction, root-cause diagnosis, and the Related
+code and design section of `assessment.md`, including proposed ADR dispositions.
+At its assessment gate, show both trees, that section, red evidence, proposed repair, and
+excluded scope before asking for scope approval. Keep repair blocked until the
+assessor establishes reproduction. Escalate to Feature for new capability,
+material architecture, or durable-contract decisions. Carry the same evidence
+into the new lane. If a direct workflow must change lanes, stop it and resume
+the appropriate workflow after explaining the reason.
 Do not add a separate pre-assessment scope-approval round for Bugfix; the existing
 assessment gate is its scope checkpoint. A blocked packet can still feed
 authorized read-only assessment to collect missing evidence, but cannot authorize
@@ -486,12 +492,17 @@ walkthrough above:
 
 1. Run Decision Context discovery once. Provide relevant SDD Harness,
    Constitution, project documentation and active ADR references to Core
-   Specify. Use the original Spec gate. Run native Clarify only for material
+   Specify. Follow Applicable language conventions in the installed exploration
+   template to carry the path-scoped reading into Specify, Plan and Tasks. Use
+   the original Spec gate. Run native Clarify only for material
    questions; absence of a separate step is not permission to invent answers.
-2. Use native Plan with the applicable design/verification references. Create
-   Proposed ADRs only when the Plan records a changed durable decision. Bind
-   the original Plan, final Spec and its exact supporting inputs at the native
-   Plan decision. Then use native Tasks.
+2. Use native Plan with the applicable design and verification references. Follow
+   Native Feature artifacts and Feature design decisions and research in the
+   installed `.specify/extensions/delivery/templates/exploration.md`. Preserve
+   the official Core structure, including the native Quickstart validation guide.
+   Bind the original
+   Plan, final Spec, and exact supporting inputs at the native Plan decision.
+   Then carry approved ADR amendment paths and verification into native Tasks.
 3. Run `story-prepare` for the approved planning inputs and exact local target
    ref. It preflights the current Feature checkout, pins Story order and HEAD,
    and never stages or commits unrelated changes. If tracked planning outputs
@@ -570,12 +581,13 @@ choice and observation directory to Evidence.
 ## Outcome and retirement
 
 Default Bugfix and Lightweight end with Runtime `pr-ready` on the current
-reviewed, clean, committed candidate and exact local target ref. Use its
-`pr_summary` in the same regular PR. Core Feature produces the same fields
-through `core-finish`. Neither result authorizes publication or marks CI as
-passing. Use the actual PR and provider checks for outcome and merge readiness;
-no default Evidence file, Handoff command or follow-up recording PR is needed.
-Only `with_evidence=true` selects the governed archive described below.
+reviewed, clean, committed candidate and exact local target ref. Core Feature
+produces the same fields through `core-finish`. Follow Default PR closeout and
+evidence ownership in the installed `templates/runtime.md`. Use `pr_summary`
+with the acceptance results in the project's existing PR, MR, or integration
+record. Publish the reviewed change and approved ADRs together under separate
+Git authorization. Record CI and the outcome on that same change. Bugfix and
+Lightweight can select the governed archive with `with_evidence=true`.
 
 Handoff ends before publication. In Git mode, use the existing Review gate to obtain explicit confirmation of
 this run's named ADR dispositions. In Feature, use `needs --run <id> --kind adr-finalize`
@@ -616,11 +628,13 @@ unresolved fact gap blocks review; `auto` reports it. Internal-only changes no-o
 
 Run `doctor → decision.context (discover) → explore → bug.assess → assessment/scope
 approval → decision.context (resolve) → quality.brief → bug.fix → bug.test`, then
-the Bugfix workflow's quality, standards, simplification, package README,
-bounded review/fix loop, review gate, Decision Finalize/Check, publication
-checkpoint, and review freshness check. Finish with `pr-ready` by default,
+the Bugfix workflow's quality, standards, optional simplification, screened
+Package README, bounded review/fix loop, review gate, Decision Finalize/Check,
+publication checkpoint, and review freshness check. Finish with `pr-ready` by default,
 or the explicit Evidence/Handoff archive. Reuse the
-assessment as the bounded repair contract. Run the optional regression Skill
+assessment as the bounded repair contract, including its approved ADR scope.
+Follow ADR disposition in Bugfix in the installed exploration template through
+implementation, outgoing Review, and the Decision checks. Run the optional regression Skill
 only when explicitly requested for this run and `skill_routes.test` selects a
 verified external provider; always run native `bug.test`.
 Do not require a full Feature spec or a second root-cause report.

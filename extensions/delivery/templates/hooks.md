@@ -88,7 +88,8 @@ dispatching the native owner command:
   belong to the workflow/coordinator.
 - The only approval an adapter may record is **scope**, through
   `present --name scope` followed by `decide --name scope --choice <actual>
-  --source user-reply --quote "<the user's actual words>"`
+  --source user-reply --quote "<the user's actual words>" \
+   --presentation-id <current-presentation-id>`
   after the user explicitly approves the exact presented packet. A portable
   workflow records scope before Specify, so its `before_specify` hook always
   takes the reuse path. Design, assessment, execution/slice, simplify, and

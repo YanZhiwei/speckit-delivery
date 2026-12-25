@@ -17,7 +17,7 @@ skips application; accepted candidates stay within the bounded request and
 must pass native `simplify.verify`.
 
 After any accepted simplification, Runtime screens the outgoing diff for Package
-README work. Set `target_ref` to the intended full Git ref or let the workflow
+README work. The Workflow binds `target_ref` at runtime initialization; set it to the intended full Git ref or let the workflow
 use the local `origin/HEAD`. An empty or clearly test-only diff can skip the
 README command; an uncertain target, potentially relevant change, or required
 README policy still dispatches it. `with_package_readme=true` requests the

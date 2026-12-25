@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: "lightweight-delivery"
   name: "Spec Kit Lightweight Delivery"
-  version: "0.11.0"
+  version: "0.11.1"
   author: "Yan Zhiwei"
   description: "Proportional delivery for mechanical, documentation-only, or behavior-preserving changes with guarded quality and review dispatch."
 
@@ -62,7 +62,7 @@ steps:
     type: shell
     run: >-
       {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} init
-      --run {{ inputs.delivery_run }} --lane lightweight
+      --run {{ inputs.delivery_run }} --lane lightweight --target-ref {{ inputs.target_ref }}
 
   - id: delivery-doctor
     command: speckit.delivery.doctor

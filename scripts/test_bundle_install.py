@@ -144,7 +144,8 @@ def check_delivery_install(
             "scripts/delivery_pr_status.py",
         ),
         "decision": ("commands/speckit.decision.propose.md", "commands/speckit.decision.finalize.md",
-                     "commands/speckit.decision.check.md", "templates/adr.md"),
+                     "commands/speckit.decision.check.md", "templates/adr.md",
+                     "examples/python-orm-selection.md"),
         "review": ("commands/speckit.review.run.md", "commands/speckit.review.standards.md", "templates/reviewer.md"),
         "simplify": (
             "commands/speckit.simplify.scan.md",
@@ -526,8 +527,12 @@ def check_controlled_alias_upgrade(
 
 def run(command: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
     print(">", " ".join(command), flush=True)
+    output_encoding = (
+        "mbcs" if os.name == "nt" and any("test_windows_workflow_launcher.py" in part for part in command)
+        else "utf-8"
+    )
     result = subprocess.run(
-        command, cwd=cwd, capture_output=True, text=True, encoding="utf-8"
+        command, cwd=cwd, capture_output=True, text=True, encoding=output_encoding
     )
     if result.stdout:
         print(result.stdout[-4000:], flush=True)
@@ -889,8 +894,13 @@ def main() -> int:
         ]
         if args.integration == "codex":
             initialize.append("--integration-options=--skills")
+        run(initialize, project)
+        core_files = [project / ".specify/templates" / f"{name}-template.md" for name in ("spec", "plan", "tasks")]
+        if args.integration == "opencode":
+            core_files.extend(rendered_command(project, args.integration, f"speckit.{name}")
+                              for name in ("specify", "plan", "tasks"))
+        core_before = {path: path.read_bytes() for path in core_files}
         commands = [
-            initialize,
             [
                 args.specify,
                 "extension",
@@ -925,6 +935,10 @@ def main() -> int:
         ]
         for command in commands:
             run(command, project)
+        for path, original in core_before.items():
+            if not path.is_file() or path.read_bytes() != original:
+                raise RuntimeError(f"Bundle install changed a native Spec Kit file: {path.relative_to(project)}")
+        print("Native Spec Kit planning templates preserved.", flush=True)
         installed = run([args.specify, "bundle", "list", "--json"], project)
         data = json.loads(installed.stdout)
         text = json.dumps(data, ensure_ascii=False)
@@ -996,6 +1010,20 @@ def main() -> int:
             ],
             project,
         )
+        if os.name == "nt" and args.integration == "opencode":
+            run(
+                [
+                    sys.executable,
+                    str(ROOT / "scripts/test_windows_workflow_launcher.py"),
+                    "--project",
+                    str(project),
+                    "--launcher",
+                    str(project / ".specify/extensions/delivery/scripts/delivery_workflow.py"),
+                    "--runtime-python",
+                    "py -3",
+                ],
+                project,
+            )
         check_controlled_alias_upgrade(
             project,
             args.specify,

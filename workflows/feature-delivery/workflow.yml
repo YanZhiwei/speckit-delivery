@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: "feature-delivery"
   name: "Spec Kit Feature Delivery"
-  version: "0.11.0"
+  version: "0.11.1"
   author: "Yan Zhiwei"
   description: "Native Spec Kit planning, Ralph Story execution, and optional ADR closeout."
 
@@ -42,7 +42,7 @@ steps:
     type: shell
     run: >-
       {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} init
-      --run {{ inputs.delivery_run }} --lane feature --story-mode --core-flow
+      --run {{ inputs.delivery_run }} --lane feature --story-mode --core-flow --target-ref {{ inputs.target_ref }}
 
   - id: decision-discover
     command: speckit.decision.context
@@ -53,7 +53,10 @@ steps:
         Read applicable AGENTS.md, the Constitution, the SDD Harness and project
         documentation entries, and existing ADRs. In decision-context.md cite only
         relevant paths/sections, ADR IDs/status, and constraints for this request.
-        Distinguish inputs for Spec/acceptance from design and verification inputs.
+        Map affected paths to applicable language conventions and their receiving
+        stages using Applicable language conventions in the installed
+        .specify/extensions/delivery/templates/exploration.md. Distinguish inputs
+        for Spec/acceptance from design and verification inputs.
         Do not duplicate source documents or create an exploration report or approval.
 
   - id: specify
@@ -64,9 +67,11 @@ steps:
         lane=feature delivery_run={{ inputs.delivery_run }} {{ inputs.spec }}
         Read .specify/delivery/{{ inputs.delivery_run }}/decision-context.md and
         the applicable Harness, project-documentation and ADR excerpts it links.
-        Carry only requirements and acceptance constraints into the native Spec;
-        do not copy the documentation or ADR bodies. Keep native Spec/Checklist
-        ownership. Write only
+        Use the path-scoped language guidance relevant to observable behavior
+        and acceptance. Cite applicable sources in the official Spec structure
+        under Native Feature artifacts in
+        .specify/extensions/delivery/templates/exploration.md. Keep native
+        Spec/Checklist ownership. Write only
         FEATURE_DIR: <project-relative-directory> to this run's
         .specify/delivery/{{ inputs.delivery_run }}/runtime/feature-binding.md
         once the real Feature directory is known; never guess or copy the Spec.
@@ -115,12 +120,16 @@ steps:
         Use the bound Feature, actual project policy and
         .specify/delivery/{{ inputs.delivery_run }}/decision-context.md. Recheck
         the ADRs governing this Plan; surface conflicts instead of designing
-        around them. In plan.md write exactly one literal ADR_CHANGE: required
-        or ADR_CHANGE: none outside code fences. Use required only for a new
-        durable architecture decision or a change to an existing one. List exact
-        governing project files in runtime/design-inputs.json as a paths array
-        under this run's .specify/delivery/{{ inputs.delivery_run }}/ directory.
-        Keep actual design in the original Plan and native supporting files.
+        around them. Follow Native Feature artifacts, Feature design decisions
+        and research, and Applicable language conventions in the installed
+        .specify/extensions/delivery/templates/exploration.md. Confirm the affected
+        paths and document each applicable rule, design response, and check or
+        Review owner in plan.md. Use Harness facts for the native quickstart.md
+        validation guide. Document each ADR disposition and its verification and
+        keep the literal ADR_CHANGE marker. List exact live governing files in this run's
+        runtime/design-inputs.json paths array. For a planned ADR amendment,
+        record the immutable governing reference in the original Plan as specified
+        by that contract. Keep design evidence in the native supporting files.
 
   - id: adr-proposal-needed
     type: shell
@@ -174,16 +183,23 @@ steps:
         lane=feature delivery_run={{ inputs.delivery_run }} {{ inputs.spec }}
         Generate the sole queue from the approved bound Core artifacts. Assign each
         Task one existing User Story in its contiguous execution block; give shared
-        setup or polish work one explicit owner for a multi-Story Feature. Preserve
-        the Task IDs, paths and required verification. Do not generate a Slice or
-        separate Story order file.
+        setup or polish work one explicit owner for a multi-Story Feature. Carry
+        the approved ADR amendment paths and decision-specific checks into the
+        tasks of their owning Story. Link the applicable Plan language constraints
+        and verification from each affected task, scoped to its paths. Reference
+        applicable quickstart.md scenarios. Follow Native Feature artifacts in
+        .specify/extensions/delivery/templates/exploration.md. Keep the native
+        queue format, Task IDs, paths, and required verification. Do not generate
+        a Slice or separate Story order file.
 
+  # Keep the approved target explicit at the process boundary; Runtime still
+  # verifies the persisted Workflow input and rejects a moved or invalid ref.
   - id: story-handoff
     type: shell
     output_format: json
     run: >-
       {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} story-prepare
-      --run {{ inputs.delivery_run }}
+      --run {{ inputs.delivery_run }} --target-ref {{ inputs.target_ref }}
 
   - id: ralph
     command: speckit.ralph.run

@@ -6,7 +6,7 @@
   "width": 1120,
   "height": 760,
   "title": "默认 Feature 闭环",
-  "subtitle": "原生 Spec/Plan/Tasks · Story/Ralph · 一次最终 Review · PR 观察",
+  "subtitle": "原生 Spec/Plan/Tasks · Story/Ralph · 一次最终 Review · 一个 PR/MR · CI 结果",
   "nodes": [
     {
       "id": "context",
@@ -119,8 +119,8 @@
       "y": 520,
       "width": 220,
       "height": 78,
-      "label": "PR status",
-      "sublabel": "pr-link · pr-refresh · status",
+      "label": "PR / MR",
+      "sublabel": "代码 · ADR · 验收证据 · 项目现有 Git 流程",
       "fill": "#f0fdfa",
       "stroke": "#14b8a6",
       "flat": true
@@ -132,8 +132,8 @@
       "y": 520,
       "width": 220,
       "height": 78,
-      "label": "Outcome",
-      "sublabel": "实际 PR · merge / close",
+      "label": "实际结果",
+      "sublabel": "CI · merge / close · 项目变更记录",
       "fill": "#f8fafc",
       "stroke": "#64748b",
       "flat": true
@@ -248,7 +248,7 @@
   "legend": [
     { "flow": "control", "label": "规划与审批" },
     { "flow": "write", "label": "Story 实现" },
-    { "flow": "read", "label": "Review 与 PR 结果" },
+    { "flow": "read", "label": "Review · PR/MR · CI 结果" },
     { "flow": "feedback", "label": "恢复分支" }
   ],
   "footer": "fireworks-tech-graph · Style 1",

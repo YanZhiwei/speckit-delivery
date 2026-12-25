@@ -46,7 +46,9 @@ Inspect existing agent instructions, Constitution, contribution docs, CI, build/
    delivery checklist; link detailed principles, architecture, testing, Harness,
    language and quality rules to their single owners rather than repeating them;
    remove inapplicable optional content and replace every placeholder from verified
-  repository evidence. Add only reviewed links to existing files. Do not invent
+  repository evidence. Associate each verified language convention with the
+   project modules or paths it governs. Add only reviewed links to existing
+   files. Do not invent
   module maps, commands, or status claims.
 - **Constitution.** Inspect `.specify/memory/constitution.md`. Treat a missing
   file or a Core template with unresolved governance placeholders (for

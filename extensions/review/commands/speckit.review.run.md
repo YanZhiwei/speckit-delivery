@@ -67,6 +67,15 @@ an implementer's self-review or a checklist of test successes.
    unreadable, or stale required governance source is an evidence gap to state
    explicitly, not a source to skip or replace with generic advice. A Bugfix
    uses its assessment; Lightweight uses its bounded request, not a forced Spec.
+   For a Delivery Feature, connect language rules selected in the approved Plan
+   to the changed paths and actual checks in `governance_traceability`. Apply
+   the rules for each affected component in a mixed-language candidate.
+   For outgoing Delivery Review, follow Feature design decisions and research
+   for a Feature whose Plan uses that section, or ADR disposition in Bugfix
+   for a Bugfix. Both sections are in the installed
+   `.specify/extensions/delivery/templates/exploration.md`. Compare the approved
+   dispositions with candidate ADR paths and sections, changed code, and actual
+   verification. Include any disposition that needs confirmation in the report.
    An absent `method_adapters.review` or builtin selection uses this native
    contract directly, with no additional review/model round or Delivery dependency.
    For an explicitly configured external method, read the installed

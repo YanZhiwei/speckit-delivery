@@ -4,7 +4,7 @@
 明确未决，不要把模板中的默认原则之外的架构或产品细节当作项目事实。
 -->
 
-<!-- sd-governance: constitution@2 -->
+<!-- sd-governance: constitution@3 -->
 # [PROJECT_NAME] Constitution
 
 <!-- sd-section: principles -->
@@ -155,11 +155,15 @@ MUST 的实现都必须在交付前修复，或取得用户明确批准的例外
 <!-- sd-section: sdd-and-evidence -->
 ### SDD and Evidence ownership
 
-按项目 artifact policy 管理 Feature 的 Spec、Plan 和 Tasks；采用 `ephemeral` 时，
-`specs/` 保留本地并忽略。长期需求和契约进入正式文档，决定与理由进入 ADR，共享验收
-与实际结果进入原生最终 Evidence 或项目约定的持久记录。
-共享文档、CI 和交接不得依赖本地 `specs/` 或 Feature 指针；显式 Feature 检查仍
-验证本地任务与当前证据。
+每项重要行为必须可追溯至其验收条件，设计选择必须关联适用约束，交付结论必须关联
+候选代码和实际验证。Feature 通过绑定的 Spec、Plan 和 Tasks 建立关联。Bugfix 通过
+批准的 Assessment、修复和回归证据建立关联。已批准的行为契约或重要设计边界发生
+变化时，先回到负责的范围或设计阶段重新确认，再继续执行。
+
+按项目 `artifact_policy` 管理 Feature 的 Spec、Plan 和 Tasks。采用 `ephemeral`
+时，绑定的 Spec 目录保留在本地并忽略。长期行为、架构决定和交付证据的维护归属见
+`docs/README.md`。共享文档、CI 和交接必须能脱离本地 `specs/`、Feature 指针和
+临时 Bug 评估使用。显式 Feature 检查仍核对绑定的本地任务与当前证据。
 
 项目若安装证据与审查记录系统，按 [PROJECT_EVIDENCE_OWNER] 明确阶段授权范围、
 材料性发现、详细审查、实际验证和进度的拥有者；不得复制第二份任务队列或与原生

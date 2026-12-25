@@ -108,10 +108,26 @@ class TaskClosure:
                 result[name] = {"mode": mode, "oid": oid}
         return result
 
+    def _changed_paths(self) -> set[str]:
+        arguments = ["diff", "--name-only", "--no-renames", "-z", "--"]
+        return {
+            os.fsdecode(raw).replace("\\", "/")
+            for raw in self.runtime.git(*arguments).split(bytes([0]))
+            if raw
+        }
+
     def _reviewed_tree(self) -> dict[str, dict[str, str]]:
         result = {}
-        index = {item["path"]: item for item in self.runtime._index_entries(self.runtime.root)}
-        for name in sorted(self.runtime._repository_names(self.runtime.root) | set(index)):
+        entries = self.runtime._index_entries(self.runtime.root)
+        index = {item["path"]: item for item in entries}
+        untracked = self.runtime.git("ls-files", "--others", "--exclude-standard", "-z")
+        names = set(index) | {
+            os.fsdecode(raw).replace("\\", "/")
+            for raw in untracked.split(bytes([0]))
+            if raw
+        }
+        unstaged = self._changed_paths()
+        for name in sorted(names):
             if self.runtime._operational_record(name):
                 continue
             path = self.runtime.inside(name)
@@ -126,22 +142,15 @@ class TaskClosure:
                 oid = self.runtime.git_at(path, "rev-parse", "HEAD").decode().strip()
                 result[name] = {"mode": "160000", "oid": oid}
             elif path.is_file():
-                # Reuse the index blob for a path Git considers clean. This is
-                # important when a prior task queue is CRLF and the current
-                # checkout has core.autocrlf enabled: hash-object --path uses
-                # the current attribute/filter context and can otherwise project
-                # an unchanged file differently from the committed blob. For a
-                # genuinely changed path, use Git's own clean filters so the
-                # projection still matches the blob task commit will contain.
-                unchanged = False
-                if item.get("stage") == 0:
-                    try:
-                        self.runtime.git("diff", "--quiet", "--", name)
-                        self.runtime.git("diff", "--cached", "--quiet", "--", name)
-                        unchanged = True
-                    except self.error:
-                        unchanged = False
-                oid = item["object"] if unchanged else self.runtime.git("hash-object", f"--path={name}", str(path)).decode().strip()
+                # A clean worktree path is represented by its index blob. This
+                # avoids one Git diff process per file and preserves historical
+                # CRLF/filter projections. Only paths changed in the worktree
+                # (or untracked paths with no index entry) need clean-filter
+                # hashing against their current bytes.
+                if item.get("stage") == 0 and name not in unstaged:
+                    oid = item["object"]
+                else:
+                    oid = self.runtime.git("hash-object", f"--path={name}", str(path)).decode().strip()
                 mode = item.get("mode", "100755" if os.name != "nt" and path.stat().st_mode & 0o111 else "100644")
                 result[name] = {"mode": mode, "oid": oid}
             else:
