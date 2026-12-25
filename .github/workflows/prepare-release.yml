@@ -92,7 +92,7 @@ jobs:
           python scripts/test_bootstrap_sd.py
           python scripts/test_project_sync.py
           python scripts/test_task_closure.py
-          python scripts/test_delivery_outcome.py
+
           python scripts/test_smoke_records.py
           python scripts/test_public_release.py
           uv run --with specify-cli==1.2.3 python scripts/test_workflow_runtime.py

@@ -61,7 +61,7 @@ capabilities are explicit limitations, not unconditional setup blockers.
 
 The canonical run artifacts remain at the run root, including
 `exploration.md`, `slices.md`, `decision-context.md`, `code-context.md`,
-`simplifications.md`, and `evidence.md`. Per-run operational state and command
+`simplifications.md`. Per-run operational state and command
 results belong under `.specify/delivery/<delivery_run>/runtime/` and are local
 ignored state; use the central runtime owner at
 `.specify/extensions/delivery/templates/runtime.md` for their lifecycle. When either `runtime_stage` or `runtime_result` is supplied, require the
@@ -81,8 +81,7 @@ Read `.specify/extensions.yml`, extension and workflow registries, installed
 component manifests, `delivery-config.yml`, `ralph-config.yml` when Ralph is
 applicable, `quality-config.yml`, and the
 active integration. Verify that Delivery, Decision, Ralph, Review, Simplify,
-Evidence, Quality, and Docs Sync are installed when their selected lane needs
-those owners. Bugfix and Lightweight screen the Package README node from the
+Quality, and Docs Sync are installed when their selected lane needs those owners. Bugfix and Lightweight screen the Package README node from the
 outgoing diff; an explicit request or required policy still needs Docs Sync.
 For Bugfix, also verify the official Bug extension and its assess/fix/test
 commands. Verify that Feature, Bugfix, and Lightweight workflows reference the
@@ -102,13 +101,13 @@ installation missing these contracts as stale; do not modify it silently.
 
 Also verify Delivery ships `speckit.delivery.slice`, `templates/slices.md`, the
 central `templates/runtime.md`, `templates/core-adapter.md`, and
-`scripts/delivery_runtime.py`, `scripts/delivery_tasks.py`, and
-`scripts/delivery_outcome.py`. Verify it also ships `scripts/delivery_git_policy.py`
+`scripts/delivery_runtime.py` and `scripts/delivery_tasks.py`. Verify it also
+ships `scripts/delivery_git_policy.py`
 for first-time setup and `scripts/delivery_workflow.py` for non-interactive
 direct Workflow dispatch. Verify inline `/sd` also initializes/consumes the
 same-run guards, validates `task_closure_mode`, and runs
 `require --kind task-implementation` after Ralph, `batch-gate` after final
-outgoing checks, and `require --kind task-closure` before Evidence. In batch
+outgoing checks, and `require --kind task-closure` before final closure. In batch
 mode a checked queue without implementation commits and current `batch-gate`
 is not closed; in per-task mode missing per-task receipts are not complete.
 Report a configuration that omits `task_closure_mode` as legacy `per-task`, and
@@ -134,8 +133,7 @@ boundaries; an analyze result, a context-only choice, or a separate earlier
 slice choice is not approval. The post-gate writer must receive the real gate
 choice and write `SLICE_APPROVAL: approved|rejected` plus the unchanged plan
 fingerprint. The runtime checkpoint must be recorded before Ralph consumes the
-approved plan. Ralph, final Review, and Handoff must consume that same path and
-run identity. A workflow that skips this order, lets Ralph run before the
+approved plan. Ralph and final Review must consume that same path and run identity. A workflow that skips this order, lets Ralph run before the
 checkpoint, or lacks the post-gate approval record is stale.
 
 Validate `pr_slicing`, `slice_warn_files`, `slice_warn_lines`,
@@ -190,34 +188,15 @@ configuration.
 Verify the configured `pull_request_template` exists when non-null. If
 `install_pull_request_template` is true, require the approved static template at
 `.github/pull_request_template.md` and report a mismatch as stale; if false, do
-not claim GitHub UI will use the extension fallback. Verify Handoff writes a real
-run-bound `PR_BODY_PATH` and, when the GitHub publication target is verified,
-prints a `gh pr create --body-file` hint. A standalone no-run result may be
-inline and has no run-bound path or publication command.
+not claim GitHub UI will use the extension fallback.
 
-Audit `.specify/delivery/*/evidence.md` when the delivery root exists, but
-separate the supplied current run from unrelated-run maintenance. Read the
-current run's phase checkpoint/packet using the central runtime contract before
-judging a missing record. In a legitimate pre-Evidence active phase, an absent
-`evidence.md` is allowed when no evidence was previously recorded and the
-phase's required packet/checkpoint is present. A missing evidence file after
-Evidence has already been recorded, a missing file for a final/terminal phase,
-or a run whose previously recorded evidence disappeared is a blocker. Absence of
-`status` means active only when the record exists; it is not by itself proof that
-an unrecorded final run is healthy.
-
-For the current run, report as blockers: missing required pre-Evidence
-checkpoint/packet; absent previously recorded or final evidence; a `delivered`
-record with no pull-request or merge reference; an `abandoned` record with no
-reason; or a `superseded` record whose `superseded_by` does not resolve. For
-tracked Evidence, also flag an active record whose reachable tracker shows its
-PR already merged or closed without a recorded outcome. For sealed Git Evidence,
-use Runtime `reconcile` and report its integration state. An operational one-off record (installation,
-upgrade, bootstrap) maintained under the delivery root belongs in the project's
-durable evidence root and is a maintenance finding unless it is the requested
-run. Report unavailable remote state as `unverified` with its limitation; never
-turn it into a passing record. Findings for every other run are maintenance
-findings only and must not block the current run or change its identity.
+Audit existing `.specify/delivery/*/` runs when the delivery root exists, but
+separate the supplied current run from unrelated-run maintenance. Match the
+active host entries and workflow configuration to the installed components.
+Report a missing runtime checkpoint or corrupt `runtime/state.json` as a concrete
+recovery blocker without initializing over it. Findings for unrelated runs are
+maintenance findings only and must not block the current run or change its
+identity.
 
 Verify Review ships `.specify/extensions/review/templates/reviewer.md` and
 supports task/final scopes, six dimension verdicts, independence/coverage, and
@@ -318,7 +297,7 @@ resources. A missing or changed rule is a setup blocker because Git
 line-ending conversion can invalidate fixed resource digests on another
 checkout.
 Also inspect effective Git tracking and ignore status for applicable planning
-paths, workspace records, the configured ADR roots, and `evidence.md`. For
+paths, workspace records, and the configured ADR roots. For
 existing projects accept compatible project-owned rules, including the
 runtime's local fallback for coordinator bookkeeping. Report exact paths when
 the ignore rules conflict with the configured policy or hide a required shared

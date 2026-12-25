@@ -528,13 +528,13 @@ class DeliveryRuntimeTest(unittest.TestCase):
 
         legacy = self.root / ".specify" / "delivery" / "legacy-run"
         legacy.mkdir(parents=True)
-        (legacy / "evidence.md").write_text(
+        (legacy / "plan.md").write_text(
             "delivery_run: legacy-run\nlane: feature\nstatus: active\n",
             encoding="utf-8",
         )
         listed = json.loads(self.cli("status").stdout)
         legacy_status = next(item for item in listed if item["delivery_run"] == "legacy-run")
-        self.assertEqual(legacy_status["status"], "active")
+        self.assertEqual(legacy_status["status"], "legacy")
         self.assertIn("recover", legacy_status["next_action"])
         refused = self.cli("init", "legacy-run", lane="feature", expected=1)
         self.assertIn("Legacy or interrupted artifacts", refused.stderr)
@@ -557,8 +557,8 @@ class DeliveryRuntimeTest(unittest.TestCase):
         runtime.init("lightweight")
         self.assertEqual(exclude.read_text(encoding="utf-8").count(rule), 1)
 
-        evidence = self.write(
-            ".specify/delivery/ignore-scope/evidence.md",
+        packet = self.write(
+            ".specify/delivery/ignore-scope/exploration.md",
             "delivery_run: ignore-scope\nlane: lightweight\n",
         )
         planning = self.write(
@@ -578,7 +578,7 @@ class DeliveryRuntimeTest(unittest.TestCase):
             )
 
         self.assertTrue(ignored(runtime.path))
-        self.assertFalse(ignored(evidence))
+        self.assertFalse(ignored(packet))
         self.assertFalse(ignored(planning))
 
     def test_pending_owner_ticket_invalidates_an_older_pass_for_needs_and_require(self) -> None:
@@ -2206,12 +2206,12 @@ except api['ProtocolError'] as exc:
             ".specify/delivery/adr-manifest/decision-context.md",
             "DECISION_CONTEXT: current\n",
         )
-        evidence = self.write(
-            ".specify/delivery/adr-manifest/evidence.md",
+        note = self.write(
+            ".specify/delivery/adr-manifest/notes.md",
             "delivery_run: adr-manifest\nlane: feature\nstatus: active\n",
         )
         self.assertTrue(runtime._planning_path_allowed(state, runtime.relative(decision_context), "core"))
-        self.assertFalse(runtime._planning_path_allowed(state, runtime.relative(evidence), "core"))
+        self.assertFalse(runtime._planning_path_allowed(state, runtime.relative(note), "core"))
         self.assertTrue(config.is_file())
         config.unlink()
 
@@ -2900,7 +2900,6 @@ except api['ProtocolError'] as exc:
             self.assertEqual(refreshed["pr_binding"]["number"], 42)
             provider.collect_status.return_value = {**result, "status": "merged", "state": "MERGED"}
             self.assertEqual(runtime.pr_refresh()["status"], "pr-merged")
-            self.assertFalse((runtime.directory / "evidence.md").exists())
 
     def test_core_finish_applies_only_reviewed_adr_metadata_and_can_retry(self) -> None:
         runtime = RUNTIME.Runtime(self.root, "apply-reviewed-adr")
@@ -2947,7 +2946,6 @@ except api['ProtocolError'] as exc:
             self.assertEqual(final["candidate_head"], final_head)
             self.assertEqual(final["adr_paths_to_commit"], [])
             self.assertEqual(final["repository_checks"], "not-observed")
-            self.assertFalse((runtime.directory / "evidence.md").exists())
             intervening = expected.replace(b"Preserve the existing contract.", b"Make an unreviewed change.")
             path.write_bytes(intervening)
             with self.assertRaisesRegex(RUNTIME.ProtocolError, "changed outside the approved"):
@@ -3368,6 +3366,8 @@ except api['ProtocolError'] as exc:
         )
         self.write(runtime.directory / "task-verdicts.yml", "task receipt\n")
         self.write(runtime.directory / "pull-request.md", "# body\n")
+        self.write(runtime.directory / "observations" / "result.md", "observed\n")
+        self.write(runtime.directory / "repairs" / "attempt-1.md", "repair\n")
         self.assertEqual(runtime.execution_dirty_paths(), [])
 
         self.write("src/app.py", "VALUE = 2\n")
@@ -3511,398 +3511,6 @@ except api['ProtocolError'] as exc:
         self.assertTrue(runtime.current(state, "analyze", "pass"))
         self.assertEqual(runtime.require("planning"), {"required": "planning", "ready": True})
 
-    def test_final_publication_checks_the_actual_commit_without_local_run_state(self) -> None:
-        run = "portable-publication"
-        path = f".specify/delivery/{run}/evidence.md"
-        base = self.git("rev-parse", "HEAD").stdout.strip()
-        self.write("src/app.py", "VALUE = 2\n")
-        reviewed = self.commit("reviewed change")
-        args = {"lane": "feature", "base": base, "reviewed_head": reviewed}
-        record = (
-            f"- **delivery_run**: {run}\n- **lane**: feature\n- **evidence_path**: {path}\n"
-            f"- **reviewed_head**: {reviewed}\n- **content_fingerprint**: {hashlib.sha256(b'code').hexdigest()}\n"
-            f"- **requirements_fingerprint**: {hashlib.sha256(b'requirements').hexdigest()}\n"
-            f"\n## Earlier validation\nreviewed_head: {base}\nstatus: delivered\n"
-        )
-        self.write(path, record)
-        self.git("add", "--", path)
-        missing = self.cli("verify-publication", run, **args, head=reviewed, expected=1)
-        self.assertIn("regular file", missing.stderr)
-        published = self.commit("publish final Evidence")
-        self.git("checkout", "--detach", "--quiet", base)
-        self.assertFalse((self.root / path).exists())
-        verified = json.loads(self.cli("verify-publication", run, **args, head=published).stdout)
-        self.assertEqual(verified["evidence_blob"], self.git("rev-parse", f"{published}:{path}").stdout.strip())
-        self.assertEqual(verified["reviewed_head"], reviewed)
-        self.assertFalse((self.root / ".specify").exists())
-
-        self.git("checkout", "--detach", "--quiet", published)
-        self.write("src/app.py", "VALUE = 3\n")
-        changed = self.commit("later product change")
-        stale = self.cli("verify-publication", run, **args, head=changed, expected=1)
-        self.assertIn("outside its Evidence file", stale.stderr)
-        inherited = self.cli("verify-publication", run, lane="feature", base=published,
-                             head=changed, reviewed_head=reviewed, expected=1)
-        self.assertIn("add or update", inherited.stderr)
-
-        for old, new, error in (
-            (f"delivery_run**: {run}", "delivery_run**: other", "delivery_run"),
-            ("lane**: feature", "lane**: bugfix", "lane"),
-            (path, ".specify/delivery/other/evidence.md", "evidence_path"),
-            (reviewed, base, "reviewed_head"),
-            ("reviewed_head**:", "earlier_head**:", "reviewed_head"),
-            ("requirements_fingerprint**:", "old_fingerprint**:", "fingerprints"),
-        ):
-            with self.subTest(field=old):
-                self.write(path, record.replace(old, new))
-                head = self.commit("record with incorrect review identity")
-                failure = self.cli("verify-publication", run, **args, head=head, expected=1)
-                self.assertIn(error, failure.stderr)
-
-        self.write(path, "<!-- DELIVERY_CURRENT_OUTCOME_BEGIN -->\n" + record)
-        closed = self.commit("historical Close record")
-        self.assertIn("Close follow-up", self.cli("verify-publication", run, **args, head=closed, expected=1).stderr)
-        link = self.git("hash-object", "-w", "--stdin", input_text="another.md").stdout.strip()
-        self.git("update-index", "--cacheinfo", f"120000,{link},{path}")
-        self.git("commit", "--quiet", "-m", "store a symbolic link")
-        head = self.git("rev-parse", "HEAD").stdout.strip()
-        self.assertIn("regular file", self.cli("verify-publication", run, **args, head=head, expected=1).stderr)
-
-    def test_upgrade_defaults_new_runs_to_git_without_rewriting_existing_config(self) -> None:
-        config = self.write(
-            ".specify/extensions/delivery/delivery-config.yml",
-            "# Existing project settings\nartifact_policy: tracked\n",
-        )
-        config_before = config.read_bytes()
-        legacy = self.new_runtime("pre-upgrade-run")
-        legacy_state = legacy.load()
-        legacy_state.pop("outcome_policy")
-        legacy.save(legacy_state)
-        state_before = legacy.path.read_bytes()
-
-        fresh = self.new_runtime("after-upgrade-run")
-        self.assertEqual(fresh.status()["outcome_policy"], "git")
-        self.assertEqual(legacy.status()["outcome_policy"], "tracked")
-        self.assertEqual(config.read_bytes(), config_before)
-        self.assertEqual(legacy.path.read_bytes(), state_before)
-
-        config.write_bytes(config_before + b"outcome_policy: tracked\n")
-        opt_out = self.new_runtime("explicit-tracked-run")
-        self.assertEqual(opt_out.status()["outcome_policy"], "tracked")
-        self.assertEqual(fresh.status()["outcome_policy"], "git")
-
-    def test_sync_artifacts_inventories_all_configured_records_without_writes(self) -> None:
-        self.write(".specify/extensions/decision/decision-config.yml", (
-            "adr_directories: [docs/decisions, platform/adr]\n"
-            "proposed_statuses: [proposed, deferred]\naccepted_statuses: [ratified]\n"
-        ))
-        self.write(".specify/extensions/delivery/delivery-config.yml", "outcome_policy: tracked\n")
-        self.write("docs/decisions/README.zh-CN.md", "# 决策索引\n")
-        self.write("docs/decisions/settled.md", "- **Status**: Ratified\n")
-        self.write("docs/decisions/nested/proposed.md", "- **Status**: Proposed\n")
-        self.write("platform/adr/deferred.md", "Status: Deferred\n")
-        self.write("platform/adr/malformed.md", "Status: Proposed\nStatus: Ratified\n")
-        self.write("platform/adr/unknown.md", "Status: Available\n")
-        self.write("elsewhere.md", "Status: Proposed\n")
-        self.commit("add project decision policy and records")
-
-        missing = self.new_runtime("no-evidence")
-        stale = self.new_runtime("stale-evidence")
-        record = self.write(".specify/delivery/stale-evidence/evidence.md", "delivery_run: stale-evidence\nlane: lightweight\n")
-        stale.require("evidence")
-        record.write_text(record.read_text(encoding="utf-8") + "\nChanged.\n", encoding="utf-8")
-        self.write(".specify/delivery/invalid-evidence/evidence.md", "delivery_run: other-run\nlane: lightweight\n")
-        self.write(".specify/delivery/unverified-close/evidence.md", (
-            "delivery_run: unverified-close\nlane: bugfix\npull_request: https://gitlab.example/group/project/-/merge_requests/42\n"
-        ))
-        self.write(".specify/delivery/conflicting-close/evidence.md", (
-            "delivery_run: conflicting-close\nlane: bugfix\npull_request: group/project#42\nstatus: delivered\noutcome: closed\n"
-        ))
-        self.write(".specify/delivery/unproven-close/evidence.md", (
-            "delivery_run: unproven-close\nlane: bugfix\npull_request: group/project#12\nstatus: delivered\n"
-        ))
-        self.write(".specify/delivery/incomplete-block/evidence.md", (
-            "<!-- DELIVERY_CURRENT_OUTCOME_BEGIN -->\n\ndelivery_run: incomplete-block\nlane: bugfix\n"
-        ))
-        legacy = self.write(".specify/bugs/old-release/nested/evidence.md", "# Original bug release evidence\n")
-        before = {path: path.read_bytes() for path in (missing.path, stale.path, record, legacy)}
-        changes = self.git("status", "--porcelain").stdout
-
-        report = json.loads(self.cli("sync-artifacts", kind="adr,evidence").stdout)
-        self.assertEqual(report["scope"], "project")
-        self.assertEqual(report["mode"], "check")
-        self.assertEqual({item["path"]: item["status"] for item in report["adr"]}, {
-            "docs/decisions/nested/proposed.md": "pending", "platform/adr/deferred.md": "pending",
-            "platform/adr/malformed.md": "invalid", "platform/adr/unknown.md": "invalid",
-        })
-        self.assertEqual({item["delivery_run"]: item["status"] for item in report["evidence"] if "delivery_run" in item}, {
-            "no-evidence": "missing", "stale-evidence": "stale", "invalid-evidence": "invalid",
-            "unverified-close": "outcome-unverified", "conflicting-close": "invalid",
-            "unproven-close": "outcome-unverified", "incomplete-block": "invalid",
-        })
-        self.assertEqual(report["summary"], {
-            "adr": {"scanned": 5, "healthy": 1, "issues": 4, "missing": 0, "legacy": 0},
-            "evidence": {"scanned": 7, "healthy": 0, "issues": 7, "missing": 1, "legacy": 1},
-        })
-        self.assertEqual({item["fix_status"] for item in report["adr"]}, {"approval-required", "blocked"})
-        self.assertEqual({item["fix_status"] for item in report["evidence"]}, {"unverified", "blocked", "skipped"})
-        self.assertEqual(report["evidence"][-1]["path"], self.relative(legacy))
-        self.assertNotIn("evidence", json.loads(self.cli("sync-artifacts", kind="adr").stdout))
-        self.assertNotIn("adr", json.loads(self.cli("sync-artifacts", kind="evidence").stdout))
-        self.assertIn("omit --run", self.cli("sync-artifacts", missing.run, kind="adr", expected=1).stderr)
-        self.assertFalse((missing.directory / "evidence.md").exists())
-        self.assertEqual({path: path.read_bytes() for path in before}, before)
-        self.assertEqual(self.git("status", "--porcelain").stdout, changes)
-
-    def test_sync_artifacts_rechecks_each_requested_repair(self) -> None:
-        self.write(".specify/extensions/delivery/delivery-config.yml", "outcome_policy: tracked\n")
-        adr = ".specify/decisions/approved.md"
-        unchanged = ".specify/decisions/still-pending.md"
-        deferred = ".specify/decisions/deferred.md"
-        for path in (adr, unchanged, deferred):
-            self.write(path, "# Decision\n\nStatus: Proposed\n")
-        head = self.commit("propose decisions")
-        runtime = self.new_runtime("refresh-evidence")
-        evidence = self.relative(runtime.directory / "evidence.md")
-        other = self.new_runtime("no-change")
-        missing = self.relative(other.directory / "evidence.md")
-        check = self.cli("sync-artifacts", kind="adr,evidence")
-        baseline = self.write(".git/sync-before.json", check.stdout)
-
-        self.write(adr, "# Decision\n\nStatus: Accepted\n")
-        self.write(evidence, (
-            f"delivery_run: {runtime.run}\nlane: lightweight\nevidence_path: {evidence}\n"
-            f"reviewed_head: {head}\noriginal_pr_head: pending\n"
-            "content_fingerprint: test-content\nrequirements_fingerprint: test-requirements\n"
-            "repository_checks: not-run (fixture)\n"
-        ))
-        runtime.require("evidence")
-        changes = self.git("status", "--porcelain").stdout
-        report = json.loads(self.cli(
-            "sync-artifacts", kind="adr,evidence", sync_before=baseline,
-            sync_completed=[f"adr:{adr}", f"adr:{unchanged}", f"refresh:{evidence}", f"blocked:{missing}"],
-        ).stdout)
-        self.assertEqual(report["mode"], "recheck")
-        self.assertEqual(report["repairs"]["summary"], {"fixed": 2, "blocked": 2, "skipped": 1})
-        self.assertEqual({item["path"]: item["fix_status"] for item in report["repairs"]["items"]}, {
-            adr: "fixed", unchanged: "blocked", deferred: "skipped", evidence: "fixed", missing: "blocked",
-        })
-        self.assertEqual(report["summary"]["evidence"]["healthy"], 1)
-        self.assertIn("same artifact selector", self.cli(
-            "sync-artifacts", kind="evidence", sync_before=baseline, expected=1,
-        ).stderr)
-        self.assertIn("original scan", self.cli(
-            "sync-artifacts", kind="adr,evidence", sync_before=baseline,
-            sync_completed=["adr:outside.md"], expected=1,
-        ).stderr)
-        self.assertEqual(self.git("status", "--porcelain").stdout, changes)
-
-    def test_git_evidence_blocks_proposed_adr_and_verifies_publication(self) -> None:
-        run = "git-publication"
-        config = ".specify/extensions/delivery/delivery-config.yml"
-        self.write(config, "outcome_policy: git\n")
-        self.write(".specify/extensions/decision/decision-config.yml", "adr_directories: [docs/decisions]\nproposed_statuses: [proposed]\n")
-        base = self.commit("enable Git delivery")
-        self.git("branch", "delivery-target", base)
-        runtime = self.new_runtime(run)
-        path = f".specify/delivery/{run}/evidence.md"
-        adr = "docs/decisions/001.md"
-        self.write(adr, "# Decision\n\n- **Status**: Proposed\n")
-        self.write("src/app.py", "VALUE = 2\n")
-        proposed = self.commit("implement candidate")
-
-        def record_evidence(head: str) -> Path:
-            self.record_pass_quality_and_standards(runtime)
-            self.record_pass_review(runtime)
-            return self.write(path, (
-                f"# Evidence\n\ndelivery_run: {run}\nlane: lightweight\nevidence_path: {path}\n"
-                f"reviewed_head: {head}\noriginal_pr_head: pending\n"
-                "content_fingerprint: test-content\nrequirements_fingerprint: test-requirements\n"
-                "repository_checks: not-run (fixture)\nintegration_target: refs/heads/delivery-target\n"
-            ))
-
-        evidence = record_evidence(proposed)
-        failure = self.cli("require", run, kind="evidence", expected=1)
-        self.assertIn(adr, failure.stderr)
-        self.assertNotIn("integration_diff_digest", evidence.read_text(encoding="utf-8"))
-        self.write(adr, "# Decision\n\n- **Status**: Accepted\n")
-        self.git("add", "--", adr)
-        self.git("commit", "--quiet", "-m", "include approved decision")
-        reviewed = self.git("rev-parse", "HEAD").stdout.strip()
-        record_evidence(reviewed)
-        self.cli("require", run, kind="evidence")
-        sealed = evidence.read_bytes()
-        self.cli("require", run, kind="evidence")
-        self.assertEqual(evidence.read_bytes(), sealed)
-        self.assertEqual(json.loads(self.cli("reconcile", run).stdout)["status"], "unverified")
-        self.git("add", "--", path)
-        self.git("commit", "--quiet", "-m", "publish Evidence")
-        head = self.git("rev-parse", "HEAD").stdout.strip()
-        self.cli("verify-publication", run, lane="lightweight", base=base, head=head, reviewed_head=reviewed)
-        self.git("branch", "-f", "delivery-target", head)
-        self.assertEqual(json.loads(self.cli("status", run).stdout)["integration_proof"], "reviewed-ancestor-diff")
-        self.assertEqual(evidence.read_bytes(), sealed)
-
-    def test_git_reconcile_checks_squash_and_merge_from_a_clean_checkout(self) -> None:
-        run = "git-integration"
-        path = f".specify/delivery/{run}/evidence.md"
-        runtime = RUNTIME.Runtime(self.root, run)
-        base = self.git("rev-parse", "HEAD").stdout.strip()
-        self.git("branch", "delivery-target", base)
-        self.git("branch", "merge-target", base)
-        self.git("switch", "--quiet", "-c", "candidate")
-        self.write("src/app.py", "VALUE = 2\n")
-        reviewed = self.commit("reviewed candidate")
-        fingerprint = RUNTIME.digest(runtime._integration_diff(base, reviewed))
-        metadata = (
-            f"delivery_run: {run}\nlane: bugfix\nevidence_path: {path}\n"
-            f"reviewed_head: {reviewed}\noutcome_policy: git\nintegration_base: {base}\n"
-            f"integration_diff_digest: {fingerprint}\n"
-        )
-        self.write(path, metadata + "integration_target: refs/heads/delivery-target\n")
-        self.commit("publish Evidence for squash")
-        self.git("switch", "--quiet", "delivery-target")
-        self.write("unrelated.txt", "unrelated target update\n")
-        self.commit("advance target")
-        self.git("merge", "--squash", "candidate")
-        self.write("src/app.py", "VALUE = 3\n")
-        self.commit("squash with a changed implementation")
-        mismatch = json.loads(self.cli("reconcile", run).stdout)
-        self.assertEqual(mismatch["status"], "unverified")
-        self.assertIn("bytes differ", mismatch["next_action"])
-        issues = json.loads(self.cli("sync-artifacts", kind="evidence").stdout)["evidence"]
-        self.assertEqual([(item["delivery_run"], item["status"]) for item in issues], [(run, "unverified")])
-
-        self.git("switch", "--quiet", "-c", "clean-squash", base)
-        self.git("branch", "-f", "delivery-target", base)
-        self.git("switch", "--quiet", "delivery-target")
-        self.git("merge", "--squash", "candidate")
-        integrated = self.commit("squash the original candidate")
-        self.write("unrelated.txt", "later target update\n")
-        self.commit("advance integrated history")
-        status = json.loads(self.cli("reconcile", run).stdout)
-        self.assertEqual(status["integrated_revision"], integrated)
-        self.assertEqual(status["integration_proof"], "target-first-parent-diff")
-        self.assertEqual(json.loads(self.cli("sync-artifacts", kind="evidence").stdout)["evidence"], [])
-        self.assertEqual(json.loads(self.cli("active").stdout)["selection"], "none")
-        self.assertEqual(self.git("status", "--porcelain").stdout, "")
-
-        self.git("switch", "--quiet", "candidate")
-        self.write(path, metadata + "integration_target: refs/heads/merge-target\n")
-        self.commit("publish Evidence for a merge commit")
-        self.git("switch", "--quiet", "merge-target")
-        self.git("merge", "--no-ff", "--no-edit", "candidate")
-        status = json.loads(self.cli("reconcile", run).stdout)
-        self.assertEqual(status["integrated_revision"], self.git("rev-parse", "HEAD").stdout.strip())
-        self.assertFalse(runtime.path.exists())
-
-    def test_legacy_terminal_label_without_close_proof_remains_snapshot_bound(self) -> None:
-        self.write(".specify/extensions/delivery/delivery-config.yml", "outcome_policy: tracked\n")
-        runtime = self.new_runtime("legacy-terminal")
-        self.write(
-            ".specify/delivery/legacy-terminal/evidence.md",
-            "delivery_run: legacy-terminal\nlane: lightweight\nstatus: delivered\npull_request: owner/repo#31\n",
-        )
-        runtime.require("evidence")
-        self.write("later.md", "A later worktree input.\n")
-        self.assertEqual(runtime.status()["status"], "verification-required")
-
-    def test_status_reports_disappeared_observed_evidence_as_a_blocker(self) -> None:
-        self.write(".specify/extensions/delivery/delivery-config.yml", "outcome_policy: tracked\n")
-        runtime = self.new_runtime("evidence-disappears", "lightweight")
-        evidence = self.write(
-            ".specify/delivery/evidence-disappears/evidence.md",
-            "delivery_run: evidence-disappears\n"
-            "lane: lightweight\n"
-            "status: active\n"
-            "pull_request: pending\n",
-        )
-        runtime.require("evidence")
-        self.write("later.md", "A new input while the run is active.\n")
-        self.assertTrue(any("project inputs changed" in reason.lower() for reason in runtime.status()["blockers"]))
-        evidence.unlink()
-        status = runtime.status()
-        self.assertEqual(status["status"], "active")
-        self.assertTrue(any("missing" in blocker.lower() for blocker in status["blockers"]))
-
-    def test_unverified_close_leaves_every_run_file_and_state_unchanged(self) -> None:
-        runtime = self.new_runtime("unverified-close")
-        evidence = self.write(
-            ".specify/delivery/unverified-close/evidence.md",
-            "delivery_run: unverified-close\n"
-            "lane: lightweight\n"
-            "status: active\n"
-            "pull_request: pending\n",
-        )
-        self.write(
-            ".specify/delivery/unverified-close/exploration.md",
-            "workspace evidence\n",
-        )
-        before = {
-            self.relative(path): path.read_bytes()
-            for path in runtime.directory.rglob("*")
-            if path.is_file()
-        }
-        state_before = runtime.path.read_bytes()
-        blocked = self.cli(
-            "outcome",
-            "unverified-close",
-            outcome="unverified",
-            expected=1,
-        )
-        self.assertIn("unverified", blocked.stderr.lower())
-        after = {
-            self.relative(path): path.read_bytes()
-            for path in runtime.directory.rglob("*")
-            if path.is_file()
-        }
-        self.assertEqual(after, before)
-        self.assertEqual(runtime.path.read_bytes(), state_before)
-        self.assertTrue(evidence.exists())
-
-    def test_pending_pr_binds_first_verified_reference_and_concrete_conflicts_block(self) -> None:
-        self.write(".specify/extensions/delivery/delivery-config.yml", "outcome_policy: tracked\n")
-        runtime = self.new_runtime("pr-run")
-        evidence = self.write(
-            ".specify/delivery/pr-run/evidence.md",
-            "delivery_run: pr-run\n"
-            "lane: lightweight\n"
-            "status: active\n"
-            "pull_request: pending\n",
-        )
-        pending_bytes = evidence.read_bytes()
-        runtime.require("evidence")
-        first = runtime.outcome("merged", True, "#42")
-        self.assertEqual(
-            first,
-            {
-                "eligible": True,
-                "outcome": "merged",
-                "pull_request": "#42",
-                "writes_performed": False,
-            },
-        )
-        self.assertEqual(evidence.read_bytes(), pending_bytes)
-
-        evidence.write_text(
-            "delivery_run: pr-run\n"
-            "lane: lightweight\n"
-            "status: active\n"
-            "pull_request: https://github.com/Org/Repo/pull/42\n",
-            encoding="utf-8",
-        )
-        runtime.require("evidence")
-        same_concrete = runtime.outcome(
-            "merged", True, "https://github.com/Org/Repo/pull/42"
-        )
-        self.assertTrue(same_concrete["eligible"])
-        with self.assertRaisesRegex(RUNTIME.ProtocolError, "identity conflict"):
-            runtime.outcome("merged", True, "https://github.com/org/repo/pull/43")
-        with self.assertRaises(RUNTIME.ProtocolError):
-            runtime.outcome("merged", True, "#42")
-        with self.assertRaises(RUNTIME.ProtocolError):
-            runtime.outcome("closed", True, None)
-
     def test_slice_record_validates_before_writing_and_checks_persisted_yaml(self) -> None:
         runtime = self.new_runtime("slice-receipt", "feature")
         head = self.git("rev-parse", "HEAD").stdout.strip()
@@ -4021,173 +3629,6 @@ checks: []
         runtime.slice_record(self.relative(candidate))
         self.assertEqual(json.loads(canonical.read_bytes())["slices"]["S1"]["verified_at"], "2026-12-02")
 
-    def test_handoff_ready_is_distinct_from_delivered_terminal_scope(self) -> None:
-        self.write(".specify/extensions/delivery/delivery-config.yml", "outcome_policy: tracked\n")
-        runtime, feature = self.feature_runtime(
-            "handoff-run",
-            tasks="# Tasks\n\n- [ ] T001 Implement the change\n",
-        )
-        branch = self.git("branch", "--show-current").stdout.strip()
-        runtime.task_start("T001", branch, ["src/app.py"])
-        self.write("src/app.py", "VALUE = 2\n")
-
-        quality = runtime.begin("quality", scope="task-T001")
-        self.result_file(
-            runtime,
-            quality,
-            "pass",
-            self.quality_data(runtime),
-            report_text="QUALITY_VERDICT: pass\n",
-        )
-        runtime.record("quality")
-        standards = runtime.begin("standards", scope="task-T001")
-        self.result_file(
-            runtime,
-            standards,
-            "pass",
-            {"coverage": "complete"},
-            report_text="STANDARDS_VERDICT: pass\n",
-        )
-        runtime.record("standards")
-        review = runtime.begin("review", scope="task-T001")
-        self.result_file(
-            runtime,
-            review,
-            "pass",
-            self.review_data(runtime),
-            report_text="REVIEW_VERDICT: pass\n",
-        )
-        runtime.record("review")
-
-        docs = runtime.local / "docs-refresh.json"
-        docs.write_text(
-            '{"required": false, "reason": "No public documentation changed."}\n',
-            encoding="utf-8",
-        )
-        runtime.task_gate("T001", self.relative(docs))
-        tasks = feature / "tasks.md"
-        tasks.write_text(
-            tasks.read_text(encoding="utf-8").replace("- [ ] T001", "- [x] T001"),
-            encoding="utf-8",
-        )
-        self.git("add", "--", "src/app.py", self.relative(tasks))
-        self.git("commit", "--quiet", "-m", "T001 implement the reviewed change")
-        runtime.task_record("T001", self.git("rev-parse", "HEAD").stdout.strip())
-
-        evidence = self.write(
-            ".specify/delivery/handoff-run/evidence.md",
-            "delivery_run: handoff-run\n"
-            "lane: feature\n"
-            f"reviewed_head: {self.git('rev-parse', 'HEAD').stdout.strip()}\n"
-            "original_pr_head: pending\n"
-            f"content_fingerprint: {hashlib.sha256(b'fixture-content').hexdigest()}\n"
-            f"requirements_fingerprint: {hashlib.sha256(b'fixture-requirements').hexdigest()}\n"
-            "repository_checks_status: failed\n"
-            "repository_checks: Required fixture check.\n"
-            "status: active\n"
-            "pull_request: pending\n",
-        )
-        draft = self.write(
-            ".specify/delivery/handoff-run/pull-request.md",
-            "# Handoff\n\nNative Handoff body.\n",
-        )
-        runtime.require("evidence")
-
-        final_quality = runtime.begin("quality", scope="outgoing-diff")
-        self.result_file(
-            runtime,
-            final_quality,
-            "pass",
-            self.quality_data(runtime),
-            report_text="QUALITY_VERDICT: pass\n",
-        )
-        runtime.record("quality")
-        final_standards = runtime.begin("standards", scope="outgoing-diff")
-        self.result_file(
-            runtime,
-            final_standards,
-            "pass",
-            {"coverage": "complete"},
-            report_text="STANDARDS_VERDICT: pass\n",
-        )
-        runtime.record("standards")
-        final_review = runtime.begin("review", scope="outgoing-diff")
-        self.result_file(
-            runtime,
-            final_review,
-            "pass",
-            self.review_data(runtime),
-            report_text="REVIEW_VERDICT: pass\n",
-        )
-        runtime.record("review")
-        runtime.present("review", [])
-        self.decide_user(runtime, "review", "approve", "Approve this Review snapshot")
-
-        for checks in ("failed", "pending", "unavailable"):
-            current = evidence.read_text(encoding="utf-8")
-            evidence.write_text(re.sub(r"repository_checks_status: \w+", f"repository_checks_status: {checks}", current), encoding="utf-8")
-            runtime.require("evidence")
-            with self.assertRaisesRegex(RUNTIME.ProtocolError, checks):
-                runtime.handoff_check(self.relative(draft), record_ready=True)
-            with self.assertRaisesRegex(RUNTIME.ProtocolError, checks):
-                runtime.phase("handoff")
-        runtime.present("repository-checks", [self.relative(evidence)])
-        self.decide_user(runtime, "repository-checks", "approve", "Accept this unavailable check")
-        runtime.handoff_check(self.relative(draft), record_ready=True)
-        evidence.write_text(evidence.read_text(encoding="utf-8").replace("Required fixture check.", "Different check."), encoding="utf-8")
-        runtime.require("evidence")
-        with self.assertRaisesRegex(RUNTIME.ProtocolError, "unavailable"):
-            runtime.phase("handoff")
-        evidence.write_text(evidence.read_text(encoding="utf-8").replace("repository_checks_status: unavailable", "repository_checks_status: passed"), encoding="utf-8")
-        runtime.require("evidence")
-        with self.assertRaisesRegex(RUNTIME.ProtocolError, "Native Handoff readiness is missing"):
-            runtime.phase("handoff")
-
-        draft.write_bytes(b"Provider checks remain \repository_checks: not-run.\n")
-        with self.assertRaisesRegex(RUNTIME.ProtocolError, "U\\+000D"):
-            runtime.handoff_check(self.relative(draft))
-        with self.assertRaisesRegex(RUNTIME.ProtocolError, "U\\+000D"):
-            runtime.handoff_check(self.relative(draft), record_ready=True)
-
-        draft.write_bytes(b"\xef\xbb\xbf\n")
-        with self.assertRaisesRegex(RUNTIME.ProtocolError, "must contain a PR body"):
-            runtime.handoff_check(self.relative(draft))
-
-        for newline in (b"\n", b"\r\n"):
-            draft.write_bytes(newline.join([b"# Handoff", b"", b"`repository_checks: not-run` ($example)", b""]))
-            checked = runtime.handoff_check(self.relative(draft))
-            self.assertEqual(checked["sha256"], RUNTIME.digest(draft.read_bytes()))
-
-        runtime.handoff_check(self.relative(draft), record_ready=True)
-        handoff = runtime.phase("handoff")
-        self.assertEqual(handoff["status"], "handoff-ready")
-        self.assertEqual(runtime.status()["status"], "handoff-ready")
-        self.assertIn("Await separately authorized publication", runtime.status()["next_action"])
-
-        slice_body = self.write(".specify/delivery/handoff-run/pull-request-S1.md", "# Slice S1\n")
-        runtime.handoff_check(self.relative(slice_body), record_ready=True)
-        self.assertEqual(runtime.phase("handoff")["status"], "handoff-ready")
-        self.assertEqual(runtime.load()["handoff_observation"]["path"], self.relative(slice_body))
-        slice_body.write_text("# Edited after readiness\n", encoding="utf-8")
-        self.assertEqual(runtime.status()["status"], "verification-required")
-        with self.assertRaisesRegex(RUNTIME.ProtocolError, "confirmed Handoff PR body changed"):
-            runtime.phase("handoff")
-
-        evidence.write_text(
-            "delivery_run: handoff-run\n"
-            "lane: feature\n"
-            "status: delivered\n"
-            "pull_request: https://github.com/org/repo/pull/42\n",
-            encoding="utf-8",
-        )
-        self.assertEqual(runtime.status()["status"], "verification-required")
-        self.assertTrue(runtime.status()["blockers"])
-        runtime.outcome("merged", True, "https://github.com/org/repo/pull/42")
-        self.assertEqual(runtime.status()["status"], "delivered")
-        self.assertEqual(runtime.status()["next_action"], "Outcome recorded; retain durable evidence.")
-        with self.assertRaises(RUNTIME.ProtocolError):
-            runtime.phase("handoff")
-
     def test_workflow_occurrence_journal_replays_only_the_same_active_step(self) -> None:
         runtime = self.new_runtime("engine-journal", "lightweight")
         engine_state = self.root / ".specify" / "workflows" / "runs" / "engine-run" / "state.json"
@@ -4286,30 +3727,6 @@ checks: []
         )
         rejected = self.cli("active", "hook-run", expected=1)
         self.assertIn("without --run", rejected.stderr)
-
-    def test_active_discovery_excludes_terminal_and_corrupt_runs(self) -> None:
-        self.new_runtime("live-run")
-        self.write(
-            ".specify/delivery/done-run/evidence.md",
-            "status: delivered\n"
-            "delivery_run: done-run\n"
-            "lane: lightweight\n"
-            "pull_request: owner/repo#7\n"
-            "outcome: merged\n"
-            "verified: true\n",
-        )
-        self.write(
-            ".specify/delivery/broken-run/runtime/state.json",
-            "{not-json\n",
-        )
-        result = json.loads(self.cli("active").stdout)
-        self.assertEqual(result["selection"], "single")
-        self.assertEqual(
-            [item["delivery_run"] for item in result["active"]], ["live-run"]
-        )
-        inactive = {item["delivery_run"]: item["status"] for item in result["inactive"]}
-        self.assertEqual(inactive.get("done-run"), "delivered")
-        self.assertEqual(inactive.get("broken-run"), "corrupt")
 
     def test_active_run_can_move_to_another_git_worktree_with_exact_snapshot(self) -> None:
         runtime = self.new_runtime("transfer-run")

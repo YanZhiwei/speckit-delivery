@@ -44,12 +44,13 @@ outgoing owners plus `batch-gate`. A failed, stale, unknown, or unapproved
 boundary never advances to the next slice. `single` preserves the ordinary
 Ralph branch contract even with multiple internal slices; the installed
 slice-execution template governs its boundaries and the other mode-specific
-branches. Publication remains a separate user-authorized Handoff/remote outcome.
+branches. Publication remains a separate user-authorized remote outcome; Delivery
+PR readiness and the project's existing PR/MR flow own that transition.
 
 `ALL_TASKS_DONE` is valid only after every task is closed and, when layered
 per-task slice receipts apply, every approved slice is ready. Ralph never
-creates, pushes, or merges a PR; Handoff and the separately authorized PR
-outcome own that transition.
+creates, pushes, or merges a PR; Delivery PR readiness and the separately
+authorized PR outcome own that transition.
 
 After the branch gate, Ralph emits a concise run-level governance summary
 before task selection. It names the active feature, branch, base `HEAD`,

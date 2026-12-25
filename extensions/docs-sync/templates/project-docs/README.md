@@ -83,7 +83,7 @@ docs/
 - 如果项目存在 CLI、API、Web、Desktop 或其他实际用户入口，并且需要可重跑的用户
   路径验收，使用 `development/verification-map.md` 维护场景配方。它是条件性页面；
   没有可核实入口或驱动方式时不创建空页。Harness 记录如何启动和驱动，Verification
-  Map 记录用户路径与可观察结果，Evidence 记录每次运行结果。
+  Map 记录用户路径与可观察结果，每次交付的 PR/MR、CI 与验收记录承载实际运行结果。
 - ADR 使用四位递增编号和描述性 slug：`NNNN-<slug>.md`，编号不复用，历史不改写。
 - `docs/README.md` 与 `docs/decisions/README.md` 是必需的规则和索引入口；
   `repository-map.md`、`quality-gates.md` 与语言约定仅在有可核实项目事实或对应
@@ -160,7 +160,7 @@ docs/
 | 已确认的公开行为、接口、配置与限制 | 已有用户文档、接口契约或入口 README |
 | 已接受的长期设计决定、理由与取舍 | `docs/decisions/` 或项目现有 ADR 根，处置规则见 ADR 索引 |
 | 需要持续回归的验收场景 | 已有测试。需要人工或宿主驱动的可重跑场景同时关联验证地图 |
-| 当次范围、验收结果、未覆盖项与实际 PR／CI 结果 | 同一 PR 或项目指定的持久证据。启用归档时由原有 Evidence 负责 |
+| 当次范围、验收结果、未覆盖项与实际 PR／CI 结果 | 同一 PR/MR 及其 CI 与仓库变更记录 |
 
 共享文档与交接引用能随 Git 或项目服务访问的代码、契约、测试、ADR 或交付记录。
 采用 `ephemeral` 时，交接完成并确认必要内容可由维护者独立查阅后，按项目策略处理

@@ -2,9 +2,9 @@ schema_version: "1.0"
 workflow:
   id: "bugfix-delivery"
   name: "Spec Kit Bugfix Delivery"
-  version: "0.11.1"
+  version: "0.12.0"
   author: "Yan Zhiwei"
-  description: "Evidence-first structure/history exploration, bug assessment and scope approval, guarded repair, regression validation, quality, review, and handoff."
+  description: "Structure/history exploration, bug assessment and scope approval, guarded repair, regression validation, quality, review, and PR readiness."
 
 requires:
   speckit_version: ">=1.2.3"
@@ -52,10 +52,6 @@ inputs:
     type: boolean
     default: false
     prompt: "Run an explicitly configured regression-test Skill before native bug.test?"
-  with_evidence:
-    type: boolean
-    default: false
-    prompt: "Use the optional governed Evidence and Handoff archive instead of normal PR closeout?"
   with_observe:
     type: boolean
     default: false
@@ -219,7 +215,7 @@ steps:
             scope and existing test entry points. With provider=builtin return
             SKILL_ROUTE: builtin without editing; with provider=skill return the
             bounded test result to the existing bug.test, Quality, Standards,
-            Review, and Evidence owners.
+            Review owners.
 
   - id: regression-test
     command: speckit.bug.test
@@ -520,7 +516,7 @@ steps:
   - id: decision-finalize
     command: speckit.decision.finalize
     integration: "{{ inputs.integration }}"
-    input: { args: "lane=bugfix delivery_run={{ inputs.delivery_run }} bug_slug={{ inputs.bug_slug }} assessment=.specify/bugs/{{ inputs.bug_slug }}/assessment.md exploration=.specify/delivery/{{ inputs.delivery_run }}/exploration.md {{ inputs.report }} Check the exact Bugfix scope and decisions presented at the preceding review gate. Apply only the exact confirmed lifecycle metadata locally. Keep approved explanatory edits in the reviewed candidate and return changes to their owning stage for verification. Finish before Evidence and the first push of the completed candidate. Do not push or open a PR; use the same PR for the finalized ADRs and implementation." }
+    input: { args: "lane=bugfix delivery_run={{ inputs.delivery_run }} bug_slug={{ inputs.bug_slug }} assessment=.specify/bugs/{{ inputs.bug_slug }}/assessment.md exploration=.specify/delivery/{{ inputs.delivery_run }}/exploration.md {{ inputs.report }} Check the exact Bugfix scope and decisions presented at the preceding review gate. Apply only the exact confirmed lifecycle metadata locally. Keep approved explanatory edits in the reviewed candidate and return changes to their owning stage for verification. Finish before PR readiness and the first push of the completed candidate. Do not push or open a PR; use the same PR for the finalized ADRs and implementation." }
 
   - id: decision-check
     command: speckit.decision.check
@@ -659,44 +655,9 @@ steps:
             permitted artifacts under the supplied path using the shared Skill
             execution contract.
 
-  - id: publication-closeout
-    type: if
-    condition: "{{ inputs.with_evidence }}"
-    then:
-      - id: evidence
-        command: speckit.evidence.collect
-        integration: "{{ inputs.integration }}"
-        input:
-          args: >-
-            lane=bugfix delivery_run={{ inputs.delivery_run }} bug_slug={{ inputs.bug_slug }}
-            evidence=.specify/delivery/{{ inputs.delivery_run }}/evidence.md
-            with_observe={{ inputs.with_observe }} capture_screenshots={{ inputs.capture_screenshots }}
-            observation=.specify/delivery/{{ inputs.delivery_run }}/observations
-            exploration=.specify/delivery/{{ inputs.delivery_run }}/exploration.md
-            assessment=.specify/bugs/{{ inputs.bug_slug }}/assessment.md
-            {{ inputs.report }} Bind this run's canonical evidence to the actual reviewed
-            content, explicit assessment, observation result, and original fix/test receipts.
-
-      - id: runtime-require-evidence
-        type: shell
-        run: >-
-          {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} require
-          --run {{ inputs.delivery_run }} --kind evidence
-
-      - id: handoff
-        command: speckit.delivery.handoff
-        integration: "{{ inputs.integration }}"
-        input: { args: "delivery_run={{ inputs.delivery_run }} lane=bugfix {{ inputs.report }} Render a truthful handoff and stop before publication; do not push, create, or merge the PR." }
-
-      - id: runtime-phase-handoff
-        type: shell
-        run: >-
-          {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} phase
-          --run {{ inputs.delivery_run }} --name handoff
-    else:
-      - id: pr-ready
-        type: shell
-        output_format: json
-        run: >-
-          {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} pr-ready
-          --run {{ inputs.delivery_run }}
+  - id: pr-ready
+    type: shell
+    output_format: json
+    run: >-
+      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} pr-ready
+      --run {{ inputs.delivery_run }}

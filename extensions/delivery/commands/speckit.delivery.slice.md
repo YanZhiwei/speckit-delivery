@@ -25,9 +25,9 @@ branch/topology) and a resolved `Publication mode` plus an explicit
 slice-to-publication-group map. The slice gate approves that complete plan
 before execution. A slice approval never authorizes PR creation, publication,
 merge, or any other remote mutation; those remain separately user-authorized.
-This command owns the derivation and validation rule. Ralph and Handoff consume
-the approved fields and must not infer, amend, or repartition them at the final
-handoff.
+This command owns the derivation and validation rule. Ralph and PR/MR closeout
+consume the approved fields and must not infer, amend, or repartition them later
+during review or PR readiness.
 
 If `delivery_run=<id>` is supplied, validate it as one safe path segment and use
 `.specify/delivery/<id>/` as the canonical run directory. Read the exact
@@ -111,7 +111,7 @@ merge into the target branch:
   while publishing one PR.
 
 These User Story fields make an existing Slice independently demonstrable and
-give Handoff a short product-facing review path. They are advisory planning
+give the PR/MR summary a short product-facing review path. They are advisory planning
 context in this release and leave the existing approval, queue, and publication
 semantics unchanged.
 
@@ -230,7 +230,7 @@ for execution.
 
 When the result is `needs_decision`, present at most three options with evidence,
 cost, benefit, and a recommendation. Do not mark the plan ready until the gate
-records the selected execution and publication modes. Handoff may render the
+records the selected execution and publication modes. PR/MR closeout may use the
 approved plan but cannot resolve or amend this decision.
 
 ## 5. Validate before writing
@@ -293,7 +293,7 @@ Also state the requested `pr_slicing` value, resolved execution mode,
 resolved publication mode, target/integration branch, publication-group map,
 slice merge method, final merge method, sync method, queue/freeze policy,
 publication authorization state (`pending`), and every open decision. Resolve
-single vs stacked (or integration) here, not in final handoff.
+single vs stacked (or integration) here, not in final PR readiness.
 
 ## Boundaries
 

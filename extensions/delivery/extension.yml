@@ -3,8 +3,8 @@ schema_version: "1.0"
 extension:
   id: delivery
   name: Spec Kit Delivery Core
-  version: "0.11.1"
-  description: "Bound delivery research, prepare role-aware context and cooperation plans, select methods, slice changes, and orchestrate evidence-backed handoff."
+  version: "0.12.0"
+  description: "Bound delivery research, prepare role-aware context and cooperation plans, select methods, slice changes, and orchestrate PR-ready closeout."
   category: process
   effect: read-write
   author: Yan Zhiwei
@@ -45,12 +45,6 @@ provides:
     - name: speckit.delivery.sync
       file: commands/speckit.delivery.sync.md
       description: "Reconcile existing SDD governance, host entries, and engineering gates with verified project facts."
-    - name: speckit.delivery.handoff
-      file: commands/speckit.delivery.handoff.md
-      description: "Render a stable PR body from durable requirements, decisions, review, and evidence."
-    - name: speckit.delivery.close
-      file: commands/speckit.delivery.close.md
-      description: "Record the actual PR outcome, retire abandoned working artifacts, and keep one durable delivery record."
     - name: speckit.delivery.pr-status
       file: commands/speckit.delivery.pr-status.md
       description: "Read the current GitHub pull-request state, checks, review threads, and blockers without remote mutation."
@@ -153,4 +147,4 @@ hooks:
     prompt: "Scan the repaired diff for simplification candidates (read-only)?"
     description: "Read-only candidate scan on current repaired contents; originals stay immutable."
 
-tags: ["sdd", "delivery", "slicing", "routing", "handoff", "configuration"]
+tags: ["sdd", "delivery", "slicing", "routing", "pr", "configuration"]

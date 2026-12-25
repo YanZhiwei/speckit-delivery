@@ -42,6 +42,4 @@ semantic judgment is not replaced by this transport. See the
 Default closeout returns the local `pr-ready` summary from approved native
 receipts. Supply the intended full `target_ref`, or use the locally configured
 `origin/HEAD`. Use that summary in one regular PR after separate authorization;
-CI and merge results come from that PR, not a required SD `evidence.md` file.
-Set `with_evidence=true` only when the project intentionally uses the original
-sealed Evidence/Handoff and outcome policy. Its repository-check rules remain.
+CI and merge results come from that PR and the repository's own change record.

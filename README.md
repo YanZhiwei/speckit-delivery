@@ -68,14 +68,14 @@ specify init . --integration opencode --script sh
 ### 3. 安装 Bundle
 
 ```bash
-base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.11.1/catalogs
+base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.12.0/catalogs
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
 specify workflow catalog add "$base/workflows.json" --name speckit-delivery
 specify bundle catalog add "$base/bundles.json" --id speckit-delivery --policy install-allowed
 specify bundle install speckit-delivery
 ```
 
-Bundle 会安装 Delivery、Decision、Ralph、Review、Simplify、Evidence、Quality、Docs Sync、Diagram 扩展，以及 Spec Kit 官方的 Bug 扩展和 Feature、Bugfix、Lightweight、Performance Audit 四条 Workflow。不要混用不同 Tag 的组件。新项目也可使用 `scripts/bootstrap-sd.ps1` / `scripts/bootstrap-sd.sh` 的引导安装；每条安装命令都会先提示，拒绝则不执行。见[快速配置](快速配置.md#引导安装)。
+Bundle 会安装 Delivery、Decision、Ralph、Review、Simplify、Quality、Docs Sync、Diagram 扩展，以及 Spec Kit 官方的 Bug 扩展和 Feature、Bugfix、Lightweight、Performance Audit 四条 Workflow。不要混用不同 Tag 的组件。新项目也可使用 `scripts/bootstrap-sd.ps1` / `scripts/bootstrap-sd.sh` 的引导安装；每条安装命令都会先提示，拒绝则不执行。见[快速配置](快速配置.md#引导安装)。
 
 #### 升级已有 Bundle
 
@@ -113,19 +113,19 @@ Windows 使用 Python Launcher 时可加 `--input runtime_python="py -3"`，Linu
 | 任务执行：实现提交、按配置逐 Task 或批次收口 | `speckit.ralph.run` | [Ralph](extensions/ralph/README.md) |
 | 质量门禁：按改动路径选择项目原生检查，结合 Standards 和六维评审 | `speckit.quality.brief`、`.check`、`speckit.review.standards` | [质量闸门](QUALITY-GATE.zh-CN.md) · [Quality Profile](extensions/quality/README.md#configure-a-project) |
 | 代码评审、修复与按需简化 | `speckit.review.run`、`speckit.delivery.review-fix`、`speckit.simplify.scan` | [评审契约](extensions/review/templates/reviewer.md) · [Simplify](extensions/simplify/README.md) |
-| 同一个 PR／MR 交付代码、ADR 与验收结果，按需封存 Evidence | `core-finish`、`pr-ready`、`/sd status` | [平台无关的收口示例](examples/downstream-ci/README.md#default-closeout-in-your-repository) · [运行时与 PR 收口](extensions/delivery/templates/runtime.md#default-pr-closeout-and-evidence-ownership) |
-| 全项目检查 ADR 和 Evidence，按报告同步确认项 | `/sd sync adr`、`/sd sync evidence`、`/sd sync adr,evidence` | [ADR 与 Evidence 同步](extensions/delivery/README.md#sync-adr-and-evidence-status) |
+| 同一个 PR／MR 交付代码、ADR 与验收结果 | `core-finish`、`pr-ready`、`/sd status` | [平台无关的收口示例](examples/downstream-ci/README.md#default-closeout-in-your-repository) · [运行时与 PR 收口](extensions/delivery/templates/runtime.md#default-pr-closeout-and-ownership) |
+| 全项目检查 ADR，按报告同步确认项 | `/sd sync adr` | [ADR 同步](extensions/delivery/README.md#sync-adr-status) |
 | 文档同步：双语 README 读者契约、结构门禁、按范围同步与投影 | `speckit.docs-sync.run`、`.package-readme` | [Docs Sync](extensions/docs-sync/README.md) |
 | 图表：Mermaid 默认、可选渲染 | `speckit.diagram.render` | [Diagram](extensions/diagram/README.md) |
 | 缺陷处理：评估、修复、回归 | `speckit.bug.assess`、`.fix`、`.test` | [Spec Kit](https://github.com/github/spec-kit) |
 
 ### 交付如何闭环
 
-默认 Feature：先带入适用的 Harness、项目文档和 ADR，再走原生 Spec／Plan／Tasks、Ralph 按 Story 提交和一次最终 Review。长期决定才从规划工件提取为 ADR。Review 阻断时可在同一 Run 修复并重新提交 Review。本地候选通过后，用项目现有 Git 流程，在同一个 PR／MR 交付代码、已批准的 ADR 和验收证据，并查看实际 CI 与合并结果。GitHub 项目可选用 `/sd pr-link` 和 `/sd pr-refresh` 观察状态。Doctor、Explore、Analyze、Slice、Evidence 等按需使用，发布和合并须另行授权。见 [Feature Workflow](workflows/feature-delivery/README.md)。
+默认 Feature：先带入适用的 Harness、项目文档和 ADR，再走原生 Spec／Plan／Tasks、Ralph 按 Story 提交和一次最终 Review。长期决定才从规划工件提取为 ADR。Review 阻断时可在同一 Run 修复并重新提交 Review。本地候选通过后，用项目现有 Git 流程，在同一个 PR／MR 交付代码、已批准的 ADR 和验收结果，并查看实际 CI 与合并结果。GitHub 项目可选用 `/sd pr-link` 和 `/sd pr-refresh` 观察状态。Doctor、Explore、Analyze、Slice 等按需使用，发布和合并须另行授权。见 [Feature Workflow](workflows/feature-delivery/README.md)。
 
-![默认 Feature 闭环：Context 载入 Harness、文档和 ADR 引用，原生 Spec/Plan/Tasks 之后进行 Story handoff 和 Ralph，最终 Review 可在同一 Run 恢复，core-finish 形成一个 PR/MR 候选，随后由项目现有 Git 流程承载代码、ADR、验收证据和 CI 结果](assets/diagrams/delivery-loop.zh-CN.svg)
+![默认 Feature 闭环：Context 载入 Harness、文档和 ADR 引用，原生 Spec/Plan/Tasks 之后进行 Story handoff 和 Ralph，最终 Review 可在同一 Run 恢复，core-finish 形成一个 PR/MR 候选，随后由项目现有 Git 流程承载代码、ADR、验收结果和 CI 结果](assets/diagrams/delivery-loop.zh-CN.svg)
 
-*图 1：默认 Core Feature 闭环，图中的 GitHub 状态观察为可选能力。Bugfix、Lightweight、Audit 和 Evidence/Handoff 归档由各自 Lane 或显式能力负责（[SVG](assets/diagrams/delivery-loop.zh-CN.svg) · [JSON 源数据](assets/diagrams/delivery-loop.zh-CN.json) · [渲染说明](assets/diagrams/README.md)）。*
+*图 1：默认 Core Feature 闭环，图中的 GitHub 状态观察为可选能力。Bugfix、Lightweight 和 Audit 由各自 Lane 负责，所有 Lane 都通过项目已有 PR/MR 流程收口（[SVG](assets/diagrams/delivery-loop.zh-CN.svg) · [JSON 源数据](assets/diagrams/delivery-loop.zh-CN.json) · [渲染说明](assets/diagrams/README.md)）。*
 
 <details>
 <summary>展开默认 Core Feature 流程</summary>
@@ -150,7 +150,7 @@ flowchart LR
 
 - `AGENTS.md`、宪法、`docs/`、ADR 和 Harness 文档是长期资产；`tasks.md` 是当前执行队列，Core Feature 的 Story handoff 固化 target、branch 和 Story 队列身份，旧版或显式 Slice 流程才使用 `slices.md` 定义评审和合并边界。新项目默认 `batch`，已有配置缺省时沿用 `per-task`。见[任务收口模式](extensions/delivery/README.md#task-closure-mode)。
 - 用 `action=status` 查看本地 Run，用 `action=resume` 恢复该 Run。见[运行时与恢复](extensions/delivery/README.md#runtime-state-resume-and-conditional-dispatch)。
-- 用 `/sd sync adr`、`/sd sync evidence` 或 `/sd sync adr,evidence` 扫描当前项目的 ADR、Delivery Evidence 和旧版 Bug Evidence；这是按需的只读盘点，不是强制 Lane。`mode=apply` 通过原有 owner 更新确认项，并在复检通过后报告 `fixed`。
+- 用 `/sd sync adr` 扫描当前项目的 ADR；这是按需的只读盘点，不是强制 Lane。`mode=apply` 通过 Decision owner 更新确认项，并在复检通过后报告 `fixed`。
 - 设计、诊断和评审可配置[方法适配](extensions/delivery/templates/method-adapter.md)。实现、测试、简化和浏览器验收可配置 [Skill 路由](extensions/delivery/templates/skill-execution.md)，浏览器截图默认关闭。
 
 | Lane | 适用范围 | 主要路径 |
@@ -192,9 +192,9 @@ Windows 可将 `--script sh` 换成 `--script ps`。Extension 命令是跨宿主
 | 文档 | 内容 |
 | --- | --- |
 | [架构说明](ARCHITECTURE.zh-CN.md) | 组件边界、控制面和职责归属 |
-| [产物生命周期](LIFECYCLE.zh-CN.md) | 持久记录、临时工件、证据与退役 |
+| [产物生命周期](LIFECYCLE.zh-CN.md) | 持久记录、临时工件与 PR 结果归属 |
 | [质量闸门](QUALITY-GATE.zh-CN.md) | 项目 Profile、命令与阻断语义 |
-| [交付契约](extensions/delivery/README.md) | Explore、Slice、Runtime、Handoff、Close 的完整契约 |
+| [交付契约](extensions/delivery/README.md) | Explore、Slice、Runtime 与 PR 候选收口的完整契约 |
 | [评审契约](extensions/review/templates/reviewer.md) | 六维评审、快照、独立性与问题状态 |
 | [参考评审](REFERENCE-REVIEW.zh-CN.md) | 取证规划、独立评审与架构 Skill 方法的来源取舍 |
 | [SD 快速配置](快速配置.md) | 安装、治理初始化、Harness 与质量验收清单 |

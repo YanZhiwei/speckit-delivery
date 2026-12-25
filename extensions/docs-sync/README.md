@@ -118,7 +118,7 @@ capabilities. When a project has user-facing paths that need a repeatable
 walkthrough, the optional
 [verification map](templates/project-docs/development/verification-map.md)
 owns those scenario recipes and entry-point coverage; it does not replace
-Harness, Testing Policy, Quality, or Evidence. Init adapts these documents only
+Harness, Testing Policy, or Quality. Init adapts these documents only
 from real facts, including an explicitly absent test baseline or unverified
 invocation, and preserves equivalent existing owners. The quality-gates baseline indexes adopted versus proposed checks without
 introducing a second executable policy. Compatibility, security and recovery

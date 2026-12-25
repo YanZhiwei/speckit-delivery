@@ -88,8 +88,6 @@ def check_delivery_install(
             "commands/speckit.delivery.method.md",
             "commands/speckit.delivery.slice.md",
             "commands/speckit.delivery.review-fix.md",
-            "commands/speckit.delivery.handoff.md",
-            "commands/speckit.delivery.close.md",
             "commands/speckit.delivery.pr-status.md",
             "commands/speckit.delivery.context.md",
             "commands/speckit.delivery.audit.md",
@@ -137,7 +135,6 @@ def check_delivery_install(
             "templates/language.md",
             "scripts/delivery_runtime.py",
             "scripts/delivery_tasks.py",
-            "scripts/delivery_outcome.py",
             "scripts/delivery_git_policy.py",
             "scripts/governance_template.py",
             "scripts/delivery_workflow.py",
@@ -157,7 +154,6 @@ def check_delivery_install(
             "config-template.yml",
             "scripts/quality_profile.py",
         ),
-        "evidence": ("commands/speckit.evidence.collect.md",),
         "ralph": (
             "commands/speckit.ralph.run.md",
             "templates/slice-execution.md",
@@ -223,13 +219,7 @@ def check_delivery_install(
         ("speckit.delivery.slice", "SLICE_PLAN_VERDICT"),
         ("speckit.delivery.slice", "user story"),
         ("speckit.delivery.slice", "real entry point"),
-        ("speckit.delivery.handoff", "PR_BODY_PATH"),
         ("speckit.delivery.pr-status", "PR_STATUS:"),
-        ("speckit.delivery.handoff", "Direction check"),
-        ("speckit.delivery.handoff", "before/after screenshots"),
-        ("speckit.delivery.handoff", "### Bugfix repair history"),
-        ("speckit.delivery.handoff", "architecture_maintainability"),
-        ("speckit.delivery.close", "DELIVERY_STATUS"),
         ("speckit.docs-sync.package-readme", "PACKAGE_README_VERDICT"),
         ("speckit.docs-sync.package-readme", "README_STRUCTURE"),
         ("speckit.docs-sync.package-readme", "READER_COVERAGE:"),
@@ -259,12 +249,6 @@ def check_delivery_install(
         ("speckit.review.standards", "ARCHITECTURE_ENTRY"),
         ("speckit.review.standards", "root and path-scoped `AGENTS.md`"),
         ("speckit.review.standards", "must not create, update, or reference"),
-        ("speckit.evidence.collect", "project's explicit output-language convention first"),
-        ("speckit.evidence.collect", "paths, commands, hashes, and original logs/receipts unchanged"),
-        ("speckit.evidence.collect", "acceptance_traceability"),
-        ("speckit.evidence.collect", "architecture_maintainability"),
-        ("speckit.evidence.collect", "Test decision"),
-        ("speckit.evidence.collect", "stale-snapshot"),
     ):
         rendered = rendered_command(project, integration, name)
         if not rendered.is_file() or marker not in read_prompt(rendered):
@@ -289,11 +273,11 @@ def check_delivery_install(
     ):
         if marker not in reviewer_text:
             raise RuntimeError(f"{integration} installed Reviewer template missing: {marker}")
-    handoff_template = project / ".specify/extensions/delivery/templates/pull-request.md"
-    handoff_text = handoff_template.read_text(encoding="utf-8")
+    pr_template = project / ".specify/extensions/delivery/templates/pull-request.md"
+    pr_template_text = pr_template.read_text(encoding="utf-8")
     for marker in ("User Story /", "Acceptance walkthrough", "Direction check", "架构与维护性审查"):
-        if marker not in handoff_text:
-            raise RuntimeError(f"{integration} installed Handoff template missing: {marker}")
+        if marker not in pr_template_text:
+            raise RuntimeError(f"{integration} installed PR template missing: {marker}")
     text = read_prompt(doctor)
     if reviewer_path not in text or wrong_path in text:
         raise RuntimeError(f"{integration} Doctor has a stale Reviewer path: {doctor}")
@@ -414,8 +398,8 @@ def check_router_entry(project: Path, integration: str) -> tuple[Path, Path | No
     runtime_reference = ".specify/extensions/delivery/scripts/delivery_runtime.py"
     if runtime_reference not in router_text or runtime_reference not in alias_text:
         raise RuntimeError(f"{integration} route/alias lost its installed runtime helper reference")
-    if "sync-artifacts --kind <target> --json" not in alias_text:
-        raise RuntimeError(f"{integration} route/alias lost the ADR and Evidence sync entry")
+    if "sync-artifacts --kind adr --json" not in alias_text:
+        raise RuntimeError(f"{integration} route/alias lost the ADR sync entry")
     source_route = (ROOT / "extensions/delivery/commands/speckit.delivery.route.md").read_text(
         encoding="utf-8"
     )
@@ -736,12 +720,6 @@ def check_first_setup_git(project: Path, integration: str) -> bytes:
         if failure.returncode != 1 or "runtime/task-closures/T001.json" not in failure.stderr:
             raise RuntimeError("Git policy did not detect a trackable closure in a known run")
 
-    gitignore.write_bytes(tracked_rules + b"/.specify/delivery/\n")
-    conflicting = gitignore.read_bytes()
-    failure = subprocess.run([*script, "apply", "--artifact-policy", "ephemeral"],
-                             cwd=project, capture_output=True, text=True)
-    if failure.returncode != 1 or "evidence.md" not in failure.stderr or gitignore.read_bytes() != conflicting:
-        raise RuntimeError("Git policy did not report the hidden evidence and preserve the original rules")
     gitignore.write_bytes(tracked_rules)
     entries = [
         rendered_command(project, integration, name).relative_to(project).as_posix()
@@ -989,10 +967,6 @@ def main() -> int:
         custom_config = config_path.read_text(encoding="utf-8").replace(
             "max_review_fix_rounds: 3", "max_review_fix_rounds: 2"
         )
-        if not re.search(r"(?m)^outcome_policy: git$", custom_config):
-            raise RuntimeError("Fresh project did not get the Git outcome default")
-        # Model an upgraded project whose preserved configuration predates this key.
-        custom_config = re.sub(r"(?m)^outcome_policy: git\n", "", custom_config)
         config_path.write_text(
             custom_config + "\n# Project-owned setting: preserve this customization.\n",
             encoding="utf-8",

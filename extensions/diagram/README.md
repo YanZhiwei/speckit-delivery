@@ -58,8 +58,8 @@ The optional skill copies live under `skills/` in this repository and are
 installed per project, not by the Bundle. See
 [skills/README.md](../../skills/README.md) for provenance and pinned versions.
 
-## Handoff
+## PR/MR usage
 
-`speckit.delivery.handoff` includes a **Design** section and accepts a Mermaid
-block or an artifact link. When no diagram exists it writes `N/A` and why; it
-never fabricates one.
+A project PR/MR or review summary can include the rendered artifact, an inline
+Mermaid block, or a link to a durable diagram. When no diagram exists, write
+`N/A` and why; never fabricate one.

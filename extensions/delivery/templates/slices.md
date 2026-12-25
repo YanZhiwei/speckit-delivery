@@ -5,8 +5,8 @@ tasks, paths, commands, and policy evidence; remove example rows rather than
 presenting them as repository facts. This file is the approved internal review
 boundary and execution/publication plan, not an execution queue. The
 [Delivery Slice command](../commands/speckit.delivery.slice.md) is the sole
-owner of the derivation and validation policy; Ralph and Handoff consume this
-snapshot and must not infer or repartition publication at the end.
+owner of the derivation and validation policy; Ralph and PR closeout consume
+this snapshot and must not infer or repartition publication at the end.
 
 For a Feature, behavior slices reuse the User Story IDs already defined in the
 Spec Kit `spec.md` (`US1`, `US2`, ...). Requirements identity stays with the
@@ -87,7 +87,7 @@ For `pr_slicing: single`, use one `layer` group containing all internal slices
 and Ralph uses the ordinary feature branch. For `stacked`, use one ordered
 `layer` group per slice. For `integration`, use one `layer` group per slice and
 one `rollup` group whose all-slice reference is not a second slice assignment.
-Do not change this map during Handoff to match available PRs.
+Do not change this map during PR closeout to match available PRs.
 
 ## Slice details
 

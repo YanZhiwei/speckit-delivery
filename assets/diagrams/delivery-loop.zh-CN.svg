@@ -102,7 +102,7 @@
   <g id="node-pr" data-graph-role="node" data-node-id="pr" data-semantic-role="rect" data-motion-role="" data-motion-stage="" data-motion-order="" data-parent="" data-deployment-id="" data-topic-id="" data-span-id="" data-station-order="" data-status="" data-start-ms="" data-duration-ms="" data-parent-span="" data-graph-bounds="40,520,260,598">
   <rect x="40.0" y="520.0" width="220.0" height="78.0" rx="10.0" fill="#f0fdfa" stroke="#14b8a6" stroke-width="1.8"/>
   <text x="150.0" y="559.0" text-anchor="middle" class="node-title" font-size="18.0">PR / MR</text>
-  <text x="150.0" y="581.0" text-anchor="middle" class="node-sub">代码 · ADR · 验收证据 · 项目现有 Git 流程</text>
+  <text x="150.0" y="581.0" text-anchor="middle" class="node-sub">代码 · ADR · 验收结果 · 项目现有 Git 流程</text>
   </g>
   <g id="node-outcome" data-graph-role="node" data-node-id="outcome" data-semantic-role="rect" data-motion-role="" data-motion-stage="" data-motion-order="" data-parent="" data-deployment-id="" data-topic-id="" data-span-id="" data-station-order="" data-status="" data-start-ms="" data-duration-ms="" data-parent-span="" data-graph-bounds="320,520,540,598">
   <rect x="320.0" y="520.0" width="220.0" height="78.0" rx="10.0" fill="#f8fafc" stroke="#64748b" stroke-width="1.8"/>

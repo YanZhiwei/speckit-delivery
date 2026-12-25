@@ -15,7 +15,6 @@ Spec Kit Delivery 是 Spec Kit 之上的分发层，不是 Spec Kit 的 Fork，�
 | Delivery Review Fix | 一次已核实、由 Lane 负责人执行的修复及持续轮次记录 | Review 判定或第二套执行队列 |
 | Delivery Method Adapter | 可选设计／诊断／评审方法的受验选择与来源记录 | Core Plan／Assess／Review 所有权、任务关闭、批准或另一套执行链 |
 | Delivery Slice | Slice 边界、Task 映射、trunk-safe 分类、合并策略与 Slice／Rollup 交接 | 需求、Task 生成、代码修改、Review 判定、分支或 PR 创建 |
-| Delivery Close | 记录 PR 真实结果并退役运行工作区 | 修改代码、变更远端 PR 或其他 Run 的记录 |
 | Delivery Project Sync | 按真实证据校准项目治理、宿主入口与本地／Quality／CI 覆盖 | 安装、产品修改、Run 状态、原生 Verdict 或远端变更 |
 | Delivery Runtime | Run 身份、检查点／结果传输、新鲜度、批准回执和有界调度状态 | Quality／Standards／Review 语义判定、产品修改、提交或远端变更 |
 | Package README | 面向使用者的安装／API／限制，以及面向维护者的开发／发布契约；内容取自真实包内容 | 代码行为、生成文档或发布动作 |
@@ -64,16 +63,15 @@ Delivery 取证模板的 Plan 检查点负责 Feature 的实现契约预检、�
 及既有测试／配置基线。约束保留在 Core 的真实 `plan.md` 中，由现有设计 Gate 一并确认；
 Tasks／Analyze 在 [Core 适配契约](extensions/delivery/templates/core-adapter.md#analyze-boundary)
 的 Analyze 边界内保持工件覆盖关系，Brief／Standards／Review 消费适用条目。Runtime／Doctor、
-Decision、Slice 及 Quality／Standards／Review／Evidence 仍负责确定性和实施后的检查，
+Decision、Slice 及 Quality／Standards／Review 仍负责确定性和实施后的检查，
 Analyze 不重复这些检查。Doctor 检查适用策略是否可达、规则是否有负责人和验证机制。外部
 方法作为项目治理之下的建议，不成为另一套编排、ADR 决策来源或必装 Skill。共享
 [方法契约](extensions/delivery/templates/method-adapter.md)将可选设计／诊断／评审提供者
 绑定到受验本地资源，只向现有 owner 返回分析回执；默认 builtin 无需外部 Skill 或额外
 模型轮次。方法取舍见 [固定版本调研](REFERENCE-REVIEW.md#architecture-skill-methods)。
 
-Delivery Close 只负责持久记录的结果和运行工作区，不发布、不合并，也不改写其他 Run；
-`evidence.md` 始终是唯一持久记录。安装、升级和初始化脚手架记录属于项目证据根目录的
-运维性一次性记录，不是交付 Run。
+交付收口保持平台无关：项目已有 PR/MR、CI 与变更记录承载实现、已批准 ADR、验收
+结果和合并结果，不要求独立的归档阶段。
 
 Package README 由 Docs Sync 负责，在每条 Lane 的 Review 之前运行。内容取自包清单和
 公开面；同类项目研究只影响结构，不复制文案。生成文档仍归投影同步，正确性判断仍归
@@ -85,14 +83,13 @@ Review。
 
 可移植运行时助手安装在
 `.specify/extensions/delivery/scripts/delivery_runtime.py`。它只把编排 bookkeeping
-放入 `.specify/delivery/<delivery_run>/runtime/`，把规范规划／证据工件留在 Run 根目录，
+放入 `.specify/delivery/<delivery_run>/runtime/`，把规范规划工件留在 Run 根目录，
 并跨宿主进程保存 owner 输入和结果。只有当前且完整的结果才能跳过调度；缺失、过期、
-格式错误或被篡改的证据会阻断而不会变成 pass。Quality、Standards、Reviewer、Core、
-Ralph、Evidence 和 Close 仍分别拥有语义判定以及产品／Git／远端变更。
+格式错误或被篡改的证据会阻断而不会变成 pass。Quality、Standards、Reviewer、Core 和
+Ralph 仍分别拥有语义判定以及产品／Git／远端变更。
 Runtime 按 Run 锁定出站 Review Fix 派发，由 Spec Kit 调用原生修复命令。恢复时沿用原轮次。
 随包的任务关闭模块会验证原始逐任务凭证与实际 Git 提交关联，再允许 Feature 完成，
-但不选择任务、不修改 checkbox。结果收口模块是 Close 所有的原子证据写入器，使用
-编排者已核验的 tracker 观察更新规范证据的当前结果，并保留历史已审阅 HEAD 的来源。
+但不选择任务、不修改 checkbox。
 
 Ralph 只把 `tasks.md` 当作执行队列；已批准的 `slices.md` 只提供评审／合并边界，
 不得增删或重排 Task。可移植协议是在干净的 `ralph/<feature>` 分支上每轮执行一个
@@ -118,8 +115,7 @@ Delivery Slice 在 Tasks 生成后运行，把真实 Task ID 绑定到可独立�
 由证据推导而非偏好：`standalone`／`flagged` 且顺序线性时可用 `stacked`；存在
 `integration-only` 时使用 `integration`；证据不足或策略冲突返回 `needs_decision`。
 Slice Gate 后的 Delivery 写回步骤记录用户实际选择与未变快照；prefix check 失败时回到
-切片重新分类，不继续堆叠。Handoff
-负责单 Slice 与 Rollup PR 文本，不创建或合并 PR。合并策略明确：Slice 默认 squash，
+切片重新分类，不继续堆叠。Slice 规划负责单 Slice 与 Rollup 的 PR 分组，不创建或合并 PR。合并策略明确：Slice 默认 squash，
 integration Rollup 使用 merge commit，禁止 squash 最终 Rollup、rebase 共享集成分支，
 或把目标分支 merge 进 stack 分支。
 

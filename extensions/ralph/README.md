@@ -40,7 +40,7 @@ one Git commit in the shared worktree:
 11. Emit `<promise>ALL_TASKS_DONE</promise>` only when every task is committed
    and confirmed by the mode's implementation/closure audit. In batch mode the
    signal means the implementation queue is ready for final verification, not
-   that Evidence/Handoff is already authorized.
+   that publication is already authorized.
 
 For a direct sliced invocation, pass the workflow's exact
 `delivery_run`, `exploration`, `slices`, and `slice_approval` arguments. The
@@ -67,8 +67,8 @@ Implementers return source-backed design responses and deviations with their
 verification evidence; missing required context stops edits for owner recovery.
 Material design changes return to planning rather than expanding the task packet.
 The orchestrator never stashes, resets, cleans, or stages unrelated pre-existing changes. It
-also never creates, pushes, or merges a PR; Handoff and the separately authorized
-PR outcome own those transitions.
+also never creates, pushes, or merges a PR; Delivery PR readiness and the
+separately authorized PR outcome own those transitions.
 
 Confirmed review findings return through `delivery.review-fix` to the same open
 task, without recursive Ralph. Repairs use Delivery's configured budget and keep

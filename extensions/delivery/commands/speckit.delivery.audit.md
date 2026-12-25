@@ -54,5 +54,5 @@ SD_AUDIT_CONFIDENCE: measured | mixed | limited
 
 The human-readable report must include an evidence table, a cost breakdown,
 confirmed facts versus hypotheses, limitations, and a recommended next action.
-A `ready` audit is not a Quality, Review, Evidence, or Delivery pass and does
+A `ready` audit is not a Quality, Review, or Delivery pass and does
 not authorize source changes, commits, PRs, or remote actions.

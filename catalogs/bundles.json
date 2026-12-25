@@ -1,23 +1,23 @@
 {
   "schema_version": "1.0",
   "updated_at": "2026-11-04T00:00:00Z",
-  "catalog_url": "https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.11.1/catalogs/bundles.json",
+  "catalog_url": "https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.12.0/catalogs/bundles.json",
   "bundles": {
     "speckit-delivery": {
       "name": "Spec Kit Delivery",
       "id": "speckit-delivery",
-      "version": "0.11.1",
+      "version": "0.12.0",
       "role": "developer",
-      "description": "Evidence-driven SDD with optional method adapters, decision memory, slice planning and merge policy, quality gates, Ralph, simplification, review, evidence, and handoff.",
+      "description": "SDD with optional method adapters, decision memory, slice planning and merge policy, quality gates, Ralph, simplification, review, and PR-ready closeout.",
       "author": "Yan Zhiwei",
       "license": "MIT",
-      "download_url": "https://github.com/YanZhiwei/speckit-delivery/releases/download/v0.11.1/speckit-delivery-0.11.1.zip",
+      "download_url": "https://github.com/YanZhiwei/speckit-delivery/releases/download/v0.12.0/speckit-delivery-0.12.0.zip",
       "repository": "https://github.com/YanZhiwei/speckit-delivery",
       "requires": {
         "speckit_version": ">=1.2.3"
       },
       "provides": {
-        "extensions": 10,
+        "extensions": 9,
         "presets": 0,
         "steps": 0,
         "workflows": 4

@@ -23,4 +23,4 @@ implementation. That node resolves `skill_routes.simplify`, returns
 `SKILL_ROUTE: builtin`, and leaves this native implementation responsible when
 the default provider is builtin. An explicitly configured mature Skill remains
 bounded by the same owner scope and returns to the existing simplify, Quality,
-Standards, Review, Evidence, and Handoff nodes.
+Standards, and Review nodes before `pr-ready`.

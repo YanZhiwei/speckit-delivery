@@ -218,8 +218,9 @@ brief, or editing any file.
 5. Run `git status --short --untracked-files=all`. If the worktree is dirty,
    report the exact paths and stop. Ignore only declared run operational records
    under `.specify/delivery/<delivery_run>/` (`runtime/`, `reviews/`, `receipts/`,
-   `task-verdicts.yml`, `slice-verdicts.yml`, `evidence.md`,
-   `pull-request*.md`) and Spec Kit's `.specify/workflows/runs/` ledger; they may
+   `checks/`, `observations/`, `repairs/`, `task-verdicts.yml`, `slice-verdicts.yml`,
+   `pull-request*.md`) and Spec Kit's
+   `.specify/workflows/runs/` ledger; they may
    remain local or be committed separately under artifact policy. Any source,
    Spec/Plan/Tasks, test, policy, config, or other dirty path blocks. Never stash,
    reset, clean, discard, or stage changes that existed before this run, and never
@@ -507,7 +508,7 @@ the remaining dependency graph, or the configured iteration limit is reached:
     such. Associate it with the resulting commit only after verifying identical
     reviewed production contents and requirement inputs; only declared
     checkbox/receipt/progress bookkeeping may differ. Do not relabel an old
-    review as a review of new code. Evidence-only records must not create tracked
+    review as a review of new code. Receipt records must not create tracked
     post-commit dirtiness. For an SD run, execute runtime
     `task-record --task <TaskID> --commit <SHA>` before selecting another task.
     It associates the preserved pre-commit owner receipts only after checking
@@ -566,7 +567,7 @@ For an SD run, completion follows the frozen closure mode:
   closure. Do not require or fabricate `task-verdicts.yml`, `slice-verdicts.yml`,
   `slice-check`, or per-task owner passes. The Feature workflow must still run
   outgoing Quality/Standards/Review on the complete candidate, execute
-  `batch-gate`, and pass `require --kind task-closure` before Evidence/Handoff.
+  `batch-gate`, and pass `require --kind task-closure` at final closure.
 
 The active branch must be the Ralph branch and the worktree must be clean.
 Never substitute a Feature-derived receipt when `delivery_run` is present.
@@ -584,5 +585,4 @@ If incomplete tasks remain but none is dependency-ready, report the blocking
 task ids and downstream tasks held by them. Do not emit the completion signal.
 The command also stops without completion when the configured iteration limit
 is reached. Ralph never creates, pushes, or merges a PR and never mutates a
-remote; Delivery Handoff and the separately authorized PR outcome own those
-transitions.
+remote; the separately authorized project PR/MR flow owns those transitions.

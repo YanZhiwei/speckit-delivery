@@ -5,8 +5,8 @@ This is the single owner of Delivery's Spec Kit extension-hook behavior. The
 Bug lifecycle events in `extension.yml`. They prepare and reuse native owner
 artifacts when a user invokes Core/Bug commands directly; the portable
 workflows and Delivery Route remain the orchestrators, and the native Explore,
-Decision, Slice, Quality, Simplify, Review, Evidence, and Close contracts keep
-their semantic authority.
+Decision, Slice, Quality, Simplify, and Review contracts keep their semantic
+authority.
 
 Hooks are prompts surfaced in the current session. They are not machine gates,
 cannot receive `key=value` arguments, and an optional hook may be skipped. A
@@ -84,8 +84,8 @@ dispatching the native owner command:
   `require --kind design-approval` and `require --kind queue-edit` before Tasks, plus the read-only
   `needs --kind adr-proposal` after Plan. Other `require` checks and the
   `begin`, `record`, `owner-result`,
-  `reserve`, `complete`, `phase`, `outcome`, `close-record`, and task-* operations
-  belong to the workflow/coordinator.
+  `reserve`, `complete`, `phase`, and task-* operations belong to the
+  workflow/coordinator.
 - The only approval an adapter may record is **scope**, through
   `present --name scope` followed by `decide --name scope --choice <actual>
   --source user-reply --quote "<the user's actual words>" \

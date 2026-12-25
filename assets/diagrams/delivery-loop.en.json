@@ -120,7 +120,7 @@
       "width": 220,
       "height": 78,
       "label": "PR / MR",
-      "sublabel": "code · ADRs · acceptance evidence · project Git flow",
+      "sublabel": "code · ADRs · acceptance results · project Git flow",
       "fill": "#f0fdfa",
       "stroke": "#14b8a6",
       "flat": true

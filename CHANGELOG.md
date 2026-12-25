@@ -6,15 +6,15 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 Changes for the next release will be recorded here.
 
-## [0.11.1] - 2026-12-25
+## [0.12.0] - 2026-12-25
 
 ### Added
 
-- Bind a new Workflow Run to one canonical target ref, target head, and merge base at Runtime initialization; Review, ADR checks, Package README screening, Evidence, and PR readiness reuse the same target identity.
+- Bind a new Workflow Run to one canonical target ref, target head, and merge base at Runtime initialization; Review, ADR checks, Package README screening, and PR readiness reuse the same target identity.
 - Add presentation-bound `user-reply` approvals with a fresh `presentation_id`, preventing a response from an older gate presentation from approving a new snapshot.
 - Add Feature language-convention handoff from project `docs/` to Decision Context, Spec, Plan, Tasks, and Review while preserving the official Spec Kit templates and native command ownership.
 - Add long-term ADR guidance and a Chinese Python ORM selection example covering code boundaries, dependency direction, invariants, risks, and drift detection.
-- Add a provider-neutral downstream closeout example for delivering code, approved ADRs, acceptance evidence, CI, and merge results in one PR/MR; GitHub PR observation remains optional.
+- Add a provider-neutral downstream closeout example for delivering code, approved ADRs, acceptance results, CI, and merge results in one PR/MR; GitHub PR observation remains optional.
 - Add a model-free Windows launcher pause/resume smoke for clean-project installation validation.
 
 ### Changed
@@ -24,6 +24,10 @@ Changes for the next release will be recorded here.
 - Expand governance templates for Story/worktree execution, Spec/Plan/Tasks-to-document handoff, ADR ownership, Harness recovery, and language-specific quality rules.
 - Optimize Story tree snapshots by batching Git change detection and reusing clean index blobs.
 - Update the default diagrams and README closeout flow to show the project's existing PR/MR process as the primary integration path.
+
+### Removed
+
+- Remove the dedicated Evidence extension, `with_evidence` workflow branch, `speckit.evidence.collect`, `speckit.delivery.handoff`, `speckit.delivery.close`, `delivery_outcome.py`, `evidence.md` lifecycle, Git `outcome_policy`, publication verifier, and related Runtime state. Bugfix and Lightweight close directly through `pr-ready`; the repository's existing PR/MR, CI, and native Review/Quality/Standards receipts own the delivery result.
 
 ### Fixed
 

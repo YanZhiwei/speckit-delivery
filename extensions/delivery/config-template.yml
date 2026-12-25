@@ -1,12 +1,7 @@
 schema_version: "1.0"
 # Governs Spec artifacts and the delivery run workspace (exploration, slices,
-# receipts, verdicts, reviews, rendered PR body). `evidence.md` is always the
-# durable record and its outcome is governed by speckit.delivery.close.
+# receipts, verdicts, reviews, rendered PR body).
 artifact_policy: ephemeral
-# Git keeps the validation snapshot in the original PR/MR and derives integration
-# from the target history. New runs also default to Git when an upgraded config
-# omits this key. Use tracked to keep the Close archive for future runs.
-outcome_policy: git
 issue_tracker: github
 context_files: [AGENTS.md]
 adr_directories: [docs/decisions]
@@ -92,13 +87,10 @@ merge_policy:
 # context step; it never blocks delivery.
 code_context: auto
 # Optional project-relative or absolute path. Leave null to use the
-# repository's .github PR template, then this extension's
-# templates/pull-request.md, then the section contract in
-# speckit.delivery.handoff.
+# repository's existing pull-request template.
 pull_request_template: null
 # When true, Delivery Init may copy the packaged fallback template to
 # .github/pull_request_template.md, but only when the project has no existing
 # template and the user explicitly approves. This static template affects the
-# GitHub UI; dynamic per-change bodies still come from
-# speckit.delivery.handoff.
+# GitHub UI.
 install_pull_request_template: false

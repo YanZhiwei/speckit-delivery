@@ -6,7 +6,6 @@
 Delivery-Run:
 Delivery-Lane:
 Delivery-Reviewed-Head:
-Delivery-Evidence:
 
 ## 摘要
 

@@ -71,7 +71,8 @@ Feature 评估。
 - 并行 Agent 工作仅在用户或适用规则明确要求时使用；先解决路径重叠和共享契约。
   项目实际支持的隔离和恢复方式见 `[PROJECT_HARNESS_DOC]`。
 - 工件策略、长期记录与例外按 Constitution 和项目配置执行；文档与 ADR 按各自
-  索引维护。证据写入 `[PROJECT_EVIDENCE_OWNER]`，不创建第二份权威记录。
+  索引维护。实际验收、CI 与合并结果引用同一 PR/MR 和项目现有记录，不创建第二份
+  权威记录。
 - 按质量文档记录真实执行和未覆盖范围；范围、HEAD 或相关输入变化后刷新受影响证据。
 
 <!-- sd-section: architecture-ownership -->

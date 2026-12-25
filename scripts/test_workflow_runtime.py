@@ -272,37 +272,15 @@ class FakeConsumers:
             self.repair_calls += 1
             source = self.root / "src/app.py"
             source.write_text(source.read_text(encoding="utf-8") + f"# repair {self.repair_calls}\n", encoding="utf-8")
-        elif command == "speckit.evidence.collect":
-            run = self.token(args, "delivery_run")
-            evidence = self.root / ".specify" / "delivery" / str(run) / "evidence.md"
-            evidence.parent.mkdir(parents=True, exist_ok=True)
-            reviewed_head = self._runtime().git("rev-parse", "HEAD").decode().strip()
-            evidence.write_text(
-                f"- **delivery_run**: {run}\n"
-                "- **lane**: lightweight\n"
-                f"- **evidence_path**: .specify/delivery/{run}/evidence.md\n"
-                f"- **reviewed_head**: {reviewed_head}\n"
-                "- **original_pr_head**: pending\n"
-                f"- **content_fingerprint**: {RUNTIME.digest(b'fixture-content')}\n"
-                f"- **requirements_fingerprint**: {RUNTIME.digest(b'fixture-requirements')}\n"
-                "- **repository_checks_status**: not-required\n"
-                "- **repository_checks**: Fixture policy requires no provider checks.\n"
-                "- **pull_request**: pending\n",
-                encoding="utf-8",
-            )
-        elif command == "speckit.delivery.handoff":
-            run = self.token(args, "delivery_run")
-            handoff = self.root / ".specify" / "delivery" / str(run) / "pull-request.md"
-            handoff.parent.mkdir(parents=True, exist_ok=True)
-            handoff.write_text("# Proposed handoff\n\nVerified bounded fixture change.\n", encoding="utf-8")
-            return self._ready_handoff(handoff)
         elif command == "speckit.delivery.route" and self.token(args, "action") == "publication-checkpoint":
             state = self._runtime().load()
             if self.token(args, "lane") != state["lane"] or self.token(args, "review_approval") != "approve":
                 raise AssertionError(f"invalid publication checkpoint: {args}")
-            if self._runtime().outcome_policy(state) == "git":
-                self._runtime().git("add", "--", "src/app.py")
-                self._runtime().git("commit", "--quiet", "-m", "authorized candidate checkpoint")
+            runtime = self._runtime()
+            candidate = runtime.execution_dirty_paths()
+            if candidate:
+                runtime.git("add", "--", *candidate)
+                runtime.git("commit", "--quiet", "-m", "authorized candidate checkpoint")
         elif command == "speckit.delivery.doctor":
             return {"exit_code": 0, "stdout": self.doctor_report, "stderr": ""}
         elif command == "speckit.delivery.skill":
@@ -326,11 +304,6 @@ class FakeConsumers:
         else:
             return {"exit_code": 1, "stdout": "", "stderr": f"unexpected fake command: {command}"}
         return {"exit_code": 0, "stdout": "", "stderr": ""}
-
-    def _ready_handoff(self, path: Path):
-        runtime = self._runtime()
-        result = runtime.handoff_check(runtime.relative(path), record_ready=True)
-        return {"exit_code": 0, "stdout": f"HANDOFF_READY: ready\nPR_BODY_PATH: {result['path']}\n", "stderr": ""}
 
 
 class FullWorkflowConsumers(FakeConsumers):
@@ -420,7 +393,7 @@ class FullWorkflowConsumers(FakeConsumers):
             slug = self._run_id(args) if self.lane == "feature" else self.bug_slug
             status = "Proposed" if self.mutate_after_review else "Accepted"
             self.adr_path = self.root / ".specify" / "decisions" / f"{slug}.md"
-            self._write(self.adr_path, f"# ADR {slug}\n\nADR_STATUS: {status}\n")
+            self._write(self.adr_path, f"# ADR {slug}\n\n**Status**: {status}\n")
         return self.adr_path
 
     def _write_exploration(self, args: str) -> None:
@@ -1040,9 +1013,10 @@ class FullWorkflowConsumers(FakeConsumers):
                 self._apply_simplification(args)
             elif action == "publication-checkpoint":
                 self._expect(self.token(args, "review_approval") == "approve", "publication checkpoint bypassed the review gate")
-                if self._runtime().outcome_policy(self._runtime().load()) == "git":
-                    self._git("add", "--", "src/app.py")
-                    self._git("commit", "-m", "authorized candidate checkpoint")
+                candidate = self._runtime().execution_dirty_paths()
+                if candidate:
+                    self._git("add", "--", *candidate)
+                    self._git("commit", "--quiet", "-m", "authorized candidate checkpoint")
             elif action == "prepare-design":
                 paths = [self._relative(self.adr_path)] if self.adr_path else []
                 self._write(self._run_dir(args) / "runtime/design-inputs.json", json.dumps({"paths": paths}))
@@ -1101,7 +1075,7 @@ class FullWorkflowConsumers(FakeConsumers):
                 adr = self._ensure_adr(args)
                 self._write(
                     adr,
-                    adr.read_text(encoding="utf-8").replace("ADR_STATUS: Proposed", "ADR_STATUS: Accepted"),
+                    adr.read_text(encoding="utf-8").replace("**Status**: Proposed", "**Status**: Accepted"),
                 )
         elif command == "speckit.decision.check":
             if self.lane == "bugfix" and self.mutate_after_review:
@@ -1110,66 +1084,6 @@ class FullWorkflowConsumers(FakeConsumers):
                     adr,
                     adr.read_text(encoding="utf-8") + "ADR_CHECK: refreshed\n",
                 )
-        elif command == "speckit.evidence.collect":
-            run = self._run_id(args)
-            evidence = self._run_dir(args) / "evidence.md"
-            reviewed_head = self._git("rev-parse", "HEAD").stdout.strip()
-            target_field = (
-                (f"- **integration_target**: {self._runtime()._story_entry(self._runtime().load(), check_ref=False)['target_ref']}\n"
-                 if self.lane == "feature" else "- **integration_target**: refs/heads/delivery-target\n")
-                if self._runtime().outcome_policy(self._runtime().load()) == "git" else ""
-            )
-            text = (
-                f"- **delivery_run**: {run}\n"
-                f"- **lane**: {self.lane}\n"
-                f"- **evidence_path**: .specify/delivery/{run}/evidence.md\n"
-                f"- **reviewed_head**: {reviewed_head}\n"
-                "- **original_pr_head**: pending\n"
-                f"- **content_fingerprint**: {RUNTIME.digest(b'fixture-content')}\n"
-                f"- **requirements_fingerprint**: {RUNTIME.digest(b'fixture-requirements')}\n"
-                "- **repository_checks_status**: not-required\n"
-                "- **repository_checks**: Fixture policy requires no provider checks.\n"
-                f"{target_field}"
-                "## Architecture and maintainability\n\n"
-                "| area | disposition |\n| --- | --- |\n"
-                "| boundaries | aligned |\n"
-            )
-            observation = self._run_dir(args) / "observations" / "result.md"
-            observe = (self.token(args, "with_observe") or "").lower() == "true"
-            capture = observe and (
-                self.token(args, "capture_screenshots") or ""
-            ).lower() == "true"
-            status = "not-run"
-            if observe:
-                status = "observed" if observation.is_file() else "unavailable"
-            screenshots = "unavailable" if capture else "not-requested"
-            text += (
-                "\n## User/operator observation\n\n"
-                f"- `status`: {status}\n"
-                f"- `screenshot_status`: {screenshots}\n"
-            )
-            if self.lane == "bugfix":
-                text += (
-                    f"- **bug_slug**: {self.bug_slug}\n"
-                    f"- **assessment_path**: .specify/bugs/{self.bug_slug}/assessment.md\n"
-                )
-            text += "- **pull_request**: pending\n"
-            self._write(evidence, text)
-        elif command == "speckit.delivery.handoff":
-            observation = (
-                (self._run_dir(args) / "evidence.md")
-                .read_text(encoding="utf-8")
-                .split("## User/operator observation\n\n", 1)[1]
-                .splitlines()[:2]
-            )
-            self._write(
-                self._run_dir(args) / "pull-request.md",
-                f"# Proposed {self.lane} handoff\n\n"
-                "## 架构与维护性审查\n\n"
-                "Architecture summary carried from Evidence.\n\n"
-                "## 用户／操作员观察\n\n" + "\n".join(observation) + "\n",
-            )
-            return self._ready_handoff(self._run_dir(args) / "pull-request.md")
         elif command == "speckit.docs-sync.package-readme":
             if self.docs_change:
                 self._write(
@@ -1240,8 +1154,6 @@ class WorkflowRuntimeTest(unittest.TestCase):
         cap: int = 3,
         convergence_cap: int = 3,
         task_closure_mode: str | None = "per-task",
-        *,
-        outcome_policy: str | None = "tracked",
     ) -> tuple[tempfile.TemporaryDirectory[str], Path]:
         temporary = tempfile.TemporaryDirectory(
             prefix="workflow-runtime-",
@@ -1272,8 +1184,6 @@ class WorkflowRuntimeTest(unittest.TestCase):
         )
         if task_closure_mode is not None:
             config_text += f"task_closure_mode: {task_closure_mode}\n"
-        if outcome_policy is not None:
-            config_text += f"outcome_policy: {outcome_policy}\n"
         config.write_text(config_text, encoding="utf-8")
         (root / "src").mkdir(parents=True)
         (root / "src/app.py").write_text("VALUE = 1\n", encoding="utf-8")
@@ -1366,17 +1276,11 @@ class WorkflowRuntimeTest(unittest.TestCase):
         with_observe: bool | None = None,
         capture_screenshots: bool | None = None,
         with_mature_skill_simplify: bool | None = None,
-        git_outcome: bool = False,
-        with_evidence: bool = False,
         gate_prompt=None,
     ):
         definition = WorkflowDefinition.from_yaml(ROOT / "workflows/lightweight-delivery/workflow.yml")
-        temporary, root = self.temporary_project(outcome_policy=None if git_outcome else "tracked")
+        temporary, root = self.temporary_project()
         self.git(root, "branch", "delivery-target")
-        if git_outcome:
-            with (root / ".git/info/exclude").open("a", encoding="utf-8") as stream:
-                stream.write(f"/.specify/delivery/{run}/simplifications.md\n")
-            (root / "src/app.py").write_text("VALUE = 2\n", encoding="utf-8")
         # Move the fake's root binding after the project is known.
         fake.root = root
         engine = WorkflowEngine(root)
@@ -1387,7 +1291,6 @@ class WorkflowRuntimeTest(unittest.TestCase):
             "integration": "generic",
             "runtime_python": self.runtime_python(),
             "target_ref": "refs/heads/delivery-target",
-            "with_evidence": with_evidence,
         }
         if with_observe is not None:
             inputs["with_observe"] = with_observe
@@ -1482,7 +1385,6 @@ class WorkflowRuntimeTest(unittest.TestCase):
         bug_slug: str = "actual-bug",
         cap: int = 3,
         with_observe: bool = False,
-        with_evidence: bool = True,
         with_code_context: bool = False,
         with_simplify: bool = False,
         with_package_readme: bool = False,
@@ -1498,7 +1400,6 @@ class WorkflowRuntimeTest(unittest.TestCase):
                 "integration": "generic",
                 "runtime_python": self.runtime_python(),
                 "with_observe": with_observe,
-                "with_evidence": with_evidence,
                 "with_code_context": with_code_context,
                 "with_simplify": with_simplify,
                 "with_package_readme": with_package_readme,
@@ -1534,11 +1435,10 @@ class WorkflowRuntimeTest(unittest.TestCase):
     def assert_runtime_finished(self, root: Path, run: str) -> dict[str, Any]:
         runtime = RUNTIME.Runtime(root, run)
         status = runtime.status()
-        self.assertEqual(status["status"], "handoff-ready")
+        self.assertEqual(status["status"], "ready-for-pr")
         self.assertEqual(status["pending_stages"], [])
         self.assertTrue(all(value["pending"] is None for value in status["attempts"].values()))
         runtime.require("review")
-        self.assertTrue((runtime.directory / "pull-request.md").is_file())
         return runtime.load()
 
     @staticmethod
@@ -1629,7 +1529,6 @@ class WorkflowRuntimeTest(unittest.TestCase):
         ])
         runtime = RUNTIME.Runtime(root, "core-feature")
         self.assertTrue(runtime.audit_task_implementation()["audited"])
-        self.assertFalse((runtime.directory / "evidence.md").exists())
         self.assertEqual(fake.ralph_tasks, [["T001"]])
 
     def test_core_feature_recovers_blocked_review_in_original_run(self):
@@ -1721,9 +1620,6 @@ class WorkflowRuntimeTest(unittest.TestCase):
         self.assertNotIn("speckit.simplify.scan", fake.calls)
         self.assertEqual(fake.calls.count("speckit.review.run"), 1)
         self.assertEqual(fake.repair_calls, 0)
-        self.assertNotIn("speckit.evidence.collect", fake.calls)
-        self.assertNotIn("speckit.delivery.handoff", fake.calls)
-        self.assertFalse((root / ".specify/delivery/runtime-run/evidence.md").exists())
         ready = next(receipt["output"]["data"] for step, receipt in state.step_results.items()
                      if step == "pr-ready" or step.endswith(":pr-ready"))
         self.assertEqual(ready["status"], "ready-for-pr")
@@ -1812,12 +1708,12 @@ class WorkflowRuntimeTest(unittest.TestCase):
 
     def test_one_repair_stops_after_passing_rereview(self):
         fake = FakeConsumers(Path("."), repairs_to_resolve=1)
-        _, _, state = self.run_lightweight(fake, git_outcome=True)
+        _, _, state = self.run_lightweight(fake)
         self.assert_workflow_status(state, "completed")
         self.assertEqual(fake.calls.count("speckit.review.run"), 3)
         self.assertEqual(fake.repair_calls, 1)
 
-    def test_configured_and_hard_caps_fail_without_handoff(self):
+    def test_configured_and_hard_caps_fail_without_closeout(self):
         for cap in (1, 3):
             with self.subTest(cap=cap):
                 fake = FakeConsumers(Path("."), repairs_to_resolve=999)
@@ -1825,8 +1721,6 @@ class WorkflowRuntimeTest(unittest.TestCase):
                 self.assert_workflow_status(state, "failed")
                 self.assertEqual(fake.calls.count("speckit.review.run"), cap + 1)
                 self.assertEqual(fake.repair_calls, cap)
-                self.assertNotIn("speckit.evidence.collect", fake.calls)
-                self.assertNotIn("speckit.delivery.handoff", fake.calls)
 
     def run_lightweight_with_cap(self, fake: FakeConsumers, cap: int):
         definition = WorkflowDefinition.from_yaml(ROOT / "workflows/lightweight-delivery/workflow.yml")
@@ -1870,7 +1764,6 @@ class WorkflowRuntimeTest(unittest.TestCase):
                 self.assert_workflow_status(state, "failed")
                 self.assertEqual(fake.calls.count("speckit.review.run"), 2 if stale else 1)
                 self.assertEqual(fake.repair_calls, 1 if stale else 0)
-                self.assertNotIn("speckit.evidence.collect", fake.calls)
 
     def test_converged_checkbox_only_result_cannot_skip_closure_audit(self):
         temporary, root = self.temporary_project()
@@ -1920,14 +1813,13 @@ class WorkflowRuntimeTest(unittest.TestCase):
         self.assertNotIn("speckit.ralph.run", fake.calls)
         self.assertEqual((root / ".specify/features/converged/tasks.md").read_bytes(), tasks_before)
 
-    def test_optional_observe_and_screenshot_choice_reach_evidence_and_handoff(self):
+    def test_optional_observe_companion_is_controlled_by_inputs(self):
         for observe, capture in ((None, None), (None, True), (True, None), (True, True)):
             with self.subTest(observe=observe, capture=capture):
                 fake = FullWorkflowConsumers(Path("."), lane="lightweight")
                 _, root, state = self.run_lightweight(
                     fake,
                     run="lightweight-observe",
-                    with_evidence=True,
                     with_observe=observe,
                     capture_screenshots=capture,
                 )
@@ -1935,7 +1827,8 @@ class WorkflowRuntimeTest(unittest.TestCase):
                 observe_args = [
                     args
                     for command, args in fake.dispatches
-                    if command == "speckit.delivery.skill" and fake.token(args, "purpose") == "observe"
+                    if command == "speckit.delivery.skill"
+                    and fake.token(args, "purpose") == "observe"
                 ]
                 self.assertEqual(len(observe_args), int(bool(observe)))
                 if observe:
@@ -1943,17 +1836,9 @@ class WorkflowRuntimeTest(unittest.TestCase):
                         fake.token(observe_args[0], "capture_screenshots").lower(),
                         str(bool(capture)).lower(),
                     )
-
                 run_dir = root / ".specify" / "delivery" / "lightweight-observe"
                 self.assertEqual((run_dir / "observations" / "result.md").is_file(), bool(observe))
-                status = "observed" if observe else "not-run"
-                screenshots = "unavailable" if observe and capture else "not-requested"
-                for name in ("evidence.md", "pull-request.md"):
-                    text = (run_dir / name).read_text(encoding="utf-8")
-                    self.assertIn(f"`status`: {status}\n", text)
-                    self.assertIn(f"`screenshot_status`: {screenshots}\n", text)
-                handoff = (run_dir / "pull-request.md").read_text(encoding="utf-8")
-                self.assertIn("架构与维护性审查", handoff)
+                self.assertFalse((run_dir / "pull-request.md").exists())
 
     def test_review_gate_rejects_project_changes_during_the_human_decision(self):
         fake = FullWorkflowConsumers(Path("."), lane="lightweight")
@@ -1963,11 +1848,10 @@ class WorkflowRuntimeTest(unittest.TestCase):
                 (fake.root / "src/app.py").write_text("VALUE = 9\n", encoding="utf-8")
             return "approve"
 
-        _, root, state = self.run_lightweight(fake, run="review-drift", gate_prompt=approve, git_outcome=True)
+        _, root, state = self.run_lightweight(fake, run="review-drift", gate_prompt=approve)
         self.assert_workflow_status(state, "failed")
         self.assertEqual(state.current_step_id, "review-decide")
         self.assertEqual(fake.review_calls, 1)
-        self.assertNotIn("speckit.delivery.handoff", fake.calls)
         runtime = RUNTIME.Runtime(root, "review-drift")
         self.assertEqual(runtime.load()["approvals"]["review"]["choice"], "pending")
         for stage in ("quality", "standards", "review"):
@@ -1990,34 +1874,6 @@ class WorkflowRuntimeTest(unittest.TestCase):
         self.assert_workflow_status(resumed, "completed")
         self.assertEqual(runtime.load()["approvals"]["review"], approved)
 
-    def test_workflow_requires_the_native_handoff_ready_result(self):
-        class BlockedHandoff(FullWorkflowConsumers):
-            def _ready_handoff(self, path):
-                return {"exit_code": 0, "stdout": "HANDOFF_READY: blocked\n", "stderr": ""}
-
-        fake = BlockedHandoff(Path("."), lane="lightweight")
-        _, root, state = self.run_lightweight(fake, run="handoff-blocked", with_evidence=True)
-        self.assert_workflow_status(state, "failed")
-        self.assertEqual(state.current_step_id, "runtime-phase-handoff")
-        runtime = RUNTIME.Runtime(root, "handoff-blocked")
-        self.assertNotEqual(runtime.status()["status"], "handoff-ready")
-        runtime.handoff_check(runtime.relative(runtime.directory / "pull-request.md"), record_ready=True)
-        engine = WorkflowEngine(root)
-        with self.shell_transport(), patch.object(engine, "_load_integrations", return_value=None):
-            resumed = engine.resume(state.run_id)
-        self.assert_workflow_status(resumed, "completed")
-        self.assertEqual(runtime.status()["status"], "handoff-ready")
-
-    def test_lightweight_git_publication_refreshes_review_and_seals_evidence(self):
-        fake = FullWorkflowConsumers(Path("."), lane="lightweight")
-        _, root, state = self.run_lightweight(fake, run="lightweight-git", git_outcome=True, with_evidence=True)
-        self.assert_workflow_status(state, "completed")
-        self.assertEqual(fake.review_calls, 2)
-        self.assertNotIn("review-renewal-gate", state.step_results)
-        evidence = root / ".specify/delivery/lightweight-git/evidence.md"
-        self.assertIn("- **outcome_policy**: git\n", evidence.read_text(encoding="utf-8"))
-        self.assertEqual(RUNTIME.Runtime(root, "lightweight-git").status()["status"], "handoff-ready")
-
     def test_lightweight_mature_skill_simplify_is_opt_in(self):
         for enabled in (False, True):
             with self.subTest(enabled=enabled):
@@ -2026,7 +1882,6 @@ class WorkflowRuntimeTest(unittest.TestCase):
                     fake,
                     run=f"lightweight-simplify-{enabled}",
                     with_mature_skill_simplify=enabled,
-                    git_outcome=True,
                 )
                 self.assert_workflow_status(state, "completed")
                 simplify_calls = [
@@ -2051,14 +1906,13 @@ class WorkflowRuntimeTest(unittest.TestCase):
         self.assertNotIn("speckit.simplify.scan", fake.calls)
         self.assertEqual(fake.calls.count("speckit.bug.fix"), 1)
         self.assertEqual(fake.calls.count("speckit.bug.test"), 1)
-        self.assertEqual(fake.review_calls, 1)
+        self.assertEqual(fake.review_calls, 2)
         self.assertEqual(fake.repair_calls, 0)
         self.assertEqual(
             fake.assessment_path,
             root / ".specify" / "bugs" / "bug-exact" / "assessment.md",
         )
         self.assertTrue(fake.assessment_path.is_file())
-        self.assertIn("speckit.delivery.handoff", fake.calls)
         self.assertFalse((root / ".specify" / "features").exists())
 
     def test_bugfix_optional_context_and_simplify_are_opt_in(self):
@@ -2069,7 +1923,6 @@ class WorkflowRuntimeTest(unittest.TestCase):
             bug_slug="bug-opt-in",
             with_code_context=True,
             with_simplify=True,
-            with_evidence=True,
         )
         self.assert_workflow_status(state, "completed")
         self.assertIn("speckit.delivery.context", fake.calls)
@@ -2088,7 +1941,7 @@ class WorkflowRuntimeTest(unittest.TestCase):
         self.assertEqual(stored["attempts"]["review:outgoing-diff"]["used"], 1)
         self.assertEqual(fake.calls.count("speckit.bug.fix"), 1)
         self.assertEqual(fake.calls.count("speckit.bug.test"), 1)
-        self.assertEqual(fake.review_calls, 2)
+        self.assertEqual(fake.review_calls, 3)
         self.assertEqual(fake.repair_calls, 1)
         self.assertIsNotNone(fake.fix_report)
         self.assertIsNotNone(fake.test_report)
@@ -2100,10 +1953,8 @@ class WorkflowRuntimeTest(unittest.TestCase):
             fake.test_report.read_text(encoding="utf-8"),
             "OFFICIAL_REGRESSION_REPORT: pass\nred and green evidence retained\n",
         )
-        self.assertIn("speckit.delivery.handoff", fake.calls)
-        self.assertIn("speckit.evidence.collect", fake.calls)
 
-    def test_full_bugfix_review_cap_retains_original_reports_and_blocks_handoff(self):
+    def test_full_bugfix_review_cap_retains_original_reports_and_blocks_closeout(self):
         fake = FullWorkflowConsumers(
             Path("."), lane="bugfix", repairs_to_resolve=999, bug_slug="bug-capped"
         )
@@ -2123,9 +1974,6 @@ class WorkflowRuntimeTest(unittest.TestCase):
         stored = runtime.load()
         self.assertEqual(stored["attempts"]["review:outgoing-diff"]["used"], 1)
         self.assertIsNone(stored["attempts"]["review:outgoing-diff"]["pending"])
-        self.assertNotIn("speckit.evidence.collect", fake.calls)
-        self.assertNotIn("speckit.delivery.handoff", fake.calls)
-        self.assertFalse((runtime.directory / "evidence.md").exists())
         self.assertFalse((root / ".specify" / "features").exists())
 
     def test_post_review_adr_mutation_refreshes_quality_standards_then_reviews_once(self):
@@ -2167,7 +2015,6 @@ class WorkflowRuntimeTest(unittest.TestCase):
                     fake.calls.index("speckit.review.standards", decision_check),
                     second_review,
                 )
-                self.assertIn("speckit.delivery.handoff", fake.calls)
 
 
 if __name__ == "__main__":

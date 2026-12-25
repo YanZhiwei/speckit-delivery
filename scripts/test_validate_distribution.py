@@ -717,14 +717,6 @@ class DistributionContractTest(unittest.TestCase):
             any("governance_traceability" in error for error in errors), errors
         )
 
-    def test_close_command_must_ship(self) -> None:
-        root = self.fixture()
-        (root / "extensions/delivery/commands/speckit.delivery.close.md").unlink()
-        errors = validator.validate(root)
-        self.assertTrue(
-            any("speckit.delivery.close" in error for error in errors), errors
-        )
-
     def test_package_readme_node_runs_before_review_in_every_lane(self) -> None:
         for workflow_id in (
             "bugfix-delivery",
@@ -943,37 +935,6 @@ class DistributionContractTest(unittest.TestCase):
                 self.assertIn("缺失对比证据及原因", ui)
                 self.assertNotIn("每一行变更都已审阅和验证", text)
 
-        handoff = (
-            ROOT / "extensions/delivery/commands/speckit.delivery.handoff.md"
-        ).read_text(encoding="utf-8")
-        normalized = " ".join(handoff.split())
-        for marker in (
-            "Render a self-contained body with a concise core and conditional detail",
-            "Local AI Code Review and repair history",
-            "canonical run-local review reports",
-            "verified local AI review rounds",
-            "internal agent IDs",
-            "Do not expose private prompts, credentials, raw transcripts",
-            "before/after screenshots",
-            "### Bugfix repair history",
-            ".specify/extensions/delivery/templates/bugfix-review-repair.md",
-            ".specify/bugs/<slug>/review-repairs/<delivery-run>/round-<n>/",
-            "Keep review rounds distinct from repair attempts",
-            "`fixed-pending-review` is not `resolved`",
-        ):
-            self.assertIn(marker, normalized)
-        self.assertNotIn("review rounds, agent identities", normalized)
-
-    def test_handoff_must_emit_usable_body_path(self) -> None:
-        root = self.fixture()
-        path = root / "extensions/delivery/commands/speckit.delivery.handoff.md"
-        path.write_text(
-            path.read_text(encoding="utf-8").replace("PR_BODY_PATH", "PR_BODY"),
-            encoding="utf-8",
-        )
-        errors = validator.validate(root)
-        self.assertTrue(any("PR_BODY_PATH" in error for error in errors), errors)
-
     def test_native_runtime_stage_requires_adjacent_begin_and_record(self) -> None:
         for workflow_id, stage_step_id in (
             ("bugfix-delivery", "simplify"),
@@ -1107,23 +1068,6 @@ class DistributionContractTest(unittest.TestCase):
         ):
             self.assertIn(rule, text)
 
-    def test_evidence_and_handoff_require_repository_checks(self) -> None:
-        evidence = (ROOT / "extensions/evidence/commands/speckit.evidence.collect.md").read_text(encoding="utf-8")
-        handoff = (ROOT / "extensions/delivery/commands/speckit.delivery.handoff.md").read_text(encoding="utf-8")
-        for rule in (
-            "repository_checks_status**: passed | pending | failed | not-required | unavailable",
-            "does not substitute for repository CI",
-            "omitting one is an invalid record",
-        ):
-            self.assertIn(rule, evidence)
-        for rule in (
-            "`failed` and `pending`",
-            "present --name repository-checks",
-            "handoff-check --record-result",
-            "HANDOFF_READY: blocked",
-        ):
-            self.assertIn(rule, handoff)
-
     def test_required_scope_and_plan_gates_cannot_be_removed_or_bypassed(self) -> None:
         for workflow_id, gate_id in (
             ("feature-delivery", "spec-gate"),
@@ -1217,44 +1161,14 @@ class DistributionContractTest(unittest.TestCase):
                         errors,
                     )
 
-    def test_default_pr_closeout_keeps_evidence_explicit(self) -> None:
+    def test_default_pr_closeout_is_direct_pr_ready(self) -> None:
         for lane in ("bugfix-delivery", "lightweight-delivery"):
             with self.subTest(lane=lane):
-                root = self.fixture()
-                path = root / "workflows" / lane / "workflow.yml"
-                workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
-                closeout = next(step for step in workflow["steps"] if step["id"] == "publication-closeout")
-                self.assertIs(workflow["inputs"]["with_evidence"]["default"], False)
-                self.assertEqual(closeout["else"][0]["id"], "pr-ready")
-                closeout["else"] = closeout["then"]
-                path.write_text(yaml.safe_dump(workflow), encoding="utf-8")
-                self.assertTrue(any("default publication closeout" in error for error in validator.validate(root)))
-
-    def test_runtime_handoff_phase_must_follow_handoff(self) -> None:
-        for workflow_id in (
-            "bugfix-delivery",
-            "lightweight-delivery",
-        ):
-            with self.subTest(workflow=workflow_id):
-                root = self.fixture()
-                path = root / "workflows" / workflow_id / "workflow.yml"
-                workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
-                closeout = next(step for step in workflow["steps"] if step.get("id") == "publication-closeout")
-                steps = closeout["then"]
-                phase = next(step for step in steps if step.get("id") == "runtime-phase-handoff")
-                steps.remove(phase)
-                handoff_index = next(
-                    index for index, step in enumerate(steps) if step.get("id") == "handoff"
-                )
-                steps.insert(handoff_index, phase)
-                path.write_text(
-                    yaml.safe_dump(workflow, sort_keys=False, allow_unicode=True),
-                    encoding="utf-8",
-                )
-                errors = validator.validate(root)
-                self.assertTrue(
-                    any("Evidence and Handoff" in error for error in errors), errors
-                )
+                workflow = yaml.safe_load((ROOT / "workflows" / lane / "workflow.yml").read_text(encoding="utf-8"))
+                closeout = next(step for step in workflow["steps"] if step["id"] == "pr-ready")
+                self.assertEqual(closeout["type"], "shell")
+                self.assertNotIn("with_evidence", workflow["inputs"])
+                self.assertNotIn("speckit.evidence.collect", json.dumps(workflow))
 
     def test_optional_simplify_rejection_skips_but_mandatory_gates_abort(self) -> None:
         for workflow_id in (
@@ -1369,39 +1283,21 @@ class DistributionContractTest(unittest.TestCase):
         self.assertLess(ordered_ids.index("fix"), ordered_ids.index(companion["id"]))
         self.assertLess(ordered_ids.index(companion["id"]), ordered_ids.index("regression-test"))
 
-    def test_observe_companion_is_optional_and_precedes_evidence_in_all_lanes(self) -> None:
-        for workflow_id in (
-            "bugfix-delivery",
-            "lightweight-delivery",
-        ):
-            with self.subTest(workflow=workflow_id):
-                workflow = yaml.safe_load(
-                    (ROOT / "workflows" / workflow_id / "workflow.yml").read_text(
-                        encoding="utf-8"
-                    )
-                )
-                for name in ("with_observe", "capture_screenshots"):
-                    definition = workflow["inputs"][name]
-                    self.assertEqual(definition["type"], "boolean")
-                    self.assertIs(definition["default"], False)
-                    self.assertFalse(definition.get("required"))
-                steps = workflow["steps"]
-                guard_index = next(i for i, step in enumerate(steps) if step["id"] == "observe-if-requested")
-                closeout_index = next(i for i, step in enumerate(steps) if step["id"] == "publication-closeout")
-                self.assertLess(guard_index, closeout_index)
-                guard = steps[guard_index]
-                self.assertEqual(guard["condition"], "{{ inputs.with_observe }}")
-                observe = next(step for step in guard["then"] if step["id"] == "mature-skill-observe")
-                self.assertEqual(observe["command"], "speckit.delivery.skill")
-                self.assertIs(observe["continue_on_error"], True)
-                args = observe["input"]["args"]
-                self.assertIn("purpose=observe", args)
-                self.assertIn("capture_screenshots={{ inputs.capture_screenshots }}", args)
-                self.assertIn("observation=.specify/delivery/{{ inputs.delivery_run }}/observations", args)
-                evidence_args = next(step for step in steps[closeout_index]["then"] if step["id"] == "evidence")["input"]["args"]
-                self.assertIn("with_observe={{ inputs.with_observe }}", evidence_args)
-                self.assertIn("capture_screenshots={{ inputs.capture_screenshots }}", evidence_args)
-                self.assertIn("observation=.specify/delivery/{{ inputs.delivery_run }}/observations", evidence_args)
+    def test_observe_companion_is_optional_and_precedes_pr_ready_in_all_lanes(self) -> None:
+        for workflow_id in ("bugfix-delivery", "lightweight-delivery"):
+            workflow = yaml.safe_load((ROOT / "workflows" / workflow_id / "workflow.yml").read_text(encoding="utf-8"))
+            for name in ("with_observe", "capture_screenshots"):
+                definition = workflow["inputs"][name]
+                self.assertEqual(definition["type"], "boolean")
+                self.assertIs(definition["default"], False)
+            steps = workflow["steps"]
+            guard_index = next(i for i, step in enumerate(steps) if step["id"] == "observe-if-requested")
+            pr_index = next(i for i, step in enumerate(steps) if step["id"] == "pr-ready")
+            self.assertLess(guard_index, pr_index)
+            observe = next(step for step in steps[guard_index]["then"] if step["id"] == "mature-skill-observe")
+            self.assertEqual(observe["command"], "speckit.delivery.skill")
+            self.assertIn("purpose=observe", observe["input"]["args"])
+            self.assertNotIn("speckit.evidence.collect", json.dumps(workflow))
 
     def test_exploration_cannot_be_optional_or_an_unrelated_command(self) -> None:
         for mutation in ("optional", "wrong-command", "duplicate"):
@@ -1492,7 +1388,7 @@ class DistributionContractTest(unittest.TestCase):
         for workflow_id in ("bugfix-delivery", "lightweight-delivery"):
             for mutation in (
                 "missing-final", "bypass-gate", "wrong-review-report", "missing-review-decision",
-                "unbounded", "repair-first", "handoff-first", "captured-handoff",
+                "unbounded", "repair-first",
             ):
                 with self.subTest(workflow=workflow_id, mutation=mutation):
                     root = self.fixture()
@@ -1516,19 +1412,9 @@ class DistributionContractTest(unittest.TestCase):
                         repair_loop["max_iterations"] = 100
                     elif mutation == "repair-first":
                         repair_loop["steps"].reverse()
-                    elif mutation in {"handoff-first", "captured-handoff"}:
-                        archive = steps["publication-closeout"]["then"]
-                        handoff = next(step for step in archive if step["id"] == "handoff")
-                        if mutation == "handoff-first":
-                            archive.remove(handoff)
-                            workflow["steps"].insert(0, handoff)
-                        else:
-                            handoff["capture"] = True
                     path.write_text(yaml.safe_dump(workflow), encoding="utf-8")
                     errors = validator.validate(root)
-                    expected = {"captured-handoff": "handoff must stream its native report",
-                                "handoff-first": "Evidence and Handoff"}.get(mutation, "review")
-                    self.assertTrue(any(expected in error for error in errors), errors)
+                    self.assertTrue(any("review" in error for error in errors), errors)
 
     def test_review_output_has_six_dimensions_and_snapshot_coverage(self) -> None:
         text = (ROOT / "extensions/review/templates/reviewer.md").read_text(encoding="utf-8")
@@ -1549,8 +1435,6 @@ class DistributionContractTest(unittest.TestCase):
         self.assertIn("recompute", text.lower())
         for field in ("follow_up_owner", "follow_up_destination", "accepted_by"):
             self.assertIn(field, text)
-        handoff = (ROOT / "extensions/delivery/commands/speckit.delivery.handoff.md").read_text(encoding="utf-8")
-        self.assertIn("durable owner, destination, and actual acceptance", handoff)
 
     def test_review_project_governance_traceability_is_owned_and_transported(self) -> None:
         reviewer = (ROOT / "extensions/review/templates/reviewer.md").read_text(encoding="utf-8")
@@ -1629,16 +1513,10 @@ class DistributionContractTest(unittest.TestCase):
         self.assertIn("This summary is advisory", closeout)
         self.assertIn("every lane", closeout)
         self.assertIn("native finding IDs", closeout)
-        for relative in (
-            "extensions/review/commands/speckit.review.run.md",
-            "extensions/evidence/commands/speckit.evidence.collect.md",
-            "extensions/delivery/commands/speckit.delivery.handoff.md",
-        ):
-            with self.subTest(consumer=relative):
-                text = (ROOT / relative).read_text(encoding="utf-8")
-                self.assertIn("architecture_maintainability", text)
-                self.assertIn("unavailable", text)
-                self.assertIn(".specify/extensions/review/templates/reviewer.md", text)
+        text = (ROOT / "extensions/review/commands/speckit.review.run.md").read_text(encoding="utf-8")
+        self.assertIn("architecture_maintainability", text)
+        self.assertIn("unavailable", text)
+        self.assertIn(".specify/extensions/review/templates/reviewer.md", text)
 
     def test_final_observation_result_has_one_owner(self) -> None:
         contract = (
@@ -1720,21 +1598,6 @@ class DistributionContractTest(unittest.TestCase):
         self.assertIn("HEAD/path-only receipt", quality)
         self.assertIn("CONTENT_FINGERPRINT:", standards)
         self.assertIn("POLICY_FINGERPRINT:", standards)
-
-    def test_evidence_localizes_prose_without_changing_contract_or_history(self) -> None:
-        text = (ROOT / "extensions/evidence/commands/speckit.evidence.collect.md").read_text(encoding="utf-8")
-        for rule in (
-            "human-readable prose in `evidence.md` and the completion summary",
-            "project's explicit output-language convention first",
-            "of this run's request text, not the language of this command prompt",
-            "a Chinese request without a project override gets Chinese",
-            "Keep machine-readable field names, status/enum values, block markers, identifiers",
-            "paths, commands, hashes, and original logs/receipts unchanged",
-            "rather than translating the source evidence",
-            "never translate or rewrite historical snapshots, original reports, or",
-            "the Close-owned current outcome block",
-        ):
-            self.assertIn(rule, text)
 
     def test_bug_identity_is_explicit_in_official_commands_and_coordinator(self) -> None:
         for step_id in ("assess", "fix", "regression-test", "decision-context"):

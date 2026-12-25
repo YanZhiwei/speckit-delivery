@@ -3,9 +3,8 @@
 This is the single owner of the language used for reader-facing prose in a
 Delivery run. It covers the Spec/Plan/Tasks and other Core planning artifacts,
 Delivery-owned records such as the exploration packet and `slices.md`, gate
-presentations, user-facing replies, and the rendered PR body. Evidence's own
-command owns the editability of its durable record; it uses the same selection
-rule for new prose.
+presentations, user-facing replies, and the rendered PR body. The project's
+own change record uses the same selection rule for new prose.
 
 ## Resolve one language
 

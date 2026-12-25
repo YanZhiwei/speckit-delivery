@@ -37,7 +37,7 @@ LANES = {"feature", "bugfix", "lightweight"}
 APPROVAL_SOURCES = {"workflow-gate", "user-reply", "imported", "unspecified"}
 REQUIRED_APPROVALS = {"feature": ("scope", "design", "execution"), "bugfix": ("assessment",), "lightweight": ()}
 PR_CANDIDATE_FIELDS = (("head_revision", "candidate_head"), ("head_ref", "branch"), ("base_ref", "base_ref"))
-PHASES = {"intake", "exploration", "planning", "tasks", "execution", "verification", "handoff"}
+PHASES = {"intake", "exploration", "planning", "tasks", "execution", "verification"}
 DIMENSIONS = {
     "requirements", "code_quality", "architecture", "correctness",
     "security_compatibility", "test_effectiveness",
@@ -65,7 +65,6 @@ VERDICTS = {
     "simplify-verify": {"pass", "fail", "not-applicable", "blocked"},
     "checkpoint": {"pass", "blocked"},
 }
-TERMINAL = {"delivered", "abandoned", "superseded"}
 TASK_CLOSURE_MODES = {"per-task", "batch"}
 TASK = re.compile(r"^\s*-\s*\[([ xX])\]\s+(T\d+)\b", re.MULTILINE)
 CHECKBOX = re.compile(
@@ -86,6 +85,7 @@ PLANNING_OUTPUT_NAMES = {"research.md", "data-model.md", "quickstart.md"}
 PLANNING_RUN_NAMES = {"exploration.md", "code-context.md", "decision-context.md", "slices.md"}
 CANONICAL_RUN_INPUT_NAMES = {"exploration.md", "slices.md", "decision-context.md", "code-context.md", "simplifications.md"}
 ADR_REVIEW_POLICY = ".specify/adr-review.json"
+ADR_STATUS = re.compile(r"^\s*(?:[-*]\s*)?(?:\*\*)?Status(?:\*\*)?\s*:\s*([A-Za-z][A-Za-z-]*)", re.MULTILINE)
 DEFAULT_REQUIREMENT_TEST_GATE = {
     "mode": "required",
     "id_prefixes": ("FR", "NFR", "AC", "SC", "US"),
@@ -486,12 +486,6 @@ class Runtime:
             raise ProtocolError("Story execution requires a frozen Feature batch closure mode.")
         if "task_closure_mode" in state and state["task_closure_mode"] not in TASK_CLOSURE_MODES:
             raise ProtocolError("Checkpoint task closure mode must be per-task or batch; recover the original run.")
-        if "outcome_policy" in state and state["outcome_policy"] not in ("git", "tracked"):
-            raise ProtocolError("Checkpoint outcome policy is invalid; recover the original run.")
-        if "terminal_status" in state and (
-            not isinstance(state["terminal_status"], str) or state["terminal_status"] not in TERMINAL
-        ):
-            raise ProtocolError("Checkpoint terminal status is invalid; inspect the original Close record.")
         if type(state.get("revision")) is not int or state["revision"] < 0:
             raise ProtocolError("Checkpoint revision is malformed; recover the original state before resuming it.")
         for key in ("bindings", "stages", "pending", "attempts", "approvals"):
@@ -504,8 +498,6 @@ class Runtime:
         self._validate_bindings(state["bindings"])
         self._validate_approvals(state["approvals"])
         self._validate_operations(state.get("operations", {}))
-        self._validate_observation(state.get("evidence_observation"), "evidence")
-        self._validate_observation(state.get("handoff_observation"), "handoff")
         self._validate_pr_tracking(state)
         self._validate_checkpoint_history(state.get("checkpoint_history", []), state)
         for stage, pending in state["pending"].items():
@@ -625,23 +617,6 @@ class Runtime:
         for key in ("files", "worktree", "index", "submodules"):
             if not isinstance(snapshot.get(key), (dict, list)):
                 raise ProtocolError("A stored snapshot is missing conservative worktree/index identity; recover the original input.")
-
-    def _validate_observation(self, observation: Any, kind: str) -> None:
-        if observation is None:
-            return
-        keys = {"kind", "path", "sha256", "head", "input_fingerprint"}
-        allowed = (keys, keys | {"evidence_sha256", "review_ticket"}) if kind == "handoff" else (keys,)
-        if not isinstance(observation, dict) or set(observation) not in allowed:
-            raise ProtocolError(f"Stored {kind} observation is malformed; rerun the native owner before continuing.")
-        if observation.get("kind") != kind or not isinstance(observation.get("path"), str) or not HASH.fullmatch(observation.get("sha256", "")) or not GIT_OBJECT.fullmatch(observation.get("head", "")) or not HASH.fullmatch(observation.get("input_fingerprint", "")):
-            raise ProtocolError(f"Stored {kind} observation identity is malformed; rerun the native owner before continuing.")
-        if "evidence_sha256" in observation and (
-            not isinstance(observation["evidence_sha256"], str) or not HASH.fullmatch(observation["evidence_sha256"])
-            or not isinstance(observation["review_ticket"], str) or not observation["review_ticket"]
-        ):
-            raise ProtocolError("Stored Handoff readiness is malformed; rerun Handoff.")
-        self.inside(observation["path"])
-
     def _validate_checkpoint_association(self, association: Any, state: dict[str, Any]) -> None:
         required = {"checkpoint_ticket", "analyze_ticket", "analyze_output_fingerprint", "prior_head", "new_head", "approved_paths", "report", "native_receipt"}
         if not isinstance(association, dict) or set(association) != required:
@@ -704,40 +679,15 @@ class Runtime:
     def batch_gate(self, operation_id: str | None = None) -> dict[str, Any]:
         return self._component("tasks").TaskClosure(self, ProtocolError).batch_gate(operation_id)
 
-    def close_record(
-        self,
-        outcome: str,
-        verified: bool,
-        pr: str | None,
-        file: str | None,
-        adr_sync: str = "not-applicable",
-        adr_refs: list[str] | None = None,
-    ) -> dict[str, Any]:
-        # The Close companion validates everything and writes Evidence first;
-        # only after that succeeds may the coordinator refresh its hash-bound
-        # observation. A failed validation therefore cannot advance state.
-        try:
-            result = self._component("outcome").close_record(
-                self, outcome, verified, pr, file, adr_sync, adr_refs
-            )
-        except ValueError as exc:
-            raise ProtocolError(str(exc)) from exc
-        state = self.load()
-        state["evidence_observation"] = self._observe_evidence(state)
-        state["terminal_status"] = result["status"]
-        self.save(state)
-        return result
-
-
     def _operational_record(self, name: str) -> bool:
         """Declared coordinator records never block execution entry."""
         run_prefix = f".specify/delivery/{self.run}/"
         if name.startswith(run_prefix):
             relative = name[len(run_prefix):]
-            if relative.split("/", 1)[0] in {"runtime", "reviews", "receipts", "checks"}:
+            if relative.split("/", 1)[0] in {"runtime", "reviews", "receipts", "checks", "observations", "repairs"}:
                 return True
             if relative in {
-                "task-verdicts.yml", "slice-verdicts.yml", "simplifications.md", "evidence.md",
+                "task-verdicts.yml", "slice-verdicts.yml", "simplifications.md",
             } or re.fullmatch(r"pull-request(?:-[A-Za-z0-9._-]+)?\.md", relative):
                 return True
         return name.startswith(".specify/workflows/runs/")
@@ -938,28 +888,6 @@ class Runtime:
                 "task_closure_mode must be an unquoted scalar: batch or per-task."
             )
         return value
-
-    def _configured_outcome_policy(self) -> str | None:
-        path = self.inside(".specify/extensions/delivery/delivery-config.yml")
-        if not path.is_file():
-            return None
-        values = re.findall(r"(?m)^outcome_policy[ \t]*:[ \t]*([^#\r\n]*)(?:#[^\r\n]*)?$", path.read_text(encoding="utf-8-sig"))
-        if not values:
-            return None
-        if len(values) != 1 or values[0].strip() not in {"git", "tracked"}:
-            raise ProtocolError("Use one top-level outcome_policy: git or outcome_policy: tracked.")
-        return values[0].strip()
-
-    def outcome_policy(self, state: dict[str, Any]) -> str:
-        # Unsealed checkpoints from before rollout retain their original Close
-        # lifecycle. A previously sealed Git record already opted into Git.
-        policy = state.get("outcome_policy")
-        if policy is None:
-            evidence = self.inside(self.directory / "evidence.md")
-            return "git" if fields(evidence).get("outcome_policy") == "git" else "tracked"
-        if policy not in ("git", "tracked"):
-            raise ProtocolError("Checkpoint outcome policy is invalid; recover the original run.")
-        return policy
 
     def closure_mode(self, state: dict[str, Any]) -> str:
         mode = state.get("task_closure_mode", "per-task")
@@ -1431,12 +1359,10 @@ class Runtime:
             "schema_version": SCHEMA, "delivery_run": self.run, "lane": lane,
             "root": str(self.root), "bug_slug": bug_slug, "phase": "intake",
             "task_closure_mode": "batch" if story_mode else self.task_closure_mode() if lane == "feature" else "per-task",
-            "outcome_policy": self._configured_outcome_policy() or "git",
             "started_head": head, "revision": 0, "bindings": {}, "stages": {},
             "pending": {}, "attempts": {}, "approvals": {}, "operations": {},
             **({"delivery_target": delivery_target} if delivery_target is not None else {}),
             "telemetry": self._new_telemetry(),
-            "evidence_observation": None, "handoff_observation": None,
             "checkpoint_history": [],
         }
         if story_mode:
@@ -1444,7 +1370,7 @@ class Runtime:
         if core_flow:
             state["feature_profile"] = "core"
         self.limits()
-        # Only operational bookkeeping is local; planning/evidence policy is untouched.
+        # Only operational bookkeeping is local; artifact policy is untouched.
         self._append_local_excludes()
         self._operation_store(state, operation_id, "init", request, state)
         self.save(state)
@@ -1672,7 +1598,7 @@ class Runtime:
             relative = name[len(run_prefix):]
             # These are project-owned requirements/planning inputs even when
             # artifact policy keeps them local. Runtime/, reviews/, receipts,
-            # evidence, PR bodies, and task/slice ledgers remain bookkeeping.
+            # checks, observations, repairs, PR bodies, and task/slice ledgers remain bookkeeping.
             return relative in (canonical_names or CANONICAL_RUN_INPUT_NAMES)
         return not name.startswith((".specify/delivery/", ".specify/workflows/runs/"))
 
@@ -1958,7 +1884,7 @@ class Runtime:
 
     def reference(self, reference: Any) -> Path:
         if not isinstance(reference, dict) or set(reference) != {"path", "sha256"}:
-            raise ProtocolError("Evidence needs an exact {path,sha256} reference to original bytes.")
+            raise ProtocolError("A file reference needs an exact {path,sha256} reference to original bytes.")
         if not isinstance(reference["path"], str) or not isinstance(reference["sha256"], str):
             raise ProtocolError("Malformed evidence reference.")
         path = self.inside(reference["path"])
@@ -2006,12 +1932,12 @@ class Runtime:
                 path_value = value.get("path")
                 hash_value = value.get("sha256")
                 if not isinstance(path_value, str) or not isinstance(hash_value, str):
-                    raise ProtocolError("Evidence shorthand needs string path and sha256 fields.")
+                    raise ProtocolError("File shorthand needs string path and sha256 fields.")
                 if hash_value:
                     return {"path": path_value, "sha256": hash_value}
                 path = self.inside(path_value)
                 if not path.is_relative_to(self.directory) or not path.is_file() or path.is_symlink():
-                    raise ProtocolError(f"Evidence shorthand is not an existing regular file inside this canonical run: {path_value}")
+                    raise ProtocolError(f"File shorthand is not an existing regular file inside this canonical run: {path_value}")
                 return {"path": self.relative(path), "sha256": digest(path.read_bytes())}
             return {key: self._fill_evidence_hashes(child) for key, child in value.items()}
         if isinstance(value, list):
@@ -2054,10 +1980,10 @@ class Runtime:
                 if set(value) == {"path", "sha256"}:
                     path_value = value.get("path")
                     if not isinstance(path_value, str):
-                        raise ProtocolError("Evidence reference path must be a string.")
+                        raise ProtocolError("File reference path must be a string.")
                     source = self.inside(path_value)
                     if not source.is_relative_to(self.directory) or not source.is_file() or source.is_symlink():
-                        raise ProtocolError(f"Evidence must be an existing regular file inside this canonical run: {path_value}")
+                        raise ProtocolError(f"File reference must be an existing regular file inside this canonical run: {path_value}")
                     counter += 1
                     target = root / "evidence" / f"{counter:04d}-{source.name}"
                     self._immutable_evidence_copy(source, target)
@@ -3815,37 +3741,6 @@ class Runtime:
             return any(mark == " " for mark, _ in TASK.findall(self.bound_file(state, "tasks").read_text(encoding="utf-8")))
         raise ProtocolError("Unknown conditional dispatch kind.")
 
-    def _validate_handoff_evidence(self, header: dict[str, str], state: dict[str, Any]) -> None:
-        required = (
-            "reviewed_head",
-            "original_pr_head",
-            "content_fingerprint",
-            "requirements_fingerprint",
-            "repository_checks",
-        )
-        missing = [name for name in required if not header.get(name, "").strip()]
-        if missing:
-            raise ProtocolError(
-                "Evidence is missing handoff metadata: " + ", ".join(missing)
-                + ". Re-run Evidence with the complete current validation snapshot."
-            )
-        reviewed_head = header["reviewed_head"].strip()
-        if not GIT_OBJECT.fullmatch(reviewed_head):
-            raise ProtocolError("Evidence reviewed_head must be a full Git commit ID.")
-        original_pr_head = header["original_pr_head"].strip().lower()
-        if original_pr_head not in {"pending", "not-yet-published"} and not GIT_OBJECT.fullmatch(original_pr_head):
-            raise ProtocolError("Evidence original_pr_head must be pending, not-yet-published, or a full Git commit ID.")
-        for name in ("content_fingerprint", "requirements_fingerprint"):
-            if len(header[name].strip()) < 8:
-                raise ProtocolError(f"Evidence {name} must contain a nonempty deterministic identity.")
-
-    def _publication_header(self, text: str) -> dict[str, str]:
-        sections = re.split(r"(?m)^ {0,3}#{1,6}[ \t]+.*$", text)
-        return next(
-            (values for values in map(text_fields, sections) if "delivery_run" in values or "evidence_path" in values),
-            {},
-        )
-
     def _resolve_target_ref(self, ref: Any, label: str) -> tuple[str, str]:
         if not isinstance(ref, str) or not ref:
             raise ProtocolError(f"{label} must be a string full Git ref or `auto`.")
@@ -3875,21 +3770,6 @@ class Runtime:
             raise ProtocolError(f"{label} did not resolve to a commit: {ref}")
         return ref, commit
 
-    def _integration_target(self, ref: str) -> str:
-        return self._resolve_target_ref(ref, "Evidence integration_target")[1]
-
-    def _integration_diff(self, base: str, head: str) -> bytes:
-        evidence = self.relative(self.directory / "evidence.md")
-        diff = self.git(
-            "diff", "--raw", "--no-abbrev", "--no-renames", "--ignore-submodules=none",
-            "--no-ext-diff", "-z", base, head, "--", ".", f":(top,exclude,literal){evidence}",
-        )
-        # Raw records are NUL-delimited (metadata, path). Sort by path so local
-        # Git diff ordering cannot change the proof between checkouts.
-        parts = diff.split(b"\0")[:-1]
-        entries = sorted(zip(parts[1::2], parts[::2], strict=True))
-        return b"".join(metadata + b"\0" + path + b"\0" for path, metadata in entries)
-
     def _adr_resolution_policy(self) -> tuple[list[Path], set[str], set[str]]:
         roots, proposed, _ = self._adr_policy()
         config = self.inside(".specify/extensions/decision/decision-config.yml")
@@ -3918,7 +3798,7 @@ class Runtime:
         return ("settled" if status in settled else "invalid"), status
 
     def _adr_status(self, text: str) -> str | None:
-        matches = self._component("outcome").ADR_STATUS.findall(text)
+        matches = ADR_STATUS.findall(text)
         return matches[0].lower() if len(matches) == 1 else None
 
     def _core_review_target(
@@ -4346,7 +4226,7 @@ class Runtime:
     def _require_final_adrs(self, base: str, reviewed: str) -> list[str]:
         roots, proposed, settled = self._adr_resolution_policy()
         records = []
-        status_pattern = self._component("outcome").ADR_STATUS
+        status_pattern = ADR_STATUS
         changed_paths = self.git("diff", "--name-only", "--no-renames", "-z", base, reviewed, "--")
         for raw_path in filter(None, changed_paths.split(b"\0")):
             name = os.fsdecode(raw_path)
@@ -4368,7 +4248,7 @@ class Runtime:
     def pr_ready(self, target_ref: str = "auto") -> dict[str, Any]:
         state = self.load()
         if state["lane"] not in {"bugfix", "lightweight"}:
-            raise ProtocolError("Use core-finish for Core Feature, or the original Handoff for a governed legacy Feature.")
+            raise ProtocolError("Use core-finish for a Feature run; pr-ready is only for Bugfix and Lightweight.")
         self.require("approval-provenance")
         self.require("review-approval")
         dirty = self.execution_dirty_paths()
@@ -4402,310 +4282,6 @@ class Runtime:
             verification=["- Current Quality and Standards receipts match the final outgoing Review."],
         )
         return self._remember_pr_candidate(state, result)
-
-    def _seal_integration_evidence(self, state: dict[str, Any]) -> None:
-        if self.outcome_policy(state) != "git":
-            return
-        path = self.inside(self.directory / "evidence.md")
-        if not path.is_file():
-            raise ProtocolError("Run Evidence before sealing the Git integration snapshot.")
-        content = path.read_bytes()
-        header = self._publication_header(content.decode("utf-8-sig"))
-        self._validate_handoff_evidence(header, state)
-        if (header.get("delivery_run"), header.get("lane"), header.get("evidence_path")) != (
-            self.run, state["lane"], self.relative(path),
-        ) or header.get("status") in TERMINAL:
-            raise ProtocolError("Git integration requires the canonical unpublished Evidence for this run.")
-        self.require("review")
-        reviewed = self.git("rev-parse", "HEAD").decode().strip()
-        if header["reviewed_head"] != reviewed:
-            raise ProtocolError("Evidence reviewed_head must match the final reviewed commit.")
-        dirty = self.execution_dirty_paths()
-        if dirty:
-            raise ProtocolError("Commit all reviewed Git changes under project authorization and refresh verification before Evidence:\n" + "\n".join(dirty))
-        target_ref = header.get("integration_target", "")
-        if state.get("delivery_target"):
-            bound_ref, target, bound_base = self._target_for_state(state, "Evidence integration_target")
-            if target_ref and target_ref != bound_ref:
-                raise ProtocolError("Evidence integration_target differs from the Run's bound target ref.")
-            target_ref = bound_ref
-            base = bound_base
-        else:
-            if state.get("execution_unit") == "story" and target_ref != self._story_entry(state, check_ref=False)["target_ref"]:
-                raise ProtocolError("Evidence must use the approved Story handoff target ref.")
-            target = self._integration_target(target_ref)
-            base = self.git("merge-base", target, reviewed).decode().strip()
-        if self.git("ls-tree", target, "--", f":(top,literal){self.relative(path)}"):
-            raise ProtocolError("The target already carries this run's Evidence. Reconcile the existing run or use a new run ID.")
-        self._require_final_adrs(base, reviewed)
-        expected = digest(self._integration_diff(base, reviewed))
-        keys = {"outcome_policy": "git", "integration_base": base, "integration_diff_digest": expected}
-        if any(key in header for key in keys):
-            if any(header.get(key) != value for key, value in keys.items()):
-                raise ProtocolError("Regenerate Evidence before sealing a changed Git integration snapshot.")
-            return
-        identity = re.search(rb"(?im)^[ \t]*(?:-[ \t]*)?(?:\*\*)?delivery_run(?:\*\*)?[ \t]*:[^\r\n]*(\r?\n)", content.removeprefix(b"\xef\xbb\xbf"))
-        if identity is None:
-            raise ProtocolError("Git integration requires delivery_run in the Evidence metadata.")
-        metadata = b"".join(f"- **{key}**: {value}".encode() + identity[1] for key, value in keys.items())
-        insertion = identity.end() + (3 if content.startswith(b"\xef\xbb\xbf") else 0)
-        atomic_bytes(path, content[:insertion] + metadata + content[insertion:])
-
-    def integration_status(self) -> dict[str, Any] | None:
-        evidence = self.inside(self.directory / "evidence.md")
-        payload = evidence.read_bytes() if evidence.is_file() else b""
-        header = self._publication_header(payload.decode("utf-8-sig"))
-        if header.get("outcome_policy") != "git" or header.get("status") in TERMINAL:
-            return None
-        result = {"delivery_run": self.run, "lane": header.get("lane"), "outcome_policy": "git",
-                  "integration_target": header.get("integration_target")}
-        try:
-            relative = self.relative(evidence)
-            if (header.get("delivery_run") != self.run or header.get("lane") not in LANES
-                    or header.get("evidence_path") != relative):
-                raise ProtocolError("Git Evidence identity does not match its canonical path.")
-            reviewed = header.get("reviewed_head", "")
-            base = header.get("integration_base", "")
-            expected = header.get("integration_diff_digest", "")
-            if (not all(GIT_OBJECT.fullmatch(value) for value in (reviewed, base))
-                    or not re.fullmatch(r"[0-9a-f]{64}", expected)):
-                raise ProtocolError("Git Evidence is missing its sealed integration identities.")
-            tip = self._integration_target(header.get("integration_target", ""))
-            literal = f":(top,literal){relative}"
-            current = self.git("ls-tree", tip, "--", literal).split()
-            if not current or current[0] not in {b"100644", b"100755"}:
-                raise ProtocolError("Evidence is not present on the locally available target ref. Sync that ref and retry.")
-            if self.git("cat-file", "blob", current[2].decode()).replace(b"\r\n", b"\n") != payload.replace(b"\r\n", b"\n"):
-                raise ProtocolError("Target Evidence differs from the local snapshot for this run.")
-            additions = self.git(
-                "log", "--first-parent", "--full-history", "--no-renames", "--diff-filter=A",
-                "--format=%H", tip, "--", literal,
-            ).decode().splitlines()
-            if len(additions) != 1:
-                raise ProtocolError("Target history does not contain one unambiguous Evidence introduction. Check for shallow history or a reused run ID.")
-            integrated = additions[0]
-            if self.git("ls-tree", integrated, "--", literal).split()[:3] != current[:3]:
-                raise ProtocolError("The Evidence on the target changed after its introduction.")
-            parent = self.git("rev-parse", "--verify", f"{integrated}^1").decode().strip()
-            self.git("merge-base", "--is-ancestor", base, parent)
-            proof = "target-first-parent-diff"
-            if digest(self._integration_diff(parent, integrated)) != expected:
-                # A fast-forward may introduce the Evidence in a separate commit
-                # after the reviewed source commits have entered target history.
-                try:
-                    self.git("merge-base", "--is-ancestor", reviewed, parent)
-                except ProtocolError as exc:
-                    raise ProtocolError("Target integration bytes differ from the reviewed Git change; verify the actual merge separately.") from exc
-                if digest(self._integration_diff(base, integrated)) != expected:
-                    raise ProtocolError("Target integration bytes differ from the reviewed Git change; verify the actual merge separately.")
-                proof = "reviewed-ancestor-diff"
-            return {**result, "status": "integrated", "integrated_revision": integrated, "integration_proof": proof,
-                    "next_action": "Git confirms target integration. Retain the published Evidence."}
-        except ProtocolError as exc:
-            return {**result, "status": "unverified", "next_action": str(exc)}
-
-    def _observe_evidence(self, state: dict[str, Any]) -> dict[str, str]:
-        path = self.directory / "evidence.md"
-        if not path.is_file() or path.is_symlink():
-            raise ProtocolError("Canonical same-run evidence is missing; run Evidence before handoff.")
-        header = fields(path)
-        if header.get("delivery_run") != self.run or header.get("lane") != state["lane"]:
-            raise ProtocolError("Canonical same-run evidence is missing or has another identity; run Evidence before handoff.")
-        snapshot = self.snapshot(state)
-        return {
-            "kind": "evidence", "path": self.relative(path), "sha256": digest(path.read_bytes()),
-            "head": snapshot["head"], "input_fingerprint": snapshot["fingerprint"],
-        }
-
-    def _evidence_current(
-        self,
-        state: dict[str, Any],
-        *,
-        check_worktree: bool = True,
-        require_handoff_fields: bool = False,
-    ) -> tuple[bool, str | None]:
-        observation = state.get("evidence_observation")
-        if not isinstance(observation, dict):
-            return False, "Evidence has not been observed and persisted by the runtime."
-        path = self.inside(observation["path"])
-        if path != self.directory / "evidence.md":
-            return False, "The persisted Evidence observation points outside the canonical evidence.md."
-        if not path.is_file() or path.is_symlink():
-            return False, "Previously recorded canonical Evidence is missing; rerun Evidence before handoff."
-        if digest(path.read_bytes()) != observation["sha256"]:
-            return False, "Previously recorded canonical Evidence changed; rerun Evidence before handoff."
-        header = fields(path)
-        if header.get("delivery_run") != self.run or header.get("lane") != state["lane"]:
-            return False, "Canonical Evidence identity no longer matches this run/lane."
-        if require_handoff_fields:
-            try:
-                self._validate_handoff_evidence(header, state)
-            except ProtocolError as exc:
-                return False, str(exc)
-        if check_worktree:
-            snapshot = self.snapshot(state)
-            if snapshot["head"] != observation["head"] or snapshot["fingerprint"] != observation["input_fingerprint"]:
-                return False, "The project inputs changed after Evidence was observed; refresh Evidence before handoff."
-        return True, None
-
-    def _handoff_body(self, file: str) -> Path:
-        path = self.inside(file)
-        requested = fields(self.directory / "evidence.md").get("pr_body_path", "").strip()
-        if requested and requested.lower() not in {"inline", "none"} and path != self.inside(requested):
-            raise ProtocolError("Handoff PR body does not match the path selected in Evidence.")
-        return path
-
-    def _handoff_bytes(self, path: Path) -> bytes:
-        if (path.parent != self.directory or path.is_symlink()
-                or not re.fullmatch(r"pull-request(?:-[A-Za-z0-9._-]+)?\.md", path.name)):
-            raise ProtocolError("Handoff requires a canonical same-run PR body path.")
-        content = path.read_bytes()
-        try:
-            text = content.decode("utf-8-sig")
-        except UnicodeDecodeError as exc:
-            raise ProtocolError(f"{path.name} must be UTF-8 Markdown.") from exc
-        if not text.strip():
-            raise ProtocolError(f"{path.name} must contain a PR body.")
-        control = re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]|\r(?!\n)", text)
-        if control:
-            line = text.count("\n", 0, control.start()) + 1
-            raise ProtocolError(
-                f"{path.name}:{line} contains control character U+{ord(control[0]):04X}. "
-                "Render the body again using literal UTF-8 Markdown."
-            )
-        return content
-
-    def verify_publication(self, lane: str, base: str, head: str, reviewed_head: str) -> dict[str, Any]:
-        """Verify a single/final publication from Git objects, including in a clean checkout."""
-        if lane not in LANES:
-            raise ProtocolError("Publication requires the approved run's --lane.")
-        for label, revision in (("base", base), ("head", head), ("reviewed-head", reviewed_head)):
-            if not revision or not re.fullmatch(r"(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64})", revision):
-                raise ProtocolError(f"--{label} must be a full Git commit ID.")
-            try:
-                commit = self.git("rev-parse", "--verify", f"{revision}^{{commit}}").decode("ascii").strip()
-            except ProtocolError as exc:
-                raise ProtocolError(f"--{label} commit {revision} is unavailable; provide the observed Git objects.") from exc
-            if commit != revision.lower():
-                raise ProtocolError(f"--{label} must name the commit itself.")
-
-        path = f".specify/delivery/{self.run}/evidence.md"
-
-        def tree_entry(revision: str) -> list[bytes]:
-            return self.git("ls-tree", "-z", revision, "--", path).partition(b"\t")[0].split()
-
-        entry = tree_entry(head)
-        if not entry or entry[0] not in {b"100644", b"100755"} or entry[1] != b"blob":
-            raise ProtocolError(f"The publication head must contain a regular file at {path}.")
-        merge_base = self.git("merge-base", base, head).decode("ascii").strip()
-        prior = tree_entry(merge_base)
-        if prior and prior[2] == entry[2]:
-            raise ProtocolError(f"The final publication must add or update its own Evidence at {path}.")
-        blob = entry[2].decode("ascii")
-        try:
-            record = self.git("cat-file", "blob", blob).decode("utf-8-sig")
-        except UnicodeDecodeError as exc:
-            raise ProtocolError(f"The published Evidence at {path} must be UTF-8.") from exc
-        # Later validation snapshots may name a different review or a prior outcome.
-        header = self._publication_header(record)
-        if header.get("status") in TERMINAL or record.lstrip().startswith("<!-- DELIVERY_CURRENT_OUTCOME_BEGIN -->"):
-            raise ProtocolError("A Close follow-up cannot serve as the acceptance record for a new publication.")
-        if (header.get("delivery_run"), header.get("lane"), header.get("evidence_path")) != (self.run, lane, path):
-            raise ProtocolError("Published Evidence must identify the expected delivery_run, lane, and canonical evidence_path.")
-        if header.get("reviewed_head", "").lower() != reviewed_head.lower():
-            raise ProtocolError("The published Evidence summary must identify the expected reviewed_head.")
-        if not header.get("content_fingerprint") or not header.get("requirements_fingerprint"):
-            raise ProtocolError("Published Evidence must identify the reviewed content and requirements fingerprints.")
-        changes = self.git(
-            "diff", "--name-only", "--no-ext-diff", "--no-textconv", "--no-renames",
-            "--ignore-submodules=none", reviewed_head, head, "--", ".", f":(top,exclude,literal){path}",
-        )
-        if changes:
-            raise ProtocolError("The publication head differs from reviewed_head outside its Evidence file; refresh Review and Evidence.")
-        # A published Git record carries its policy across checkouts. For a
-        # checkout with the original run, also enforce its frozen choice.
-        git_evidence = header.get("outcome_policy") == "git"
-        git_required = (self.path.is_file() and self.outcome_policy(self.load()) == "git") or "integration_target" in header
-        if git_required and not git_evidence:
-            raise ProtocolError("Seal the Git integration snapshot before final publication.")
-        if git_evidence:
-            sealed_base = header.get("integration_base", "")
-            if (not GIT_OBJECT.fullmatch(sealed_base) or sealed_base != merge_base
-                    or header.get("integration_diff_digest") != digest(self._integration_diff(sealed_base, reviewed_head))):
-                raise ProtocolError("Published Evidence has an invalid Git integration fingerprint.")
-        return {
-            "verified": True, "delivery_run": self.run, "lane": lane,
-            "evidence_path": path, "evidence_blob": blob,
-            "base": base.lower(), "head": head.lower(), "reviewed_head": reviewed_head.lower(),
-        }
-
-    def _handoff_inputs(self, state: dict[str, Any]) -> dict[str, str]:
-        if not self._review_approval_current(state):
-            raise ProtocolError("Handoff requires human approval of the current outgoing Review.")
-        evidence_ok, reason = self._evidence_current(state, require_handoff_fields=True)
-        if not evidence_ok:
-            raise ProtocolError(reason)
-        observation = state["evidence_observation"]
-        header = fields(self.inside(observation["path"]))
-        if self.outcome_policy(state) == "git" and header.get("outcome_policy") != "git":
-            raise ProtocolError("Run require --kind evidence to seal the Git integration snapshot before Handoff.")
-        if header["reviewed_head"] != observation["head"]:
-            raise ProtocolError("Evidence repository checks must identify the current reviewed HEAD.")
-        checks = header.get("repository_checks_status")
-        if checks in {"passed", "not-required"}:
-            return observation
-        if checks == "unavailable":
-            approval = state["approvals"].get("repository-checks", {})
-            if (approval.get("choice") == "approve" and approval.get("source") == "user-reply"
-                    and approval["inputs"].get(observation["path"]) == observation["sha256"]
-                    and approval["presented_head"] == observation["head"]):
-                self._check_approval_inputs(state, "repository-checks", approval)
-                return observation
-            raise ProtocolError("Repository checks are unavailable; present this exact Evidence and record the user's acceptance where policy permits.")
-        if checks not in {"failed", "pending"}:
-            raise ProtocolError("Evidence needs a valid repository_checks_status for the reviewed HEAD; refresh provider outcomes.")
-        raise ProtocolError(f"Required repository checks are {checks}: {header['repository_checks']}")
-
-    def _handoff_blockers(self, state: dict[str, Any]) -> list[str]:
-        try:
-            evidence = self._handoff_inputs(state)
-            observation = state.get("handoff_observation") or {}
-            if (observation.get("evidence_sha256") != evidence["sha256"]
-                    or observation.get("review_ticket") != state["stages"]["review"]["ticket"]
-                    or observation.get("input_fingerprint") != evidence["input_fingerprint"]):
-                raise ProtocolError("Native Handoff readiness is missing for this Review and Evidence; rerun Handoff.")
-            body = self._handoff_body(observation["path"])
-            if digest(self._handoff_bytes(body)) != observation["sha256"]:
-                raise ProtocolError("The confirmed Handoff PR body changed; rerun Handoff.")
-        except (ProtocolError, OSError) as exc:
-            return [str(exc)]
-        return []
-
-    def _terminal_header(self, state: dict[str, Any], header: dict[str, str]) -> tuple[str | None, list[str]]:
-        status = header.get("status")
-        if status not in TERMINAL:
-            return status, []
-        blockers: list[str] = []
-        evidence_path = self.directory / "evidence.md"
-        if not evidence_path.is_file() or evidence_path.is_symlink():
-            blockers.append("Terminal Evidence file is missing or is not a regular canonical file.")
-        if header.get("delivery_run") != self.run:
-            blockers.append("Terminal Evidence delivery_run does not match this run.")
-        if header.get("lane") != state["lane"]:
-            blockers.append("Terminal Evidence lane does not match this run.")
-        pull_request = header.get("pull_request", "").strip().lower()
-        concrete = bool(pull_request) and pull_request not in {"pending", "none", "not-created", "not-published", "not-yet-published"}
-        if status in {"delivered", "abandoned"} and not concrete:
-            blockers.append(f"Terminal {status} Evidence needs a concrete observed pull_request reference.")
-        if status == "superseded" and not concrete and not header.get("superseded_by", "").strip():
-            blockers.append("Superseded Evidence needs a concrete replacement reference.")
-        if "verified" in header and header["verified"].lower() not in {"true", "yes", "1"}:
-            blockers.append("Terminal Evidence verified marker is not true.")
-        if "outcome" in header:
-            expected = {"delivered": "merged", "abandoned": "closed", "superseded": "superseded"}[status]
-            if header["outcome"].lower() != expected:
-                blockers.append("Terminal Evidence outcome does not match its status.")
-        return status, blockers
 
     def _ralph_branch_prefix(self) -> str:
         config = self.inside(".specify/extensions/ralph/ralph-config.yml")
@@ -5089,15 +4665,6 @@ class Runtime:
             return {"required": kind, "ready": True, **self.audit_task_closure(state)}
         elif kind == "task-implementation":
             return {"required": kind, "ready": True, **self.audit_task_implementation(state)}
-        elif kind == "evidence":
-            if state["lane"] == "feature":
-                self.audit_task_closure(state)
-            self._seal_integration_evidence(state)
-            state["evidence_observation"] = self._observe_evidence(state)
-            state["handoff_observation"] = None
-            if state["phase"] == "handoff":
-                state["phase"] = "verification"
-            self.save(state)
         elif kind == "plan-preflight":
             if state["lane"] != "feature":
                 raise ProtocolError("Plan preflight requires a Feature run.")
@@ -5133,20 +4700,6 @@ class Runtime:
         else:
             raise ProtocolError("Unknown required transition.")
         return {"required": kind, "ready": True}
-
-    def handoff_check(self, file: str, *, record_ready: bool = False) -> dict[str, Any]:
-        state = self.load()
-        path = self._handoff_body(file) if record_ready else self.inside(file)
-        result = {"path": self.relative(path), "sha256": digest(self._handoff_bytes(path))}
-        if record_ready:
-            evidence = self._handoff_inputs(state)
-            state["handoff_observation"] = {
-                **result, "kind": "handoff", "head": evidence["head"],
-                "input_fingerprint": evidence["input_fingerprint"], "evidence_sha256": evidence["sha256"],
-                "review_ticket": state["stages"]["review"]["ticket"],
-            }
-            self.save(state)
-        return result
 
     def _slice_receipts(self, path: Path) -> dict[str, Any]:
         try:
@@ -5467,7 +5020,7 @@ class Runtime:
             head = review["output_snapshot"]["head"]
             previous = receipt["presented_head"]
             return (
-                self.outcome_policy(state) == "git" and previous != head
+                previous != head
                 and all(approved.get(key) == current[key] for key in ("worktree", "target", "base"))
                 and self._git_changed_paths(previous, head) is not None
                 and not self.execution_dirty_paths()
@@ -5751,76 +5304,15 @@ class Runtime:
         state = self.load()
         request = self._operation_request("phase", {"name": name})
         replay = self._operation_replay(state, operation_id, "phase", request)
-        if replay is not None and name != "handoff":
+        if replay is not None:
             return replay
-        if name not in PHASES or state.get("terminal_status") in TERMINAL or fields(self.directory / "evidence.md").get("status") in TERMINAL:
-            raise ProtocolError("Invalid phase or terminal run; do not reopen an outcome with a phase update.")
-        if name == "handoff":
-            if state["lane"] == "feature":
-                self.audit_task_closure(state)
-            blockers = self._handoff_blockers(state)
-            if blockers:
-                raise ProtocolError("\n".join(blockers))
+        if name not in PHASES:
+            raise ProtocolError("Invalid phase; use a native Delivery phase.")
         state["phase"] = name
         result = self.status(state)
         self._operation_store(state, operation_id, "phase", request, result)
         self.save(state)
         return result
-
-    def _remote_repository(self) -> str | None:
-        try:
-            raw = self.git("config", "--get", "remote.origin.url").decode().strip()
-        except ProtocolError:
-            return None
-        raw = raw.removesuffix(".git")
-        match = re.search(r"github\.com[/:]([^/ :]+/[^/ :]+)$", raw, re.IGNORECASE)
-        return match.group(1).lower() if match else None
-
-    def _pr_identity(self, value: str, repository: str | None = None) -> str | None:
-        value = value.strip()
-        url = re.fullmatch(r"https?://github\.com/([^/]+/[^/]+)/pull/(\d+)/?", value, re.IGNORECASE)
-        if url:
-            return f"{url[1].lower()}#{int(url[2])}"
-        number = re.fullmatch(r"#?(\d+)", value)
-        if number:
-            return f"{repository.lower()}#{int(number[1])}" if repository else f"#{int(number[1])}"
-        return value.lower() if value else None
-
-    def outcome(self, outcome: str, verified: bool, pr: str | None) -> dict[str, Any]:
-        if outcome == "unverified" or not verified:
-            raise ProtocolError("Outcome is unverified. Keep the active record and all workspace artifacts; retry after tracker verification.")
-        if outcome not in {"merged", "closed", "superseded"}:
-            raise ProtocolError("Unknown observed outcome.")
-        state = self.load()
-        header = fields(self.directory / "evidence.md")
-        terminal_status, terminal_blockers = self._terminal_header(state, header)
-        expected_terminal = {"merged": "delivered", "closed": "abandoned", "superseded": "superseded"}[outcome]
-        evidence_ok, evidence_reason = self._evidence_current(state)
-        if not evidence_ok and not (terminal_status == expected_terminal and not terminal_blockers):
-            raise ProtocolError(evidence_reason or "Verify the canonical same-run evidence before closing.")
-        if header.get("delivery_run") != self.run or header.get("lane") != state["lane"]:
-            raise ProtocolError("Verify the canonical same-run evidence identity before closing.")
-        existing = header.get("pull_request", "").strip()
-        pending = not existing or existing.lower() in {"pending", "none", "not-created", "not-published", "not-yet-published"}
-        repository = self._remote_repository()
-        existing_identity = self._pr_identity(existing, repository) if not pending else None
-        supplied_identity = self._pr_identity(pr, repository) if pr else None
-        if pr and not pending and existing_identity != supplied_identity:
-            # Numeric and URL spellings are equivalent only with a concrete provider mapping.
-            raise ProtocolError("Concrete PR identity conflict; retain the record and resolve the project/repository mapping explicitly.")
-        if outcome == "closed" and not pr:
-            raise ProtocolError("A verified closed PR reference is required.")
-        evidence_path = self.directory / "evidence.md"
-        snapshot = self.snapshot(state)
-        state["evidence_observation"] = {
-            "kind": "evidence", "path": self.relative(evidence_path), "sha256": digest(evidence_path.read_bytes()),
-            "head": snapshot["head"], "input_fingerprint": snapshot["fingerprint"],
-        }
-        if terminal_status == expected_terminal and not terminal_blockers:
-            state["terminal_status"] = terminal_status
-        self.save(state)
-        return {"eligible": True, "outcome": outcome, "pull_request": pr or (existing if existing else None), "writes_performed": False}
-
     def metrics(self, state: dict[str, Any] | None = None) -> dict[str, Any]:
         """Return stable, non-semantic run counters for CI or local telemetry."""
 
@@ -5938,7 +5430,7 @@ class Runtime:
 
     def _sync_adr_inventory(self) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         roots, proposed, settled = self._adr_resolution_policy()
-        status_pattern = self._component("outcome").ADR_STATUS
+        status_pattern = ADR_STATUS
         paths = {path for root in roots for path in root.rglob("*")
                  if self._is_adr_record(path) and (path.is_file() or path.is_symlink())}
         coverage = [{"path": self.relative(root), "available": root.is_dir()} for root in roots]
@@ -5959,136 +5451,21 @@ class Runtime:
             records.append({**item, "status": status, "recorded_status": recorded, "fix_status": fix_status, "reason": reason})
         return records, coverage
 
-    def _sync_evidence_report(self, outcome: Any) -> dict[str, Any]:
-        evidence = self.inside(self.directory / "evidence.md")
-        result: dict[str, Any] = {"delivery_run": self.run, "path": self.relative(evidence)}
-        if not evidence.exists():
-            state = self.load() if self.path.is_file() else {}
-            return {**result, "status": "missing", "lane": state.get("lane"), "phase": state.get("phase"),
-                    "reason": "Canonical Evidence has not been collected or is absent in this checkout."}
-        text = evidence.read_text(encoding="utf-8-sig")
-        result["record_digest"] = digest(text.encode("utf-8"))
-        try:
-            block, _, snapshots = outcome._current_block(text)
-        except outcome.OutcomeError as exc:
-            raise ProtocolError(str(exc)) from exc
-        if any(text.count(marker) != int(block is not None) for marker in (outcome.CURRENT_BEGIN, outcome.CURRENT_END)):
-            raise ProtocolError("Recover the unique, complete current outcome block.")
-        header = self._publication_header(snapshots)
-        lane = header.get("lane")
-        if (header.get("delivery_run") != self.run or lane not in LANES
-                or header.get("evidence_path", result["path"]) != result["path"]):
-            raise ProtocolError("Recover the canonical Evidence identity before syncing this run.")
-        current_header = text_fields(block) if block else header
-        result.update(lane=lane, pull_request=current_header.get("pull_request"))
-        if block and (current_header.get("status") not in TERMINAL or current_header.get("delivery_run") != self.run
-                      or current_header.get("lane") != lane):
-            return {**result, "status": "invalid", "reason": "The current outcome block has an invalid run, lane, or status."}
-        recorded_status = current_header.get("status")
-        if recorded_status not in TERMINAL | {None, "active"}:
-            return {**result, "status": "invalid", "reason": f"Unrecognized delivery status: {recorded_status}."}
-        recorded_policy = header.get("outcome_policy")
-        if recorded_policy not in {None, "git", "tracked"}:
-            return {**result, "status": "invalid", "reason": f"Unrecognized outcome policy: {recorded_policy}."}
-        integration = self.integration_status() if recorded_policy == "git" else None
-        if integration and integration["status"] == "integrated":
-            return {**result, "status": "integrated", "outcome_policy": "git"}
-        state = self.load() if self.path.exists() else None
-        if state and lane != state["lane"]:
-            raise ProtocolError("Evidence lane differs from the runtime checkpoint.")
-        result["outcome_policy"] = policy = self.outcome_policy(state or {})
-        if recorded_policy and recorded_policy != policy:
-            return {**result, "status": "invalid", "reason": "Evidence and the runtime checkpoint have different outcome policies."}
-        terminal, blockers = self._terminal_header(state or {"lane": lane}, current_header)
-        if state and state.get("terminal_status") not in {None, terminal}:
-            blockers.append("The checkpoint and the recorded terminal outcome disagree.")
-        if blockers:
-            return {**result, "status": "invalid", "reason": " ".join(blockers)}
-        if terminal in TERMINAL:
-            if policy == "git":
-                return {**result, "status": "invalid", "reason": "Git-mode Evidence carries a tracked Close outcome. Recover the published Evidence."}
-            if state and state.get("terminal_status") == terminal:
-                valid, reason = self._evidence_current(state, check_worktree=False)
-                if not valid:
-                    return {**result, "status": "invalid", "reason": reason}
-                return {**result, "status": terminal}
-            if block and current_header.get("published_head_proof") and current_header.get("merge_proof"):
-                return {**result, "status": terminal}
-            return {**result, "status": "outcome-unverified", "recorded_status": terminal,
-                    "reason": "A terminal label is present. Verify its original outcome proof before any correction."}
-        if state and state.get("evidence_observation"):
-            observation = state["evidence_observation"]
-            result["observation_digest"] = digest(encoded(observation))
-            same_head = observation["head"] == self.git("rev-parse", "HEAD").decode().strip()
-            valid, reason = self._evidence_current(state, check_worktree=same_head, require_handoff_fields=True)
-            if not valid:
-                return {**result, "status": "stale", "reason": reason, "integration": integration}
-            result["freshness"] = "current" if same_head else "unverified"
-        else:
-            result["freshness"] = "unverified"
-        if integration:
-            return {**result, "status": "unverified", "reason": integration["next_action"], "integration": integration}
-        if policy == "tracked" and (result["pull_request"] or "").lower() not in outcome.NON_CONCRETE_PR:
-            return {**result, "status": "outcome-unverified", "reason": "Check the exact PR/MR outcome before routing to Close."}
-        if result["freshness"] == "unverified":
-            return {**result, "status": "unverified", "reason": "Verify freshness on the run's original checkout with its Evidence observation."}
-        if policy == "git" and not integration:
-            return {**result, "status": "unverified", "reason": "Check the run's publication state and seal Evidence through its native owner when appropriate."}
-        return {**result, "status": "current"}
-
-    def _sync_evidence_inventory(self) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-        directory = self.inside(".specify/delivery")
-        bugs = self.inside(".specify/bugs")
-        outcome = self._component("outcome")
-        records = []
-        for path in sorted(directory.iterdir()) if directory.is_dir() else ():
-            if not path.is_dir() and not path.is_symlink():
-                continue
-            try:
-                record = Runtime(self.root, path.name)._sync_evidence_report(outcome)
-            except (ProtocolError, OSError, UnicodeError) as exc:
-                record = {"delivery_run": path.name, "path": self.relative(path / "evidence.md"),
-                          "status": "invalid", "reason": str(exc)}
-            status = record["status"]
-            if status in TERMINAL | {"current", "integrated"}:
-                fix_status = "healthy"
-            elif status == "invalid":
-                fix_status = "blocked"
-            else:
-                fix_status = "unverified"
-            records.append({**record, "fix_status": fix_status})
-        for path in sorted(bugs.rglob("evidence.md")) if bugs.is_dir() else ():
-            if path.is_file() or path.is_symlink():
-                records.append({"path": self.relative(path), "status": "legacy", "fix_status": "skipped",
-                                "reason": "Historical Bug Evidence outside the Delivery run layout. Preserve it and verify its outcome through the owning Bug record."})
-        coverage = [{"path": self.relative(root), "available": root.is_dir()} for root in (directory, bugs)]
-        return records, coverage
-
     def sync_artifacts(
         self, kind: str, before: dict[str, Any] | None = None, completed: list[str] | None = None,
     ) -> dict[str, Any]:
-        inventories = {"adr": self._sync_adr_inventory, "evidence": self._sync_evidence_inventory}
-        if kind not in {"adr", "evidence", "adr,evidence"}:
-            raise ProtocolError("sync-artifacts requires --kind adr, evidence, or adr,evidence.")
-        result: dict[str, Any] = {"scope": "project", "mode": "check", "target": kind, "summary": {}, "coverage": {}}
-        current = {}
-        for name in kind.split(","):
-            try:
-                records, coverage = inventories[name]()
-            except (ProtocolError, OSError, UnicodeError) as exc:
-                result[f"{name}_blocker"] = str(exc)
-                continue
-            issues = [record for record in records if record["fix_status"] != "healthy"]
-            missing = sum(record["status"] == "missing" for record in records)
-            legacy = sum(record["status"] == "legacy" for record in records)
-            result[name] = issues
-            result["coverage"][name] = coverage
-            result["summary"][name] = {"scanned": len(records) - missing, "healthy": len(records) - len(issues),
-                                       "issues": len(issues) - legacy, "missing": missing, "legacy": legacy}
-            current.update({record["path"]: record for record in records})
+        if kind != "adr":
+            raise ProtocolError("sync-artifacts supports --kind adr only.")
+        records, coverage = self._sync_adr_inventory()
+        issues = [record for record in records if record["fix_status"] != "healthy"]
+        result: dict[str, Any] = {
+            "scope": "project", "mode": "check", "target": "adr", "adr": issues,
+            "coverage": {"adr": coverage},
+            "summary": {"adr": {"scanned": len(records), "healthy": len(records) - len(issues), "issues": len(issues), "missing": 0, "legacy": 0}},
+        }
         if before is not None:
             result["mode"] = "recheck"
-            result["repairs"] = self._sync_repairs(kind, before, current, completed or [])
+            result["repairs"] = self._sync_repairs("adr", before, {record["path"]: record for record in records}, completed or [])
         return result
 
     @staticmethod
@@ -6111,10 +5488,8 @@ class Runtime:
             action, _, path = item.partition(":")
             if not path or path in actions or path not in original:
                 raise ProtocolError("Completed repairs must select unique issue paths from the original scan.")
-            name, record = original[path]
-            allowed = {"adr", "blocked"} if name == "adr" else {"refresh", "close", "blocked"}
-            if action not in allowed or record.get("status") == "legacy":
-                raise ProtocolError("The repair action does not match an eligible artifact.")
+            if action not in {"adr", "blocked"}:
+                raise ProtocolError("sync-artifacts only supports ADR records and blocked items.")
             actions[path] = action
         items = []
         for path, (name, prior) in original.items():
@@ -6125,19 +5500,7 @@ class Runtime:
             if action is None:
                 items.append({**entry, "fix_status": "skipped", "reason": prior.get("reason")})
                 continue
-            if action == "adr":
-                passed = status == "settled"
-            elif action == "close":
-                passed = (status in TERMINAL and after.get("outcome_policy") == "tracked"
-                          and after.get("record_digest") != prior.get("record_digest"))
-            elif action == "refresh":
-                changed = any(after.get(key) != prior.get(key) for key in ("record_digest", "observation_digest"))
-                passed = changed and (status == "current" or (
-                    after.get("freshness") == "current"
-                    and (after.get("outcome_policy") == "tracked" or after.get("integration") is not None)
-                ))
-            else:
-                passed = False
+            passed = action == "adr" and status == "settled"
             reason = None if passed else after.get("reason") or "The requested repair has no verified result for this path."
             items.append({**entry, "action": action, "fix_status": "fixed" if passed else "blocked", "reason": reason})
         totals = {status: sum(item["fix_status"] == status for item in items) for status in ("fixed", "blocked", "skipped")}
@@ -6272,56 +5635,20 @@ class Runtime:
         )}
 
     def status(self, state: dict[str, Any] | None = None) -> dict[str, Any]:
-        integration = self.integration_status()
-        if integration and integration["status"] == "integrated":
-            return {**integration, "blockers": []}
         if state is None and not self.path.exists():
-            header = fields(self.directory / "evidence.md")
-            raw_status = header.get("status", "legacy" if self.directory.exists() else "absent")
-            blockers: list[str] = []
-            if raw_status in TERMINAL:
-                if header.get("delivery_run") != self.run or header.get("lane") not in LANES:
-                    blockers.append("Terminal legacy Evidence identity is missing or corrupt.")
-                pull_request = header.get("pull_request", "").lower()
-                if raw_status in {"delivered", "abandoned"} and pull_request in {"", "pending", "none", "not-created", "not-published", "not-yet-published"}:
-                    blockers.append("Terminal legacy Evidence has no concrete observed pull_request reference.")
-            if integration:
-                return {**integration, "blockers": []}
             return {
                 "delivery_run": self.run,
-                "status": "verification-required" if blockers else raw_status,
-                "lane": header.get("lane"),
-                "blockers": blockers,
-                "next_action": blockers[0] if blockers else ("Inspect the existing artifacts and recover identity/counters; do not initialize over them." if self.directory.exists() else "Initialize a new run after routing."),
+                "status": "legacy" if self.directory.exists() else "absent",
+                "lane": None,
+                "blockers": [],
+                "next_action": "Inspect the existing artifacts and recover identity/counters; do not initialize over them." if self.directory.exists() else "Initialize a new run after routing.",
             }
         if state is None:
             state = self.load()
-        header = fields(self.directory / "evidence.md")
-        terminal_status, terminal_blockers = self._terminal_header(state, header)
         phase = state["phase"]
-        blockers = list(terminal_blockers)
-        evidence_observed = state.get("evidence_observation")
-        recorded_terminal = state.get("terminal_status")
-        if recorded_terminal is not None and (recorded_terminal != terminal_status or evidence_observed is None):
-            blockers.append("The verified Close record or its Evidence observation is missing or inconsistent; recover the original Evidence and checkpoint.")
-        terminal = terminal_status in TERMINAL or recorded_terminal is not None
-        # Older native Close records carry the hash-bound proof in Evidence.
-        # A legacy status label alone still requires a current worktree.
-        historical_close = terminal and (
-            recorded_terminal is not None or bool(header.get("published_head_proof") and header.get("merge_proof"))
-        )
-        if evidence_observed is not None and (terminal or phase != "handoff"):
-            evidence_ok, evidence_reason = self._evidence_current(state, check_worktree=not historical_close)
-            if not evidence_ok and evidence_reason:
-                blockers.append(evidence_reason)
-        if terminal:
-            status = terminal_status if not blockers else "verification-required"
-        else:
-            status = "active"
-            if phase == "handoff":
-                blockers.extend(self._handoff_blockers(state))
-                status = "handoff-ready" if not blockers else "verification-required"
-        analysis = self._analyze_recovery(state) if not terminal and state["lane"] == "feature" and phase != "handoff" else None
+        blockers: list[str] = []
+        status = "active"
+        analysis = self._analyze_recovery(state) if state["lane"] == "feature" else None
         if analysis and analysis["status"] != "pass" and (
             phase in {"planning", "tasks"} or "analyze" in state["pending"]
             or analysis.get("recorded_verdict") in {"blocked", "incomplete"}
@@ -6329,7 +5656,7 @@ class Runtime:
             blockers.append(analysis["next_action"])
         review = None
         approved_review = None
-        if not terminal and phase != "handoff" and state.get("feature_profile") == "core":
+        if state.get("feature_profile") == "core":
             approval = state["approvals"].get("review", {})
             recorded = state["stages"].get("review")
             # The exact approved Review can still own ADR closeout after its
@@ -6345,8 +5672,6 @@ class Runtime:
         reservations = {key: value for key, value in state["attempts"].items() if value["pending"] is not None}
         if blockers:
             next_action = blockers[0]
-        elif terminal_status in TERMINAL:
-            next_action = "Outcome recorded; retain durable evidence."
         elif reservations:
             next_action = "Resume the named reserved pass; do not allocate or reset its attempt."
         elif review:
@@ -6378,7 +5703,7 @@ class Runtime:
             else:
                 status = f"pr-{observed['status']}"
                 if observed["status"] in {"merged", "closed"}:
-                    next_action = "GitHub reported a terminal result for the linked candidate; no ordinary SD Evidence or Close step is required."
+                    next_action = "GitHub reported a terminal result for the linked candidate; use the repository's own change record for closure."
                 elif observed["status"] == "ready":
                     next_action = "Refresh the linked PR head and checks before any separately authorized merge."
                 else:
@@ -6411,11 +5736,6 @@ class Runtime:
                     next_action = "Under separate authorization, commit only the listed ADR metadata and rerun core-finish --apply-reviewed-adrs."
                 else:
                     next_action = "Run core-finish --apply-reviewed-adrs to complete the approved ADR closeout and verify the PR candidate."
-        elif status == "handoff-ready":
-            next_action = (
-                "Publish the sealed Evidence in this PR/MR. SD will check target integration when the target ref is available."
-                if integration else "Await separately authorized publication and the observed PR outcome, then close this run."
-            )
         else:
             next_action = f"Continue the {phase} owner using this run's bindings and recorded decisions."
         return {
@@ -6423,7 +5743,6 @@ class Runtime:
             "task_closure_mode": self.closure_mode(state),
             "execution_unit": state.get("execution_unit", "task"),
             "feature_profile": state.get("feature_profile", "governed"),
-            "outcome_policy": self.outcome_policy(state),
             "delivery_target": state.get("delivery_target"),
             "phase": phase, "status": status, "bindings": state["bindings"],
             "approvals": {key: value["choice"] for key, value in state["approvals"].items()},
@@ -6445,7 +5764,6 @@ class Runtime:
             **({"analyze": analysis} if analysis else {}),
             **({"review_recovery": review} if review else {}),
             **({"adr_paths_to_commit": adr_paths_to_commit} if adr_paths_to_commit else {}),
-            **({"integration": integration} if integration else {}),
             **({"pr_candidate": state["pr_candidate"]} if "pr_candidate" in state else {}),
             **({"pr_binding": state["pr_binding"]} if "pr_binding" in state else {}),
         }
@@ -6455,11 +5773,10 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("operation", choices=(
         "init", "bind", "phase", "begin", "record", "owner-result", "needs", "require",
-        "reserve", "complete", "present", "decide", "status", "resume", "active", "outcome",
+        "reserve", "complete", "present", "decide", "status", "resume", "active",
         "task-start", "task-implement", "task-gate", "task-record", "batch-gate",
         "story-prepare", "story-start", "story-gate", "story-record", "core-finish", "pr-ready", "pr-link", "pr-refresh",
-        "verify-publication", "close-record", "reconcile", "sync-artifacts",
-        "slice-record", "slice-check", "handoff-check", "dispatch-review-fix", "analyze-present",
+        "sync-artifacts", "slice-record", "slice-check", "dispatch-review-fix", "analyze-present",
         "export", "import", "metrics",
     ))
     parser.add_argument("--root", type=Path, default=Path.cwd())
@@ -6500,17 +5817,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--repair-slots", type=int)
     parser.add_argument("--resume", nargs="?", const=True, type=int)
     parser.add_argument("--restart", action="store_true", help="archive a stale pending Analyze or Core Feature outgoing Review input and begin a fresh ticket")
-    parser.add_argument("--outcome", choices=("merged", "closed", "superseded", "unverified"))
-    parser.add_argument("--verified", action="store_true")
     parser.add_argument("--pr")
     parser.add_argument("--repo", help="explicit GitHub owner/repository for PR association")
-    parser.add_argument("--adr-sync", choices=("synced", "pending", "not-applicable"), default="not-applicable",
-                        help="state of the run's architecture decisions written to the Evidence current block")
-    parser.add_argument("--adr-ref", action="append", default=[],
-                        help="project-relative ADR record referenced by the run; repeat per decision")
-    parser.add_argument("--base", help="observed PR base commit for final publication verification")
-    parser.add_argument("--head", help="observed PR source commit for final publication verification")
-    parser.add_argument("--reviewed-head", help="historical commit supplied by the approved Review/Handoff")
     parser.add_argument("--story-mode", action="store_true")
     parser.add_argument("--apply-reviewed-adrs", action="store_true", help="apply only the approved ADR metadata at Core finish")
     parser.add_argument("--core-flow", action="store_true")
@@ -6531,7 +5839,7 @@ def main(argv: list[str] | None = None) -> int:
             os.environ["GIT_NO_LAZY_FETCH"] = "1"
             before = read_json(args.sync_before) if args.sync_before else None
             result = Runtime(args.root, None).sync_artifacts(args.kind, before, args.sync_completed)
-        elif not args.run and args.operation in {"status", "active", "reconcile"}:
+        elif not args.run and args.operation in {"status", "active"}:
             directory = args.root.resolve() / ".specify/delivery"
             runs = []
             if directory.is_dir():
@@ -6539,8 +5847,7 @@ def main(argv: list[str] | None = None) -> int:
                     if not path.is_dir():
                         continue
                     try:
-                        runtime = Runtime(args.root, path.name)
-                        item = runtime.integration_status() if args.operation == "reconcile" else runtime.status()
+                        item = Runtime(args.root, path.name).status()
                         if item is not None:
                             runs.append(item)
                     except (ProtocolError, OSError, UnicodeError) as exc:
@@ -6551,12 +5858,12 @@ def main(argv: list[str] | None = None) -> int:
                         })
             if args.operation == "active":
                 # Read-only run discovery for argument-less Spec Kit hooks.
-                # Terminal/absent/corrupt runs are never selected; a run whose
-                # status needs verification stays visible with its blockers so
-                # the caller stops for recovery instead of guessing another run.
+                # Absent/corrupt runs are never selected; a run whose status
+                # needs verification stays visible with its blockers so the
+                # caller stops for recovery instead of guessing another run.
                 active = [
                     item for item in runs
-                    if item.get("status") in {"active", "adr-commit-required", "handoff-ready", "verification-required", "legacy"}
+                    if item.get("status") in {"active", "adr-commit-required", "verification-required", "legacy"}
                 ]
                 result = {
                     "selection": "single" if len(active) == 1 else "none" if not active else "ambiguous",
@@ -6662,19 +5969,6 @@ def main(argv: list[str] | None = None) -> int:
                     args.name, args.choice, args.source, args.quote, operation_id,
                     args.workflow_run, args.workflow_step, args.presentation_id,
                 )
-            elif operation == "outcome":
-                result = runtime.outcome(args.outcome, args.verified, args.pr)
-            elif operation == "reconcile":
-                result = runtime.integration_status() or {
-                    "delivery_run": runtime.run, "status": "not-applicable",
-                    "next_action": "This run has no sealed Git integration Evidence.",
-                }
-            elif operation == "verify-publication":
-                result = runtime.verify_publication(args.lane, args.base, args.head, args.reviewed_head)
-            elif operation == "close-record":
-                result = runtime.close_record(
-                    args.outcome, args.verified, args.pr, args.file, args.adr_sync, args.adr_ref
-                )
             elif operation == "core-finish":
                 result = runtime.core_finish(apply_reviewed_adrs=args.apply_reviewed_adrs)
             elif operation == "pr-link":
@@ -6720,10 +6014,6 @@ def main(argv: list[str] | None = None) -> int:
                 if not args.file:
                     raise ProtocolError("analyze-present requires --file with the original Core Analyze report.")
                 result = runtime.analyze_present(args.file)
-            elif operation == "handoff-check":
-                if not args.file:
-                    raise ProtocolError("handoff-check requires --file with the canonical Markdown draft.")
-                result = runtime.handoff_check(args.file, record_ready=args.record_result)
             else:
                 result = runtime.status()
         print(json.dumps(result, indent=2, ensure_ascii=False))

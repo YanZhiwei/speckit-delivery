@@ -11,7 +11,7 @@ not repeat structural research or require a full Feature spec.
 Supply required `delivery_run=<safe-id>`, a separate normalized `bug_slug`, and a
 verified `runtime_python` invocation, reusing them on resume. `target_ref` is
 bound at runtime initialization when supplied by the Workflow and is reused by
-Review, ADR checks, README screening, Evidence, and `pr-ready`. Explore persists
+Review, ADR checks, README screening, and `pr-ready`. Explore persists
 the canonical packet and expected Bug reference before exit. Official Assess
 writes only its Bug assessment, not the external packet. Runtime binds and
 presents that exact expected file plus the proposal; the Delivery
@@ -79,6 +79,4 @@ than silently passing or overwriting evidence.
 Default closeout returns the local `pr-ready` summary from approved native
 receipts. Supply the intended full `target_ref`, or use the locally configured
 `origin/HEAD`. Use that summary in one regular PR after separate authorization;
-CI and merge results come from that PR, not a required SD `evidence.md` file.
-Set `with_evidence=true` only when the project intentionally uses the original
-sealed Evidence/Handoff and outcome policy. Its repository-check rules remain.
+CI and merge results come from that PR and the repository's own change record.

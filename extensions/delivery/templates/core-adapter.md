@@ -142,10 +142,10 @@ Keep the other owners separate:
   evidence, execution/publication modes, publication groups, merge policy, and
   rollback fields. Runtime verifies the recorded approval/fingerprint.
 - Decision Context and Decision Check own ADR authority, status, links,
-  supersession, and implementation consistency. Evidence and Close own durable
-  delivery proof and actual outcomes.
-- Quality, Standards, Review, and Evidence own executed behavior, verification
-  evidence, semantic quality, and final delivery proof.
+  supersession, and implementation consistency. The repository's existing PR/MR
+  and CI own the actual delivery and merge outcome.
+- Quality, Standards, and Review own executed behavior, verification evidence,
+  semantic quality, and final delivery proof.
 
 Do not ask Analyze to repeat those deterministic or post-implementation checks.
 Its report contains artifact-level coverage/inconsistency findings only; a
@@ -349,8 +349,8 @@ new branch passes the same ancestry and artifact checks.
 4. **Clean execution entry.** After the checkpoint, Ralph still runs its normal
    clean-worktree and branch preflight before task selection. The coordinator
    may not stash, reset, clean, discard, or bypass a dirty worktree to reach the
-   queue. Declared run operational records (runtime, reviews, receipts, verdicts,
-   evidence, PR bodies) and Spec Kit's workflow-run ledger may remain local or be
+   queue. Declared run operational records (runtime, reviews, receipts, checks,
+   observations, repairs, verdicts, PR bodies) and Spec Kit's workflow-run ledger may remain local or be
    committed separately under artifact policy; they do not block execution entry.
    A source, planning, test, policy, or unrelated dirty path, a wrong branch/base,
    or an unverified planning commit is a blocker; use the concrete recovery in
@@ -447,8 +447,8 @@ task/slice receipts to satisfy the per-task path.
 In an SD Feature run, `<promise>ALL_TASKS_DONE</promise>` means that every task
 from the current approved queue has its own verified Ralph commit and receipt,
 and, for explicit Core Converge, satisfies the "implementation has run"
-precondition. Default SD proceeds to its existing Simplify, final Review,
-Evidence and Handoff without a separate Converge verdict. If Converge appends work, return to
+precondition. Default SD proceeds to its existing Simplify, final Review, and
+PR readiness without a separate Converge verdict. If Converge appends work, return to
 the checkpoint sequence above. Core remains the owner of its append-only
 Converge result and the SD coordinator remains the owner of routing that result
 back to planning and Ralph.

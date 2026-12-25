@@ -51,7 +51,6 @@ DURABLE = (
     ".specify/extensions/quality/quality-config.yml",
     ".specify/workflows/feature-delivery/workflow.yml",
     ".specify/workflows/workflow-registry.json",
-    ".specify/delivery/sd-policy-probe/evidence.md",
 )
 
 
@@ -255,7 +254,6 @@ def main() -> int:
             if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}", args.delivery_run) or ".." in args.delivery_run or args.delivery_run.endswith("."):
                 raise ValueError("Use one safe Delivery run ID for the concrete Git rule check.")
             directory = f".specify/delivery/{args.delivery_run}"
-            shareable += (f"{directory}/evidence.md",)
             runtime = Path(directory) / "runtime"
             ignored += (f"{runtime.as_posix()}/state.json", f"{runtime.as_posix()}/task-closures/T001.json")
             if runtime.is_dir() and not runtime.is_symlink():

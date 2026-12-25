@@ -5,7 +5,7 @@ These SVG overviews illustrate the default Core Feature closure loop in [README.
 - [delivery-loop.zh-CN.json](delivery-loop.zh-CN.json) → [delivery-loop.zh-CN.svg](delivery-loop.zh-CN.svg)
 - [delivery-loop.en.json](delivery-loop.en.json) → [delivery-loop.en.svg](delivery-loop.en.svg)
 
-Both source files keep the same node IDs, coordinates, arrows, and flows; only labels, legends, and captions are localized. The collapsed Mermaid diagram in each README mirrors this default Core Feature path. Bugfix, Lightweight, Audit, and the optional Evidence/Handoff archive remain documented by their lane contracts.
+Both source files keep the same node IDs, coordinates, arrows, and flows; only labels, legends, and captions are localized. The collapsed Mermaid diagram in each README mirrors this default Core Feature path. Bugfix, Lightweight, and Audit remain documented by their lane contracts and close through the project's existing PR/MR flow.
 
 ## Regenerate
 

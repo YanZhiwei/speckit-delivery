@@ -22,7 +22,7 @@ project's verified Python 3.11+ invocation:
 
 The helper uses `gh` only for read-only pull-request, check, branch-protection,
 and review-thread queries. Do not replace it with a status inferred from a
-green local test or from the last Handoff snapshot. A new head requires a new
+green local test or from an older saved observation. A new head requires a new
 observation.
 
 Report the JSON result as:
@@ -48,8 +48,8 @@ authorized merge. `waiting` means an observed check or review is still pending.
 `blocked` means an observed conflict, failed required check, unresolved thread,
 draft state, requested changes, or merge gate. `unverified` means the helper
 could not establish a required fact, such as branch protection or review-thread
-visibility. `merged` and `closed` are terminal tracker observations that may be
-passed to `speckit.delivery.close`.
+visibility. `merged` and `closed` are terminal tracker observations for the
+repository's own change record; they do not create a separate Delivery archive.
 
 The helper's exit code is `0` for `ready`, `merged`, or `closed`, `1` for
 `waiting` or `blocked`, and `2` for `unverified` or an invalid read-only query.

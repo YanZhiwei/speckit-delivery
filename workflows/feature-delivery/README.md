@@ -39,7 +39,7 @@ See [Core Feature Review recovery](../../extensions/delivery/templates/runtime.m
 for the commands and receipt rules.
 
 Native Analyze, Explore, Slice, Converge, additional Quality/Standards dispatch,
-Simplify, Docs Sync and SD Evidence remain explicit capabilities, not default
-Feature steps. Story acceptance and normal project/CI checks are not optional
+Simplify and Docs Sync remain explicit capabilities, not default Feature steps.
+Story acceptance and normal project/CI checks are not optional
 merely because the default SD workflow no longer repeats them. Older frozen
 workflow runs keep the original contract.

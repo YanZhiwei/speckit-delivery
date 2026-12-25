@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: "feature-delivery"
   name: "Spec Kit Feature Delivery"
-  version: "0.11.1"
+  version: "0.12.0"
   author: "Yan Zhiwei"
   description: "Native Spec Kit planning, Ralph Story execution, and optional ADR closeout."
 
@@ -230,8 +230,8 @@ steps:
         pending Core Review input. Use the actual Story acceptance checks and
         project-required tests as evidence.
         Include the exact ADR dispositions for the final decision; use an empty map
-        when none changed. Do not dispatch separate Quality/Standards or Evidence,
-        synthesize owner receipts, make fixes, or publish.
+        when none changed. Do not dispatch separate Quality/Standards or archive
+        work, synthesize owner receipts, make fixes, or publish.
 
   - id: review-initial-record
     type: shell

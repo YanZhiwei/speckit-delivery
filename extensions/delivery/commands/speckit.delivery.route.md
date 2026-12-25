@@ -14,9 +14,8 @@ $ARGUMENTS
 
 The router also owns the small `/sd` control surface. An empty `/sd` or
 `/sd help` maps to `action=help`; `/sd sync` maps to `action=sync`.
-With an `adr`, `evidence`, or `adr,evidence` selector (case-insensitive, allowing
-spaces around the comma), `/sd sync <selector>` maps to
-`action=sync-artifacts target=<selector>` using the lowercase selector.
+With an `adr` selector (case-insensitive), `/sd sync adr` maps to
+`action=sync-artifacts target=adr`.
 `/sd status [run]`, `/sd resume <run>`, `/sd pr-link <run> pr=<number|URL>`,
 `/sd pr-refresh <run>`,
 `/sd stage-review <run> stage=specify|clarify|plan|tasks|analyze|converge`, and
@@ -37,50 +36,35 @@ new delivery routing. They must not start a lane implicitly:
   this project-wide action. Check is read-only; apply needs its actual reviewed
   user approval and may not install/upgrade, repair product code, or change remote
   settings without separate authorization.
-- `action=sync-artifacts target=adr|evidence|adr,evidence mode=check|apply`
-  checks the whole project. Default to `mode=check`; the scan takes no run ID.
-  From the project root, run the installed helper:
-  `<verified-python> .specify/extensions/delivery/scripts/delivery_runtime.py sync-artifacts --kind <target> --json`.
+- `action=sync-artifacts target=adr mode=check|apply` checks the whole project.
+  Default to `mode=check`; the scan takes no run ID. From the project root, run
+  the installed helper:
+  `<verified-python> .specify/extensions/delivery/scripts/delivery_runtime.py sync-artifacts --kind adr --json`.
   Report `ARTIFACT_SYNC` with the scan coverage, scanned/healthy/issue counts, and
-  each issue's exact path/run, diagnosis, `fix_status`, and next owner. An empty
-  scope differs from a clean scan. Use local evidence only for this inventory.
+  each issue's exact path, diagnosis, `fix_status`, and next owner. An empty
+  scope differs from a clean scan.
   Return here in check mode, or when there are no actionable items.
   In apply mode, save the original check JSON in a temporary scratch file and use
   the following sequence:
-  1. Present the exact selected paths/runs and proposed changes. Require actual
-     user approval of that scope, or reuse an earlier approval of the exact
-     changes. For each selected item, recheck its identity, current bytes and
-     owning run/source branch. Use `status --run <id>` to preserve any pending
-     owner tickets, attempts or tasks. Recover them through their original owners.
-  2. For ADRs, use Decision Finalize and Decision Check for the selected records
-     with the decision owner's explicit disposition and the matching reviewed
+  1. Present the exact selected paths and proposed changes. Require actual user
+     approval of that scope, or reuse an earlier approval of the exact changes.
+     For each selected item, recheck its identity and current bytes.
+  2. Use Decision Finalize and Decision Check for the selected records with the
+     decision owner's explicit disposition and the matching reviewed
      implementation. For a decision already in integrated history, follow
      Decision Check's correction or supersession guidance. A pending or invalid
      status alone does not authorize acceptance.
-  3. For Evidence with an observed open PR/MR, or a locally verified unpublished
-     candidate, use the exact source checkout. Recheck the approved target and
-     current publication state using available local Git and, when needed and
-     authorized, the project's tracker. Stop if the record is on the target or
-     publication state remains unknown. Restore missing same-run inputs first.
-     Use the existing review gates and publication checkpoint, refreshing any
-     stale Quality, Standards and Review receipts before Evidence Collect,
-     `require --kind evidence`, and Handoff. Preserve prior validation snapshots.
-     Run this step only when Evidence was selected and needs refreshing.
-  4. For a tracked historical run whose Close outcome is missing, use Close only
-     with its required identity and verified terminal proof. Leave Git-integrated
-     Evidence, recorded terminal outcomes, and historical Bug files unchanged.
-  5. Label a selected item `fixable` after the owning command's prerequisites
-     and approval have been established. After the owner finishes, recheck in
-     that item's source checkout before moving to another one:
-     `<verified-python> .specify/extensions/delivery/scripts/delivery_runtime.py sync-artifacts --kind <target> --sync-before <original-json> --sync-completed <adr|refresh|close|blocked>:<exact-path> --json`.
+  3. Label a selected item `fixable` after the owning command's prerequisites
+     and approval have been established. After the owner finishes, recheck:
+     `<verified-python> .specify/extensions/delivery/scripts/delivery_runtime.py sync-artifacts --kind adr --sync-before <original-json> --sync-completed <adr|blocked>:<exact-path> --json`.
      Use `blocked` for an attempted item whose owner reports a blocker. Pass
-     `adr`, `refresh`, or `close` only when that owner actually completed its
-     authorized action. Report `fixed` only when the helper verifies the result.
-     Summarize each attempted item once with its before/after status and any
-     remaining owner blocker. List deferred items as `skipped`, preserving the
-     original `approval-required` or `unverified` reason where applicable.
-     End with the inventory counts and the fixed, blocked and skipped totals.
-     Apply does not authorize publication, remote changes, or commits.
+     `adr` only when that owner actually completed its authorized action. Report
+     `fixed` only when the helper verifies the result. Summarize each attempted
+     item once with its before/after status and any remaining owner blocker. List
+     deferred items as `skipped`, preserving the original `approval-required`
+     reason where applicable. End with the inventory counts and the fixed,
+     blocked, and skipped totals. Apply does not authorize publication, remote
+     changes, or commits.
 - `action=status delivery_run=<id>` runs the installed standard-library helper
   from the project root:
   `<verified-python> .specify/extensions/delivery/scripts/delivery_runtime.py status --run <id> --json`.
@@ -100,7 +84,7 @@ new delivery routing. They must not start a lane implicitly:
   observer and saves the timestamped result locally. A moved head or target is a
   mismatch, not a pass or merged result for this Run. After re-review and a fresh
   closeout, explicitly link the same open PR again to bind the new candidate.
-  Neither action pushes, merges, creates a PR, or writes Evidence.
+  Neither action pushes, merges, or creates a PR.
 - `action=resume delivery_run=<id>` runs `resume --run <id> --json`, then resumes
   only the reported owner/action with the same run identity. Preserve pending
   tickets, approval receipts, and reserved attempts. If `review_recovery` is
@@ -122,7 +106,7 @@ new delivery routing. They must not start a lane implicitly:
   already present at the current HEAD with the approved identity and the worktree
   is clean (for example after an interrupted retry), record the existing commit
   instead of creating a duplicate. Declared run operational records (runtime,
-  reviews, receipts, verdicts, evidence, PR bodies) and Spec Kit's workflow-run
+  reviews, receipts, checks, observations, repairs, verdicts, PR bodies) and Spec Kit's workflow-run
   ledger may remain local; any source, planning, test, policy, or unrelated dirty
   path blocks. A missing authorization, changed design/mapping, or branch/base
   conflict blocks with the adapter's concrete recovery. Never stash/reset or stage a broad glob.
@@ -227,26 +211,22 @@ new delivery routing. They must not start a lane implicitly:
   replace their closure checks. After application, return to native Simplify Verify,
   fresh Quality/Standards, and independent Review; never self-approve resolution.
 - `action=publication-checkpoint delivery_run=<id>` prepares the final committed
-  candidate after the review gate and any Decision Finalize/Check. Read the
-  run's effective `outcome_policy` through Runtime `status --run <id> --json`.
-  In Git mode, check the exact review presented at the gate and authorization for any later
-  ADR disposition. Reconcile exact reviewed paths, unrelated
-  work, and project Git authorization. Commit only the intended candidate
-  changes under existing authorization. If authorization or scope is missing,
-  return the blocker and exact action. Tracked mode has no new checkpoint.
-  The lane's existing freshness checks own re-verification after this action.
+  candidate after the review gate and any Decision Finalize/Check. Check the
+  exact review presented at the gate and authorization for any later ADR
+  disposition. Reconcile exact reviewed paths, unrelated work, and project Git
+  authorization. Commit only the intended candidate changes under existing
+  authorization. If authorization or scope is missing, return the blocker and
+  exact action. The lane's existing freshness checks own re-verification after
+  this action.
 - `action=phase delivery_run=<id> name=<phase>` records only the current owner
-  phase through `phase`; it does not assert semantic completion. Advance to
-  `handoff` only after the native owner confirms `HANDOFF_READY: ready` for its
-  exact current PR body. Runtime verifies the receipt and its inputs.
+  phase through `phase`; it does not assert semantic completion.
 
 `action=help|sync|status|resume|checkpoint|phase` with no explicit run is an inline
 response (except status listing); do not create a run or guess an active Feature.
 The runtime helper never invokes a model, edits product code/tasks, commits, or
 contacts a tracker. Read `.specify/extensions/delivery/templates/runtime.md`
 when a command receives `runtime_stage`/`runtime_result`; native Quality,
-Standards, Reviewer, Core, Ralph, Evidence, and Close contracts remain their
-owners.
+Standards, Reviewer, Core, and Ralph contracts remain their owners.
 
 Read project governance and `.specify/extensions/delivery/delivery-config.yml`
 when present. Identify the requested change and repository state. Select one
@@ -313,14 +293,8 @@ the pending question.
 
 ## Runtime admission for new work
 
-Use Runtime `reconcile --json` explicitly for sealed Evidence maintenance, not
-as a requirement for every new request. It uses local target refs without a
-fetch or write. `status` checks sealed Git Evidence where it exists; for an
-ordinary PR, use the provider's own result instead of inventing an SD record.
-
-For governed runs, including Bugfix and Lightweight, verify the
-installed runtime and its task/outcome companion helpers before planning or
-execution. Resolve and announce one explicit safe `delivery_run`; a new run may
+For governed runs, including Bugfix and Lightweight, verify the installed
+runtime and its task-closure helper before planning or execution. Resolve and announce one explicit safe `delivery_run`; a new run may
 use a descriptive or generated safe ID without an extra approval question.
 Reuse a supplied ID unchanged. Run the helper's `init` for the selected lane,
 and use the same `begin`/`record`, decision, checkpoint and `require` transitions
@@ -338,7 +312,7 @@ an active run by inventing task passes or resetting its repair counters. Preserv
 project configuration and already recorded approvals on a controlled update.
 Governed Feature continuation must run `require --kind task-implementation` after Ralph.
 Then run final outgoing Quality/Standards/Review, `batch-gate`, and
-`require --kind task-closure` before Evidence/Handoff. No Converge receipt is required. The
+`require --kind task-closure` at final closure. No Converge receipt is required. The
 first guard resolves to committed task closures in `per-task` mode and to
 verified implementation commits in `batch` mode; the final guard enforces the
 mode's current formal closure. The central runtime contract owns this
@@ -520,11 +494,11 @@ walkthrough above:
    against the reviewed inputs, and reports the ADR paths left to commit.
    No separate prompt-based Finalize dispatch is needed. Keep any local ADR
    metadata commit on the same branch for one PR, with separate Git/publication
-   authorization. Use the native Review, PR and CI as
-   evidence; no mandatory SD Evidence file or Handoff dispatch.
+   authorization. Use the native Review, PR, and CI results; there is no
+   separate archive phase.
 
-Explore, Slice, Simplify, Docs Sync, Evidence, and governed recovery remain
-explicit capabilities. A frozen older workflow resumes using its recorded
+Explore, Slice, Simplify, Docs Sync, and governed recovery remain explicit
+capabilities. A frozen older workflow resumes using its recorded
 inputs, rather than migrating its approvals into the Core profile.
 
 Keep an ADR Proposed until the reviewed repository HEAD matches it; Accepted
@@ -562,56 +536,44 @@ accepted degradation, the current content/requirements fingerprints, coverage,
 and every earlier finding's explicit disposition. No report prose or exit code
 replaces this gate. Reviewer fixes cannot be self-approved.
 
-Follow `templates/runtime.md#handoff-and-outcome` to present the exact Review
-report, including the proposed dispositions for changed ADRs. Ask for one final
-Review decision covering the reviewed candidate and those named dispositions;
-do not add a separate ADR question when nothing changed or defer the decision
-to PR creation. Record the actual choice before ADR finalization or a publication
-checkpoint. After either operation, refresh any stale Quality, Standards, and
-Review receipts. Run `needs --kind review-approval` and present the refreshed
-report for a new decision if required. Keep the same repair budget. Require
-`review-approval` before Evidence and follow the native Handoff readiness checks.
+Follow `templates/runtime.md#review-presentation-and-pr-readiness` to present
+the exact Review report, including the proposed dispositions for changed ADRs.
+Ask for one final Review decision covering the reviewed candidate and those
+named dispositions; do not add a separate ADR question when nothing changed or
+defer the decision to PR creation. Record the actual choice before ADR
+finalization or a publication checkpoint. After either operation, refresh any
+stale Quality, Standards, and Review receipts. Run
+`needs --kind review-approval` and present the refreshed report for a new
+decision if required. Keep the same repair budget. Require `review-approval`
+before PR readiness.
 
-Before Evidence, a shared-session run invokes `speckit.delivery.skill` with
-`purpose=observe` only when the user selected browser verification. Pass the
-named scenario, current run, lane, `capture_screenshots`, and the canonical
-observation directory. Follow the shared screenshot policy and pass the
-choice and observation directory to Evidence.
+Before final Review and PR readiness, a shared-session run invokes
+`speckit.delivery.skill` with `purpose=observe` only when the user selected
+browser verification. Pass the named scenario, current run, lane,
+`capture_screenshots`, and the canonical observation directory. Follow the
+shared screenshot policy and use the verified observation result in Review and
+the PR summary.
 
-## Outcome and retirement
+## Outcome and PR closeout
 
 Default Bugfix and Lightweight end with Runtime `pr-ready` on the current
 reviewed, clean, committed candidate and exact local target ref. Core Feature
 produces the same fields through `core-finish`. Follow Default PR closeout and
-evidence ownership in the installed `templates/runtime.md`. Use `pr_summary`
-with the acceptance results in the project's existing PR, MR, or integration
-record. Publish the reviewed change and approved ADRs together under separate
-Git authorization. Record CI and the outcome on that same change. Bugfix and
-Lightweight can select the governed archive with `with_evidence=true`.
+ownership in the installed `templates/runtime.md`. Use `pr_summary` with the
+acceptance results in the project's existing PR, MR, or integration record.
+Publish the reviewed change and approved ADRs together under separate Git
+authorization. Record CI and the outcome on that same repository change record.
+Optional GitHub observation uses `pr-link` and `pr-refresh`; it does not replace
+the repository's own merge or close result.
 
-Handoff ends before publication. In Git mode, use the existing Review gate to obtain explicit confirmation of
-this run's named ADR dispositions. In Feature, use `needs --run <id> --kind adr-finalize`
-after the current approved Review to skip Finalize when no ADR record changed.
-Keep Decision Check, including governance checks for existing ADRs. In Bugfix,
-follow its existing Decision Finalize/Check path before Evidence. Commit the authorized final candidate and refresh affected checks
-before `require --kind evidence`. The Lightweight lane returns architecture
-changes to the appropriate lane. Publish the sealed Evidence with the candidate;
-subsequent SD status and startup derive integration from the target history.
-
-For tracked Evidence, once the user separately authorizes publication and the PR
-actually merges or closes, run `speckit.delivery.close` with the observed outcome.
-A merged run becomes `delivered`; a PR closed without merging becomes `abandoned`
-and keeps one self-contained `evidence.md` retirement note. A replaced run
-becomes `superseded` with a resolvable reference. Delete only the run-workspace
-artifacts inside that run, preserving `evidence.md` and other runs.
-
-One-off operational records (installation, upgrade, bootstrap, or manual
-governance action) are not delivery runs. Keep their authoritative record in the
-project's durable evidence root instead of maintaining a second copy under
-`.specify/delivery/`.
-
-Do not report a delivery as complete while its durable record still has no
-`status` or contradicts the actual pull-request outcome.
+Use the existing Review gate to obtain explicit confirmation of this run's named
+ADR dispositions. In Feature, use `needs --run <id> --kind adr-finalize` after
+the current approved Review to skip Finalize when no ADR record changed. Keep
+Decision Check, including governance checks for existing ADRs. In Bugfix, follow
+its existing Decision Finalize/Check path before PR readiness. Commit the
+authorized final candidate and refresh affected checks before reporting
+`ready-for-pr`. The Lightweight lane returns architecture changes to the
+appropriate lane.
 
 ## Package README
 
@@ -630,8 +592,8 @@ Run `doctor → decision.context (discover) → explore → bug.assess → asses
 approval → decision.context (resolve) → quality.brief → bug.fix → bug.test`, then
 the Bugfix workflow's quality, standards, optional simplification, screened
 Package README, bounded review/fix loop, review gate, Decision Finalize/Check,
-publication checkpoint, and review freshness check. Finish with `pr-ready` by default,
-or the explicit Evidence/Handoff archive. Reuse the
+publication checkpoint, and review freshness check. Finish directly with `pr-ready`.
+Reuse the
 assessment as the bounded repair contract, including its approved ADR scope.
 Follow ADR disposition in Bugfix in the installed exploration template through
 implementation, outgoing Review, and the Decision checks. Run the optional regression Skill
@@ -651,6 +613,6 @@ known. Dispatch the native README owner if the result is true or the user
 explicitly requests the check under an enabled project policy. Report uncertain
 changes to that owner instead of assuming no documentation impact.
 State the relevant paths and intended small scope. The local routing command
-completes at `HANDOFF_READY` when current Review/Quality/Standards and Evidence
-match the outgoing contents and a usable PR/MR body exists. Report the pending
-publication and follow the configured outcome policy above.
+completes at `ready-for-pr` when current Review, Quality, and Standards match
+the outgoing contents. Report the pending publication and hand CI and change
+outcome tracking to the project's existing PR/MR flow.

@@ -6,7 +6,7 @@
 YAML；Bundle 在 Catalog 引用全部解析后构建。
 
 ```text
-decision  ralph  review  simplify  evidence  quality  docs-sync  diagram  delivery
+decision  ralph  review  simplify  quality  docs-sync  diagram  delivery
                          + feature / bugfix / lightweight Workflow
                          + speckit-delivery Bundle
 ```
@@ -101,8 +101,8 @@ Spec Kit `>=1.2.3`。它不是实际模型调用、语义评估、性能验证�
 随包提供的 Delivery Runtime Helper 在目标项目根目录运行时需要 Python 3.11
 或更高版本以及 Git，只使用标准库和 Git。Helper 新增的本地忽略规则包括 Spec Kit 的
 `.specify/workflows/runs/` 运行账本，以及精确的
-`.specify/delivery/<delivery_run>/runtime/`；Run 根目录的规划工件和 `evidence.md`
-仍遵循项目原有的 Artifact Policy。
+`.specify/delivery/<delivery_run>/runtime/`；Run 根目录的规划工件仍遵循项目原有的
+Artifact Policy。
 
 `scripts/test_delivery_runtime.py` 使用临时 Git 项目、真实 Helper CLI 和假的原生报告／
 回执文件，检查身份、新鲜度、证据哈希、路径边界、原生回执绑定、可重放操作键、规划
@@ -117,12 +117,11 @@ Spec Kit `>=1.2.3`。它不是实际模型调用、语义评估、性能验证�
 Smoke 记录都存在时，工具才允许标记对照已执行。仓库内
 `evals/smoke-records/` 的模板故意保持为 `not-executed`。
 
-面向下游项目的 CI 示例位于
-`examples/downstream-ci/.github/workflows/speckit-delivery.yml`。它读取 Handoff PR
-正文中的机器字段，使用实际 base/source/reviewed Commit 运行 `verify-publication`，
-并上传发布校验包。`metrics --run` 仍然只在拥有本地 Run 状态的环境中执行，
+面向下游项目的收口示例见 [downstream closeout example](examples/downstream-ci/README.md)：
+在项目已有的同一 PR/MR 中交付实现、已批准 ADR、验收结果和 CI，不需要独立归档。
+`metrics --run` 仍然只在拥有本地 Run 状态的环境中执行，
 因为它读取 `.specify/delivery/<run>/runtime/state.json`。其 telemetry 区域记录流程
-耗时、重复检查、人工介入和有界修复效率。该模板校验已记录的内容和运行时传输，
+耗时、重复检查、人工介入和有界修复效率。这些模板校验已记录的内容和运行时传输，
 不声称执行了模型。
 
 发布后 Workflow 位于 `.github/workflows/post-release-verify.yml`。它会在 Release

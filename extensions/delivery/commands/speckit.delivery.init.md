@@ -119,8 +119,8 @@ an observable result and a cleanup boundary; and
 layering/selection/isolation; `docs/development/harness.md` owns host
 discovery/shared entries/restoration and tool capabilities; and the optional
 `docs/development/verification-map.md` owns user-facing entry-point recipes,
-observable outcomes and cleanup boundaries. Evidence remains the owner of each
-run's actual result.
+observable outcomes and cleanup boundaries. The repository's own change record
+and CI own each run's actual delivery result.
   Preserve reachable equivalent owners in established projects. An absent test
   baseline or unverified host invocation is a recorded limitation, not invented
   code, commands or a pass. `docs/operations/` is optional and only exists
@@ -228,7 +228,7 @@ product-code fixes; those are not implied by initialization.
 
 Also discover and record the delivery slicing/publication policy: whether the project can use native stacked pull requests, a merge queue, feature flags/kill switches, and branch protection that requires linear history. Draft `pr_slicing`, `slice_warn_files`, `slice_warn_lines`, `slice_requires_approval`, `stack_provider`, and `merge_policy` from verified project facts. Accept `pr_slicing: off|single|auto|stacked|integration`: `off` preserves one internal slice/one PR; `single` permits multiple risk-based internal review slices on the ordinary Ralph branch while keeping one eventual PR; `auto` derives the publication grouping before execution; `stacked` and `integration` request their protected topologies. Default to `pr_slicing: auto` with `slice: squash`, `final: merge-commit`, and `sync: merge`; leave a capability unset or explicitly `manual` when it cannot be verified. Do not assume GitHub stack support, flag infrastructure, or a merge queue exists.
 
-Discover the project's existing GitHub PR template (`pull_request_template`), if any, and record its path. If none exists, ask whether to install the packaged static fallback at `.github/pull_request_template.md`; only with explicit approval and `install_pull_request_template: true` may you create it. Never overwrite an existing template. State clearly that this static template affects the GitHub UI, while `speckit.delivery.handoff` still writes the per-change body and the `--body-file` command that must be used to submit it.
+Discover the project's existing GitHub PR template (`pull_request_template`), if any, and record its path. If none exists, ask whether to install the packaged static fallback at `.github/pull_request_template.md`; only with explicit approval and `install_pull_request_template: true` may you create it. Never overwrite an existing template. State clearly that this static template affects the GitHub UI, while each change body is authored for the actual PR/MR.
 
 Draft `method_adapters` for `design`, `diagnose`, and `review` only when the project
 already has a corresponding skill/method it wants to use. Default a missing phase

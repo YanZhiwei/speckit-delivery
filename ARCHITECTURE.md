@@ -17,7 +17,6 @@ existing workflow.
 | Delivery Method Adapter | Verified selection and provenance for optional design/diagnosis/review methods | Core Plan/Assessment/Review ownership, task closure, approvals, or another execution chain |
 | Direct Skill Route | Run a pinned mature Skill inside an existing implementation, test, simplification, or observation owner | Spec/Plan/Tasks, runtime records, approvals, ADR status, commits, branches, PRs, or release |
 | Delivery Slice | Slice boundaries, task mapping, trunk-safety classification, merge policy, and slice/rollup handoff | Requirements, task generation, source edits, review verdicts, branches, or PR creation |
-| Delivery Close | PR outcome recording and run-workspace retirement | Source edits, remote PR mutation, or another run's records |
 | Delivery Project Sync | Evidence-backed reconciliation of project governance, host entries, and local/Quality/CI coverage | Installation, product edits, run state, native verdicts, or remote mutation |
 | Delivery Runtime | Run identity, checkpoint/result transport, freshness, approval receipts, and bounded dispatch state | Semantic Quality/Standards/Review judgment, product edits, commits, or remote mutation |
 | Package README | User install/API/limits and maintainer development/release contract derived from real package contents | Code behavior, generated projections, or release publishing |
@@ -79,7 +78,7 @@ repository evidence before the existing design gate. Constraints live in Core's
 actual `plan.md`; Tasks/Analyze retain artifact coverage under the
 [Core adapter](extensions/delivery/templates/core-adapter.md#analyze-boundary),
 and Brief/Standards/Review consume applicable rows. Runtime/Doctor, Decision,
-Slice, and Quality/Standards/Review/Evidence retain deterministic and
+Slice, and Quality/Standards/Review retain deterministic and
 post-implementation checks; Analyze does not duplicate them. Doctor checks
 applicable policy reachability and ownership/mechanisms. External methods remain
 recommendations under project governance, not another orchestrator, ADR
@@ -95,20 +94,19 @@ Direct implementation and verification Skills use a separate
 `skill_routes` can select a pinned local Skill for `implement`, `test`,
 `simplify`, or `observe`. Spec Kit still owns Spec/Plan/Tasks and the native
 owner still owns allowed paths, task or lane closure, checks, and receipts. A
-Skill's successful process does not become a Quality, Standards, Review, or
-Evidence verdict.
+Skill's successful process does not become a Quality, Standards, or Review
+verdict.
 
 The optional `observe` companion runs after native closure checks and before
-Evidence. The router uses the existing clarification or scope discussion to
-resolve the run's [browser evidence choice](extensions/delivery/templates/skill-execution.md#browser-observation-and-screenshots).
-The workflow carries observation and screenshot choices independently. Evidence
-and Handoff report the result from the same run.
+final Review and PR readiness. The router uses the existing clarification or
+scope discussion to resolve the run's
+[browser observation choice](extensions/delivery/templates/skill-execution.md#browser-observation-and-screenshots).
+The workflow carries observation and screenshot choices independently. Final
+Review and the PR summary report the result from the same run.
 
-Delivery Close verifies outcomes and owns tracked-mode retirement. With the
-[Git outcome policy](extensions/delivery/templates/runtime.md#git-outcome-policy),
-Runtime seals validation in the original PR/MR and derives integration from
-locally available Git history. Installation, upgrade, and bootstrap records
-remain operational one-offs owned by the project's evidence root.
+Delivery closeout is provider-neutral: the repository's existing PR/MR, CI,
+and change record own the implementation, approved ADRs, acceptance results and
+merge outcome. No separate archive phase is required.
 
 Package README is owned by Docs Sync and is screened before review in every
 lane. Bugfix and Lightweight dispatch it only for a README-affecting, uncertain,
@@ -127,14 +125,14 @@ Feature/bug identity does not relocate the run packet. Transport is not semantic
 The portable runtime helper is installed at
 `.specify/extensions/delivery/scripts/delivery_runtime.py`. It stores only
 coordinator bookkeeping under `.specify/delivery/<delivery_run>/runtime/`, keeps
-canonical planning/evidence artifacts at the run root, and persists pending owner
+canonical planning artifacts at the run root, and persists pending owner
 inputs/results across host processes. New Workflow Runs bind one target ref,
-target head, and merge base at init; Review, ADR, README, Evidence, and PR
-closeout reuse that identity while legacy Runs retain their recorded behavior.
-It can skip a dispatch only from a current valid result; missing, stale,
-malformed, or tampered evidence blocks instead of becoming a pass. Quality,
-Standards, Reviewer, Core, Ralph, Evidence, and Close remain the owners of
-semantic judgments and product/Git/remote mutations.
+target head, and merge base at init; Review, ADR, README, and PR closeout reuse
+that identity while legacy Runs retain their recorded behavior. It can skip a
+dispatch only from a current valid result; missing, stale, malformed, or
+tampered evidence blocks instead of becoming a pass. Quality, Standards,
+Reviewer, Core, and Ralph remain the owners of semantic judgments and
+product/Git/remote mutations.
 The outgoing Review Fix dispatch runs through the Runtime's per-run lock. Spec
 Kit still invokes the native repair owner. Recovery retains its original attempt.
 The packaged task-close companion validates the configured Feature closure
@@ -142,9 +140,7 @@ contract before completion; it never selects tasks or edits product Git history.
 In per-task mode it binds original task owner receipts to each exact commit. In
 batch mode it binds implementation commits to one final `batch-gate` receipt
 whose outgoing Quality, Standards, and Review owners share the complete candidate
-snapshot. The outcome companion is a Close-owned atomic writer for the
-canonical evidence header/current-outcome view, preserving historical review
-identity and using the verified tracker observation supplied by the coordinator.
+snapshot.
 
 Ralph consumes only `tasks.md` as its execution queue. An approved `slices.md`
 supplies review/merge boundaries only: it cannot add, remove, or reorder tasks.
@@ -167,7 +163,7 @@ through outgoing checks. In `batch` mode `[X]` and `task-implement` track
 verified implementation commits only; intermediate slice boundaries are clean
 implementation transitions and write no per-slice receipts. After all code is
 complete, final outgoing Quality, Standards, independent Review, and `batch-gate`
-bind one closure receipt to the complete candidate before Evidence/Handoff.
+bind one closure receipt to the complete candidate before PR readiness.
 Batch supports linear `single`/`stacked` execution; `integration` requires
 `per-task` unless the approved base already contains every task commit. Ralph
 retains ownership of implementation checks and Git operations, while the runtime
@@ -180,7 +176,7 @@ Delivery Slice runs after task generation so it binds real task IDs. It derives
 policy conflict returns `needs_decision`. A post-gate Delivery writer records the
 actual choice and unchanged fingerprint. A
 failed slice prefix check reopens slicing instead of silently extending the
-stack. Handoff owns per-slice and rollup PR bodies, never PR creation or merges.
+stack. Slice planning owns per-slice and rollup PR grouping, never PR creation or merges.
 The merge policy is explicit: squash slice layers by default, use a merge commit
 for an integration rollup, never squash the rollup, never rebase a shared
 integration branch, and never merge the target into a stack branch.
@@ -203,9 +199,9 @@ reviewer discretion.
 
 Every lane's final Review includes an advisory architecture and maintainability
 closeout within that same review. The Reviewer template owns the checks, evidence,
-and native finding references. Evidence and Handoff carry its source snapshot
-and dispositions. Existing six-dimension verdicts govern readiness, including
-when an older report has no advisory summary.
+and native finding references. The native Review report carries its source
+snapshot and dispositions. Existing six-dimension verdicts govern readiness,
+including when an older report has no advisory summary.
 
 All lanes use guarded `review.run → delivery.review-fix` slots, a final runtime
 requirement, and an aborting gate. The repair command owns lane routing; Feature
@@ -216,7 +212,7 @@ remaining slots, while cap exhaustion fails the final guard. The central
 [Delivery runtime contract](extensions/delivery/templates/runtime.md) checks
 identity, freshness, native report references, and transport completeness without
 making semantic decisions. Post-review ADR or other governed changes require
-freshness review, and handoff rechecks the actual content/requirements snapshot.
+freshness review, and PR readiness rechecks the actual content/requirements snapshot.
 
 Quality owns original execution identity and exact-input/config hook reuse;
 callers cannot relabel old hook output with current hashes. Bugfix review repairs

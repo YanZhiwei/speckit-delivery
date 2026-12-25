@@ -88,11 +88,11 @@ The optional pinned routes are:
 | `implement` | [Matt Pocock `tdd`](https://github.com/mattpocock/skills/tree/4ae2317ddb22b046e26455e4f9c9b3aaaf62212d/skills/engineering/tdd) `4ae2317d` | Ralph task or approved lane implementation |
 | `test` | [Superpowers writing-good-tests](https://github.com/obra/superpowers/tree/2ce8aa15d05bd57213e6f746f953aafb7ded7a8b/skills/test-driven-development) `2ce8aa15` | Named regression or acceptance owner |
 | `simplify` | [Sentry `code-simplifier`](https://github.com/getsentry/skills/tree/a582c51ee29d0f35e6ac321340796f77d43da733/skills/code-simplifier) `a582c51e` | Lightweight implementation |
-| `observe` | [Playwright CLI](https://github.com/microsoft/playwright/tree/2bd93655b4dbc01b2688bad2ade512482234f3f3/packages/playwright-core/src/tools/skills/playwright-cli) `2bd93655` | Slice Handoff or Evidence |
+| `observe` | [Playwright CLI](https://github.com/microsoft/playwright/tree/2bd93655b4dbc01b2688bad2ade512482234f3f3/packages/playwright-core/src/tools/skills/playwright-cli) `2bd93655` | Final acceptance observation before Review and PR readiness |
 
 These fixed resources supply execution guidance. Spec Kit retains requirement,
 planning, task, and acceptance ownership. Delivery retains path scope, task
-commits, Quality, Standards, Review, Evidence, and Handoff. Read the
+commits, Quality, Standards, Review, and PR readiness. Read the
 [direct Skill contract](../extensions/delivery/templates/skill-execution.md)
 and [optional pinned bindings](../extensions/delivery/skill-routes.opt-in.yml)
 before enabling a route.
