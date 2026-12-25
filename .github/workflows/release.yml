@@ -112,9 +112,7 @@ jobs:
           uv run --with pyyaml python scripts/stamp_release.py --version "$VERSION" --check
           uv run --with pyyaml python scripts/validate_distribution.py --version "$VERSION"
           uv run --with pyyaml python scripts/test_validate_distribution.py
-          python scripts/test_delivery_runtime.py
-          python scripts/test_task_closure.py
-
+          python scripts/test_delivery_check.py
           python scripts/test_smoke_records.py
           python scripts/test_public_release.py
           uv run --with specify-cli==1.2.3 python scripts/test_workflow_runtime.py

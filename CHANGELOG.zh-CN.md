@@ -7,6 +7,21 @@
 
 下一版本的变化将在这里记录。
 
+## [0.12.1] - 2026-12-26
+
+### 新增
+
+- 仅 Git 跟踪的 ADR 是有效决策记录：配置 ADR 目录下的未跟踪文件作为本地草稿单独报告，不能作为治理设计引用，也不能通过最终 ADR 校验。
+- 新增只读 `delivery_check.py` 校验：检查报告 verdict 与 reviewed head、干净已提交候选／目标、ADR 范围、Bug 报告字段与 Review 策略；不写状态、ticket、批准或缓存，也不做语义判断。
+
+### 变更
+
+- 从发行版移除 Delivery Runtime，包括助手、ticket、`state.json`、规范化结果 JSON、证据归档、批准账本、hooks 以及 `core-finish`／`pr-ready` JSON。原生 Spec Kit Workflow RunState 负责进度、Gate 和恢复；原生 Spec／Plan／Tasks、Bug 评估／修复／回归、Review 报告 `.specify/delivery/<run>/review.md`、Git 历史、项目 hooks／Ruff／pre-commit／CI 与实际代码承载事实。旧 Runtime Run 无法在此发行版恢复：请启动新的原生流程，不迁移旧批准与证据。
+- Feature 保持原生：Spec／Plan／Tasks、Story 检查与提交、一份独立 Review 报告、Review 选择，以及仅在 ADR 变化时的可选 Decision Finalize/Check，然后进入 PR。
+- Bugfix 走原生评估（`Verdict: valid`）、可选 `confirm_scope`（默认关闭）、修复、回归（`Result: verified`）、正常提交、一次独立 Review Gate，然后进入 PR；默认跳过 Explore、Doctor、Decision Context、Brief、Quality／Standards、修复循环与 ADR Finalize/Check。明确复杂或高风险变更转 Feature；已授权且已接受的 ADR 仅允许解释性修改并保留此前已授权的未提交改动，生命周期或架构变化转 Feature。
+- Lightweight 实施有界改动、运行最小相关项目检查、正常提交并通过 PR 收口。默认由 PR 负责正式评审；PR 前 Review 通过 `review_mode=project|required|pr` 或项目配置 `lightweight_review: required`（默认 `pr`）选择，项目明确要求评审时不能用 `pr` 绕过。
+- 机械检查归实际项目 hooks、Ruff、pre-commit 和 CI；只报告实际执行并观察到的检查，先格式化再验证行为，修改 hook 源时只复验受影响行为，不做大范围重跑或证据账本。
+
 ## [0.12.0] - 2026-12-25
 
 ### 新增

@@ -1,10 +1,22 @@
 # Bugfix lane
 
-1. Assess the report and reproduce the symptom.
-2. Retrieve decisions and project rules governing the affected code.
-3. Establish a failing regression test or equivalent red evidence.
-4. Diagnose the root cause before editing the fix.
-5. Apply the smallest coherent fix and establish green evidence.
-6. Run the optional diff-scoped simplification when requested. Screen package README drift and project README structure from the outgoing diff; dispatch Docs Sync for an affected, uncertain, required, or explicitly requested surface, then review.
-7. Create or supersede an ADR only when the architectural decision changes. Follow Delivery Route's Outcome and PR closeout section for finalization and `ready-for-pr`; CI and merge outcome belong to the project's existing PR/MR flow.
-8. Escalate to Feature when the fix changes public contracts, durable formats, ownership boundaries, security policy, or multiple modules.
+Follow the [default Bugfix workflow](../../../workflows/bugfix-delivery/README.md).
+Native Spec Kit Workflow RunState owns progress, gates, and resume; official Bug
+reports, Git, project checks, and the actual code own the facts.
+
+1. Run native `speckit.bug.assess` with the explicit Bug slug. Validate the exact `Slug` and `Verdict: valid` before editing; missing reproduction, invalid assessment, or unresolved scope blocks.
+2. Set `confirm_scope=true` when the user wants an explicit assessment/scope gate; the default is `false`. Material ambiguity stops instead of guessing.
+3. Apply the bounded repair with native `speckit.bug.fix`, preserving unrelated work and official reports.
+4. Run native `speckit.bug.test`. Retain official `fix.md` and `test.md`; require matching `Slug` and `Result: verified`. `partial` or `failed` stops for repair or decision.
+5. Run requested simplification, Package README screening, and browser observation before the final commit. Project hooks, Ruff, pre-commit, and CI own mechanical quality; report only actual observed checks.
+6. Commit intended paths normally under existing Git authorization. Validate the clean committed candidate with `delivery_check.py candidate --target-ref <ref> --lane bugfix`.
+7. Run one independent Review on the committed candidate, covering all six dimensions including standards, root cause, and regression evidence. Write `.specify/delivery/<delivery_run>/review.md` with exactly one verdict and the full reviewed head SHA; validate with `delivery_check.py review-pass --file ...` and obtain the final human Review choice.
+8. Validate the final candidate with `delivery_check.py candidate --target-ref <ref> --lane bugfix --review .specify/delivery/<delivery_run>/review.md`, then continue through the project's PR/MR and CI.
+
+Authorized explanation-only edits to already accepted Git-tracked ADRs may
+remain in scope when they preserve the decision, rationale, status, authority,
+and prior authorized changes. Architectural or lifecycle ADR changes require
+Feature. New capability, material architecture, data/security/ownership changes,
+or unclear cross-cutting scope route Feature. There is no default Explore,
+Doctor, Decision Context, Brief, Quality/Standards, repair loop, ADR
+Finalize/Check, or evidence ledger.

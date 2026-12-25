@@ -1,16 +1,16 @@
 # Feature lane
 
-For ordinary Feature delivery, follow the [default Feature workflow](../../../workflows/feature-delivery/README.md). Runtime audits Story implementation at Review admission. The sequence below applies to governed or frozen Slice runs only.
+For ordinary Feature delivery, follow the
+[default Feature workflow](../../../workflows/feature-delivery/README.md).
+Native Spec Kit Workflow RunState owns progress, gates, and resume; native
+Spec/Plan/Tasks, Git history, project checks, and the actual code own the facts.
 
-1. Run decision context discovery before specification.
-2. Run `speckit.specify`, then `speckit.clarify` for meaningful changes.
-3. Resolve governing ADRs before `speckit.plan`. Follow Delivery's shared Plan checkpoint: keep sourced architecture constraints, design responses, verification owners/mechanisms, and gaps in the actual plan; optional skill methods remain recommendations under project governance. `method_adapters.design` defaults to builtin; an explicit external method needs verified local resources and returns analysis only to the existing plan/gate.
-4. Complete the [Implementation contract preflight](../../../extensions/delivery/templates/exploration.md#implementation-contract-preflight) in `plan.md` and resolve decision-critical gaps against repository evidence. Follow the shared [Plan checkpoint](../../../extensions/delivery/templates/exploration.md#plan-checkpoint-later-not-an-exploration-deliverable) for conditional ADR proposals and the required design snapshot. Review the preflight evidence and constraints at the existing design gate.
-5. Run `speckit.tasks`, retaining applicable constraint IDs and verification work for Analyze, Brief, and Review.
-6. Run `speckit.delivery.slice`, then `speckit.analyze` within the [Analyze boundary](../../../extensions/delivery/templates/core-adapter.md#analyze-boundary): artifact-level Spec/Plan/Tasks/Slice consistency and coverage only, not a second source audit or deterministic policy/Quality/ADR check. Resolve blocking artifact and slice-coverage findings. Only then approve the slice table, trunk-safety evidence, resolved execution/publication modes, publication-group map, and merge policy at `slice-gate`, and record the actual choice/snapshot through Delivery's `action=record-approval` writer. `tasks.md` remains the only queue; slice approval does not authorize remote publication.
-7. Run Ralph against dependency-ready tasks, using the frozen closure mode and stopping at approved internal slice boundaries for declared verification when layered publication requires it. Per-task `single` publication boundaries are review checkpoints without per-slice receipt re-verification; `batch` defers formal Quality/Standards/Review to the final candidate and `batch-gate`. `Publication mode: single` produces one final PR/MR candidate; PR creation remains separately authorized.
-8. Keep the configured task-implementation audit. For an explicit native Converge request, follow the [Core adapter](../../../extensions/delivery/templates/core-adapter.md#ownership-and-compatibility-sequence).
-9. Run diff-scoped simplification. Route accepted local candidates through tasks; return behavior or architecture changes to clarify/plan/ADR.
-10. Synchronize documentation when configured, then judge package README drift and project README structure (rewrite or split; never append a section) before final Quality/Standards. Then review Standards, Spec, architecture, correctness, security, tests, and simplicity. Final Review owns cross-slice integration.
-11. Route confirmed blocking findings through the existing repair owner. When new work is required, check the queue, use Core Tasks, renew Slice/Analyze and the checkpoint as applicable, then run Ralph and Review.
-12. Follow Delivery Route's Outcome and PR closeout section for ADR confirmation, publication checkpoint, and `ready-for-pr`; CI and merge outcome belong to the project's existing PR/MR flow.
+1. Decision Context reads relevant project rules, docs, and accepted Git-tracked ADRs.
+2. Core runs Specify, optional Clarify, Plan, and Tasks. Only new durable decisions need a Proposed ADR.
+3. Show the actual linked Spec and Plan files at the native gates. Use the Feature design/research and native artifact guidance in the [exploration template](../../../extensions/delivery/templates/exploration.md) when needed.
+4. Ralph runs Story checks and locally authorized Story commits. Run actual project checks and report only observed results; project hooks, Ruff, pre-commit, and CI own mechanical quality.
+5. Run one independent outgoing Review on the clean committed candidate. Write the full report at `.specify/delivery/<delivery_run>/review.md` with exactly one verdict and the full reviewed head SHA. Validate it with `delivery_check.py review-pass --file ...` and obtain the final human Review choice.
+6. Apply Decision Finalize/Check only when ADRs changed. Preserve accepted decisions, authority, status, and prior authorized dirty changes; verify the clean committed candidate and publish through the project's existing PR/MR flow and CI.
+
+Analyze, Simplify, Docs Sync, and explicit Quality/Standards commands remain
+optional capabilities. There is no separate evidence ledger.

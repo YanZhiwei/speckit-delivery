@@ -47,7 +47,7 @@ Keep three kinds of evidence separate:
 | Evidence | What it establishes | What it does not establish |
 | --- | --- | --- |
 | Workflow/catalog compatibility | The integration is admitted by the workflows | Installation, dispatch, or model behavior |
-| Clean-project installation probe | Built archives, rendered prompts, native arguments, entry ownership, installed workflows/runtime, upgrade/reinstall/removal, and configuration preservation | Authentication, actual host CLI execution, or semantic delivery quality |
+| Clean-project installation probe | Built archives, rendered prompts, native arguments, entry ownership, installed workflows/resources, upgrade/reinstall/removal, and configuration preservation | Authentication, actual host CLI execution, or semantic delivery quality |
 | Recorded live-host smoke run | The observed host/version completed the recorded scenario | Other hosts, operating systems, or scenarios |
 
 The Generic adapter remains available for custom command directories; it is not
@@ -78,8 +78,9 @@ before claiming end-to-end support for a host.
 
 Delivery can use mature Skills inside existing owners through `skill_routes`
 in the project-local `delivery-config.yml`. Defaults use native owners with
-`provider: builtin`. If a project opts in, Doctor verifies the selected local
-resources and their recorded digests; it does not install or fetch them.
+`provider: builtin`. If a project opts in, project configuration validation verifies
+the selected local resources and their recorded digests; it does not install or
+fetch them.
 
 The optional pinned routes are:
 

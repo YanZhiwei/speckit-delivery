@@ -40,10 +40,9 @@ jobs:
           python scripts/test_bootstrap_sd.py
           python scripts/test_project_sync.py
 
-      - name: Validate Delivery runtime and real workflow engine
+      - name: Validate native delivery flows and real workflow engine
         run: |
-          python scripts/test_delivery_runtime.py
-          python scripts/test_task_closure.py
+          python scripts/test_delivery_check.py
           python scripts/test_smoke_records.py
           python scripts/test_public_release.py
           uv run --with specify-cli==1.2.3 python scripts/test_workflow_handoff.py

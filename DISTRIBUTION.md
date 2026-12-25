@@ -70,10 +70,9 @@ uv run --with pyyaml python scripts/test_stamp_release.py
 python scripts/test_docs_readme_structure.py
 python scripts/test_bootstrap_sd.py
 python scripts/test_project_sync.py
-python scripts/test_delivery_runtime.py
+python scripts/test_delivery_check.py
 python scripts/test_delivery_pr_status.py
 python scripts/test_quality_profile_contract.py
-python scripts/test_task_closure.py
 python scripts/test_workflow_runtime.py
 python scripts/test_smoke_records.py
 python scripts/test_public_release.py
@@ -88,13 +87,13 @@ python scripts/check_links.py
 `test_bundle_install.py` installs the built Bundle through local, release-shaped
 catalogs in a clean project. It requires Spec Kit `>=1.2.3`, which is also the
 Bundle's minimum. Individual extension commands remain installable on
-`>=0.16.4`; guarded `0.4.x` workflows require `>=1.2.3`. Release verification additionally installs from published catalogs
+`>=0.16.4`; native workflows require `>=1.2.3`. Release verification additionally installs from published catalogs
 in a second clean project. A release is ready only when catalogs, manifests,
 workflow requirements, packaged roots, README commands, and versions agree.
 
-The local Bundle test also checks that Explore/Review/Plan, method-adapter,
-repair-docs, review-fix, and Ralph slice resources survive packaging/installation,
-the active host renders the commands, and all three installed workflows match source.
+The local Bundle test also checks that Review/Plan, method-adapter,
+repair-docs, delivery-check, and native workflow resources survive packaging/installation,
+the active host renders the commands, and all installed workflows match source.
 Where supported, it checks that the `sd` alias shares the router body/input and
 registry owner. All hosts check entry restoration/removal and configuration preservation.
 The Windows OpenCode matrix also runs the installed launcher through a real
@@ -109,9 +108,8 @@ store for child CLI processes and removes that exact certificate during cleanup.
 The probe checks that first-time setup and policy-aware Ralph staging render,
 that the installed Git policy helper handles both modes, and that upgrading
 preserves the project's tracked Delivery/Ralph settings and shared Git rules.
-Every variant executes the installed helper for identity/resume, hash-bound check
-reuse, planning handoff and checkbox-only closure rejection, then exercises an
-older forwarding-alias upgrade where aliases are rendered. Copilot's pinned
+Every variant exercises the installed read-only delivery checks and native Workflow
+handoff, then exercises an older forwarding-alias upgrade where aliases are rendered. Copilot's pinned
 Skills path tests the canonical route because its upstream installer omits aliases.
 Structural and fake-owner behavioral checks do not prove semantic
 research quality or user approval; behavioral prompts live in `evals/evals.json`.
@@ -133,22 +131,14 @@ Prepare release PR checks all six hosts against its actual stamped/reused workin
 tree on Linux. See [host coverage](skills/README.md#installation-and-execution-coverage)
 for the distinction between installation evidence and live-model execution.
 
-The packaged Delivery runtime helper requires Python 3.11 or later and Git when
-run from the target project root. Fresh runs use the standard library and Git.
-Checking or migrating pre-existing block-style slice YAML uses a verified
-Python environment with PyYAML. Its coordinator ignore rules cover the exact per-run
-`.specify/delivery/<delivery_run>/runtime/` directory and Spec Kit's operational
-`.specify/workflows/runs/` ledger. Existing tracked files stay tracked. Canonical run-root
-planning artifacts keep the project's existing artifact policy.
-
-`scripts/test_delivery_runtime.py` uses temporary Git projects, the real helper
-CLI, and fake native report/receipt files to check identity, freshness, evidence
-hashes, path containment, native receipt binding, replay-safe operation keys,
-planning checkpoints/associations, and persistent attempt accounting. `scripts/test_workflow_runtime.py`
-uses real shell/runtime transport with fake consumers and the deterministic
-Spec Kit `WorkflowEngine` to check conditional dispatch, resume, repair caps,
-and final guards. These are deterministic contract probes, not live model or
-semantic-quality validation.
+The packaged read-only delivery check helper requires Python 3.11 or later and
+Git when run from the target project root. It writes no state, tickets, approvals,
+or caches. `scripts/test_delivery_check.py` uses temporary Git projects to check
+report verdicts, reviewed head binding, clean candidate/target checks, Bug report
+fields, ADR scope, and review policy. `scripts/test_workflow_runtime.py` uses real
+shell transport with fake consumers and the deterministic Spec Kit
+`WorkflowEngine` to check native Workflow RunState and gates. These are
+deterministic contract probes, not live model or semantic-quality validation.
 
 `scripts/validate_smoke_record.py` owns the recorded live-host Smoke format.
 `not-executed` is a valid explicit state for a host/scenario that has not run,
@@ -160,12 +150,10 @@ records are present. The checked-in template under `evals/smoke-records/` is
 intentionally `not-executed`.
 
 The [downstream closeout example](examples/downstream-ci/README.md) shows how a
-repository delivers implementation, approved ADRs, acceptance results, and CI
-in the project's existing PR or MR flow. `metrics --run` remains a local-Run
-operation because it reads `.specify/delivery/<run>/runtime/state.json`. Its
-telemetry block reports elapsed stage timing, repeated checks, human
-interventions, and bounded repair resolution efficiency. These examples validate
-recorded content and runtime transport without claiming a model run.
+repository delivers implementation, approved ADRs, actual checks, review, and CI
+in the project's existing PR or MR flow. Local read-only checks validate reports
+and candidates but do not replace repository CI or merge results; they do not
+claim a model run.
 
 The post-release workflow is
 `.github/workflows/post-release-verify.yml`. It is triggered by a published
@@ -183,7 +171,7 @@ Catalogs and manifests own exact machine-readable versions.
 
 The root README is a landing page, not a log:
 
-- **One owner per fact.** Runtime, artifact, installation, and release detail stays
+- **One owner per fact.** Delivery, artifact, installation, and release detail stays
   in the document that owns it; the README keeps a one-line claim plus a link.
 - **Describe current behavior only.** "Since X, ..." statements belong in
   `CHANGELOG.md`; the README states what is true now.

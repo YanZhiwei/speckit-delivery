@@ -5,7 +5,7 @@ mixed-language and multi-module projects without assuming a repository layout
 or package manager.
 
 The rule is simple: every standard needs **pre-edit guidance, post-edit
-verification, and task-closure blocking**. `.specify/` may be Git-ignored;
+verification, and honest results before readiness**. `.specify/` may be Git-ignored;
 ADRs, native tool configuration, and CI remain tracked by the project.
 
 ## Guided bootstrap
@@ -207,15 +207,15 @@ specify workflow add --dev "$delivery\workflows\lightweight-delivery\workflow.ym
 When upgrading, add `--force` for changed extensions. Verify with `specify
 extension list` and `specify workflow list`; verify Quality, Delivery and Review
 commands against their installed manifests rather than a historical count. Delivery also installs
-`extensions/delivery/scripts/delivery_runtime.py` and the `runtime.md` /
-`core-adapter.md` contracts; these are required by the guarded workflows.
+the read-only `extensions/delivery/scripts/delivery_check.py` helper used by
+native workflow checks.
 
 ### Upgrade the Bundle from catalogs
 
 Released versions pin every catalog to a tag; never mix components from different tags:
 
 ```powershell
-$base = 'https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.12.0/catalogs'
+$base = 'https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.12.1/catalogs'
 specify extension catalog remove speckit-delivery
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
 specify workflow catalog remove 0
@@ -232,7 +232,7 @@ catalogs are named `speckit-delivery` and the Workflow source is index `0`, so
 substitute the actual index and keep unrelated sources. Afterwards verify the
 Bundle version, project configuration, core customizations, and the `/sd` entry.
 
-## 1.1 Runtime and recovery contract
+## 1.1 Native Workflow run state and read-only checks
 
 For automated direct Workflow calls, use the installed non-interactive launcher:
 
@@ -242,60 +242,33 @@ python .specify/extensions/delivery/scripts/delivery_workflow.py run feature-del
 
 The launcher forwards Workflow options and supplies non-interactive stdin, so
 Spec Kit pauses at an unanswered gate. Use `specify workflow resume <engine-run>`
-in a live operator terminal to review and enter a choice. In Spec Kit 1.4.5,
-an interactive-looking terminal that closes stdin can return `reject` from
-the upstream prompt. Keep an aborted engine ledger and use the native
-shared-session route for a valid pending SD checkpoint and an actual new
-operator reply.
+in a live operator terminal to review and enter a choice. Keep the native engine
+run ID; do not start another Workflow over a paused or failed run.
 
-The guarded workflows run the portable helper from the project root with Python
-3.11 or later and Git on `PATH`. It uses only the standard library and Git; it
-does not call a model, run project tests, edit product code/tasks, create commits,
-or contact a tracker. The [runtime contract](extensions/delivery/templates/runtime.md)
-is the owner of its schema and transport rules.
+Native Workflows use Spec Kit Workflow RunState for progress, gates, and resume.
+Native Spec/Plan/Tasks, official Bug reports, the Review report at
+`.specify/delivery/<delivery_run>/review.md`, Git history, project checks, and
+the actual code own the facts. `delivery_run` is only an explicit local
+scratch/report directory; it is not a phase record or delivery state.
 
-Use one explicit safe `delivery_run` for a direct workflow and reuse it on every
-resume. The canonical run root is `.specify/delivery/<delivery_run>/`; Feature or
-Bug slugs are metadata and must not select or relocate the packet. The exact
-`.specify/delivery/<delivery_run>/runtime/` directory and Spec Kit's operational
-`.specify/workflows/runs/` ledger are added to Git's local `.git/info/exclude` for
-coordinator bookkeeping. Existing tracked files stay tracked. This does not change the
-project's `artifact_policy` for planning artifacts and run-root packets or receipts.
+Read-only shell checks live at
+`.specify/extensions/delivery/scripts/delivery_check.py` (Python 3.11+ and Git).
+They validate exact report verdicts/reviewed head, clean committed candidate and
+target, ADR scope, Bug report fields, and review policy; they write no state,
+tickets, approvals, or caches and make no semantic judgment. Actual project
+hooks, Ruff, pre-commit, and CI own mechanical checks; report only executed and
+observed results. This distribution has no Delivery Runtime; older Runtime runs
+cannot be resumed here—start a new native flow without migrating approvals or
+evidence.
 
-The `/sd` control surface is useful for recovery and inspection:
+`/sd` maps to native workflow inspection and optional PR observation:
 
 ```text
-/sd action=help
-/sd action=status delivery_run=<id>
-/sd action=resume delivery_run=<id>
-/sd action=checkpoint delivery_run=<id> stage=initial
-/sd action=phase delivery_run=<id> name=planning
+/sd help
+/sd status [run]
+/sd resume <run>
+/sd pr <run>
 ```
-
-`help` explains the lane and next safe action without starting a lane. `status`
-is read-only (without a run it lists runs); `resume` recovers the same pending
-owner ticket, approval, or reserved attempt; `checkpoint` follows the [SD Core
-adapter](extensions/delivery/templates/core-adapter.md) and requires exact
-approved paths/fingerprints, Git authorization, the current Analyze result, and
-a clean worktree; `phase` records an owner phase and never means completion.
-The coordinator may create only an already project-authorized commit of exact
-approved planning paths; the helper never commits. Unrelated work or missing
-authorization blocks, and Ralph still requires a clean entry.
-
-Feature planning has one combined Analyze/execution/Slice gate after slice
-planning. Runtime conditions use real `needs` booleans: a false condition skips
-the owner/model branch instead of dispatching a fixed no-op slot. Reserved review
-and convergence attempts persist across resume and new HEAD; the final `require`
-guard blocks after the configured cap when work remains. Runtime validates
-identity, freshness, completeness, and native report references, while Quality,
-Standards, Reviewer, Core, and Ralph retain semantic judgment. A valid transport
-result is not an automatic semantic verdict.
-
-[Doctor](extensions/delivery/commands/speckit.delivery.doctor.md) audits existing
-runs and reports a missing runtime checkpoint or corrupt state as a recovery
-blocker. Findings for other runs are maintenance findings, and unavailable
-remote facts stay `unverified`. `ready-for-pr` is a local candidate: publication,
-CI, and merge results belong to the repository's existing PR/MR change record.
 
 ## 2. Initialize project governance
 
@@ -307,8 +280,8 @@ configuration together. New projects start from the packaged governance and
 docs baselines, including only the language conventions for detected or
 confirmed languages; existing project files and explicit configuration are
 preserved.
-Setup applies approved changes and verifies Git, Quality Profiles, README
-structure, and Doctor before reporting `PROJECT_SETUP: ready`.
+Setup applies approved changes and verifies Git, Quality Profiles, and README
+structure before reporting `PROJECT_SETUP: ready`.
 Init uses the shared [project reconciliation contract](extensions/delivery/templates/project-sync.md)
 within its single review. For existing governance or after a controlled upgrade,
 invoke `speckit.delivery.sync mode=check target=all` (`/sd sync` in OpenCode).
@@ -338,25 +311,14 @@ Optional visual slots use source-backed Mermaid for architecture/use/developer
 views and real redacted captures for interfaces. Replace/remove template
 placeholders, keep bilingual topology aligned and report `VISUALS`; missing
 optional pictures alone is not a blocker, and rendering is never installed implicitly.
-Doctor can also run without a `delivery_run` as an independent, read-only
-project check. It reports separate `installed`, `configured`, and `executable`
-readiness states and does not create a Run or repair configuration.
-The `requirement_test_gate` block in `delivery-config.yml` defaults to requiring
-current test and evidence coverage for every numbered Feature requirement in the
-final outgoing Review; task-scoped per-task Reviews cover only their task scope.
-A project can adjust its ID prefixes or turn the gate off under its own policy.
-New projects default to `task_closure_mode: batch`; existing configurations
-without the key keep `per-task`. Set `batch` explicitly for multi-story Features
-unless per-task owner receipts are required. A `single` publication plan treats
-internal slice boundaries as review checkpoints without per-slice receipts, and
-final outgoing checks verify the combined candidate once.
 
 New projects default to `ephemeral`. Request `artifact_policy=tracked` during
 setup to share Spec, Plan, Tasks, and run working files in Git. Existing projects
 retain their configured policy. A later switch requires explicit approval and
 resolution of any historically tracked paths. The `ephemeral` rules target
 `specs/` and specific SD working artifacts, leaving configuration, workflows,
-and ADRs trackable. Both modes ignore workflow ledgers and local `runtime/` state.
+and ADRs trackable. Both modes ignore workflow ledgers; `delivery_run` scratch
+documents such as `context.md` and `review.md` follow the selected policy.
 
 `method_adapters` in `delivery-config.yml` defaults every phase to `builtin`, so
 no external skill is required. Only select `skill` for a project-reviewed local
@@ -441,19 +403,7 @@ context_files: [AGENTS.md, docs/README.md, docs/architecture/repository-map.md]
 context_files: [AGENTS.md, .specify/memory/constitution.md, docs/README.md, docs/development/quality-gates.md]
 adr_directories: [docs/decisions]
 docs_sync: auto
-# off=one internal slice/one PR; single=multiple internal slices/one PR;
-# auto|stacked|integration resolve protected publication before execution.
-pr_slicing: auto
-slice_warn_files: 20
-slice_warn_lines: 400
-stack_provider: github-native
-merge_policy:
-  slice: squash
-  final: merge-commit
-  sync: merge
-  use_queue: true
-  delete_branch: true
-  freeze_before_final: true
+lightweight_review: pr
 pull_request_template: null
 install_pull_request_template: false
 ```
@@ -482,8 +432,8 @@ Conversely, do not rely only on review to find type errors or complexity issues.
 
 ## 5. Configure Hooks: fast feedback, not closure gates
 
-Hooks provide early feedback. Ralph's Quality + Standards + independent Review verdicts remain the
-task-closure condition.
+Hooks provide early feedback. Actual project checks, one independent Review
+report, and PR CI own closure; hooks are not a separate ledger.
 
 ### Node / Husky example
 
@@ -500,10 +450,10 @@ task-closure condition.
 ```
 
 Keep `pre-commit` fast and changed-scope only. `pre-push` may run repository
-type checks and tests. Commands must match or be stricter than their Quality
-Profile. If a Hook is bypassed, Quality Check still runs or verifies a receipt
-for the exact current checked contents and configuration, not HEAD alone. A
-HEAD/path-only hook receipt is rerun rather than restamped with a new hash.
+type checks and tests. Commands must match or be stricter than the project's
+quality expectations. If a Hook is bypassed, run affected project checks on the
+final contents and report actual results; a successful shell exit is not proof
+that a check ran.
 
 ### Python / pre-commit example
 
@@ -535,21 +485,20 @@ Validate one real small change in this order:
 
 ```text
 1. specify extension list / specify workflow list
-2. speckit.delivery.doctor
-3. speckit.quality.brief for a small real change
-4. Run every command in its Profile
-5. speckit.quality.check + speckit.review.standards + speckit.review.run scope=task
-6. Confirm Ralph closes a Task only after all three current-snapshot verdicts pass
+2. speckit.delivery.init (or sync mode=check) for project governance
+3. Make one real small change and run the affected project checks
+4. Run the lane Workflow (Feature, Bugfix, or Lightweight)
+5. Validate the Review report with delivery_check.py review-pass and candidate with delivery_check.py candidate when applicable
+6. Publish the clean committed candidate through the project's existing PR/MR flow and CI
 ```
 
 Delivery `0.4.0` and later install the router alias automatically: use
 `/sd <request>` in OpenCode, `$speckit-sd <request>` in Codex Skills mode, or
 `/speckit-sd <request>` in Claude Code. Older versions need an upgrade; full
 entries and the optional exact `$sd` facade are documented in
-[host entry points](skills/README.md). Feature work passes through Doctor,
-Spec, ADR, Tasks, and Ralph; Bugfix and Lightweight work take a proportional
-lane. Run Ralph directly only after `speckit.analyze` has passed the active
-`tasks.md`.
+[host entry points](skills/README.md). Feature work passes through native Spec,
+ADR, Tasks, Story commits, and one Review; Bugfix and Lightweight take
+proportional lanes. Run Ralph only after native planning and tasks are current.
 
 ## 7. New-project checklist
 
@@ -558,12 +507,13 @@ lane. Run Ralph directly only after `speckit.analyze` has passed the active
 - [ ] Complexity rules are enabled in native tooling.
 - [ ] DRY, boundaries, comments, and ADRs declare an owner and mechanism in
       `standards`.
-- [ ] Hooks provide fast feedback; CI and Quality Check provide reproducible
+- [ ] Hooks provide fast feedback; actual project checks, Review, and CI provide
       closure evidence.
 - [ ] Docs Sync is enabled and its authoritative sources are explicit.
 - [ ] Delivery and Ralph use the same artifact policy, and Git matches it with ADRs
   remaining trackable.
-- [ ] `speckit.delivery.doctor` returns `pass` before the first Feature.
+- [ ] The Review report is current and read-only `delivery_check.py` checks pass
+  before publication.
 
 See also: [中文](快速配置.md), [Quality Gate](QUALITY-GATE.md),
 [Architecture](ARCHITECTURE.md), [Lifecycle](LIFECYCLE.md), and

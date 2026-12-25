@@ -49,7 +49,7 @@ project has adopted or executed the checks.
 
 Target configuration and existing required checks remain authoritative. Optional
 compatibility/security/recovery docs and new tooling are evidence-backed proposals,
-not mandatory empty scaffolding or another runtime Gate.
+not mandatory empty scaffolding or another delivery Gate.
 
 ## Evidence-first planning references
 

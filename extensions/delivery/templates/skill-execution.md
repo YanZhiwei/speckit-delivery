@@ -71,7 +71,7 @@ and acts only inside that scope.
   evidence location. Follow the browser observation policy below.
 
 The Skill must not edit `spec.md`, `plan.md`, `tasks.md`, Bug assessments,
-Delivery runtime state, approvals, ADR status, or Git history. It must not
+native Workflow state, approvals, ADR status, or Git history. It must not
 create a second queue, commit, branch, PR, or release. Ralph, Bugfix, or
 Lightweight remains responsible for those operations and for the final checks.
 
@@ -103,9 +103,9 @@ an upstream Skill example, or a prior run's selection grants no capture.
 The final `observe` route is the only owner that may create or change
 `.specify/delivery/<delivery_run>/observations/result.md`. Quality, Standards,
 and Review may run their configured browser checks and save owner-specific
-transcripts under `runtime/`, but they must not write, replace, or reference
-the final observation result. Review uses its own stable probe transcript or
-the Quality check receipt at that point. Final Review and PR readiness consume
+transcripts under `.specify/delivery/<delivery_run>/observations/`, but they
+must not write, replace, or reference the final observation result. Review uses
+its own stable probe transcript at that point. Final Review and PR readiness consume
 `result.md` only after the final observe companion has completed.
 
 When asked to observe, use the named scenario, reachable entry point, and the

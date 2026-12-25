@@ -1,53 +1,21 @@
 schema_version: "1.0"
-# Governs Spec artifacts and the delivery run workspace (exploration, slices,
-# receipts, verdicts, reviews, rendered PR body).
+# Governs Spec artifacts and local run scratch documents (context, reports,
+# observations, rendered PR body). Delivery Runtime state does not exist.
 artifact_policy: ephemeral
 issue_tracker: github
 context_files: [AGENTS.md]
 adr_directories: [docs/decisions]
-# Both bounds must be integers from 1 through 3. Malformed/out-of-range values
-# block; guarded workflows also cap actual repair/reassessment loops at three.
-max_convergence_rounds: 3
-max_review_fix_rounds: 3
-# Feature task closure mode. `batch` keeps tasks.md and per-task implementation
-# commits as progress, then runs final Quality/Standards/Review and batch-gate
-# once after implementation for the delivery candidate. `per-task` preserves
-# task-scoped passes and receipts before each task commit. Existing project
-# configurations that omit this key keep `per-task`; new projects default here.
-# For multi-story Features, prefer `batch` unless per-task owner receipts are
-# specifically required; layered slice verification is unnecessary for a single
-# publication.
-task_closure_mode: batch
+# Lightweight normally leaves independent review to the PR. Set required to
+# require one pre-PR Review; a workflow review_mode=pr cannot override this.
+lightweight_review: pr
 docs_sync: auto
-# Feature Review requirement-to-test coverage gate. Existing project
-# configurations that omit this block keep the `required` behavior below.
-# `id_prefixes` controls which numbered requirement/scenario IDs are mandatory.
-# Set `mode: off` only when the project has a separately governed acceptance
-# contract. `allow_not_applicable: false` requires a concrete test decision for
-# every identified requirement.
-requirement_test_gate:
-  mode: required # required | off
-  id_prefixes: [FR, NFR, AC, SC, US]
-  allow_not_applicable: true
 # Optional methods inside existing phases. Builtin requires no external skills or
-# extra model round. Explicit skill providers use reviewed local resources only;
-# templates/method-adapter.md owns the source/hash/fallback contract.
+# extra model round. Explicit skill providers use reviewed local resources only.
 method_adapters:
   design: {provider: builtin}
   diagnose: {provider: builtin}
   review: {provider: builtin}
-# Example replacement for one entry (never resolve a mutable latest version):
-# design:
-#   provider: skill
-#   entrypoint: .agents/skills/example/SKILL.md
-#   origin: owner/repository
-#   revision: <fixed Git SHA or released version>
-#   resources:
-#     - path: .agents/skills/example/SKILL.md
-#       sha256: <64 lowercase hex characters for exact local bytes>
-#   fallback: block # block | builtin; block when omitted
-# Native owners are the default. Optional external bindings can be selected
-# explicitly from skill-routes.opt-in.yml by the project. See the execution contract.
+# Native owners are the default. Optional external bindings use skill-routes.opt-in.yml.
 skill_routes:
   implement:
     provider: builtin
@@ -57,40 +25,9 @@ skill_routes:
     provider: builtin
   observe:
     provider: builtin
-# Delivery slicing/publication request: off | single | auto | stacked | integration.
-# `off` preserves the legacy one-internal-slice/one-PR path. `single` permits
-# multiple risk-based internal review slices on the ordinary Ralph branch but
-# plans one eventual PR; its internal boundaries are review checkpoints rather
-# than per-slice verification receipts, with final outgoing checks covering the
-# combined candidate. `auto` resolves the internal boundaries and publication
-# grouping from verified classification/policy evidence before execution;
-# `stacked` and `integration` request their corresponding publication topology
-# and still require the slice gate. The approved slices.md records the resolved
-# execution mode, publication mode, and slice-to-publication-group mapping.
-pr_slicing: auto
-# Review-size heuristics, not hard proof. Generated, lock, and vendor files are
-# excluded. Exceeding a budget requires an explicit accepted reason.
-slice_warn_files: 20
-slice_warn_lines: 400
-slice_requires_approval: true
-# github-native | ghstack | graphite | manual. `manual` is the fallback when the
-# host does not support stacked PRs; it still uses ordered branches and rebases.
-stack_provider: github-native
-merge_policy:
-  slice: squash          # squash | rebase | merge
-  final: merge-commit    # integration -> target; never squash
-  sync: merge            # target -> integration; never rebase a shared branch
-  use_queue: true
-  delete_branch: true
-  freeze_before_final: true
-# Use the project's local code graph when `.codegraph/` exists. `off` skips the
-# context step; it never blocks delivery.
-code_context: auto
-# Optional project-relative or absolute path. Leave null to use the
-# repository's existing pull-request template.
+# Optional project-relative or absolute path. Leave null to use the repository's
+# existing pull-request template.
 pull_request_template: null
 # When true, Delivery Init may copy the packaged fallback template to
-# .github/pull_request_template.md, but only when the project has no existing
-# template and the user explicitly approves. This static template affects the
-# GitHub UI.
+# .github/pull_request_template.md only with explicit approval.
 install_pull_request_template: false

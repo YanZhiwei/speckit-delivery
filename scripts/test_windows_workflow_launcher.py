@@ -107,11 +107,6 @@ def main() -> int:
                 type: string
                 required: true
             steps:
-              - id: runtime-init
-                type: shell
-                run: >-
-                  {{{{ inputs.runtime_python }}}} .specify/extensions/delivery/scripts/delivery_runtime.py init
-                  --run {{{{ inputs.delivery_run }}}} --lane lightweight
               - id: smoke-gate
                 type: gate
                 message: "Pause here for the launcher smoke."
@@ -149,8 +144,6 @@ def main() -> int:
     if not state_path.is_file():
         raise RuntimeError(f"Launcher did not persist engine state: {state_path}")
     state = json.loads(state_path.read_text(encoding="utf-8"))
-    if state.get("step_results", {}).get("runtime-init", {}).get("status") != "completed":
-        raise RuntimeError("runtime-init did not complete before the gate pause")
     if state.get("step_results", {}).get("smoke-gate", {}).get("output", {}).get("choice") is not None:
         raise RuntimeError("The paused gate already has a choice")
     if marker.exists():
@@ -160,8 +153,6 @@ def main() -> int:
     if resumed.get("status") not in {"paused", "pending"}:
         raise RuntimeError(f"Launcher resume did not remain paused: {resumed}")
     state_after = json.loads(state_path.read_text(encoding="utf-8"))
-    if state_after.get("step_results", {}).get("runtime-init", {}).get("status") != "completed":
-        raise RuntimeError("Resume replayed or lost the completed runtime-init step")
     if state_after.get("step_results", {}).get("smoke-gate", {}).get("output", {}).get("choice") is not None:
         raise RuntimeError("Resume assigned a gate choice without a live operator")
     if marker.exists():

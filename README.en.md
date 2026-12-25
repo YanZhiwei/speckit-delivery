@@ -68,7 +68,7 @@ Initialization creates `.specify/` and the host command surface; SD still needs 
 ### 3. Install the Bundle
 
 ```bash
-base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.12.0/catalogs
+base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.12.1/catalogs
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
 specify workflow catalog add "$base/workflows.json" --name speckit-delivery
 specify bundle catalog add "$base/bundles.json" --id speckit-delivery --policy install-allowed
@@ -87,8 +87,8 @@ Invoke `speckit.delivery.init` through the active host, for example `$speckit-de
 
 For an existing project, run `speckit.delivery.sync mode=check` to inspect drift, then use `mode=apply` to review an exact incremental patch. Sync preserves equivalent documents, explicit settings, paths, and project-specific rules; with a reliable prior baseline it previews a three-way merge and pinpoints section conflicts. The template checker rejects unresolved slots and generic filler. See the [governance template contract](extensions/delivery/templates/project-sync.md#governance-template-structure).
 
-New projects default to `ephemeral` and `task_closure_mode: batch`; they can request `artifact_policy=tracked` during setup. Existing projects keep their configured policy and closure mode. Doctor can run as an optional readiness diagnosis without `delivery_run` and reports separate `installed`, `configured`, and `executable` readiness states.
-`AGENTS.md` guides readers; the Constitution holds cross-feature constraints; `docs/` owns architecture, code governance, testing, quality gates, Harness, and verification maps; ADRs record durable trade-offs. Projects can opt in to existing Git hooks. Doctor separates `installed`, `configured`, and `executable` readiness when invoked. See [first-time setup](QUICK-CONFIGURATION.md#2-initialize-project-governance) and the [Quality Gate guide](QUALITY-GATE.md).
+New projects default to `ephemeral`; they can request `artifact_policy=tracked` during setup. Existing projects keep their configured policy.
+`AGENTS.md` guides readers; the Constitution holds cross-feature constraints; `docs/` owns architecture, code governance, testing, quality gates, Harness, and verification maps; ADRs record durable trade-offs. Projects can opt in to existing Git hooks; project hooks, Ruff, pre-commit, and CI remain project-owned. See [first-time setup](QUICK-CONFIGURATION.md#2-initialize-project-governance) and the [Quality Gate guide](QUALITY-GATE.md).
 
 ### 5. Start the first delivery
 
@@ -98,7 +98,7 @@ New projects default to `ephemeral` and `task_closure_mode: batch`; they can req
 
 The router inspects the project and selects Audit, Feature, Bugfix, or Lightweight. Default Feature passes applicable Harness documentation and ADR references to native Spec Kit, then Ralph executes the approved Stories. You can also run `specify workflow run feature-delivery --input delivery_run=audit-trail-01 --input spec="Add an audit trail for privileged configuration changes"`.
 
-A Windows project using the Python Launcher can pass `--input runtime_python="py -3"`; Linux/macOS projects can select `python3`. Use a verified local interpreter invocation and fix shell startup errors first; the runtime does not alter global shell configuration.
+A Windows project using the Python Launcher can pass `--input runtime_python="py -3"`; Linux/macOS projects can select `python3`. Use a verified local interpreter invocation and fix shell startup errors first; the workflow does not alter global shell configuration.
 
 ## Usage
 
@@ -106,14 +106,12 @@ A Windows project using the Python Launcher can pass `--input runtime_python="py
 
 | Capability | Commands | Read more |
 | --- | --- | --- |
-| SDD Harness baseline, three-lane routing, governance templates, project reconciliation, and readiness | `speckit.delivery.route`, `.audit`, `.init`, `.sync`, `.doctor` | [Host entry points](skills/README.md) · [Governance templates and reconciliation](extensions/delivery/README.md#project-governance-and-harness-maintenance) |
-| Evidence-first context: problem framing, current/candidate trees, history, prior art, focused audits | `speckit.delivery.explore`, `.context` | [Delivery contract](extensions/delivery/README.md) |
+| SDD Harness baseline, three-lane routing, governance templates, and project reconciliation | `speckit.delivery.route`, `.audit`, `.init`, `.sync` | [Host entry points](skills/README.md) · [Governance templates and reconciliation](extensions/delivery/README.md#project-governance-and-harness-maintenance) |
 | ADR discovery, proposals from templates, finalization, and consistency checks | `speckit.decision.context`, `.propose`, `.finalize`, `.check` | [Decision contract](extensions/decision/README.md) · [ADR template](extensions/decision/templates/adr.md) |
-| Slicing and merge policy: boundaries, trunk safety, PR grouping | `speckit.delivery.slice` | [Delivery contract](extensions/delivery/README.md) |
-| Task execution: implementation commits and configured per-task or batch closure | `speckit.ralph.run` | [Ralph](extensions/ralph/README.md) |
-| Quality gates that select project-native checks by changed path, alongside standards and six-dimensional review | `speckit.quality.brief`, `.check`, `speckit.review.standards` | [Quality Gate](QUALITY-GATE.md) · [Quality Profile](extensions/quality/README.md#configure-a-project) |
-| Code review, repair, and optional simplification | `speckit.review.run`, `speckit.delivery.review-fix`, `speckit.simplify.scan` | [Reviewer contract](extensions/review/templates/reviewer.md) · [Simplify](extensions/simplify/README.md) |
-| Deliver code, ADRs, and acceptance results in one PR or MR | `core-finish`, `pr-ready`, `/sd status` | [Provider-neutral closeout example](examples/downstream-ci/README.md#default-closeout-in-your-repository) · [Runtime and PR closeout](extensions/delivery/templates/runtime.md#default-pr-closeout-and-ownership) |
+| Task execution: implementation commits per Story | `speckit.ralph.run` | [Ralph](extensions/ralph/README.md) |
+| Explicit quality gates and Standards (not default steps) | `speckit.quality.brief`, `.check`, `speckit.review.standards` | [Quality Gate](QUALITY-GATE.md) · [Quality Profile](extensions/quality/README.md#configure-a-project) |
+| Code review and optional simplification | `speckit.review.run`, `speckit.simplify.scan` | [Reviewer contract](extensions/review/templates/reviewer.md) · [Simplify](extensions/simplify/README.md) |
+| Deliver code, ADRs, and actual check results in one PR or MR | Native Workflow, `delivery_check.py` | [Provider-neutral closeout example](examples/downstream-ci/README.md#default-closeout-in-your-repository) |
 | Inspect ADRs across the project and sync confirmed items | `/sd sync adr` | [ADR sync](extensions/delivery/README.md#sync-adr-status) |
 | Documentation sync: bilingual README reader contract, structure guard, scoped maintenance and projections | `speckit.docs-sync.run`, `.package-readme` | [Docs Sync](extensions/docs-sync/README.md) |
 | Diagrams: Mermaid by default, optional rendering | `speckit.diagram.render` | [Diagram](extensions/diagram/README.md) |
@@ -121,9 +119,11 @@ A Windows project using the Python Launcher can pass `--input runtime_python="py
 
 ### How a delivery closes
 
-Default Feature uses that Harness and ADR context in native Spec/Plan/Tasks, Ralph Story commits, and one final Review. Extract ADR-worthy decisions from the native artifacts. When Review blocks, repair and submit a fresh Review in the same Run. Use the project's existing Git workflow to publish the verified candidate with approved ADRs and acceptance results in one PR or MR. Use that change record to track actual CI and integration. GitHub projects can optionally observe PR status with `/sd pr-link` and `/sd pr-refresh`. Doctor, Explore, Analyze, and Slice are explicit capabilities. Publishing and merging require separate authorization. See the [Feature workflow](workflows/feature-delivery/README.md).
+Default Feature, Bugfix, and Lightweight workflows are native: Spec Kit Workflow RunState owns progress, gates, and resume; native documents, Git, project hooks/Ruff/CI, and the actual code own the facts. Default Feature passes applicable Harness, documentation, and ADR references into native Spec/Plan/Tasks, Story checks and commits, and one final Review with Review choices; Decision Finalize/Check runs only when ADRs changed, then the project's existing Git workflow delivers code, ADRs, and actual check results in one PR or MR. When Review blocks, return to the same Workflow for repair and fresh Review; read-only `delivery_check.py` validates report verdict/reviewed head and the clean candidate/target. This distribution does not include the former Delivery Runtime; older Runtime runs cannot be resumed here—start a new native flow without migrating approvals or evidence. See the [Feature workflow](workflows/feature-delivery/README.md).
 
-![Default Feature closure: Context loads Harness, documentation, and ADR references; native Spec/Plan/Tasks lead to Story handoff and Ralph; final Review can recover in the same Run; core-finish creates one PR or MR candidate, then the project Git flow carries code, ADRs, acceptance results, and CI outcome](assets/diagrams/delivery-loop.en.svg)
+Bugfix runs native assessment (validated valid) → optional `confirm_scope` → fix → regression verification → normal commit → one independent Review gate → PR; it skips default Explore, Doctor, Decision Context, Brief, Quality/Standards, repair loops, and ADR Finalize/Check. Lightweight implements the smallest change with project checks, commits normally, and closes through the PR; formal Review belongs to the PR by default, with pre-PR Review selectable through `review_mode` or project `lightweight_review: required` (project-required review cannot be bypassed by `pr`). Mechanical quality belongs to project hooks, Ruff, pre-commit, and CI; report only actual observed checks, and never claim unrun remote CI or review passed.
+
+![Default Feature closure: Context loads Harness, documentation, and ADR references; native Spec/Plan/Tasks lead to Story handoff and Ralph; final Review can recover in the same Workflow; closeout forms one PR or MR candidate, then the project Git flow carries code, ADRs, actual check results, and CI outcome](assets/diagrams/delivery-loop.en.svg)
 
 *Figure 1: the default Core Feature closure loop. GitHub status observation is optional. Bugfix, Lightweight, and Audit remain owned by their lanes; every lane closes through the project's PR/MR flow ([SVG](assets/diagrams/delivery-loop.en.svg) · [JSON source](assets/diagrams/delivery-loop.en.json) · [rendering notes](assets/diagrams/README.md)).*
 
@@ -138,7 +138,7 @@ flowchart LR
     tasks --> handoff["Story handoff<br/>target · branch · queue"]
     handoff --> ralph["Ralph<br/>one Story · one commit"]
     ralph --> review["Final Review<br/>outgoing diff + ADR"]
-    review --> finish["Core finish<br/>ADR metadata · PR candidate"]
+    review --> finish["Closeout<br/>ADR metadata · PR candidate"]
     finish --> pr["Project PR or MR workflow<br/>optional GitHub observation"]
     pr --> outcome["Provider outcome<br/>actual PR result"]
     spec -. material ambiguity .-> clarify["Clarify (optional)"]
@@ -148,8 +148,8 @@ flowchart LR
 
 </details>
 
-- `AGENTS.md`, the Constitution, `docs/`, ADRs, and Harness documents are durable assets. `tasks.md` is the current execution queue; Core Feature Story handoff freezes the target, branch, and Story queue identity, while older or explicit Slice flows use `slices.md` for review and merge boundaries. New projects default to `batch`; existing configurations without the setting keep `per-task`. See [task closure modes](extensions/delivery/README.md#task-closure-mode).
-- Use `action=status` to inspect a local run and `action=resume` to recover it. See [runtime and recovery](extensions/delivery/README.md#runtime-state-resume-and-conditional-dispatch).
+- `AGENTS.md`, the Constitution, `docs/`, ADRs, and Harness documents are durable assets. `tasks.md` is the current execution queue; Feature Story handoff keeps the target, branch, and Story queue identity in native Workflow RunState.
+- Use `specify workflow status <run>` and `specify workflow resume <run>` for native Workflow RunState; no second run state is stored.
 - Use `/sd sync adr` for an on-demand, read-only inventory of project ADRs; it is not a mandatory lane. `mode=apply` routes confirmed items through the Decision owner and reports `fixed` only after recheck.
 - Design, diagnosis, and review can use [method adapters](extensions/delivery/templates/method-adapter.md). Implementation, testing, simplification, and browser verification can use [Skill routes](extensions/delivery/templates/skill-execution.md). Browser screenshots default to off.
 
@@ -157,8 +157,8 @@ flowchart LR
 | --- | --- | --- |
 | Audit | Measuring CI, Actions, or SD latency before implementation is authorized | Read-only measurement → bottleneck report → recommended next lane |
 | Feature | New behavior, cross-module work, architectural change | Native SDD planning + Story/Ralph + final Review |
-| Bugfix | A reported defect expected to have bounded scope | Explore → assessment/red evidence → repair-scope approval → fix → verify |
-| Lightweight | Mechanical, documentation, or behavior-preserving small changes | Scope → change → targeted evidence |
+| Bugfix | A reported defect expected to have bounded scope | Native assessment → optional scope confirmation → fix/regression → normal commit → one independent Review → PR |
+| Lightweight | Mechanical, documentation, or behavior-preserving small changes | Small change + targeted checks → normal commit → PR (PR owns review by default) |
 
 ## Compatibility and limits
 
@@ -194,7 +194,7 @@ Releasing is two steps: run **Prepare release PR** to stamp versions and catalog
 | [Architecture](ARCHITECTURE.md) | Component boundaries, control planes, ownership |
 | [Artifact lifecycle](LIFECYCLE.md) | Durable records, ephemeral artifacts, and PR outcome ownership |
 | [Quality Gate](QUALITY-GATE.md) | Project profiles, commands, and blocking semantics |
-| [Delivery contract](extensions/delivery/README.md) | Full Explore, Slice, Runtime, and PR-ready closeout contract |
+| [Delivery contract](extensions/delivery/README.md) | Default native delivery, governance, methods, and Skills contract |
 | [Reviewer contract](extensions/review/templates/reviewer.md) | Six dimensions, snapshots, independence, finding states |
 | [Reference review](REFERENCE-REVIEW.md) | Sources behind evidence-first planning, independent review, and architecture skill methods |
 | [Quick SD configuration](QUICK-CONFIGURATION.md) | Installation, governance, Harness, and quality acceptance checklist |
@@ -205,7 +205,7 @@ Releasing is two steps: run **Prepare release PR** to stamp versions and catalog
 
 ## Release and versioning
 
-- The downstream GitHub Actions template verifies publication candidates. The local runtime reports delivery timing and repair efficiency.
+- The downstream GitHub Actions template verifies publication candidates. Local read-only checks do not replace actual CI.
 - `1.0.0`: live-model delivery, repair, and resume validation across hosts; the installation matrix proves distribution and local runtime contracts only. See the [changelog](CHANGELOG.md) for per-release changes.
 
 ## License

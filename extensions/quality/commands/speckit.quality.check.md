@@ -1,5 +1,5 @@
 ---
-description: "Run applicable project quality profiles and return a task-closure verdict"
+description: "Run applicable project quality profiles and report actual check results"
 ---
 
 # Project Quality Check
@@ -10,26 +10,18 @@ description: "Run applicable project quality profiles and return a task-closure 
 $ARGUMENTS
 ```
 
-When `runtime_stage=quality` and `runtime_result=<path>` are supplied, require
-`delivery_run=<id>` and read the installed
-`.specify/extensions/delivery/templates/runtime.md` plus
-`.specify/delivery/<delivery_run>/runtime/input-quality.json` before running the
-native contract. Preserve the original per-check execution receipts in a native
-report that includes the explicit `QUALITY_VERDICT` header. Use the runtime
-`owner-result` helper with this report and a stage data JSON, or write the two
-exact artifacts the runtime contract defines: the machine `native_receipt` binding this
-stage's identity, verdict, HEAD, report, `evidence` list, and `data`, and the
-normalized envelope at the supplied `runtime_result` path with the pending
-`scope`, ticket, and input fingerprint. A pass cannot have a failing/missing
-check; only a policy-backed `applicability: not-applicable` plus reason may omit
-checks. The runtime validates receipt identity and exit codes; this command's
-quality judgment and a successful shell exit do not substitute for each other.
-Without both runtime arguments, do not create runtime state.
+Run the applicable project checks and return the native `QUALITY_VERDICT` report
+with executed commands, actual exit/result and original test summary where
+cited. Project hooks/Ruff/CI remain authoritative; do not write Runtime state,
+tickets, receipts or JSON envelopes. A pass cannot have a failing/missing check;
+only a policy-backed `applicability: not-applicable` plus reason may omit checks.
+The native quality judgment and actual executed result matter; a successful host
+exit alone does not establish pass. This command is optional outside the default
+delivery flows.
 
 The selected final Playwright observation is owned by `speckit.delivery.skill`
-after Review. Quality may execute configured browser checks and store their
-receipts under `runtime/`, but it must not create, update, or reference
-`observations/result.md`.
+after Review. Quality may execute configured browser checks and retain their
+transcript under the run scratch path, but it must not create, update, or reference `observations/result.md`.
 
 Determine the repository HEAD, base/head diff, changed paths, and (when
 provided) the task identifier. Read
@@ -113,14 +105,10 @@ checkout hash attached to an old hook result is not evidence of execution on new
 contents. Input changes during execution make the result blocked until a stable
 check is established. Missing identity/tools cannot produce a closure pass.
 
-In runtime data set `tests_required: true` whenever the applicable profiles
-require tests. Always include `required_checks` as the sorted configured command
-strings for every applicable profile, including commands that use
-`{changed_files}` or `{affected_tests}`. Runtime compares this list with the
-project configuration and rejects an omitted or extra obligation. Label each
-test check with `kind: test`. Use its original summary as `evidence` or bind a
-separate original test report with `test_report` using the same
-`{path,sha256}` shape. Report a concrete blocking reason for a required test
+List `required_checks` as the sorted configured command strings for every
+applicable profile, including commands that use `{changed_files}` or
+`{affected_tests}`. Label each test check with `kind: test`, cite the original
+test summary/report, and report a concrete blocking reason for a required test
 check without verifiable execution evidence.
 
 Return a compact, machine-readable report in this exact shape:

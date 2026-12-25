@@ -8,8 +8,7 @@ Choose Lightweight when the outcome is mechanical, documentation-only, or behavi
 
 When uncertain between lanes, choose the more explicit lane until scope evidence justifies a downgrade.
 
-Slicing is not a lane. Feature uses `speckit.delivery.slice` after tasks to choose
-review/merge boundaries. A Bugfix whose remediation needs multiple dependent,
-contract-changing PRs is promoted to Feature rather than forcing a second queue
-or an ad-hoc branch chain; a small Bugfix or Lightweight change stays one PR. A
-bug label does not by itself justify the full slice ceremony.
+A Bugfix whose remediation needs multiple dependent, contract-changing PRs is
+promoted to Feature rather than forcing a second queue or an ad-hoc branch chain;
+a small Bugfix or Lightweight change stays one PR. A bug label does not by itself
+justify a full Feature flow.

@@ -17,18 +17,10 @@ provided; the run id is never a Bug slug. Validate the run as one safe path
 segment and use only `.specify/delivery/<delivery_run>/`.
 
 The candidate report is canonical at
-`.specify/delivery/<delivery_run>/simplifications.md`. Exploration,
-decision-context, code-context, slices, and evidence remain separate files at
-that same run root. Per-run operational state/results belong under
-`.specify/delivery/<delivery_run>/runtime/`; follow the central owner at
-`.specify/extensions/delivery/templates/runtime.md`. When either `runtime_stage` or `runtime_result` is supplied, require the
-canonical `delivery_run`, read `.specify/extensions/delivery/templates/runtime.md`
-in full, and follow that runtime contract; do not invent helper flags, paths, or
-result schemas. Use the runtime `owner-result` helper with the native candidate
-report and a stage data JSON, or write the exact machine `native_receipt` and
-normalized envelope the contract defines, with the real
-candidate ID list and report bytes. With neither argument, do not create runtime
-state here.
+`.specify/delivery/<delivery_run>/simplifications.md`. The scan writes only this
+native candidate report; the Workflow gate records the actual choice. No Runtime
+state, ticket, receipt, normalized envelope or helper exists. Include the real
+candidate ID list and report content so the gate can approve or reject them.
 
 A standalone invocation without `delivery_run` may inspect the current outgoing
 diff, but returns candidates inline and reports
@@ -113,7 +105,7 @@ BLOCKERS:
 
 The scan leaves `APPROVAL: pending`; the owning lane gate/coordinator records the
 actual accepted or rejected candidate IDs against the unchanged report or its
-same-run runtime gate receipt. `none` (no candidates) is a valid no-op with
+native Workflow gate choice. `none` (no candidates) is a valid no-op with
 `BLOCKERS: none`; it does not
 append a queue item and does not require Simplification Verify to manufacture an
 accepted candidate. `blocked` must name the missing identity, evidence, or policy

@@ -55,7 +55,7 @@ Constitution 和适用的安全规则，不在本文件另建一套定义。
 范围不明时先调查，有证据再调整路线。文档变更若实质改变架构、安全或产品契约，按
 Feature 评估。
 首次治理建立使用实际安装宿主的 `speckit.delivery.init`，已有治理校准使用
-`speckit.delivery.sync`，就绪检查使用只读的 `speckit.delivery.doctor`。这些项目维护
+`speckit.delivery.sync` 和原生 Spec Kit Workflow 检查。这些项目维护
 操作不创建业务 Feature 或 Delivery Run；改变产品或长期约束时按实际风险选择路线。
 具体阶段、审批与收口执行已安装 SD 协议，不在此复制完整工作流。
 

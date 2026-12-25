@@ -18,17 +18,9 @@ Feature or Bug slug. For Bugfix, use the coordinator's approved assessment and
 accepted candidate identities. For Lightweight, use the bounded request and do
 not look for Feature tasks or `forcedTasks`.
 
-Per-run operational state/results belong under
-`.specify/delivery/<delivery_run>/runtime/`; the candidate report remains at the
-run root. Follow the central owner at
-`.specify/extensions/delivery/templates/runtime.md`. When either
-`runtime_stage` or `runtime_result` is supplied, require the canonical
-`delivery_run`, read that file in full, and follow its runtime contract; do not
-invent helper flags, paths, or result schemas. Use the runtime `owner-result`
-helper with the native verification report and a stage data JSON, or write the
-exact machine `native_receipt` and normalized envelope the contract defines,
-covering exactly the runtime-accepted candidate IDs. With
-neither argument, do not create runtime state here.
+Write only the native verification report and actual accepted candidate result
+under `.specify/delivery/<delivery_run>/`; no Runtime ticket, JSON receipt or
+state exists. The native Workflow gate records the actual candidate choice.
 
 A standalone invocation without `delivery_run` may compare the supplied diff and
 report inline, but must not infer another active Feature, create a directory, or
@@ -39,7 +31,7 @@ write a guessed report path. Use `SIMPLIFICATIONS_PATH: inline` in that case.
 Read the final base/head diff, accepted candidate records, callers, tests, public
 contracts, documentation, and applicable ADRs. Verify only candidates explicitly
 accepted by the owning lane's approval, with that acceptance recorded in the
-canonical report or an authoritative same-run runtime gate receipt. Proposed,
+canonical report or the native Workflow gate choice. Proposed,
 rejected, deferred, or merely observed candidates are not verification
 obligations and must not be silently treated as accepted.
 
@@ -62,8 +54,8 @@ the approved assessment/continuation; Lightweight candidates must remain within
 the bounded request and must not grow a Feature queue.
 
 This command is read-only. It does not edit source, tests, docs, queues,
-assessments, or candidate approval; it may report its operational result through
-the central runtime contract only.
+assessments, or candidate approval; it returns the native verification result only and writes no
+additional state or receipt.
 
 ## Output
 

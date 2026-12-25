@@ -59,11 +59,11 @@ remote settings, or fix product source code without separate authorization.
 
 ## 3. Verify and report
 
-Follow the shared verification sequence and run standalone
-`speckit.delivery.doctor` for the intended lane when available. Keep the selected
-target's result separate from overall project readiness: an unrelated existing
-gap does not make a completed narrow repair disappear, and a narrow pass does
-not establish whole-project readiness.
+Follow the shared verification sequence using the project's actual configured
+checks and documentation commands. Keep the selected target's result separate
+from overall project readiness: an unrelated existing gap does not make a
+completed narrow repair disappear, and a narrow pass does not establish
+whole-project readiness. No Delivery Runtime or separate Doctor state is created.
 
 Return exactly one plain-text `PROJECT_SYNC` line:
 

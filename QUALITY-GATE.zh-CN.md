@@ -45,7 +45,7 @@ reuse_passing_hooks: true
 `rules` 只有在某条已配置命令真正执行时才是门禁。未知占位符不能直接执行。
 
 `standards` 用来显式登记语义规则。每条规则都必须有 owner 和可产出证据的 mechanism；
-否则 `speckit.delivery.doctor` 会在计划前阻断流程。它不是伪装成 linter 的配置。
+否则 Review 会把该缺口记录为阻断项。它不是伪装成 linter 的配置。
 
 `excluded_paths` 只用于明确不在产品治理范围的代码，例如一次性原型。Quality Brief、
 Quality Check 和 Standards Review 会报告排除路径，但不会把它当作已验证。原型成为产品
@@ -83,23 +83,23 @@ profiles:
 目录边界也是如此，除非项目提供了范围明确、可信的结构 checker；测试目录 checker 就是
 一个合适例子。原生配置与 Profile 配对示例见[质量闸门示例](examples/quality-gate/)。
 
-Ralph 只有收到当前代码和需求快照的三类结果，才能把 Task 标记为 `[X]`：
+默认原生 Feature、Bugfix 与 Lightweight 流程依靠实际项目检查和对干净已提交候选的一次
+独立 Review；Ralph 仅在 Story 检查通过且允许范围已验证后标记 `[X]`。Review 报告记录
+`REVIEW_VERDICT: pass` 与完整 reviewed head SHA，例如：
 
 ```text
-QUALITY_VERDICT: pass
-STANDARDS_VERDICT: pass
 REVIEW_VERDICT: pass
 HEAD: <当前 SHA>
-SCOPE: T014
 ```
 
-缺少 Profile、必需命令不可执行、检查失败或范围过期，都是 `blocked`，不能默认为
-通过。Quality verdict 负责可执行检查；Standards verdict 负责 DRY、模块归属、分层方向、
+缺少 Profile、必需命令不可执行、检查失败、范围过期或未运行检查都是明确缺口，不能默认
+为通过。显式 Quality Check 与 Standards 命令在调用时仍可用，但不是 Feature、Bugfix 或
+Lightweight 的默认回执。Review 在单份六维报告中覆盖可执行证据、DRY、模块归属、分层方向、
 公共接口、注释意图与 ADR 是否需要调整。
 
-独立 Task Review 补充六维审查，不重复机械测试。回执必须匹配未提交和相关未跟踪内容，
+Review 不是另一套机械测试。证据必须匹配当前代码／需求，包括未提交和相关未跟踪内容，
 不能只看 HEAD。详见 [Reviewer 契约](extensions/review/templates/reviewer.md)。
 
-[Quality 原始执行回执](extensions/quality/commands/speckit.quality.check.md) 绑定实际检查输入和
-配置，包括相关未跟踪文件及暂存／工作区区别。只有 HEAD／路径的 Hook 回执需要重跑，
-不能补当前哈希就声称旧检查覆盖了新代码。
+[Quality 原始执行回执](extensions/quality/commands/speckit.quality.check.md) 在显式调用
+Quality Check 时绑定实际检查输入和配置，包括相关未跟踪文件及暂存／工作区区别。只有
+HEAD／路径的 Hook 回执需要重跑，不能补当前哈希就声称旧检查覆盖了新代码。

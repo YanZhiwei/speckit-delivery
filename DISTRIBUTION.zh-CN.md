@@ -61,7 +61,7 @@ uv run --with pyyaml python scripts/test_stamp_release.py
 python scripts/test_docs_readme_structure.py
 python scripts/test_bootstrap_sd.py
 python scripts/test_project_sync.py
-python scripts/test_delivery_runtime.py
+python scripts/test_delivery_check.py
 python scripts/test_workflow_runtime.py
 python scripts/test_smoke_records.py
 python scripts/test_public_release.py
@@ -74,16 +74,16 @@ python scripts/check_links.py
 ```
 
 `test_bundle_install.py` 会从本地 release-shaped Catalog 安装实际构建的 Bundle；它要求
-Spec Kit `>=1.2.3`，也是 Bundle 和 `0.4.x` Workflow 的最低版本；单独 Extension 命令
+Spec Kit `>=1.2.3`，也是 Bundle 和原生 Workflow 的最低版本；单独 Extension 命令
 仍支持 `>=0.16.4`。
 发布前还要在第二个干净项目中验证已发布 Catalog 安装。只有 Manifest、Catalog、
 Workflow requirements、压缩包根布局、README 命令和版本完全一致时，才能认为可发布。
 
-本地 Bundle 测试还检查 Explore／Review 模板、review-fix 与 Ralph 资源是否完整打包／安装、
-宿主是否渲染命令，以及三个已安装 Workflow 是否与源码一致。在可生成别名的宿主上，
+本地 Bundle 测试还检查 Review／Plan 模板、method-adapter、repair-docs、delivery-check 与原生 Workflow 资源是否完整打包／安装、
+宿主是否渲染命令，以及已安装 Workflow 是否与源码一致。在可生成别名的宿主上，
 还校验 `sd` 别名与路由共用正文／输入和登记归属；所有宿主均验证重装恢复入口、卸载清理入口并保留项目配置。默认验证
 OpenCode，`--integration all` 验证六个原生宿主，包括 Skills 布局与 Gemini TOML 的解析及
-原生输入占位符。各变体均执行已安装的 Runtime Helper；五个支持别名的宿主验证旧别名升级，
+原生输入占位符。各变体均执行已安装的只读交付检查与原生 Workflow 交接；五个支持别名的宿主验证旧别名升级，
 Copilot 因固定版本安装器不生成别名而验证完整路由的更新。结构检查不能证明调研质量或用户实际批准；
 行为验收案例位于 `evals/evals.json`。
 
@@ -98,17 +98,12 @@ Spec Kit `>=1.2.3`。它不是实际模型调用、语义评估、性能验证�
 创建 Tag／Release。制版流程对实际写入版本或复用的工作树在 Linux 上检查全部六宿主。
 安装证据与真实模型执行的区别见[宿主支持说明](skills/README.md#installation-and-execution-coverage)。
 
-随包提供的 Delivery Runtime Helper 在目标项目根目录运行时需要 Python 3.11
-或更高版本以及 Git，只使用标准库和 Git。Helper 新增的本地忽略规则包括 Spec Kit 的
-`.specify/workflows/runs/` 运行账本，以及精确的
-`.specify/delivery/<delivery_run>/runtime/`；Run 根目录的规划工件仍遵循项目原有的
-Artifact Policy。
-
-`scripts/test_delivery_runtime.py` 使用临时 Git 项目、真实 Helper CLI 和假的原生报告／
-回执文件，检查身份、新鲜度、证据哈希、路径边界、原生回执绑定、可重放操作键、规划
-检查点关联以及持久尝试记账。`scripts/test_workflow_runtime.py` 使用真实 Shell／Runtime
-传输、假 Consumer 和确定性的 Spec Kit `WorkflowEngine`，检查条件派发、恢复、修复上限
-和最终守门。这些都是确定性的契约探针，不是实际模型或语义质量验证。
+随包提供的只读交付检查 Helper 在目标项目根目录运行时需要 Python 3.11 或更高版本
+以及 Git，不写状态、ticket、批准或缓存。`scripts/test_delivery_check.py` 使用临时 Git
+项目检查报告 verdict、reviewed head 绑定、干净候选／目标检查、Bug 报告字段、ADR 范围
+与 Review 策略。`scripts/test_workflow_runtime.py` 使用真实 Shell 传输、假 Consumer 和
+确定性的 Spec Kit `WorkflowEngine`，检查原生 Workflow RunState 与 Gate。这些都是确定性
+的契约探针，不是实际模型或语义质量验证。
 
 `scripts/validate_smoke_record.py` 负责真实宿主 Smoke 记录格式。
 `not-executed` 是尚未运行某个宿主／场景时的有效明确状态，不能被报告为通过。
@@ -118,11 +113,8 @@ Smoke 记录都存在时，工具才允许标记对照已执行。仓库内
 `evals/smoke-records/` 的模板故意保持为 `not-executed`。
 
 面向下游项目的收口示例见 [downstream closeout example](examples/downstream-ci/README.md)：
-在项目已有的同一 PR/MR 中交付实现、已批准 ADR、验收结果和 CI，不需要独立归档。
-`metrics --run` 仍然只在拥有本地 Run 状态的环境中执行，
-因为它读取 `.specify/delivery/<run>/runtime/state.json`。其 telemetry 区域记录流程
-耗时、重复检查、人工介入和有界修复效率。这些模板校验已记录的内容和运行时传输，
-不声称执行了模型。
+在项目已有的同一 PR/MR 中交付实现、已批准 ADR、实际检查、Review 和 CI。本地只读检查
+验证报告与候选，但不替代仓库 CI 或合并结果，也不声称执行了模型。
 
 发布后 Workflow 位于 `.github/workflows/post-release-verify.yml`。它会在 Release
 发布事件后运行，也由 **Release distribution** 在发布完成后显式调度，或者手动
@@ -138,7 +130,7 @@ Smoke 记录都存在时，工具才允许标记对照已执行。仓库内
 
 根目录 README 是入口页，不是变更记录：
 
-- **一条事实一个 owner。** Runtime、产物、安装和发布细节留在各自文档里，README
+- **一条事实一个 owner。** 交付、产物、安装和发布细节留在各自文档里，README
   只保留一句结论加链接。
 - **只描述当前行为。** “从 X 起……”属于 `CHANGELOG.md`；README 写现在成立什么。
 - **替换，不追加。** 新结论替换它作废的段落；`_check_readme_structure` 中的节清单
