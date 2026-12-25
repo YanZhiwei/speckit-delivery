@@ -226,8 +226,9 @@ steps:
       args: >-
         lane=feature delivery_run={{ inputs.delivery_run }} scope=outgoing-diff
         runtime_stage=review runtime_result=.specify/delivery/{{ inputs.delivery_run }}/runtime/result-review.json
-        {{ inputs.spec }} Review the entire Feature against its approved Story target.
-        Use the actual Story acceptance checks and project-required tests as evidence.
+        {{ inputs.spec }} Review the entire Feature against the target bound in the
+        pending Core Review input. Use the actual Story acceptance checks and
+        project-required tests as evidence.
         Include the exact ADR dispositions for the final decision; use an empty map
         when none changed. Do not dispatch separate Quality/Standards or Evidence,
         synthesize owner receipts, make fixes, or publish.

@@ -29,6 +29,7 @@
 ### 修复
 
 - 绑定 Run 的目标 ref 发生移动或传入不一致时，在 Review 前阻断，避免静默改用另一条基线。
+- 安全的 fast-forward 恢复继续使用已批准的 Core Review 目标，并在 closeout 或可选 PR 关联时阻断目标竞态。
 - 在 Spec Gate 前校验 Core Story 标题，在 Story handoff 前校验 Task 到 Story 的归属和连续性。
 - 干净 Bundle 安装保持官方 Spec Kit 规划模板和渲染命令不变。
 - 区分 Windows shell 步骤失败和 Workflow Gate 暂停，并保留同一 engine Run 供恢复。

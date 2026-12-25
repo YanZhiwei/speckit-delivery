@@ -600,14 +600,29 @@ processes can be skipped. Project-required approvals remain mandatory.
 New ordinary Feature work freezes `init --lane feature --story-mode --core-flow`.
 The native Spec and Plan gates remain. Decision Context is the only default
 pre-Spec enrichment; provide applicable Harness/docs/ADR references without
-copying their policy. `story-prepare` validates the approved Spec/Plan/Tasks,
-checks the current Feature branch and local target, and records the exact
-`core_execution_identity` and `execution_head` without fabricating a second
-approval or performing Git writes. Ralph's Story transitions retain their own
-acceptance evidence and exact commit binding.
+copying their policy. When Workflow supplies `target_ref`, Runtime stores the
+canonical `delivery_target` ref, target head, and merge base at init. Story
+handoff and every later target-aware check reuse that binding; a moved target
+blocks the Run instead of being silently re-resolved. `story-prepare` validates
+the approved Spec/Plan/Tasks, checks the current Feature branch and frozen
+local target, and records the exact `core_execution_identity` and
+`execution_head` without fabricating a second approval or performing Git writes.
+Ralph's Story transitions retain their own acceptance evidence and exact commit
+binding.
 
 `begin --stage review` is the single Core completion audit before dispatch:
 it requires a clean candidate and verifies every Story implementation receipt.
+The Story handoff and receipts keep their original execution base. The pending
+`core_review_target` binds the outgoing Review to the Story's named target ref,
+its `target_head`, and its `merge_base` with the candidate. A new Run with a
+`delivery_target` must still match its frozen ref and head. A legacy Core Run
+without that binding may accept a target advance when it descends from the Story
+base and the candidate merges cleanly. If Git cannot verify a clean merge,
+integrate the target on the original Feature branch and resolve any conflicts
+before Review. A rewritten target requires an explicit planning recovery. If
+the target moves again before closeout or PR association, obtain a fresh
+outgoing Review and human decision. The original Story handoff, receipts, and
+repair attempts remain intact.
 Do not add a separate post-Ralph `task-implementation` dispatch. The outgoing
 Review uses actual Story verification and any project-required results. Core
 mode does not require separate Quality/Standards owner receipts.
