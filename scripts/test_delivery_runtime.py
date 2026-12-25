@@ -2875,7 +2875,28 @@ except api['ProtocolError'] as exc:
         pending = runtime.begin("review")
         review = {**self.review_data(runtime), "adr_dispositions": {name: "accepted"}}
         self.result_file(runtime, pending, "pass", review)
+        story_entry = (runtime.local / "story-entry.json").read_bytes()
+        story_receipt = closure._story_path("US1").read_bytes()
+
+        self.git("switch", "--quiet", "adr-target")
+        self.write("upstream.txt", "advance the publication target\n")
+        advanced = self.commit("advance target during Review")
+        self.git("switch", "--quiet", entry["execution_branch"])
+        self.assertEqual(runtime.status()["review_recovery"]["status"], "stale-pending")
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "target binding"):
+            runtime.record("review")
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "Pending Core Feature Review inputs changed"):
+            runtime.begin("review", resume=True)
+        renewed = runtime.begin("review", restart=True)
+        self.assertNotEqual(renewed["ticket"], pending["ticket"])
+        self.assertEqual(renewed["core_review_target"], {
+            "target_ref": "refs/heads/adr-target", "target_head": advanced, "merge_base": entry["base_head"],
+        })
+        review["core_review_target"] = renewed["core_review_target"]
+        self.result_file(runtime, renewed, "pass", review)
         runtime.record("review")
+        self.assertEqual((runtime.local / "story-entry.json").read_bytes(), story_entry)
+        self.assertEqual(closure._story_path("US1").read_bytes(), story_receipt)
         runtime.present("review", [])
         runtime.decide("review", "approve", "user-reply", "Approve this Review and accept ADR-001.")
 
@@ -2897,7 +2918,9 @@ except api['ProtocolError'] as exc:
         adr.write_bytes(accepted)
         final_head = self.commit("record approved ADR metadata")
         self.assertIn("core-finish", runtime.status()["next_action"])
-        self.assertEqual(runtime.core_finish(apply_reviewed_adrs=True)["candidate_head"], final_head)
+        ready = runtime.core_finish(apply_reviewed_adrs=True)
+        self.assertEqual(ready["candidate_head"], final_head)
+        self.assertEqual(ready["target_head"], advanced)
         self.assertEqual(runtime.status()["status"], "ready-for-pr")
 
         observation = {"head_revision": final_head, "head_ref": entry["execution_branch"],
@@ -2908,6 +2931,37 @@ except api['ProtocolError'] as exc:
             self.assertEqual(runtime.pr_link("42")["status"], "pr-waiting")
             self.assertEqual(runtime.pr_refresh()["status"], "pr-merged")
         self.assertEqual(runtime.status()["status"], "pr-merged")
+
+        self.git("switch", "--quiet", "adr-target")
+        self.write("upstream.txt", "advance again\n")
+        self.commit("advance target after approved closeout")
+        self.git("switch", "--quiet", entry["execution_branch"])
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "Core Review target advanced"):
+            runtime.core_finish(apply_reviewed_adrs=True)
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "Core Review target changed since closeout"):
+            runtime.pr_link("42")
+        state = runtime.load()
+        legacy_candidate = {key: value for key, value in state["pr_candidate"].items() if key != "target_head"}
+        self.assertFalse(runtime._pr_candidate_target_current(state, legacy_candidate))
+        self.assertEqual(runtime.status()["status"], "pr-merged")
+
+    def test_core_review_target_blocks_conflicts_and_a_rewritten_target(self) -> None:
+        runtime = RUNTIME.Runtime(self.root, "check-review-target")
+        story_base = self.git("rev-parse", "HEAD").stdout.strip()
+        entry = {"target_ref": "refs/heads/feature-target", "base_head": story_base}
+        self.git("branch", "feature-target")
+        self.write("src/app.py", "VALUE = 2\n")
+        candidate = self.commit("feature changes the value")
+        self.git("switch", "--quiet", "feature-target")
+        self.write("src/app.py", "VALUE = 3\n")
+        self.commit("target changes the same value")
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "Cannot verify a clean merge"):
+            runtime._core_review_target(entry, candidate, check_merge=True)
+
+        unrelated = self.git("commit-tree", f"{story_base}^{{tree}}", "-m", "unrelated target").stdout.strip()
+        self.git("update-ref", entry["target_ref"], unrelated)
+        with self.assertRaisesRegex(RUNTIME.ProtocolError, "not a fast-forward"):
+            runtime._core_review_target(entry, candidate, check_merge=True)
 
     def test_story_handoff_has_unique_ownership_and_order_without_a_dependency_graph(self) -> None:
         runtime = RUNTIME.Runtime(self.root, "ordered-stories")
