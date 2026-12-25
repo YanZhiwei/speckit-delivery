@@ -9,7 +9,7 @@ policy_sources:
 
 # Each named standard must state who decides it and how the decision is
 # evidenced. `quality` is for mechanical checks; `review`, `simplify`, and
-# `adr` are semantic mechanisms. The delivery doctor blocks unowned rules.
+# `adr` are semantic mechanisms. Every configured rule names an owner and mechanism.
 standards: []
 # - id: router-service-boundary
 #   owner: review

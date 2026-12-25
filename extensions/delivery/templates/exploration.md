@@ -1,7 +1,8 @@
 # Exploration and scope packet
 
-Use this format for `speckit.delivery.explore`. Replace placeholders with read
-evidence; remove example paths rather than presenting them as repository facts.
+Use this guidance for native Feature planning and context handoff. Replace
+placeholders with read evidence; remove example paths rather than presenting
+them as repository facts.
 
 ## Request and investigation
 
@@ -349,7 +350,8 @@ these references apply to the reproduced defect:
 
 ### ADR disposition in Bugfix
 
-For each applicable ADR, record its path or ID, relevant clause, disposition,
+Only Git-tracked ADR records are applicable decisions; an untracked draft or abandoned leftover is
+not an ADR and cannot be recorded as Reference only. For each applicable ADR, record its path or ID, relevant clause, disposition,
 reason, and the code or regression evidence used to check it. If no ADR applies,
 record that result after checking the configured decision roots. Use one of these
 proposed dispositions:
@@ -388,9 +390,10 @@ verification using these columns, or a short entry with the same facts:
 | --- | --- | --- | --- |
 | <chosen boundary, mechanism, or constraint> | <verified code, ADR, or research reference> | <outcome below and why> | <affected path, observable behavior, and test/check> |
 
-- **Reference only.** Cite each active ADR that the design follows and keep its
-  governing file in the design inputs. A local implementation choice can stay
-  in Plan.
+- **Reference only.** Cite each active, Git-tracked ADR that the design follows and keep its
+  governing file in the design inputs. An untracked file is not a governing reference: track the
+  accepted record, or keep only this run's Proposed ADR baseline as a draft. A local
+  implementation choice can stay in Plan.
 - **Amend explanation.** Name the existing ADR path, section, and durable
   clarification. Preserve the accepted decision, rationale, status, and
   authority. For a record intentionally edited by a Story, anchor the existing
@@ -440,7 +443,8 @@ compatibility/migration/security risks, and differences from the approved scope.
 Include the architecture checkpoint below in the same plan and approval. Plan
 records its actual path in the canonical exploration packet. Write exactly one
 literal `ADR_CHANGE: required` or `ADR_CHANGE: none` line in the Plan, outside
-code fences, with a short rationale and applicable existing ADR references.
+code fences, with a short rationale and applicable existing Git-tracked ADR
+references.
 Use Decision Propose's ADR-worthy criteria. Reusing a governing ADR, editing a
 documented setting, or making a local implementation choice is not a reason to
 create an ADR. Unresolved material decisions return to Plan, not `none`.

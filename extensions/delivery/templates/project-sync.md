@@ -331,10 +331,10 @@ Report inline unless an existing project evidence owner requests a record.
 Use `DOCUMENTATION_OWNERS` to report each role's existing/equivalent/approved-new
 path or gap/omission reason. Use `GATE_COVERAGE` for the inventory's rule/source,
 affected paths, native owner/definition, obligation, execution state and actual
-evidence or limitation. These are native report sections, not new config keys,
-runtime receipts or independently persisted state.
-Installation/bootstrap/sync maintenance does not create a Feature, delivery run,
-runtime ticket, task queue, or parallel evidence ledger. Do not commit, push,
+evidence or limitation. These are native report sections, not new config keys or
+independently persisted state.
+Installation/bootstrap/sync maintenance does not create a Feature, task queue,
+or parallel evidence ledger. Do not commit, push,
 publish, install/upgrade, modify remote settings, or repair product source without
 separate authorization.
 

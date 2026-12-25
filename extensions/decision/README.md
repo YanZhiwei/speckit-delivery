@@ -22,8 +22,8 @@ without adopting Cosmos SDK's separate consensus workflow or changelog section.
 ## Commands
 
 - `speckit.decision.context`: retrieve governing decisions before specification and planning.
-- `speckit.decision.propose`: extract and template an ADR-worthy decision from native planning files without accepting it. Governed legacy callers may also request their pre-gate design snapshot.
+- `speckit.decision.propose`: extract and template an ADR-worthy decision from native planning files without accepting it. Callers may also request their pre-gate design snapshot when needed.
 - `speckit.decision.finalize`: reconcile the final decision with reviewed code at HEAD.
 - `speckit.decision.check`: detect broken links, stale citations, contradictory active decisions, and implementation drift.
 
-Final ADRs are self-contained and never depend on ignored `spec.md`, `plan.md`, task IDs, review rounds, or conversation history.
+Final ADRs are self-contained and never depend on ignored `spec.md`, `plan.md`, task IDs, review rounds, or conversation history. Only Git-tracked ADR records are durable decisions; an untracked file under a configured root is a local draft or abandoned leftover, not an active governing reference.

@@ -2,9 +2,9 @@ schema_version: "1.0"
 workflow:
   id: "feature-delivery"
   name: "Spec Kit Feature Delivery"
-  version: "0.12.0"
+  version: "0.12.1"
   author: "Yan Zhiwei"
-  description: "Native Spec Kit planning, Ralph Story execution, and optional ADR closeout."
+  description: "Native Spec Kit planning, Ralph Story execution, independent Review, and approved ADR closeout."
 
 requires:
   speckit_version: ">=1.2.3"
@@ -15,7 +15,7 @@ inputs:
   delivery_run:
     type: string
     required: true
-    prompt: "Unique delivery run id (safe single path segment; reuse on resume)"
+    prompt: "Safe single path segment for local context and reports; reuse on resume"
   spec:
     type: string
     required: true
@@ -31,76 +31,66 @@ inputs:
   runtime_python:
     type: string
     default: "python"
-    prompt: "Verified Python 3.11+ invocation (for example python, python3, or py -3 on Windows)"
+    prompt: "Python 3.11+ invocation for read-only checks (python, python3, or py -3)"
   with_clarify:
     type: boolean
     default: false
     prompt: "Run native Clarify for a material ambiguity?"
 
 steps:
-  - id: runtime-init
-    type: shell
-    run: >-
-      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} init
-      --run {{ inputs.delivery_run }} --lane feature --story-mode --core-flow --target-ref {{ inputs.target_ref }}
-
   - id: decision-discover
     command: speckit.decision.context
+    capture: true
     integration: "{{ inputs.integration }}"
     input:
       args: >-
         mode=discover lane=feature delivery_run={{ inputs.delivery_run }} {{ inputs.spec }}
-        Read applicable AGENTS.md, the Constitution, the SDD Harness and project
-        documentation entries, and existing ADRs. In decision-context.md cite only
-        relevant paths/sections, ADR IDs/status, and constraints for this request.
-        Map affected paths to applicable language conventions and their receiving
-        stages using Applicable language conventions in the installed
-        .specify/extensions/delivery/templates/exploration.md. Distinguish inputs
-        for Spec/acceptance from design and verification inputs.
-        Do not duplicate source documents or create an exploration report or approval.
+        Read applicable AGENTS.md, the Constitution, SDD Harness, maintained project
+        documentation, and Git-tracked ADRs. Write only relevant references and
+        constraints to .specify/delivery/{{ inputs.delivery_run }}/decision-context.md.
+        Follow Applicable language conventions in the installed
+        .specify/extensions/delivery/templates/exploration.md, mapping affected
+        paths to Spec/acceptance, design, and verification inputs. Keep the native
+        source documents authoritative and surface conflicts or missing inputs.
 
   - id: specify
     command: speckit.specify
+    capture: true
     integration: "{{ inputs.integration }}"
     input:
       args: >-
         lane=feature delivery_run={{ inputs.delivery_run }} {{ inputs.spec }}
         Read .specify/delivery/{{ inputs.delivery_run }}/decision-context.md and
-        the applicable Harness, project-documentation and ADR excerpts it links.
-        Use the path-scoped language guidance relevant to observable behavior
-        and acceptance. Cite applicable sources in the official Spec structure
-        under Native Feature artifacts in
-        .specify/extensions/delivery/templates/exploration.md. Keep native
-        Spec/Checklist ownership. Write only
-        FEATURE_DIR: <project-relative-directory> to this run's
-        .specify/delivery/{{ inputs.delivery_run }}/runtime/feature-binding.md
-        once the real Feature directory is known; never guess or copy the Spec.
+        its applicable project sources. Use path-scoped language guidance for
+        observable behavior and acceptance. Follow Native Feature artifacts in
+        .specify/extensions/delivery/templates/exploration.md. Core owns the real
+        Feature directory, Spec, and Checklist. Return the actual project-relative
+        FEATURE_DIR and Spec path from Core's result; never derive a Feature path
+        from delivery_run or select a recent directory. Stop on critical gaps.
 
-  - id: runtime-bind-feature
+  - id: feature-context
+    command: speckit.delivery.route
+    capture: true
+    integration: "{{ inputs.integration }}"
+    input:
+      args: |-
+        action=write-feature-context lane=feature delivery_run={{ inputs.delivery_run }}
+        request={{ inputs.spec }}
+        Write .specify/delivery/{{ inputs.delivery_run }}/context.md using the actual
+        Core Specify result below. Verify the referenced spec.md exists. Include
+        exactly one literal FEATURE_DIR: <project-relative-directory> line, a short
+        scope/acceptance summary, links to the original Spec/Checklist and decision
+        context, and the applicable input references. This is a handoff document;
+        Core's native files own requirements and tasks. Stop if Core's actual path
+        is missing or ambiguous instead of guessing.
+        Core Specify result:
+        {{ steps.specify.output.stdout }}
+
+  - id: feature-directory
     type: shell
     run: >-
-      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} bind
-      --run {{ inputs.delivery_run }} --feature-from-packet .specify/delivery/{{ inputs.delivery_run }}/runtime/feature-binding.md
-
-  - id: spec-present
-    type: shell
-    output_format: json
-    run: >-
-      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} present
-      --run {{ inputs.delivery_run }} --name scope --binding spec --show-original
-
-  - id: spec-gate
-    type: gate
-    show_file: "{{ steps.spec-present.output.data.show_file }}"
-    message: "Review the original Feature Spec and acceptance criteria before planning. Resolve material ambiguities in the native Core flow."
-    options: [approve, reject]
-    on_reject: abort
-
-  - id: spec-decide
-    type: shell
-    run: >-
-      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} decide
-      --run {{ inputs.delivery_run }} --name scope --source workflow-gate --workflow-step spec-gate --choice {{ steps.spec-gate.output.choice }}
+      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_check.py feature-dir
+      --context .specify/delivery/{{ inputs.delivery_run }}/context.md
 
   - id: clarify-if-requested
     type: if
@@ -108,160 +98,219 @@ steps:
     then:
       - id: clarify
         command: speckit.clarify
+        capture: true
         integration: "{{ inputs.integration }}"
-        input: { args: "lane=feature delivery_run={{ inputs.delivery_run }} {{ inputs.spec }} Resolve only material ambiguities in the bound Feature Spec; do not invent user answers or expand the approved scope." }
+        input:
+          args: >-
+            lane=feature delivery_run={{ inputs.delivery_run }}
+            feature_dir={{ steps.feature-directory.output.stdout }} {{ inputs.spec }}
+            Read this run's context.md and clarify the actual native Spec. Resolve
+            material ambiguity with real user answers. Update the context's scope
+            summary and links to match the clarified Spec before the scope gate.
+            Stop for missing answers; preserve Core's artifact ownership.
+
+  - id: spec-gate
+    type: gate
+    show_file: ".specify/delivery/{{ inputs.delivery_run }}/context.md"
+    message: "Review the scope summary and linked original Spec/Checklist, including any Clarify changes. Approve the feature and acceptance criteria before planning. Unresolved material ambiguity blocks approval."
+    options: [approve, reject]
+    on_reject: abort
 
   - id: plan
     command: speckit.plan
+    capture: true
     integration: "{{ inputs.integration }}"
     input:
       args: >-
-        lane=feature delivery_run={{ inputs.delivery_run }} {{ inputs.spec }}
-        Use the bound Feature, actual project policy and
-        .specify/delivery/{{ inputs.delivery_run }}/decision-context.md. Recheck
-        the ADRs governing this Plan; surface conflicts instead of designing
-        around them. Follow Native Feature artifacts, Feature design decisions
-        and research, and Applicable language conventions in the installed
-        .specify/extensions/delivery/templates/exploration.md. Confirm the affected
-        paths and document each applicable rule, design response, and check or
-        Review owner in plan.md. Use Harness facts for the native quickstart.md
-        validation guide. Document each ADR disposition and its verification and
-        keep the literal ADR_CHANGE marker. List exact live governing files in this run's
-        runtime/design-inputs.json paths array. For a planned ADR amendment,
-        record the immutable governing reference in the original Plan as specified
-        by that contract. Keep design evidence in the native supporting files.
+        lane=feature delivery_run={{ inputs.delivery_run }}
+        feature_dir={{ steps.feature-directory.output.stdout }}
+        scope_approval={{ steps.spec-gate.output.choice }} {{ inputs.spec }}
+        Read this run's context.md and decision-context.md and the actual approved
+        Spec. Follow Native Feature artifacts, Feature design decisions and
+        research, and Applicable language conventions in
+        .specify/extensions/delivery/templates/exploration.md. Recheck governing
+        Git-tracked ADRs and surface conflicts. Document each applicable rule,
+        design response, and check or Review owner in plan.md. Use Harness facts
+        for the native quickstart.md validation guide. Record each ADR disposition
+        and its verification, with exactly one literal ADR_CHANGE: required or
+        ADR_CHANGE: none outside fences. For planned amendments, cite the immutable
+        governing reference in the original Plan. Keep research, interfaces, data
+        models, and design evidence in Core's actual supporting files.
 
   - id: adr-proposal-needed
     type: shell
     run: >-
-      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} needs
-      --run {{ inputs.delivery_run }} --kind adr-proposal
+      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_check.py adr-plan
+      --file "{{ steps.feature-directory.output.stdout }}/plan.md"
 
   - id: adr-proposal-if-needed
     type: if
-    condition: "{{ steps.adr-proposal-needed.output.stdout == 'true' }}"
+    condition: "{{ 'true' in steps.adr-proposal-needed.output.stdout }}"
     then:
       - id: decision-propose
         command: speckit.decision.propose
+        capture: true
         integration: "{{ inputs.integration }}"
         input:
           args: >-
-            lane=feature delivery_run={{ inputs.delivery_run }} snapshot_owner=delivery {{ inputs.spec }}
-            Read the actual bound Spec/Plan and current Decision Context. Establish
-            only the required Proposed records and add their exact paths to the
-            existing runtime/design-inputs.json. Do not make a commit or approve them.
+            lane=feature delivery_run={{ inputs.delivery_run }}
+            feature_dir={{ steps.feature-directory.output.stdout }} {{ inputs.spec }}
+            Read the actual Spec/Plan and this run's context.md and decision-context.md.
+            Establish only the Proposed ADRs required by the Plan; link their exact
+            paths from the Plan. Keep them Proposed for design review and implementation.
 
-  - id: design-present
-    type: shell
-    output_format: json
-    run: >-
-      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} present
-      --run {{ inputs.delivery_run }} --name design --show-original
-      --input .specify/delivery/{{ inputs.delivery_run }}/decision-context.md
-      --file .specify/delivery/{{ inputs.delivery_run }}/runtime/design-inputs.json
+  - id: design-context
+    command: speckit.delivery.route
+    capture: true
+    integration: "{{ inputs.integration }}"
+    input:
+      args: >-
+        action=record-design lane=feature delivery_run={{ inputs.delivery_run }}
+        feature_dir={{ steps.feature-directory.output.stdout }} {{ inputs.spec }}
+        Update this run's context.md with a concise design summary and exact links
+        to the actual Plan, research, data model, contracts, quickstart, governing
+        project inputs, and required Proposed ADRs. Preserve FEATURE_DIR. Verify
+        required inputs exist and surface unresolved critical gaps before the gate.
+        Keep design content in its original files; this document records references,
+        not another approval record or execution queue.
 
   - id: plan-gate
     type: gate
-    show_file: "{{ steps.design-present.output.data.show_file }}"
-    message: |-
-      Review the original Plan and its exact supporting inputs. This decision does not authorize Git mutations, PR publication, or accepting a Proposed ADR.
-      {{ steps.design-present.output.data.input_paths }}
+    show_file: ".specify/delivery/{{ inputs.delivery_run }}/context.md"
+    message: "Review the design summary and linked original Plan, supporting files, governing inputs, and Proposed ADRs. Approve this design before task generation. Proposed ADR acceptance and publication require their later decisions."
     options: [approve, reject]
     on_reject: abort
-
-  - id: design-decide
-    type: shell
-    run: >-
-      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} decide
-      --run {{ inputs.delivery_run }} --name design --source workflow-gate --workflow-step plan-gate --choice {{ steps.plan-gate.output.choice }}
 
   - id: tasks
     command: speckit.tasks
+    capture: true
     integration: "{{ inputs.integration }}"
     input:
       args: >-
-        lane=feature delivery_run={{ inputs.delivery_run }} {{ inputs.spec }}
-        Generate the sole queue from the approved bound Core artifacts. Assign each
-        Task one existing User Story in its contiguous execution block; give shared
-        setup or polish work one explicit owner for a multi-Story Feature. Carry
-        the approved ADR amendment paths and decision-specific checks into the
-        tasks of their owning Story. Link the applicable Plan language constraints
-        and verification from each affected task, scoped to its paths. Reference
-        applicable quickstart.md scenarios. Follow Native Feature artifacts in
-        .specify/extensions/delivery/templates/exploration.md. Keep the native
-        queue format, Task IDs, paths, and required verification. Do not generate
-        a Slice or separate Story order file.
-
-  # Keep the approved target explicit at the process boundary; Runtime still
-  # verifies the persisted Workflow input and rejects a moved or invalid ref.
-  - id: story-handoff
-    type: shell
-    output_format: json
-    run: >-
-      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} story-prepare
-      --run {{ inputs.delivery_run }} --target-ref {{ inputs.target_ref }}
+        lane=feature delivery_run={{ inputs.delivery_run }}
+        feature_dir={{ steps.feature-directory.output.stdout }}
+        design_approval={{ steps.plan-gate.output.choice }} {{ inputs.spec }}
+        Read this run's context.md and approved native Spec/Plan. Generate the sole
+        queue in Core's actual tasks.md, assigning each Task one existing User Story
+        in its contiguous execution block, including one explicit owner for shared
+        setup/polish. Carry approved ADR amendment paths and decision-specific checks
+        into owning Stories. Link Plan language constraints and verification from
+        each affected task, scoped to its paths, and applicable quickstart.md scenarios.
+        Follow Native Feature artifacts in
+        .specify/extensions/delivery/templates/exploration.md. Keep the native queue
+        format, Task IDs, paths, and required verification; stop on coverage gaps.
 
   - id: ralph
     command: speckit.ralph.run
+    capture: true
     integration: "{{ inputs.integration }}"
     input:
       args: >-
-        lane=feature delivery_run={{ inputs.delivery_run }} {{ inputs.spec }}
-        Use Core-profile Story execution on the already verified Feature branch and
-        current worktree. Execute the existing Story blocks in order and make one
-        locally authorized commit after each Story passes its acceptance checks.
-        Do not publish or create another worktree.
+        lane=feature delivery_run={{ inputs.delivery_run }}
+        feature_dir={{ steps.feature-directory.output.stdout }} target_ref={{ inputs.target_ref }}
+        design_approval={{ steps.plan-gate.output.choice }} {{ inputs.spec }}
+        Read this run's context.md and the actual approved Spec/Plan/Tasks. Execute
+        the native contiguous Story blocks in order on the Feature branch and current
+        worktree. Tasks remain the sole progress queue. Run actual Story acceptance
+        and project-required checks, then commit each completed Story under existing
+        local Git authorization, preserving unrelated work and normal Git hooks.
+        Stop on failed checks, unclear authorization, or material scope/design drift.
+        Return actual checks, results, commits, and remaining gaps in captured output.
 
-  # Review admission audits the complete Story candidate before any reviewer dispatch.
-  - id: review-initial-begin
+  - id: candidate-before-review
     type: shell
+    output_format: json
     run: >-
-      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} begin
-      --run {{ inputs.delivery_run }} --stage review
+      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_check.py candidate
+      --target-ref "{{ inputs.target_ref }}"
 
   - id: review-initial
     command: speckit.review.run
+    capture: true
     integration: "{{ inputs.integration }}"
     input:
-      args: >-
+      args: |-
         lane=feature delivery_run={{ inputs.delivery_run }} scope=outgoing-diff
-        runtime_stage=review runtime_result=.specify/delivery/{{ inputs.delivery_run }}/runtime/result-review.json
-        {{ inputs.spec }} Review the entire Feature against the target bound in the
-        pending Core Review input. Use the actual Story acceptance checks and
-        project-required tests as evidence.
-        Include the exact ADR dispositions for the final decision; use an empty map
-        when none changed. Do not dispatch separate Quality/Standards or archive
-        work, synthesize owner receipts, make fixes, or publish.
+        feature_dir={{ steps.feature-directory.output.stdout }} target_ref={{ inputs.target_ref }}
+        report=.specify/delivery/{{ inputs.delivery_run }}/review.md {{ inputs.spec }}
+        Review the entire clean committed Feature independently against the actual
+        Spec/Plan/Tasks, governing project sources, and target diff. Use actual Story
+        acceptance and project-required checks; run additional checks for concrete
+        gaps. Include standards in this same six-dimensional Review. Write the native
+        report at the supplied path with exactly one REVIEW_VERDICT: pass|blocked|incomplete
+        and a literal head: <full reviewed Git SHA>. Record exact ADR dispositions for
+        the final decision, including none when no ADR changed. Missing required
+        coverage or independence is incomplete. Keep findings and remaining gaps explicit.
+        Ralph output:
+        {{ steps.ralph.output.stdout }}
 
-  - id: review-initial-record
+  - id: review-ready
     type: shell
     run: >-
-      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} record
-      --run {{ inputs.delivery_run }} --stage review
-
-  - id: review-present
-    type: shell
-    output_format: json
-    run: >-
-      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} present
-      --run {{ inputs.delivery_run }} --name review
+      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_check.py review-pass
+      --file ".specify/delivery/{{ inputs.delivery_run }}/review.md"
 
   - id: review-gate
     type: gate
-    show_file: "{{ steps.review-present.output.data.review_report }}"
-    message: "Approve the current passing Review and the exact ADR dispositions it lists, if any. This decision does not authorize publishing the branch."
+    show_file: ".specify/delivery/{{ inputs.delivery_run }}/review.md"
+    message: "Approve the complete passing independent Review and the exact ADR dispositions it names, if any. Reject unresolved blockers, incomplete coverage, or unapproved redesign. This decision authorizes only the listed ADR closeout, not branch publication."
     options: [approve, reject]
     on_reject: abort
 
-  - id: review-decide
+  - id: adr-changes
     type: shell
     run: >-
-      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} decide
-      --run {{ inputs.delivery_run }} --name review --source workflow-gate --workflow-step review-gate --choice {{ steps.review-gate.output.choice }}
+      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_check.py adr-changed
+      --target-ref "{{ inputs.target_ref }}" --lane feature
 
-  - id: core-finish
+  - id: adr-closeout-if-needed
+    type: if
+    condition: "{{ 'true' in steps.adr-changes.output.stdout }}"
+    then:
+      - id: decision-finalize
+        command: speckit.decision.finalize
+        capture: true
+        integration: "{{ inputs.integration }}"
+        input:
+          args: >-
+            lane=feature delivery_run={{ inputs.delivery_run }}
+            feature_dir={{ steps.feature-directory.output.stdout }}
+            review=.specify/delivery/{{ inputs.delivery_run }}/review.md
+            review_approval={{ steps.review-gate.output.choice }} {{ inputs.spec }}
+            Reconcile only the exact reviewed ADRs and approved dispositions against
+            the implementation at HEAD. Apply only their approved lifecycle metadata.
+            Preserve the accepted decision and rationale; material content changes
+            require fresh independent Review and its human decision before closeout.
+      - id: decision-check
+        command: speckit.decision.check
+        capture: true
+        integration: "{{ inputs.integration }}"
+        input:
+          args: >-
+            lane=feature delivery_run={{ inputs.delivery_run }} scope=changed
+            target_ref={{ inputs.target_ref }}
+            review=.specify/delivery/{{ inputs.delivery_run }}/review.md {{ inputs.spec }}
+            Verify the reviewed ADR dispositions and actual implementation. Stop on
+            any lifecycle, authority, or content mismatch before committing closeout.
+      - id: commit-adr-closeout
+        command: speckit.delivery.route
+        capture: true
+        integration: "{{ inputs.integration }}"
+        input:
+          args: >-
+            action=commit-candidate lane=feature delivery_run={{ inputs.delivery_run }}
+            target_ref={{ inputs.target_ref }}
+            review=.specify/delivery/{{ inputs.delivery_run }}/review.md
+            review_approval={{ steps.review-gate.output.choice }} {{ inputs.spec }}
+            Commit only the exact approved ADR metadata changes under existing local
+            Git authorization. Preserve unrelated work and run hooks normally.
+            If hooks or any content change affect the reviewed implementation, stop
+            for affected verification and a fresh Review rather than claiming readiness.
+
+  - id: candidate-ready
     type: shell
     output_format: json
     run: >-
-      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} core-finish
-      --run {{ inputs.delivery_run }} --apply-reviewed-adrs
+      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_check.py candidate
+      --target-ref "{{ inputs.target_ref }}"
+      --review ".specify/delivery/{{ inputs.delivery_run }}/review.md"

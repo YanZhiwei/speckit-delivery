@@ -83,20 +83,14 @@ def check_delivery_install(
             "commands/speckit.delivery.init.md",
             "commands/speckit.delivery.sync.md",
             "commands/speckit.delivery.route.md",
-            "commands/speckit.delivery.doctor.md",
-            "commands/speckit.delivery.explore.md",
+            "commands/speckit.delivery.lightweight.md",
             "commands/speckit.delivery.method.md",
-            "commands/speckit.delivery.slice.md",
-            "commands/speckit.delivery.review-fix.md",
             "commands/speckit.delivery.pr-status.md",
-            "commands/speckit.delivery.context.md",
             "commands/speckit.delivery.audit.md",
             "commands/speckit.delivery.skill.md",
             "templates/exploration.md",
-            "templates/hooks.md",
+            "templates/lean-delivery.md",
             "templates/focused-audits.md",
-            "templates/slices.md",
-            "templates/bugfix-review-repair.md",
             "templates/repair-docs.md",
             "templates/method-adapter.md",
             "templates/method-design.md",
@@ -130,11 +124,8 @@ def check_delivery_install(
             "templates/skill-resources/playwright-cli/references/tracing.md",
             "templates/skill-resources/playwright-cli/references/video-recording.md",
             "templates/pull-request.md",
-            "templates/runtime.md",
-            "templates/core-adapter.md",
             "templates/language.md",
-            "scripts/delivery_runtime.py",
-            "scripts/delivery_tasks.py",
+            "scripts/delivery_check.py",
             "scripts/delivery_git_policy.py",
             "scripts/governance_template.py",
             "scripts/delivery_workflow.py",
@@ -156,7 +147,6 @@ def check_delivery_install(
         ),
         "ralph": (
             "commands/speckit.ralph.run.md",
-            "templates/slice-execution.md",
         ),
         "docs-sync": (
             "commands/speckit.docs-sync.run.md",
@@ -203,22 +193,11 @@ def check_delivery_install(
         ("speckit.delivery.sync", "user's actual approval before writing"),
         ("speckit.delivery.sync", "DOCUMENTATION_OWNERS:"),
         ("speckit.delivery.sync", "GATE_COVERAGE:"),
-        ("speckit.delivery.explore", "EXPLORATION_VERDICT"),
-        ("speckit.delivery.route", "presentation=summary"),
-        ("speckit.delivery.hook-explore", "inline Specify context"),
-        ("speckit.delivery.hook-plan-context", "inline Plan context"),
-        ("speckit.delivery.hook-design-check", "inline Tasks context"),
-        ("speckit.delivery.hook-brief", "inline implementation context"),
+        ("speckit.delivery.route", "delivery_check.py"),
         ("speckit.delivery.method", "METHOD_STATUS"),
         ("speckit.delivery.skill", "SKILL_ROUTE"),
         ("speckit.delivery.skill", "only owner that may create or change"),
-        ("speckit.delivery.doctor", "SKILL_ROUTES:"),
-        ("speckit.delivery.doctor", "verification-map.md"),
-        ("speckit.delivery.doctor", "PROJECT_READINESS:"),
         ("speckit.delivery.lightweight", "skill_routes.simplify"),
-        ("speckit.delivery.slice", "SLICE_PLAN_VERDICT"),
-        ("speckit.delivery.slice", "user story"),
-        ("speckit.delivery.slice", "real entry point"),
         ("speckit.delivery.pr-status", "PR_STATUS:"),
         ("speckit.docs-sync.package-readme", "PACKAGE_README_VERDICT"),
         ("speckit.docs-sync.package-readme", "README_STRUCTURE"),
@@ -233,11 +212,9 @@ def check_delivery_install(
         ("speckit.review.run", "architecture_maintainability"),
         ("speckit.review.run", "governance_traceability"),
         ("speckit.review.run", "root and path-scoped `AGENTS.md`"),
-        ("speckit.review.run", "must not create, update, or reference"),
-        ("speckit.delivery.review-fix", "REVIEW_FIX_STATUS"),
-        ("speckit.ralph.run", "REVIEW_VERDICT=pass"),
-        ("speckit.ralph.run", "skill_routes.implement"),
-        ("speckit.ralph.run", "ALL_TASKS_DONE"),
+        ("speckit.review.run", "separate Quality"),
+        ("speckit.ralph.run", "tasks.md"),
+        ("speckit.ralph.run", "skill_routes"),
         ("speckit.quality.brief", "QUALITY_BRIEF"),
         ("speckit.quality.brief", "TEST_REUSE:"),
         ("speckit.quality.brief", "ARCHITECTURE_ENTRY:"),
@@ -254,12 +231,6 @@ def check_delivery_install(
         if not rendered.is_file() or marker not in read_prompt(rendered):
             raise RuntimeError(f"{integration} command missing/stale: {name}")
 
-    # Doctor checks a resource owned by Review. The renderer rewrites bare
-    # extension-relative paths to the owning extension, so verify the rendered
-    # result names Review and resolves to the installed template.
-    doctor = rendered_command(project, integration, "speckit.delivery.doctor")
-    if not doctor.is_file():
-        raise RuntimeError(f"{integration} command missing: speckit.delivery.doctor")
     reviewer_template = project / ".specify/extensions/review/templates/reviewer.md"
     reviewer_path = ".specify/extensions/review/templates/reviewer.md"
     wrong_path = ".specify/extensions/delivery/templates/reviewer.md"
@@ -278,18 +249,6 @@ def check_delivery_install(
     for marker in ("User Story /", "Acceptance walkthrough", "Direction check", "架构与维护性审查"):
         if marker not in pr_template_text:
             raise RuntimeError(f"{integration} installed PR template missing: {marker}")
-    text = read_prompt(doctor)
-    if reviewer_path not in text or wrong_path in text:
-        raise RuntimeError(f"{integration} Doctor has a stale Reviewer path: {doctor}")
-    if (".specify/extensions/docs-sync/templates/package-readme.md" not in text
-            or ".specify/extensions/delivery/templates/package-readme.md" in text):
-        raise RuntimeError(f"{integration} Doctor has a stale Docs Sync template path: {doctor}")
-    for resource in ("readme-contract.md", "readme.md", "readme.zh-CN.md"):
-        correct = f".specify/extensions/docs-sync/templates/{resource}"
-        wrong = f".specify/extensions/delivery/templates/{resource}"
-        if correct not in text or wrong in text:
-            raise RuntimeError(f"{integration} Doctor lost the Docs Sync README owner: {resource}")
-
     setup = rendered_command(project, integration, "speckit.delivery.init")
     sync = rendered_command(project, integration, "speckit.delivery.sync")
     staging = rendered_command(project, integration, "speckit.ralph.run")
@@ -323,8 +282,7 @@ def check_delivery_install(
                 "**Engineering gate inventory.**",
             ),
         ),
-        (staging, ("--literal-pathspecs add -- <exact-eligible-paths>",
-                    "For standalone Ralph", "Keep ignored paths local.")),
+        (staging, ("tasks.md", "bypass hooks", "current branch")),
         (sync, (".specify/extensions/delivery/templates/project-sync.md",
                 "mode=check|apply", "target=all|sdd|harness",
                 "template-drift",
@@ -395,33 +353,12 @@ def check_router_entry(project: Path, integration: str) -> tuple[Path, Path | No
         raise RuntimeError(f"{integration} sd alias differs from the installed router")
     if host.arguments not in alias_text:
         raise RuntimeError(f"{integration} entry lost its native request argument")
-    runtime_reference = ".specify/extensions/delivery/scripts/delivery_runtime.py"
-    if runtime_reference not in router_text or runtime_reference not in alias_text:
-        raise RuntimeError(f"{integration} route/alias lost its installed runtime helper reference")
-    if "sync-artifacts --kind adr --json" not in alias_text:
+    if ".specify/extensions/delivery/scripts/delivery_check.py" not in router_text:
+        raise RuntimeError(f"{integration} route/alias lost its stateless delivery check reference")
+    if "sync-adr --json" not in alias_text:
         raise RuntimeError(f"{integration} route/alias lost the ADR sync entry")
-    source_route = (ROOT / "extensions/delivery/commands/speckit.delivery.route.md").read_text(
-        encoding="utf-8"
-    )
-    closure_markers = (
-        "task-closure",
-        "task_closure",
-        "audit_task_closure",
-        "all_tasks_done",
-        "all-tasks-done",
-        "task closure",
-    )
-    source_closure_markers = {
-        marker.lower()
-        for marker in closure_markers
-        if marker.lower() in source_route.lower()
-    }
-    if source_closure_markers and not any(
-        marker in alias_text.lower() for marker in source_closure_markers
-    ):
-        raise RuntimeError(
-            f"{integration} route/alias lost the installed task-closure guard reference"
-        )
+    if "delivery_runtime.py" in router_text:
+        raise RuntimeError(f"{integration} route/alias still references the removed Delivery Runtime")
     if host.skills:
         for entry in (router, alias):
             if entry is not None and not re.search(
@@ -693,7 +630,7 @@ def check_first_setup_git(project: Path, integration: str) -> bytes:
 
     bom = b"\xef\xbb\xbf"
     gitignore.write_bytes(bom + b"# BEGIN Spec Kit Delivery\n/.specify/workflows/runs/\n"
-                          b"/.specify/delivery/*/runtime/\n# END Spec Kit Delivery\n")
+                          b"# END Spec Kit Delivery\n")
     before_bom_apply = gitignore.read_bytes()
     run([*script, "apply", "--artifact-policy", "tracked"], project)
     if gitignore.read_bytes() != before_bom_apply:
@@ -707,24 +644,10 @@ def check_first_setup_git(project: Path, integration: str) -> bytes:
         raise RuntimeError("Git policy did not report the actual ignored tracked-mode queue")
 
     gitignore.write_bytes(tracked_rules)
-    delivery = project / ".specify/delivery"
-    delivery.mkdir(exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="policy-probe-", dir=delivery) as directory:
-        run_dir = Path(directory)
-        closures = run_dir / "runtime/task-closures"
-        closures.mkdir(parents=True)
-        (closures / "T001.json").write_text("{}\n", encoding="utf-8")
-        (run_dir / ".gitignore").write_text("!/runtime/\n/runtime/*\n!/runtime/task-closures/\n", encoding="utf-8")
-        failure = subprocess.run([*script, "check", "--artifact-policy", "tracked",
-                                  "--delivery-run", run_dir.name], cwd=project, capture_output=True, text=True)
-        if failure.returncode != 1 or "runtime/task-closures/T001.json" not in failure.stderr:
-            raise RuntimeError("Git policy did not detect a trackable closure in a known run")
-
-    gitignore.write_bytes(tracked_rules)
     entries = [
         rendered_command(project, integration, name).relative_to(project).as_posix()
         for name in ("speckit.delivery.route", "speckit.delivery.init",
-                     "speckit.delivery.sync", "speckit.delivery.doctor")
+                     "speckit.delivery.sync")
     ]
     shared_arguments = [argument for entry in entries for argument in ("--shared-path", entry)]
     run([*script, "check", "--artifact-policy", "tracked", *shared_arguments], project)
@@ -965,25 +888,20 @@ def main() -> int:
         original_ignore = check_first_setup_git(project, args.integration)
         original_attributes = (project / ".gitattributes").read_bytes()
         custom_config = config_path.read_text(encoding="utf-8").replace(
-            "max_review_fix_rounds: 3", "max_review_fix_rounds: 2"
+            "lightweight_review: pr", "lightweight_review: required"
         )
         config_path.write_text(
             custom_config + "\n# Project-owned setting: preserve this customization.\n",
             encoding="utf-8",
         )
         original_config = config_path.read_bytes()
-        installed_helper = project / ".specify/extensions/delivery/scripts/delivery_runtime.py"
-        run(
-            [
-                sys.executable,
-                str(ROOT / "scripts/test_runtime_install.py"),
-                "--project",
-                str(project),
-                "--helper",
-                str(installed_helper),
-            ],
+        installed_helper = project / ".specify/extensions/delivery/scripts/delivery_check.py"
+        checked = run(
+            [sys.executable, str(installed_helper), "--root", str(project), "sync-adr", "--json"],
             project,
         )
+        if json.loads(checked.stdout).get("scope") != "project":
+            raise RuntimeError("installed stateless delivery check did not inspect the project")
         if os.name == "nt" and args.integration == "opencode":
             run(
                 [

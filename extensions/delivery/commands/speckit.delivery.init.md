@@ -164,19 +164,9 @@ and CI own each run's actual delivery result.
   policy, or Delivery and Ralph disagree, present both values and their evidence
   for explicit resolution. Show any requested switch to `tracked` or
   `ephemeral` for approval. Record the selected value in both configurations.
-  For `ephemeral`, explain local resume and the need to transfer the original
-  inputs and runtime state when moving an active run to another worktree.
-- **Task closure mode.** Read `task_closure_mode` from the packaged
-  `config-template.yml` and an existing `delivery-config.yml`. For a new setup
-  use the packaged default `batch`: tasks and commits track implementation,
-  then final outgoing Quality, Standards, Review, and `batch-gate` record one
-  formal closure after code completion. Preserve an existing explicit
-  `batch` or `per-task` choice. If an existing project omits the key, retain
-  legacy `per-task` behavior unless the user explicitly approves changing it.
-  Batch mode supports `single` and `stacked` execution; an `integration` plan
-  requires `per-task` unless its approved base is one candidate checkout
-  containing every task commit. Explain this tradeoff instead of silently
-  switching an active run's mode; runtime `init` freezes the choice per run.
+  For `ephemeral`, explain that local scratch reports are not durable and
+  should not be relied on across worktrees; Git history and tracked native
+  documents remain authoritative.
 - **Shared Git rules.** From the project root use a verified Python 3.11+ invocation
   of `.specify/extensions/delivery/scripts/delivery_git_policy.py preview
   --artifact-policy <policy>`. Review the exact change to the SD-managed block in
@@ -217,7 +207,11 @@ and CI own each run's actual delivery result.
   installed tools, generated snapshots, product baseline fixes or remote changes.
   Preserve existing required checks and approved exceptions.
 
-In `delivery-config.yml` retain configured project choices. Wire existing or approved context paths, ADR paths, verification entry points, documentation sync settings, loop bounds, and active integration capability. Keep the ADR directory aligned with `decision-config.yml` and the documentation rules. Do not keep a stock context path that the project neither has nor plans to create.
+In `delivery-config.yml` retain configured project choices. Wire existing or
+approved context paths, ADR paths, verification entry points, documentation sync
+settings, Lightweight review policy, and active integration capability. Keep the
+ADR directory aligned with `decision-config.yml` and documentation rules. Do not
+keep a stock context path the project neither has nor plans to create.
 
 Include the shared project-sync contract's rule-owner map, active-host entry
 portability, host-instruction conflicts, and local/Quality/CI coverage matrix in
@@ -225,8 +219,6 @@ this same proposal. Default required shared host entries to tracked, not caches.
 Keep a verified explicit regeneration policy when already established. Separate
 existing drift repairs from opt-in new tooling, CI gates, remote settings, and
 product-code fixes; those are not implied by initialization.
-
-Also discover and record the delivery slicing/publication policy: whether the project can use native stacked pull requests, a merge queue, feature flags/kill switches, and branch protection that requires linear history. Draft `pr_slicing`, `slice_warn_files`, `slice_warn_lines`, `slice_requires_approval`, `stack_provider`, and `merge_policy` from verified project facts. Accept `pr_slicing: off|single|auto|stacked|integration`: `off` preserves one internal slice/one PR; `single` permits multiple risk-based internal review slices on the ordinary Ralph branch while keeping one eventual PR; `auto` derives the publication grouping before execution; `stacked` and `integration` request their protected topologies. Default to `pr_slicing: auto` with `slice: squash`, `final: merge-commit`, and `sync: merge`; leave a capability unset or explicitly `manual` when it cannot be verified. Do not assume GitHub stack support, flag infrastructure, or a merge queue exists.
 
 Discover the project's existing GitHub PR template (`pull_request_template`), if any, and record its path. If none exists, ask whether to install the packaged static fallback at `.github/pull_request_template.md`; only with explicit approval and `install_pull_request_template: true` may you create it. Never overwrite an existing template. State clearly that this static template affects the GitHub UI, while each change body is authored for the actual PR/MR.
 
@@ -278,13 +270,13 @@ README or `README_STRUCTURE: blocked` is a setup blocker; under `auto`, report
 it as a gap; under `off`, report not-applicable.
 Verify a Git baseline exists and report pending setup paths that would block
 Ralph's clean entry. Commit only the reviewed setup paths if authorized.
-Run standalone `speckit.delivery.doctor` for the intended lane. Report
-`PROJECT_SETUP: ready` only when Doctor passes, the selected Git rules match the
-project policy, the setup paths are ready for the intended lane, and no
+Verify the selected Git rules match the project policy, the setup paths are ready
+for the intended lane, configured project checks are discoverable, and no
 documentation check is blocked under `required` (gaps under `auto` are reported
-without blocking, and `off` reports not-applicable). Otherwise report
-`PROJECT_SETUP: blocked` with the specific remaining files, rules, commands, or
-decisions.
+without blocking, and `off` reports not-applicable). Report `PROJECT_SETUP: ready`
+only when those facts hold; otherwise report `PROJECT_SETUP: blocked` with the
+specific remaining files, rules, commands, or decisions. No Delivery Runtime or
+separate readiness state is created.
 
 Include `DOCUMENTATION_OWNERS` and `GATE_COVERAGE` from the shared project-sync
 reporting contract in the setup result, with actual verification and deferred

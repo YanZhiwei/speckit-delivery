@@ -1,6 +1,6 @@
 # Project Quality Gate
 
-Turns project-local quality policy into a task-closure verdict. It is generic:
+Runs project-local quality policy and reports actual check results. It is generic:
 the target repository owns its tools, commands, path globs, and standards in
 `quality-config.yml`; this extension supplies the execution and blocking
 contract.

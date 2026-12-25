@@ -18,16 +18,12 @@ Feature or Bug slug. A standalone invocation without `delivery_run` returns the
 context inline and reports `DECISION_CONTEXT_PATH: inline`; it must not infer
 another active Feature, create a directory, or relocate an existing packet.
 
-Per-run operational state/results belong under
-`.specify/delivery/<delivery_run>/runtime/`; the decision context report remains
-at the run root. Follow the central Delivery runtime owner at
-`.specify/extensions/delivery/templates/runtime.md`. When either
-`runtime_stage` or `runtime_result` is supplied, require the canonical
-`delivery_run`, read that file in full, and follow its runtime contract; do not
-invent helper flags, paths, or result schemas. With neither argument, do not
-create runtime state here.
+The decision context is the native report at
+`.specify/delivery/<delivery_run>/decision-context.md`. Do not create Runtime
+state, tickets, receipts, or JSON envelopes. Native Workflow RunState owns
+progress and gates; return this report for the current stage.
 
-Read the project's decision-memory configuration when present. Discover the Constitution, agent instructions, domain context, configured ADR roots, and the code area named by the work. Search ADR titles, status, links, terms, components, configuration keys, APIs, storage formats, and supersession relations.
+Read the project's decision-memory configuration when present. Discover the Constitution, agent instructions, domain context, configured ADR roots, and the code area named by the work. Search ADR titles, status, links, terms, components, configuration keys, APIs, storage formats, and supersession relations. Only Git-tracked ADR records are durable decisions: treat an untracked file under a configured ADR root as a local draft or abandoned leftover, not as an active constraint or governing reference, and do not cite it as an active ADR. A tracked Proposed record is an open decision, not an active constraint; accepted records are active, and rejected, superseded, deprecated, or withdrawn records are history.
 
 Classify results as:
 
@@ -54,5 +50,5 @@ from a Feature/Bug slug or move a packet after identity becomes known. Without a
 run, report the result inline and do not create a directory. Return
 `LANE: <feature|bugfix|lightweight|standalone>`, `DELIVERY_RUN: <id or none>`,
 and `DECISION_CONTEXT_PATH: <actual path or inline>`. The command is complete
-when every cited ADR was read, its status is known, and conflicts/open decisions
+when every cited ADR was read, is Git-tracked, its status is known, and conflicts/open decisions
 are explicit.

@@ -24,22 +24,10 @@ ATTR_RULES = (
 BOM = b"\xef\xbb\xbf"
 OPERATIONAL = (
     "/.specify/workflows/runs/",
-    "/.specify/delivery/*/runtime/",
 )
 EPHEMERAL = (
     "/specs/",
-    "/.specify/delivery/*/exploration.md",
-    "/.specify/delivery/*/decision-context.md",
-    "/.specify/delivery/*/code-context.md",
-    "/.specify/delivery/*/slices.md",
-    "/.specify/delivery/*/simplifications.md",
-    "/.specify/delivery/*/checks/",
-    "/.specify/delivery/*/receipts/",
-    "/.specify/delivery/*/reviews/",
-    "/.specify/delivery/*/task-verdicts.yml",
-    "/.specify/delivery/*/slice-verdicts.yml",
-    "/.specify/delivery/*/pull-request.md",
-    "/.specify/delivery/*/pull-request-*.md",
+    "/.specify/delivery/",
 )
 DURABLE = (
     ".gitignore",
@@ -253,11 +241,6 @@ def main() -> int:
         if args.delivery_run:
             if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}", args.delivery_run) or ".." in args.delivery_run or args.delivery_run.endswith("."):
                 raise ValueError("Use one safe Delivery run ID for the concrete Git rule check.")
-            directory = f".specify/delivery/{args.delivery_run}"
-            runtime = Path(directory) / "runtime"
-            ignored += (f"{runtime.as_posix()}/state.json", f"{runtime.as_posix()}/task-closures/T001.json")
-            if runtime.is_dir() and not runtime.is_symlink():
-                ignored += tuple(path.as_posix() for path in sorted(runtime.rglob("*")) if path.is_file() or path.is_symlink())
             project_artifacts += tuple(sample(rule.replace("*", args.delivery_run, 1)) for rule in EPHEMERAL[1:])
         if args.artifact_policy == "ephemeral":
             ignored += project_artifacts

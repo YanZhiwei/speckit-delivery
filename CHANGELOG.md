@@ -6,6 +6,21 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 Changes for the next release will be recorded here.
 
+## [0.12.1] - 2026-12-26
+
+### Added
+
+- Treat only Git-tracked ADRs as governing decisions: untracked files under configured decision roots are reported as local drafts, cannot be governing design references, and cannot pass final ADR verification.
+- Add read-only `delivery_check.py` validation for report verdicts and reviewed head, clean committed candidate/target, ADR scope, Bug report fields, and review policy; it writes no state, tickets, approvals, or caches and makes no semantic judgment.
+
+### Changed
+
+- Remove Delivery Runtime from the distribution, including its helper, tickets, `state.json`, normalized result JSON, evidence archive, approval ledger, hooks, and `core-finish`/`pr-ready` JSON. Native Spec Kit Workflow RunState owns progress, gates, and resume; native Spec/Plan/Tasks, Bug assessment/fix/test, Review report `.specify/delivery/<run>/review.md`, Git history, project hooks/Ruff/pre-commit/CI, and actual code own the facts. Older Runtime runs cannot be resumed in this distribution: start a new native flow without migrating approvals or evidence.
+- Feature stays native: Spec/Plan/Tasks, Story checks and commits, one independent Review report, Review choices plus optional Decision Finalize/Check only when ADRs changed, then PR.
+- Bugfix runs native assessment with `Verdict: valid`, optional `confirm_scope` (default off), fix, regression with `Result: verified`, normal commit, one independent Review gate, then PR. It skips default Explore, Doctor, Decision Context, Brief, Quality/Standards, repair loops, and ADR Finalize/Check; explicit complexity or risk routes Feature, and authorized explanation-only edits to accepted ADRs preserve prior authorized dirty changes while lifecycle or architectural changes route Feature.
+- Lightweight implements the bounded change, runs the smallest relevant project checks, commits normally, and closes through the PR. Formal review belongs to the PR by default; pre-PR Review uses `review_mode=project|required|pr` or project `lightweight_review: required` (default `pr`), and project-required review cannot be bypassed by `pr`.
+- Mechanical checks belong to actual project hooks, Ruff, pre-commit, and CI; report only checks actually executed and observed, format before behavior validation, and revalidate affected behavior only when hook sources change, without a broad rerun or evidence ledger.
+
 ## [0.12.0] - 2026-12-25
 
 ### Added

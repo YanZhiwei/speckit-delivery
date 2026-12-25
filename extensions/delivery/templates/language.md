@@ -2,7 +2,7 @@
 
 This is the single owner of the language used for reader-facing prose in a
 Delivery run. It covers the Spec/Plan/Tasks and other Core planning artifacts,
-Delivery-owned records such as the exploration packet and `slices.md`, gate
+Delivery-owned scratch reports and context handoffs, gate
 presentations, user-facing replies, and the rendered PR body. The project's
 own change record uses the same selection rule for new prose.
 

@@ -7,61 +7,79 @@ existing workflow.
 | Component | Owns | Does not own |
 | --- | --- | --- |
 | Core Spec Kit | Spec, Plan, Tasks, core implementation | ADR lifecycle, evidence, provider orchestration |
-| Workflow | Phase order, gates, bounded loops, resume points | Semantic judgment hidden in prose |
+| Workflow | Phase order, gates, resume state | Semantic judgment hidden in prose |
 | Extension | One narrow command family and artifact contract | Whole delivery orchestration |
 | Bundle | Pinned component composition | Component implementation or host integration |
-| Quality Gate | Project-local executable checks and closure verdict | DRY or architectural judgment |
-| Standards Review | Task or batch semantic standards verdict | Re-running mechanical quality checks |
+| Quality Gate | Explicit project-local executable checks and closure verdicts | DRY or architectural judgment |
+| Standards Review | Explicit task or batch semantic standards verdicts | Re-running mechanical quality checks |
 | Code Review | Independent six-dimensional task/final analysis, project-governance traceability, and finding reconciliation | Source edits, self-approved repairs, task closure |
-| Delivery Review Fix | One verified, lane-owned repair pass and persistent attempt accounting | Review verdicts or a second execution queue |
 | Delivery Method Adapter | Verified selection and provenance for optional design/diagnosis/review methods | Core Plan/Assessment/Review ownership, task closure, approvals, or another execution chain |
-| Direct Skill Route | Run a pinned mature Skill inside an existing implementation, test, simplification, or observation owner | Spec/Plan/Tasks, runtime records, approvals, ADR status, commits, branches, PRs, or release |
-| Delivery Slice | Slice boundaries, task mapping, trunk-safety classification, merge policy, and slice/rollup handoff | Requirements, task generation, source edits, review verdicts, branches, or PR creation |
+| Direct Skill Route | Run a pinned mature Skill inside an existing implementation, test, simplification, or observation owner | Spec/Plan/Tasks, delivery records, approvals, ADR status, commits, branches, PRs, or release |
+| Delivery Check | Read-only shell validation of report verdicts, reviewed head, clean candidate/target, ADR scope, Bug report fields, and review policy | Semantic judgment, writes, tickets, approvals, or run state |
 | Delivery Project Sync | Evidence-backed reconciliation of project governance, host entries, and local/Quality/CI coverage | Installation, product edits, run state, native verdicts, or remote mutation |
-| Delivery Runtime | Run identity, checkpoint/result transport, freshness, approval receipts, and bounded dispatch state | Semantic Quality/Standards/Review judgment, product edits, commits, or remote mutation |
 | Package README | User install/API/limits and maintainer development/release contract derived from real package contents | Code behavior, generated projections, or release publishing |
-| Ralph | Dependency-ready task execution, Git task commits, slice-boundary verification, and task completion | Planning or self-authorized task closure |
+| Ralph | Story execution, native Story commits, and explicit governed task completion | Planning or self-authorized closure |
 | Diagram | One evidence-backed view per change, in Mermaid by default | Test evidence, review judgment, or installer behavior |
 
 The system has three control planes:
 
 ```text
 Agent skills       Semantic work
-Spec Kit workflow  Phase order, gates, and bounded loops
+Spec Kit workflow  Phase order, gates, and resume
 Machine state      Verdicts that prose or exit status cannot safely express
 ```
 
-`0.1.x` and `0.2.x` use explicit gates and bounded loops. `0.2.x` adds delivery
-slicing and merge policy. The `0.4.x` runtime contract now carries machine-readable
-identity, phase, result, freshness, approval, and bounded-attempt transitions while
-native owners retain semantic verdict authority.
+Default Feature, Bugfix, and Lightweight runs use native Spec Kit Workflow
+RunState for progress, gates, and resume. Native Spec/Plan/Tasks, official Bug
+assessment/fix/test reports, the Review report at
+`.specify/delivery/<run>/review.md`, Git history, project hooks/Ruff/pre-commit/CI,
+and the actual code own the facts. This distribution has no Delivery Runtime;
+older Runtime runs cannot be resumed here—start a new native flow without
+migrating approvals or evidence.
 
 ## Decision and closure lifecycle
 
 ```text
-discover decisions → explore code/history/references → scope approval
-→ specify → clarify → resolve ADRs → plan → Proposed ADR (if needed) → design approval
-→ implement → review → reconcile changed ADRs against HEAD
+discover decisions → native Spec/Plan/Tasks → design approval
+→ implement and commit → one independent Review → Review choices
+→ optional Decision Finalize/Check only for changed ADRs → PR
 ```
 
 An ADR is thematic and durable; a Spec is feature-scoped; a Constitution is
 cross-feature governance. Accepted ADRs must stand alone without ignored Spec
 files, task identifiers, review rounds, or conversation history.
 
-Delivery Explore owns the current implementation baseline, evidence, and
-candidate scope packet; it does not own ADR policy, Bug root-cause diagnosis, or
-exact implementation design. The router and workflow own scope approval and lane
-changes; the existing plan gate owns
-design approval. Feature runs Core Spec Kit stages in order. Specify, Clarify,
-and Tasks check the actual files and record a summary. Passing checks progress
-without a separate confirmation. The three formal planning gates remain scope,
-design, and execution/slice. The design gate reviews the Plan and supporting
-files, while execution uses the original Analyze report. Core Spec Kit retains
-spec/plan/tasks ownership. Current and
-candidate directory trees are shown before specification; finalized paths,
-responsibilities, interfaces, and tests are reviewed before tasks. See the
-[Delivery contract](extensions/delivery/README.md). Lightweight changes do not
-inherit the full exploration ceremony.
+Default Feature runs native Core Spec Kit stages: Decision Context loads
+applicable Harness/documentation/ADR references, Core owns Specify, optional
+Clarify, Plan, and Tasks, and only new durable decisions need a Proposed ADR. The
+native Spec and Plan gates show the actual linked files; Ralph runs Story checks
+and locally authorized Story commits; one independent Review covers the complete
+clean committed candidate; Review choices plus optional Decision Finalize/Check
+only when ADRs changed lead to the project's PR/MR. No additional discovery,
+slicing, or execution phase is mandatory in the default Feature flow; Analyze
+and other Core capabilities remain explicit when invoked. Core Spec Kit retains
+spec/plan/tasks ownership. See the
+[Delivery contract](extensions/delivery/README.md).
+
+Default Bugfix runs native `bug.assess` (validated `Verdict: valid`), optional
+`confirm_scope` (default off; material ambiguity stops), native `bug.fix`, native
+`bug.test` (`Result: verified`), optional requested simplification/docs/browser,
+a normal commit under existing Git authorization, one independent Review with a
+final human choice, then PR. It skips default Explore, Doctor, Decision Context,
+Brief, Quality, Standards, repair loops, and ADR Finalize/Check. Explicit
+complexity, data/security/ownership, or architecture/lifecycle changes route
+Feature. Authorized explanation-only edits to accepted Git-tracked ADRs may
+remain in Bugfix when they preserve the accepted decision, rationale, status,
+authority, and prior authorized dirty changes; lifecycle or architectural ADR
+changes route Feature. Only Git-tracked ADRs govern.
+
+Default Lightweight implements the smallest bounded change, runs actual project
+checks, commits normally, and closes through the PR. Formal Review belongs to the
+PR by default; opt-in pre-PR Review uses `review_mode` and project
+`lightweight_review` (project-required review cannot be bypassed by `pr`).
+Lightweight ADR changes fail and route to Bugfix or Feature. See the
+[Delivery contract](extensions/delivery/README.md) and
+[native delivery contract](extensions/delivery/templates/lean-delivery.md).
 
 Artifact language is owned by the shared
 [language contract](extensions/delivery/templates/language.md). New reader-facing
@@ -70,172 +88,62 @@ language of the command prompt or installed template; code, paths, command lines
 and machine fields stay literal. A language change after a gate renews that
 gate's presentation and approval.
 
-The plan-checkpoint section of Delivery's exploration template owns the Feature
-Implementation contract preflight, architecture-constraint format, and optional
-external skill-method contract. The preflight aligns design-critical behavior,
-limits, interfaces, failure paths, and existing test/config baselines with
-repository evidence before the existing design gate. Constraints live in Core's
-actual `plan.md`; Tasks/Analyze retain artifact coverage under the
-[Core adapter](extensions/delivery/templates/core-adapter.md#analyze-boundary),
-and Brief/Standards/Review consume applicable rows. Runtime/Doctor, Decision,
-Slice, and Quality/Standards/Review retain deterministic and
-post-implementation checks; Analyze does not duplicate them. Doctor checks
-applicable policy reachability and ownership/mechanisms. External methods remain
-recommendations under project governance, not another orchestrator, ADR
-authority, or required skill dependency. The shared
-[method contract](extensions/delivery/templates/method-adapter.md) binds optional
-design/diagnosis/review providers to verified local resources and returns
-analysis-only receipts to the existing owner. Builtin is the default and needs no
-external skill or extra model round. See the
-[pinned method review](REFERENCE-REVIEW.md#architecture-skill-methods).
-
-Direct implementation and verification Skills use a separate
+Optional method adapters and direct Skill routes remain explicit capabilities.
+External methods are recommendations under project governance, not another
+orchestrator, ADR authority, or required skill dependency. A Skill's successful
+process does not become a Quality, Standards, or Review verdict. See the
+[method contract](extensions/delivery/templates/method-adapter.md) and
 [skill execution contract](extensions/delivery/templates/skill-execution.md).
-`skill_routes` can select a pinned local Skill for `implement`, `test`,
-`simplify`, or `observe`. Spec Kit still owns Spec/Plan/Tasks and the native
-owner still owns allowed paths, task or lane closure, checks, and receipts. A
-Skill's successful process does not become a Quality, Standards, or Review
-verdict.
 
-The optional `observe` companion runs after native closure checks and before
-final Review and PR readiness. The router uses the existing clarification or
-scope discussion to resolve the run's
+The optional `observe` companion runs after implementation and before the final
+commit and any pre-PR Review/PR readiness. The router resolves the run's
 [browser observation choice](extensions/delivery/templates/skill-execution.md#browser-observation-and-screenshots).
-The workflow carries observation and screenshot choices independently. Final
-Review and the PR summary report the result from the same run.
+A native final Review (when one runs) and the PR summary report the result from
+the same run.
 
-Delivery closeout is provider-neutral: the repository's existing PR/MR, CI,
-and change record own the implementation, approved ADRs, acceptance results and
-merge outcome. No separate archive phase is required.
+Delivery closeout is provider-neutral: the repository's existing PR/MR, CI, and
+change record own the implementation, approved ADRs, actual checks, review, and
+merge outcome. No separate archive phase is required. Package README is owned by
+Docs Sync and screened before review in governed flows; default Bugfix and
+Lightweight run it only when policy or the request selects it, before the final
+commit and any pre-PR Review. Default Lightweight review belongs to the PR.
 
-Package README is owned by Docs Sync and is screened before review in every
-lane. Bugfix and Lightweight dispatch it only for a README-affecting, uncertain,
-required, or explicitly requested surface; Feature keeps its governed package
-README contract. It derives content from the package manifest and public
-surface; comparable-project research informs structure, not copied prose.
-Projection sync still owns generated documentation, and review still owns
-correctness judgment.
+Default native workflows keep one explicit `delivery_run` for ignored scratch
+documents such as `context.md` and `.specify/delivery/<run>/review.md`; this is
+not a phase record. Only a shared-session router may temporarily keep context-only
+evidence. Feature/Bug identity does not relocate the run workspace. Transport is
+not semantic judgment.
 
-Direct workflows pass explicit `delivery_run`, a canonical on-disk packet path,
-and the actual gate choice across host processes. Only a shared-session router
-may temporarily keep context-only evidence; ephemeral direct runs still persist
-ignored local files. Consumers record approval; gates do not edit artifacts.
-Feature/bug identity does not relocate the run packet. Transport is not semantic judgment.
-
-The portable runtime helper is installed at
-`.specify/extensions/delivery/scripts/delivery_runtime.py`. It stores only
-coordinator bookkeeping under `.specify/delivery/<delivery_run>/runtime/`, keeps
-canonical planning artifacts at the run root, and persists pending owner
-inputs/results across host processes. New Workflow Runs bind one target ref,
-target head, and merge base at init; Review, ADR, README, and PR closeout reuse
-that identity while legacy Runs retain their recorded behavior. It can skip a
-dispatch only from a current valid result; missing, stale, malformed, or
-tampered evidence blocks instead of becoming a pass. Quality, Standards,
-Reviewer, Core, and Ralph remain the owners of semantic judgments and
-product/Git/remote mutations.
-The outgoing Review Fix dispatch runs through the Runtime's per-run lock. Spec
-Kit still invokes the native repair owner. Recovery retains its original attempt.
-The packaged task-close companion validates the configured Feature closure
-contract before completion; it never selects tasks or edits product Git history.
-In per-task mode it binds original task owner receipts to each exact commit. In
-batch mode it binds implementation commits to one final `batch-gate` receipt
-whose outgoing Quality, Standards, and Review owners share the complete candidate
-snapshot.
-
-Ralph consumes only `tasks.md` as its execution queue. An approved `slices.md`
-supplies review/merge boundaries only: it cannot add, remove, or reorder tasks.
-The portable contract is one dependency-ready task per iteration on a clean
-`ralph/<feature>` branch. With slicing enabled, the branch is
-`ralph/<feature>/<slice>`: stacked slices build on the previous slice, while
-integration slices build on the integration branch. Parallel execution requires
-isolated worktrees and a provider-specific integration contract; it is not valid
-in the shared worktree. Only the orchestrator marks `[X]` and creates task
-commits. Feature runs freeze `task_closure_mode` at init: new projects default
-to `batch`, while existing configurations without the key retain `per-task`.
-In `per-task` mode each task requires current task-scoped `QUALITY_VERDICT:
-pass`, `STANDARDS_VERDICT: pass`, and `REVIEW_VERDICT: pass` over its exact
-snapshot plus `task-gate`/`task-record`. Layered `stacked`/`integration`
-publication also requires the declared slice-boundary check (`standalone`
-prefix build/test, `flagged` flag-off/on, or `integration-only` checkpoint),
-whereas `Publication mode: single` treats internal boundaries as review
-checkpoints without per-slice receipts and verifies the combined candidate once
-through outgoing checks. In `batch` mode `[X]` and `task-implement` track
-verified implementation commits only; intermediate slice boundaries are clean
-implementation transitions and write no per-slice receipts. After all code is
-complete, final outgoing Quality, Standards, independent Review, and `batch-gate`
-bind one closure receipt to the complete candidate before PR readiness.
-Batch supports linear `single`/`stacked` execution; `integration` requires
-`per-task` unless the approved base already contains every task commit. Ralph
-retains ownership of implementation checks and Git operations, while the runtime
-validates protocol structure, commits, snapshots, and freshness.
-
-Delivery Slice runs after task generation so it binds real task IDs. It derives
-`single`, `stacked`, or `integration` from evidence rather than preference:
-`standalone`/`flagged` slices with a linear order may stack; any
-`integration-only` slice forces an integration branch; unknown evidence or a
-policy conflict returns `needs_decision`. A post-gate Delivery writer records the
-actual choice and unchanged fingerprint. A
-failed slice prefix check reopens slicing instead of silently extending the
-stack. Slice planning owns per-slice and rollup PR grouping, never PR creation or merges.
-The merge policy is explicit: squash slice layers by default, use a merge commit
-for an integration rollup, never squash the rollup, never rebase a shared
-integration branch, and never merge the target into a stack branch.
-
-Quality checks formatting, lint, types, tests, and configured complexity.
-Standards Review checks DRY, ownership, directory boundaries, public-surface
-growth, comment intent, and architecture consistency. Code Review reuses valid
-receipts while independently assessing requirements, code quality, architecture,
-correctness, security/compatibility, and test effectiveness. Plan compliance does
-not excuse an evidenced design defect; material redesign returns for approval.
+Quality and mechanical checks belong to project hooks, Ruff, pre-commit, and CI;
+actual executed checks are evidence, and a written claim or successful shell exit
+does not prove an unrun check passed. `speckit.quality.check` and
+`speckit.review.standards` remain explicit capabilities, not default receipts.
+The one native Review checks requirements, code quality, architecture/design
+standards, correctness, security/compatibility, and test effectiveness together,
+including applicable semantic standards, without Quality/Standards dependencies.
 The [Reviewer template](extensions/review/templates/reviewer.md) owns snapshot,
-coverage, verdict, and finding lifecycle policy. The coordinator persists reports;
-the reviewer remains read-only. Self-review is incomplete unless explicitly accepted.
+coverage, verdict, finding lifecycle, governance traceability, and the advisory
+architecture and maintainability closeout. The coordinator persists reports; the
+reviewer remains read-only. Self-review is incomplete unless explicitly accepted.
 The same contract maps applicable project `AGENTS.md`, Constitution principles,
 linked policies, ADRs, and Plan constraints to changed code and verification
-evidence through `governance_traceability`. Confirmed violations use existing
-dimensions and blocking findings; unavailable required rule context prevents a
-pass. Project-declared precedence and approved exceptions are evidence, not
-reviewer discretion.
+evidence through `governance_traceability`; missing required rule context
+prevents a pass.
 
-Every lane's final Review includes an advisory architecture and maintainability
-closeout within that same review. The Reviewer template owns the checks, evidence,
-and native finding references. The native Review report carries its source
-snapshot and dispositions. Existing six-dimension verdicts govern readiness,
-including when an older report has no advisory summary.
+Default Feature and Bugfix each run one independent Review on the clean committed
+candidate and one final human Review choice; a blocked or incomplete report stops
+readiness and returns to the same native Workflow for repair, affected
+verification, a fresh commit, and fresh Review. Selected pre-PR Lightweight Review
+behaves the same; otherwise formal Review belongs to the PR. There is no default
+automatic repair loop. The read-only `delivery_check.py` validates report
+verdict/head, clean candidate/target, ADR scope, Bug report fields, and policy
+without writes or semantic judgment. A materially changed candidate requires
+fresh Review, and remote CI or Review is never claimed passed when unrun.
 
-All lanes use guarded `review.run → delivery.review-fix` slots, a final runtime
-requirement, and an aborting gate. The repair command owns lane routing; Feature
-keeps `tasks.md` as its sole queue, while Bugfix/Lightweight avoid forced Feature
-files. Portable YAML offers at most three repair slots, capped further by
-configuration. Attempts survive resume/new HEAD; a current complete pass skips
-remaining slots, while cap exhaustion fails the final guard. The central
-[Delivery runtime contract](extensions/delivery/templates/runtime.md) checks
-identity, freshness, native report references, and transport completeness without
-making semantic decisions. Post-review ADR or other governed changes require
-freshness review, and PR readiness rechecks the actual content/requirements snapshot.
-
-Quality owns original execution identity and exact-input/config hook reuse;
-callers cannot relabel old hook output with current hashes. Bugfix review repairs
-use Delivery's assessment-bound continuation adapter, preserving original official
-fix/test reports and adding per-attempt evidence rather than bypassing their
-automated overwrite refusal. Initial Bug commands remain unchanged.
-
-`speckit.quality.brief` is the pre-edit advisory layer; `speckit.quality.check`
-is the post-edit closure gate. Bugfix and Lightweight workflows invoke the
-brief directly. Feature Delivery delegates the brief
-to Ralph's task iteration so each task gets the exact target-path context without
-a second whole-run dispatch; the portable path does not depend on hook support.
-
-Delivery registers Spec Kit extension hooks through argument-less
-`speckit.delivery.hook-*` adapters, governed by the shared
-[hook contract](extensions/delivery/templates/hooks.md), for Specify, Plan,
-Tasks, Implement, Converge, and Bug assess/fix/test lifecycle events. Adapters
-resolve exactly one active run through the read-only runtime `active`
-operation (multiple runs require a user choice). Without a run, Core context
-adapters pass applicable project references inline and other adapters skip.
-Hooks reuse current native artifacts before dispatching an owner, and cover direct
-Core/Bug command invocations. Portable workflows keep their explicit steps and
-reuse hook-produced artifacts instead of repeating the work. Hooks never create
-runtime tickets or attempt budgets, never record design/assessment/execution/
-simplify/review approvals (only a direct-path scope choice), and never replace
-quality, review, or closure gates.
+`speckit.quality.brief`, `speckit.quality.check`, and `speckit.review.standards`
+remain explicit capabilities, not default steps. Mechanical hooks run on commits;
+report only actual observed checks, format before behavior validation, and
+revalidate only affected behavior when hook sources change, without a broad rerun
+or evidence ledger. This extension registers no Spec Kit lifecycle hooks;
+default flows use explicit native commands and Workflow gates, while project Git
+hooks remain project-owned and are never bypassed.

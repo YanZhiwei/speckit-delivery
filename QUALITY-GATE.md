@@ -1,7 +1,7 @@
 # Quality Gate configuration
 
-`speckit.quality.check` executes project-owned quality profiles and returns a
-task-closure verdict. It does not replace native language tooling.
+`speckit.quality.check` executes project-owned quality profiles and reports
+actual check results. It does not replace native language tooling.
 
 Before editing, `speckit.quality.brief` reads the same Profile and returns the
 rules, architecture constraints, anti-patterns, and post-edit commands relevant
@@ -48,8 +48,8 @@ run from repository root; `rules` is metadata unless a configured command
 actually enforces it. Do not execute unknown literal placeholders.
 
 `standards` makes semantic rules explicit. Every stated rule needs an owner and
-an evidence-producing mechanism, or `speckit.delivery.doctor` blocks the
-workflow before planning. It is deliberately not a fake linter configuration.
+an evidence-producing mechanism, or Review records the gap as a blocker. It is
+deliberately not a fake linter configuration.
 
 Use `excluded_paths` only for deliberately out-of-scope code such as throwaway
 prototypes. Quality Brief, Quality Check, and Standards Review report excluded
@@ -96,27 +96,30 @@ narrow, credible structural checker; a test-layout checker is a useful example.
 See [examples](examples/quality-gate/) for native configuration plus matching
 Profile fragments.
 
-Ralph may mark a task `[X]` only after three current-snapshot reports say:
+Default native Feature, Bugfix, and Lightweight flows rely on actual project
+checks and one independent Review on the clean committed candidate; Ralph marks
+`[X]` only after the Story checks pass and the allowed scope is verified. The
+Review report records `REVIEW_VERDICT: pass` and the full reviewed head SHA, for
+example:
 
 ```text
-QUALITY_VERDICT: pass
-STANDARDS_VERDICT: pass
 REVIEW_VERDICT: pass
 HEAD: <current SHA>
-SCOPE: T014
 ```
 
-Missing profiles, unavailable required commands, failed checks, or stale scope
-are `blocked`, never an implicit pass. The quality verdict covers executable
-checks; the standards verdict covers DRY, ownership, layer direction, public
-surface, comment intent, and whether an ADR must change.
+Missing profiles, unavailable required commands, failed checks, stale scope, or
+unrun checks are explicit gaps, never an implicit pass. Explicit Quality Check
+and Standards commands remain available when invoked, but they are not default
+receipts in Feature, Bugfix, or Lightweight. The Review covers executable
+evidence, DRY, ownership, layer direction, public surface, comment intent, and
+whether an ADR must change within its single six-dimensional report.
 
-Independent task Review adds six-dimensional analysis, not another mechanical
-suite. Receipts must match current code/requirements, including uncommitted and
-relevant untracked contents, not just HEAD. See the
-[Reviewer contract](extensions/review/templates/reviewer.md).
+Review is not another mechanical suite. Evidence must match current
+code/requirements, including uncommitted and relevant untracked contents, not
+just HEAD. See the [Reviewer contract](extensions/review/templates/reviewer.md).
 
 Quality's [execution-receipt contract](extensions/quality/commands/speckit.quality.check.md)
-binds the original check to its checked inputs and configuration, including
-relevant untracked inputs and staged/worktree distinctions. HEAD/path-only hooks
-must be rerun; attaching today's hash to an old result does not prove execution.
+binds an explicit Quality Check to its checked inputs and configuration,
+including relevant untracked inputs and staged/worktree distinctions. HEAD/path-only
+hooks must be rerun; attaching today's hash to an old result does not prove
+execution.

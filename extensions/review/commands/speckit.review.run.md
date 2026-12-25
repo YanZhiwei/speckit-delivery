@@ -10,41 +10,30 @@ description: "Independently review task or outgoing changes across six dimension
 $ARGUMENTS
 ```
 
-When `runtime_stage=review` and `runtime_result=<path>` are supplied, require
-`delivery_run=<id>` and read the installed
-`.specify/extensions/delivery/templates/runtime.md` and its pending
-`.specify/delivery/<delivery_run>/runtime/input-review.json` before reviewing.
-The native report remains the source of semantic truth. After the read-only
-review, write the complete native report under this run with its explicit
-`REVIEW_VERDICT` header and exact snapshot/finding data. Use the runtime
-`owner-result` helper with this report and a stage data JSON, or write both exact
-artifacts the runtime contract defines: the machine `native_receipt` (binding this
-stage's identity, verdict, HEAD, report, ordered `evidence` references, and
-`data`) and the normalized envelope at the exact supplied `runtime_result` path,
-copying the pending `scope`, ticket, and input fingerprint. For a pass in the governed flow, include `data.dependencies` with exactly the
-current `quality` and `standards` owner receipts (`stage, ticket,
-input_fingerprint, verdict, report, native_receipt`). On a `feature_profile: core`
-run, use verified Story acceptance and actual project-required checks rather
-than separate owner receipts. Omit `dependencies` and supply `data.adr_dispositions`
-as a map of exact changed ADR paths to their proposed settled statuses, or `{}`
-when none changed. Present the same dispositions in the native report.
-When a Core outgoing input includes `core_review_target`, use its `target_head`
-and `merge_base` for the reviewed range and report both commits. The Story
-receipts still describe the original execution baseline. When the pending
-outgoing input includes `adr_review`, give it to the same reviewer and carry the
-reviewer-authored `data.adr_review` through unchanged
-using the runtime contract. Use the reviewer's results from this ticket only.
-Never fabricate an envelope, change a fingerprint, or treat a successful
-model/host exit as a review pass. Translate the native Reviewer report into the envelope without changing its
-judgment: `fresh-context` -> `independent`, `self-review` -> `self-review`, an
-explicit user-accepted degradation -> `accepted-self-review` plus its `acceptance`
-reference; dimension objects -> the six envelope strings; the native coverage
-mapping -> `complete` only when no required surface is partial/unreviewed,
-otherwise `incomplete`; finding IDs/states/blocking/evidence -> the envelope
-`findings`, with no dropped unresolved ID and no bare blocker downgrade. The
-runtime validates all six dimensions, coverage, independence, finding lifecycle,
-Quality/Standards freshness, and evidence references. Without both runtime
-arguments, do not create runtime state.
+For a Delivery request with `delivery_run=<id>`, review the clean committed
+candidate (never combine review with edits). The native report is the durable
+output: by default write the complete report to
+`.specify/delivery/<delivery_run>/review.md` (or the exact `review=<path>` supplied
+by the caller). It records one `REVIEW_VERDICT: pass | blocked | incomplete`,
+the full reviewed `head`, target/base SHAs, complete diff scope, findings and
+actual verification. The stateless delivery check verifies this report and its
+head; do not create normalized result JSON, a receipt, tickets, evidence copies
+or Runtime state.
+
+Use the actual repository instructions, Constitution, accepted Git-tracked ADRs,
+Spec/Plan or lightweight request, and project Checks. Bugfix consumes the
+official `assessment.md` and `fix.md`/`test.md`, checking that regression and
+root cause are supported. Feature consumes Story acceptance and project checks.
+Lightweight executes Review only when requested or required by project policy.
+Applicable semantic standards are checked in this same Review; separate Quality
+and Standards receipts are not required. Do not infer check success from a
+configured Hook or claim remote CI passed. Report actual results and remaining
+gaps. A blocker returns to the same Workflow for repair and a fresh Review of
+the new commit; material architecture/ADR lifecycle changes route Feature.
+
+Never fabricate a report or treat a successful model/host exit as a review
+pass. The native Workflow gate and stateless check verify the actual report and
+reviewed head.
 
 Read the installed `.specify/extensions/review/templates/reviewer.md` (or
 `templates/reviewer.md` under the resolved extension root). It is the single
@@ -102,17 +91,20 @@ an implementer's self-review or a checklist of test successes.
    or tracker resources. Do not dispatch additional reviewers from the reviewer.
    The final acceptance observation belongs to `speckit.delivery.skill` after
    Review. A focused browser probe may write a review-specific transcript under
-   `runtime/`, but Review must not create, update, or reference the final
-   `observations/result.md`.
-   Reuse valid Quality/Standards evidence for exactly the same code and scope;
-   independently judge all six dimensions instead of skipping quality/design.
+   this delivery's `.specify/delivery/<delivery_run>/` workspace, but Review must
+   not create, update, or reference the final `observations/result.md`.
+   Use the existing Story acceptance, native Bug reports or actual project
+   checks for the exact reviewed inputs. Reference the original checks in support of the review and
+   execute additional checks only for required verification or a concrete gap.
+   For Bugfix, also verify that the reported reproduction and post-fix
+   regression results match the candidate. For Lightweight, summarize the
+   targeted checks actually performed and any remaining gap. Independently
+   judge all six dimensions.
    At `scope=outgoing-diff`, apply the template's Architecture and maintainability
    closeout within this same review for every lane. Return its advisory
-   `architecture_maintainability` summary with the native report and carry it
-   unchanged in runtime data when runtime transport is used.
-   Return the native `governance_traceability` rows required by the template for
-   every applicable project rule or constraint, and carry those rows unchanged
-   into runtime `data.governance_traceability`. A confirmed unresolved violation
+   `architecture_maintainability` summary within the native report.
+   Return the `governance_traceability` rows required by the template for
+   every applicable project rule or constraint. A confirmed unresolved violation
    requires a blocked verdict and an open blocking native finding in its named
    dimension; an `unavailable` row or missing traceability prevents pass. Use
    `exception-approved` only with the authorized decision evidence and
@@ -138,13 +130,15 @@ an implementer's self-review or a checklist of test successes.
    external method was selected: status/provider, entrypoint, origin/revision,
    resource hashes, fallback reason, restrictions, and input identity must match
    the verified selection; a missing or mismatched receipt is an incomplete
-   report, not a pass. Preserve stable finding IDs. With a pending runtime
-   ticket, write `reviews/<scope>/review-<ticket>.yml` inside the run and let the
-   runtime result identify the current report. Preserve the bytes of earlier
-   reports referenced by receipts. Standalone review can persist at
-   `reviews/<scope>/review.yml` in the actual run, or in context when no run
-   directory exists. Honor artifact policy. Exclude only declared review/receipt bookkeeping from
-   the reviewed-content fingerprint, not source/tests/spec/policy changes.
+   report, not a pass. Preserve stable finding IDs and account for unresolved
+   IDs from the preceding repair report when this Workflow repairs findings.
+   Write the current original at `.specify/delivery/<delivery_run>/review.md` (or
+   the exact supplied report path). A subsequent review after repair replaces
+   that mutable scratch report; the Workflow RunState records each invocation.
+   Use `reviews/<scope>/review.yml` for a standalone Review without a Delivery
+   ID, or return inline without a run. Honor artifact policy. Exclude only
+   declared run workspace bookkeeping from the reviewed-content fingerprint, not
+   source/tests/spec/policy changes.
 6. Reconcile every earlier unresolved finding explicitly. Missing from this
    output does not mean resolved. A changed HEAD, worktree content, requirements,
    relevant caller, or selected method/config resource identity invalidates reuse;
@@ -178,6 +172,6 @@ the required coverage. Use the Reviewer template's finding contract.
 
 Return `REVIEW_VERDICT: pass | blocked | incomplete` using the template's
 aggregation rules. Read-only review never fixes or closes a task. The coordinator
-routes confirmed findings through `speckit.delivery.review-fix` and re-review;
+returns confirmed findings to the lane repair owner and fresh re-review;
 Feature execution still has exactly one queue, `tasks.md`. A final review does
 not pass merely because all individual tasks or mechanical checks passed.
