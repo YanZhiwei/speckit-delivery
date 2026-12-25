@@ -30,12 +30,12 @@ decision date and authority from the confirmed disposition and retain the
 template's structure, identifiers and custom content. Preserve the established
 format of historical records while applying the confirmed changes.
 
-For a bound Delivery run, read its effective `outcome_policy` and
+For a bound Delivery run, read its current PR readiness state and
 `feature_profile` through Runtime `status --run <id> --json`. The current
 Core workflow applies lifecycle metadata with `core-finish --apply-reviewed-adrs`
 instead of dispatching this command. A frozen Core workflow that explicitly
 invokes Decision Finalize keeps its metadata-only behavior and calls
-verification-only `core-finish` before the same PR. For governed Git runs, hand the confirmed
+verification-only `core-finish` before the same PR. For governed runs, hand the confirmed
 ADR and index changes to Delivery's publication checkpoint. Run Decision Check
 against the final candidate and resolve any blocker before publication.
 

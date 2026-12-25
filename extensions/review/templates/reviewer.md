@@ -39,9 +39,8 @@ HEAD alone is not snapshot identity. If a trustworthy fingerprint cannot be
 produced, report the gap rather than inventing one. For per-task closure, only
 the checkbox/receipt bookkeeping transition may be excluded; task acceptance
 text and allowed scope must remain part of the requirements identity. A batch
-closure review covers the complete integrated candidate before Evidence/Handoff
-and must keep every production file, test, requirement, and policy input in
-scope.
+closure review covers the complete integrated candidate before PR readiness and
+must keep every production file, test, requirement, and policy input in scope.
 
 ## Project governance baseline
 
@@ -259,8 +258,8 @@ a correctness, security, or coverage finding.
 ### Architecture and maintainability closeout
 
 For `scope: outgoing-diff` in every lane, include an
-`architecture_maintainability` summary in this native report before Evidence and
-Handoff. Use this report's snapshot and the lane's approved requirements,
+`architecture_maintainability` summary in this native report for downstream PR
+and reviewer context. Use this report's snapshot and the lane's approved requirements,
 architecture entry, project rules, and applicable ADRs as the baseline.
 Inspect the complete outgoing change across tasks, User Stories, and slices
 where present, following affected callers and dependencies where needed.

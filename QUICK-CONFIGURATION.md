@@ -194,7 +194,6 @@ specify extension add --dev "$delivery\extensions\decision"
 specify extension add --dev "$delivery\extensions\ralph"
 specify extension add --dev "$delivery\extensions\review"
 specify extension add --dev "$delivery\extensions\simplify"
-specify extension add --dev "$delivery\extensions\evidence"
 specify extension add --dev "$delivery\extensions\quality"
 specify extension add --dev "$delivery\extensions\docs-sync"
 specify extension add --dev "$delivery\extensions\diagram"
@@ -216,7 +215,7 @@ commands against their installed manifests rather than a historical count. Deliv
 Released versions pin every catalog to a tag; never mix components from different tags:
 
 ```powershell
-$base = 'https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.11.0/catalogs'
+$base = 'https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.12.0/catalogs'
 specify extension catalog remove speckit-delivery
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
 specify workflow catalog remove 0
@@ -261,8 +260,7 @@ Bug slugs are metadata and must not select or relocate the packet. The exact
 `.specify/delivery/<delivery_run>/runtime/` directory and Spec Kit's operational
 `.specify/workflows/runs/` ledger are added to Git's local `.git/info/exclude` for
 coordinator bookkeeping. Existing tracked files stay tracked. This does not change the
-project's `artifact_policy` for planning artifacts, run-root packets/receipts, or
-the durable `evidence.md` record.
+project's `artifact_policy` for planning artifacts and run-root packets or receipts.
 
 The `/sd` control surface is useful for recovery and inspection:
 
@@ -293,16 +291,11 @@ identity, freshness, completeness, and native report references, while Quality,
 Standards, Reviewer, Core, and Ralph retain semantic judgment. A valid transport
 result is not an automatic semantic verdict.
 
-[Doctor](extensions/delivery/commands/speckit.delivery.doctor.md) checks missing
-evidence against the current run phase and checkpoint. An active pre-Evidence
-run may legitimately lack `evidence.md` only when no evidence
-was recorded and its required packet/checkpoint exists; missing evidence after a
-recorded Evidence step or in a final/terminal phase blocks. Findings for other
-runs are maintenance findings, and unavailable remote facts stay `unverified`.
-Handoff readiness is not terminal: a ready body still awaits separately
-authorized publication and an observed PR outcome. Close must verify that outcome;
-if it is unverified, it stops before writing terminal status/history or deleting
-workspace artifacts.
+[Doctor](extensions/delivery/commands/speckit.delivery.doctor.md) audits existing
+runs and reports a missing runtime checkpoint or corrupt state as a recovery
+blocker. Findings for other runs are maintenance findings, and unavailable
+remote facts stay `unverified`. `ready-for-pr` is a local candidate: publication,
+CI, and merge results belong to the repository's existing PR/MR change record.
 
 ## 2. Initialize project governance
 
@@ -363,8 +356,7 @@ setup to share Spec, Plan, Tasks, and run working files in Git. Existing project
 retain their configured policy. A later switch requires explicit approval and
 resolution of any historically tracked paths. The `ephemeral` rules target
 `specs/` and specific SD working artifacts, leaving configuration, workflows,
-ADRs, and `evidence.md` trackable. Both modes ignore workflow ledgers and local
-`runtime/` state.
+and ADRs trackable. Both modes ignore workflow ledgers and local `runtime/` state.
 
 `method_adapters` in `delivery-config.yml` defaults every phase to `builtin`, so
 no external skill is required. Only select `skill` for a project-reviewed local
@@ -569,8 +561,8 @@ lane. Run Ralph directly only after `speckit.analyze` has passed the active
 - [ ] Hooks provide fast feedback; CI and Quality Check provide reproducible
       closure evidence.
 - [ ] Docs Sync is enabled and its authoritative sources are explicit.
-- [ ] Delivery and Ralph use the same artifact policy, Git matches it, and ADRs
-  and `evidence.md` remain trackable.
+- [ ] Delivery and Ralph use the same artifact policy, and Git matches it with ADRs
+  remaining trackable.
 - [ ] `speckit.delivery.doctor` returns `pass` before the first Feature.
 
 See also: [中文](快速配置.md), [Quality Gate](QUALITY-GATE.md),

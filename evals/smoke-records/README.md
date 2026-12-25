@@ -33,7 +33,7 @@ reported as missing live execution.
 Each executed command must use a result such as `passed`, `failed`, `blocked`, or
 `skipped`. A record with outcome `passed` must have zero exit codes for every
 command, a passing result for every command, and at least one command or record
-Evidence entry. A failed record must include a failing result or nonzero exit
+Verification entry. A failed record must include a failing result or nonzero exit
 code. The validator rejects combinations that could turn a failed command into a
 passing Smoke claim.
 

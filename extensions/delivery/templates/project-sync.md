@@ -54,7 +54,7 @@ Use existing verified paths; the following default layout is not a rename order:
 | `docs/development/quality-gates.md` | Command index, prerequisites, check coverage, CI/hook mapping and limitations | Reference executable definitions rather than duplicate thresholds |
 | `docs/development/testing-policy.md` or an existing equivalent | Test layers, discovery/selection, fixture isolation and regression acceptance | Link Constitution principles and native runner configuration |
 | `docs/development/harness.md` or an existing equivalent | Actual host entry/discovery, shared files, restoration and verification capabilities | Link authorization and native runtime contracts; no second state machine |
-| `docs/development/verification-map.md` or an existing equivalent | User-facing verification scenarios, entry-point coverage, observations and cleanup recipes | Link Harness, Testing Policy and Evidence; no second queue or run ledger |
+| `docs/development/verification-map.md` or an existing equivalent | User-facing verification scenarios, entry-point coverage, observations and cleanup recipes | Link Harness and Testing Policy; no second queue or run ledger |
 | Native tool configuration and CI | Executable checks and thresholds | Quality invokes verified commands; docs describe scope and limitations |
 | Language convention docs | Project-specific language/framework semantics | Reference principles and native mechanical settings |
 | ADR index and records | Decision lifecycle and durable tradeoffs | Preserve existing approvals/status; do not rewrite Accepted history |

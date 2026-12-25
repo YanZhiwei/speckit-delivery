@@ -108,10 +108,26 @@ class TaskClosure:
                 result[name] = {"mode": mode, "oid": oid}
         return result
 
+    def _changed_paths(self) -> set[str]:
+        arguments = ["diff", "--name-only", "--no-renames", "-z", "--"]
+        return {
+            os.fsdecode(raw).replace("\\", "/")
+            for raw in self.runtime.git(*arguments).split(bytes([0]))
+            if raw
+        }
+
     def _reviewed_tree(self) -> dict[str, dict[str, str]]:
         result = {}
-        index = {item["path"]: item for item in self.runtime._index_entries(self.runtime.root)}
-        for name in sorted(self.runtime._repository_names(self.runtime.root) | set(index)):
+        entries = self.runtime._index_entries(self.runtime.root)
+        index = {item["path"]: item for item in entries}
+        untracked = self.runtime.git("ls-files", "--others", "--exclude-standard", "-z")
+        names = set(index) | {
+            os.fsdecode(raw).replace("\\", "/")
+            for raw in untracked.split(bytes([0]))
+            if raw
+        }
+        unstaged = self._changed_paths()
+        for name in sorted(names):
             if self.runtime._operational_record(name):
                 continue
             path = self.runtime.inside(name)
@@ -126,22 +142,15 @@ class TaskClosure:
                 oid = self.runtime.git_at(path, "rev-parse", "HEAD").decode().strip()
                 result[name] = {"mode": "160000", "oid": oid}
             elif path.is_file():
-                # Reuse the index blob for a path Git considers clean. This is
-                # important when a prior task queue is CRLF and the current
-                # checkout has core.autocrlf enabled: hash-object --path uses
-                # the current attribute/filter context and can otherwise project
-                # an unchanged file differently from the committed blob. For a
-                # genuinely changed path, use Git's own clean filters so the
-                # projection still matches the blob task commit will contain.
-                unchanged = False
-                if item.get("stage") == 0:
-                    try:
-                        self.runtime.git("diff", "--quiet", "--", name)
-                        self.runtime.git("diff", "--cached", "--quiet", "--", name)
-                        unchanged = True
-                    except self.error:
-                        unchanged = False
-                oid = item["object"] if unchanged else self.runtime.git("hash-object", f"--path={name}", str(path)).decode().strip()
+                # A clean worktree path is represented by its index blob. This
+                # avoids one Git diff process per file and preserves historical
+                # CRLF/filter projections. Only paths changed in the worktree
+                # (or untracked paths with no index entry) need clean-filter
+                # hashing against their current bytes.
+                if item.get("stage") == 0 and name not in unstaged:
+                    oid = item["object"]
+                else:
+                    oid = self.runtime.git("hash-object", f"--path={name}", str(path)).decode().strip()
                 mode = item.get("mode", "100755" if os.name != "nt" and path.stat().st_mode & 0o111 else "100644")
                 result[name] = {"mode": mode, "oid": oid}
             else:
@@ -558,8 +567,25 @@ class TaskClosure:
         record = records[-1]
         if self._branch() != record["branch"] or self._head() != record["parent"]:
             raise self.error("The active Story branch or HEAD changed before verification.")
-        path, text, _ = self._queue(state)
-        if text.encode("utf-8") != base64.b64decode(record["tasks_before_b64"], validate=True):
+        _, text, _ = self._queue(state)
+        before = base64.b64decode(record["tasks_before_b64"], validate=True).decode("utf-8")
+        if record["status"] == "gated" and file is None:
+            if text not in (before, self._story_queue_after(record)):
+                raise self.error("The Story queue differs from its original or exact checked state.")
+            current_tree = self._reviewed_tree()
+            expected_tree = record["tree"]
+            if text != before:
+                queue_name = record["tasks_path"]
+                current_queue = current_tree.get(queue_name)
+                expected_queue = expected_tree.get(queue_name)
+                if current_queue is not None and expected_queue is not None and current_queue["mode"] == expected_queue["mode"]:
+                    # The only permitted worktree difference is the exact checkbox transition above.
+                    current_tree[queue_name] = expected_queue
+            if current_tree != expected_tree:
+                raise self.error("Story changes differ from the saved gate; verify the changed inputs before committing.")
+            self._verify_story_evidence(record)
+            return record
+        if text != before:
             raise self.error("Do not change the queue before the Story gate; record acceptance evidence first.")
         evidence = self.runtime.inside(file) if file else None
         if evidence is None or not evidence.is_relative_to(self.runtime.local) or not evidence.is_file():
@@ -597,10 +623,13 @@ class TaskClosure:
             expected[record["tasks_path"]] = record["closed_queue"]
         if actual != expected:
             raise self.error("Story commit differs from its gated tree or exact Task checkbox transition.")
+        self._verify_story_evidence(record)
+        self.runtime.git("merge-base", "--is-ancestor", commit, self._head())
+
+    def _verify_story_evidence(self, record: dict[str, Any]) -> None:
         self.runtime.reference(record["evidence"])
         for check in record["checks"]:
             self.runtime.reference(check["report"])
-        self.runtime.git("merge-base", "--is-ancestor", commit, self._head())
 
     def story_record(self, story: str, commit: str) -> dict[str, Any]:
         state = self.runtime.load()

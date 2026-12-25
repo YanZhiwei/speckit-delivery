@@ -164,7 +164,6 @@ def _check_project_sync_contract(delivery: Path, errors: list[str]) -> None:
         ("commands/speckit.delivery.pr-status.md", (
             "read-only",
             "PR_STATUS:",
-            "speckit.delivery.close",
             "does not create, push, merge",
         )),
     ):
@@ -629,7 +628,7 @@ def _check_core_feature_workflow(workflow: dict[str, Any], errors: list[str]) ->
         "runtime-init": ("--story-mode", "--core-flow"),
         "spec-present": ("--name scope", "--binding spec", "--show-original"),
         "design-present": ("--name design", "--show-original"),
-        "story-handoff": (" story-prepare ",),
+        "story-handoff": (" story-prepare ", "--workflow-run {{ context.run_id }}", "--target-ref {{ inputs.target_ref }}"),
         "review-initial-begin": (" begin ", "--stage review"),
         "review-initial-record": (" record ", "--stage review"),
         "core-finish": (" core-finish ", "--apply-reviewed-adrs"),
@@ -673,7 +672,7 @@ def _check_core_feature_workflow(workflow: dict[str, Any], errors: list[str]) ->
             errors.append(f"{label}: {command} is an optional capability, not part of the default Feature flow")
         if re.search(r"--kind\s+task-implementation\b", run):
             errors.append(f"{label}: Core Story completion is audited at Review admission, not in a separate step")
-        if node.get("id") == "execution-gate" or re.search(r"--kind\s+(?:evidence|planning|task-closure)\b", run):
+        if node.get("id") == "execution-gate" or re.search(r"--kind\s+(?:planning|task-closure)\b", run):
             errors.append(f"{label}: default Feature must not require an extra execution gate or governed closeout")
 
 
@@ -895,7 +894,7 @@ def _check_review_workflow(
     required = [
         "review-repair-if-needed", "review-final", "review-present", "review-gate", "review-decide",
         "publication-checkpoint", "review-close-if-stale", "review-renewal-needed", "review-renewal-if-needed",
-        "review-approval", "approval-provenance", "publication-closeout",
+        "review-approval", "approval-provenance", "pr-ready",
     ]
     previous = -1
     for step_id in required:
@@ -942,34 +941,13 @@ def _check_review_workflow(
         run = str(top_by_id.get(step_id, (0, {}))[1].get("run", ""))
         if f" {operation} " not in run or "--kind review-approval" not in run:
             errors.append(f"{label}: {step_id} must use the Runtime Review approval check")
-    closeout_index, closeout = top_by_id.get("publication-closeout", (-1, {}))
-    archive_steps = ("evidence", "runtime-require-evidence", "handoff", "runtime-phase-handoff")
-    archive = closeout.get("then", [])
-    default = closeout.get("else", [])
-    if (closeout.get("type") != "if" or closeout.get("condition") != "{{ inputs.with_evidence }}"
-            or [step.get("id") for step in archive if isinstance(step, dict)] != list(archive_steps)
-            or any(step_id in top_by_id or len(by_id.get(step_id, [])) != 1 for step_id in archive_steps)
-            or any(step.get("continue_on_error") for step in archive if isinstance(step, dict))):
-        errors.append(f"{label}: Evidence and Handoff must stay inside the explicitly selected archive branch")
-    pr_ready = default[0] if len(default) == 1 and isinstance(default[0], dict) else {}
-    if (pr_ready.get("id") != "pr-ready" or pr_ready.get("type") != "shell"
-            or " pr-ready " not in str(pr_ready.get("run", "")) or pr_ready.get("output_format") != "json"
-            or pr_ready.get("continue_on_error") or len(by_id.get("pr-ready", [])) != 1):
-        errors.append(f"{label}: default publication closeout must use PR readiness without Evidence")
-    archive_by_id = {step.get("id"): step for step in archive if isinstance(step, dict)}
-    handoff = archive_by_id.get("handoff", {})
-    phase = archive_by_id.get("runtime-phase-handoff", {})
-    if handoff.get("command") != "speckit.delivery.handoff" or handoff.get("capture") is True:
-        errors.append(f"{label}: handoff must stream its native report before the Runtime readiness guard")
-    if phase.get("type") != "shell" or " phase " not in str(phase.get("run")) or "--name handoff" not in str(phase.get("run")):
-        errors.append(f"{label}: runtime-phase-handoff must require the current native receipt")
-    evidence = archive_by_id.get("evidence", {})
-    evidence_guard = archive_by_id.get("runtime-require-evidence", {})
-    if (evidence.get("command") != "speckit.evidence.collect" or evidence_guard.get("type") != "shell"
-            or "--kind evidence" not in str(evidence_guard.get("run", ""))):
-        errors.append(f"{label}: the optional Evidence archive must use the native owner and sealing guard")
+    closeout_index, closeout = top_by_id.get("pr-ready", (-1, {}))
+    if (closeout.get("type") != "shell" or " pr-ready " not in str(closeout.get("run", ""))
+            or closeout.get("output_format") != "json" or closeout.get("continue_on_error")
+            or len(by_id.get("pr-ready", [])) != 1):
+        errors.append(f"{label}: publication closeout must use one direct PR readiness step")
 
-    for name in ("with_observe", "capture_screenshots", "with_evidence"):
+    for name in ("with_observe", "capture_screenshots"):
         definition = workflow.get("inputs", {}).get(name, {})
         if (
             not isinstance(definition, dict)
@@ -999,14 +977,6 @@ def _check_review_workflow(
                 errors.append(f"{label}: mature-skill-observe must pass {needle}")
         if nested.get("command") != "speckit.delivery.skill":
             errors.append(f"{label}: mature-skill-observe must invoke speckit.delivery.skill")
-        evidence_args = str(evidence.get("input", {}).get("args", ""))
-        for needle in (
-            "with_observe={{ inputs.with_observe }}",
-            "capture_screenshots={{ inputs.capture_screenshots }}",
-            "observation=.specify/delivery/{{ inputs.delivery_run }}/observations",
-        ):
-            if needle not in evidence_args:
-                errors.append(f"{label}: evidence must receive {needle}")
         if observe_guard[0] >= closeout_index:
             errors.append(f"{label}: observe-if-requested must precede publication closeout")
 
@@ -1075,8 +1045,8 @@ def _check_review_workflow(
         if command in {
             "speckit.delivery.doctor", "speckit.delivery.explore",
             "speckit.delivery.slice", "speckit.ralph.run", "speckit.review.run",
-            "speckit.delivery.review-fix", "speckit.delivery.handoff",
-            "speckit.delivery.method", "speckit.decision.context",
+            "speckit.delivery.review-fix", "speckit.delivery.method",
+            "speckit.decision.context",
         }:
             args = str(step.get("input", {}).get("args", ""))
             if "delivery_run={{ inputs.delivery_run }}" not in args:
@@ -1114,6 +1084,10 @@ def _check_review_workflow(
         slug_input = workflow.get("inputs", {}).get("bug_slug", {})
         if slug_input.get("type") != "string" or slug_input.get("required") is not True:
             errors.append(f"{label}: bug_slug must be an explicit required string input")
+        for optional in ("with_code_context", "with_simplify", "with_package_readme"):
+            option = workflow.get("inputs", {}).get(optional, {})
+            if option.get("type") != "boolean" or option.get("default") is not False:
+                errors.append(f"{label}: {optional} must default to false")
         for step_id in ("assess", "fix", "regression-test"):
             for step in by_id.get(step_id, []):
                 if "slug={{ inputs.bug_slug }}" not in str(step.get("input", {}).get("args", "")):
@@ -1121,31 +1095,6 @@ def _check_review_workflow(
         for step in by_id.get("decision-context", []):
             if "assessment=.specify/bugs/{{ inputs.bug_slug }}/assessment.md" not in str(step.get("input", {}).get("args", "")):
                 errors.append(f"{label}: coordinator must verify the exact assessment reference")
-
-
-def _check_story_workflow(workflow_id: str, workflow: dict[str, Any], errors: list[str]) -> None:
-    if workflow_id != "feature-delivery":
-        return
-    label = f"workflows/{workflow_id}/workflow.yml"
-    steps = _list(workflow.get("steps"), f"{label}:steps", errors)
-    nodes = _walk_steps(steps)
-    by_id = {node.get("id"): node for node in steps if isinstance(node, dict)}
-    ordered = ("tasks", "story-handoff", "analyze", "analyze-runtime-record",
-               "execution-present", "execution-gate", "execution-decide",
-               "planning-checkpoint", "runtime-require-planning", "ralph")
-    ids = [step.get("id") for step in steps if isinstance(step, dict)]
-    if any(ids.count(key) != 1 for key in ordered) or [ids.index(key) for key in ordered] != sorted(ids.index(key) for key in ordered):
-        errors.append(f"{label}: Story handoff must preserve Tasks, Analyze, execution-gate, checkpoint, and Ralph order")
-    if "--story-mode" not in str(by_id.get("runtime-init", {}).get("run", "")):
-        errors.append(f"{label}: default Feature must freeze Story execution at init")
-    for node in nodes:
-        args = str(node.get("input", {}).get("args", ""))
-        if node.get("command") == "speckit.delivery.slice" or "slices=" in args or "slice_approval=" in args:
-            errors.append(f"{label}: default Feature must not dispatch or consume Slice")
-    if "execution_approval={{ steps.execution-gate.output.choice }}" not in str(by_id.get("ralph", {}).get("input", {}).get("args", "")):
-        errors.append(f"{label}: Ralph must receive the real execution gate choice")
-    if "mode=story" not in str(by_id.get("handoff", {}).get("input", {}).get("args", "")):
-        errors.append(f"{label}: handoff must render the Story delivery candidate")
 
 
 def _check_runtime_guards(
@@ -1169,6 +1118,8 @@ def _check_runtime_guards(
 
     if "runtime-init" not in top or "delivery_runtime.py" not in str(top["runtime-init"].get("run", "")) or " init " not in str(top["runtime-init"].get("run", "")):
         errors.append(f"{label}: runtime-init must initialize the Delivery runtime")
+    if "target_ref" in workflow.get("inputs", {}) and "--target-ref {{ inputs.target_ref }}" not in str(top.get("runtime-init", {}).get("run", "")):
+        errors.append(f"{label}: runtime-init must bind the declared target_ref before owner stages")
     step_ids = list(top)
     doctor = top.get("delivery-doctor", {})
     doctor_guard = top.get("doctor-require", {})
@@ -1213,11 +1164,6 @@ def _check_runtime_guards(
                     check_transport(children)
 
     check_transport(steps)
-    top_ids = [step.get("id") for step in steps if isinstance(step, dict)]
-    if workflow_id == "feature-delivery" and (
-        "runtime-phase-handoff" not in top_ids or "handoff" not in top_ids or top_ids.index("runtime-phase-handoff") < top_ids.index("handoff")
-    ):
-        errors.append(f"{label}: runtime-phase-handoff must follow a successful native handoff")
     for gate in by_id.get("simplify-gate", []):
         if gate.get("type") != "gate" or gate.get("on_reject") != "skip":
             errors.append(f"{label}: optional simplify-gate must let a recorded rejection skip application")
@@ -1231,63 +1177,26 @@ def _check_runtime_guards(
     final = top.get("review-final")
     if not final or final.get("type") != "shell" or "require" not in str(final.get("run", "")) or "--kind review" not in str(final.get("run", "")):
         errors.append(f"{label}: review-final must be the runtime review requirement")
-    if workflow_id == "feature-delivery":
-        def task_guards(sequence: list[Any]) -> None:
-            for index, node in enumerate(sequence):
-                if not isinstance(node, dict):
-                    continue
-                if node.get("command") == "speckit.ralph.run":
-                    guard = sequence[index + 1] if index + 1 < len(sequence) else {}
-                    if not isinstance(guard, dict) or guard.get("type") != "shell" or " require " not in str(guard.get("run", "")) or "--kind task-implementation" not in str(guard.get("run", "")) or guard.get("continue_on_error"):
-                        errors.append(f"{label}: every Ralph dispatch needs an immediately following aborting task-implementation audit")
-                for key in ("steps", "then", "else"):
-                    children = node.get(key)
-                    if isinstance(children, list):
-                        task_guards(children)
-        task_guards(steps)
-        batch_gates = by_id.get("batch-gate", [])
-        if len(batch_gates) != 1 or not isinstance(batch_gates[0], dict) or batch_gates[0].get("type") != "shell" or " batch-gate " not in str(batch_gates[0].get("run", "")) or batch_gates[0].get("continue_on_error"):
-            errors.append(f"{label}: Feature needs one aborting batch-gate before final task closure")
-        if (
-            len(batch_gates) == 1
-            and "batch-gate" in top_ids
-            and "task-closure-before-evidence" in top_ids
-            and top_ids.index("batch-gate") > top_ids.index("task-closure-before-evidence")
-        ):
-            errors.append(f"{label}: batch-gate must precede the final task-closure guard")
-        evidence_index = top_ids.index("evidence") if "evidence" in top_ids else -1
-        before_evidence = steps[evidence_index - 1] if evidence_index > 0 else {}
-        if isinstance(before_evidence, dict) and before_evidence.get("id") == "observe-if-requested":
-            before_evidence = steps[evidence_index - 2] if evidence_index > 1 else {}
-        if not isinstance(before_evidence, dict) or "--kind task-closure" not in str(before_evidence.get("run", "")) or before_evidence.get("continue_on_error"):
-            errors.append(f"{label}: Evidence needs an immediately preceding aborting task-closure audit")
-        for node in _walk_steps(steps):
-            if (
-                node.get("command") == "speckit.converge"
-                or re.search(r"--(?:stage\s+converge|kind\s+convergence)\b", str(node.get("run", "")))
-            ):
-                errors.append(f"{label}: {node.get('id')} must not make Converge part of default delivery")
-        needs_shell("simplify-needs", "simplification")
-        simplify_if = top.get("simplify-if-needed")
-        if not simplify_if or simplify_if.get("type") != "if" or "steps.simplify-needs.output.stdout == 'true'" not in str(simplify_if.get("condition")):
-            errors.append(f"{label}: simplification verification must be conditional")
-    else:
-        needs_shell("simplify-needs", "simplification")
-        candidates = by_id.get("simplify-if-needed", [])
-        simplify_if = candidates[0] if len(candidates) == 1 else None
-        if not simplify_if or simplify_if.get("type") != "if" or "steps.simplify-needs.output.stdout == 'true'" not in str(simplify_if.get("condition")):
-            errors.append(f"{label}: simplification verification must be conditional")
-        if workflow_id == "lightweight-delivery":
-            request = top.get("simplify-if-requested", {})
-            requested_steps = _walk_steps(request.get("then", []))
-            scan = by_id.get("simplify", [])
-            if (request.get("type") != "if"
-                    or request.get("condition") != "{{ inputs.with_simplify or inputs.with_mature_skill_simplify }}"
-                    or workflow.get("inputs", {}).get("with_simplify", {}).get("default") is not False
-                    or len(scan) != 1 or scan[0] not in requested_steps
-                    or simplify_if not in requested_steps
-                    or not all(node in requested_steps for node in by_id.get("simplify-needs", []))):
-                errors.append(f"{label}: default Lightweight must not dispatch a Simplify scan without a request")
+    needs_shell("simplify-needs", "simplification")
+    candidates = by_id.get("simplify-if-needed", [])
+    simplify_if = candidates[0] if len(candidates) == 1 else None
+    if not simplify_if or simplify_if.get("type") != "if" or "steps.simplify-needs.output.stdout == 'true'" not in str(simplify_if.get("condition")):
+        errors.append(f"{label}: simplification verification must be conditional")
+    if workflow_id in {"lightweight-delivery", "bugfix-delivery"}:
+        request = top.get("simplify-if-requested", {})
+        requested_steps = _walk_steps(request.get("then", []))
+        scan = by_id.get("simplify", [])
+        expected_condition = (
+            "{{ inputs.with_simplify or inputs.with_mature_skill_simplify }}"
+            if workflow_id == "lightweight-delivery" else "{{ inputs.with_simplify }}"
+        )
+        if (request.get("type") != "if"
+                or request.get("condition") != expected_condition
+                or workflow.get("inputs", {}).get("with_simplify", {}).get("default") is not False
+                or len(scan) != 1 or scan[0] not in requested_steps
+                or simplify_if not in requested_steps
+                or not all(node in requested_steps for node in by_id.get("simplify-needs", []))):
+            errors.append(f"{label}: default {workflow_id} must not dispatch a Simplify scan without a request")
 
 
 def _check_package_readme_workflow(
@@ -1309,7 +1218,7 @@ def _check_package_readme_workflow(
             by_id.setdefault(str(step.get("id")), []).append((index, step))
 
     matches = by_id.get("package-readme", [])
-    if workflow_id == "lightweight-delivery":
+    if workflow_id in {"lightweight-delivery", "bugfix-delivery"}:
         gates = by_id.get("package-readme-if-needed", [])
         guards = by_id.get("package-readme-needed", [])
         dispatches = [step for step in _walk_steps(steps) if step.get("command") == "speckit.docs-sync.package-readme"]
@@ -1504,7 +1413,6 @@ def validate(root: Path, expected_version: str | None = None) -> list[str]:
                 "speckit.delivery.explore",
                 "speckit.delivery.review-fix",
                 "speckit.delivery.slice",
-                "speckit.delivery.close",
                 "speckit.delivery.method",
                 "speckit.delivery.sync",
             ):
@@ -1572,7 +1480,6 @@ def validate(root: Path, expected_version: str | None = None) -> list[str]:
                 "templates/language.md",
                 "scripts/delivery_runtime.py",
                 "scripts/delivery_tasks.py",
-                "scripts/delivery_outcome.py",
             ):
                 resource = manifest_path.parent / required_runtime_resource
                 if not resource.is_file():
@@ -1675,14 +1582,6 @@ def validate(root: Path, expected_version: str | None = None) -> list[str]:
                 _check_pinned_skill_routes(opt_in_config, _load_yaml(opt_in_config), errors)
             else:
                 errors.append(f"{manifest_path}: missing skill-routes.opt-in.yml for optional pinned resources")
-            handoff = manifest_path.parent / "commands" / "speckit.delivery.handoff.md"
-            if handoff.is_file():
-                handoff_text = handoff.read_text(encoding="utf-8")
-                for needle in ("PR_BODY_PATH", "gh pr create", "--body-file"):
-                    if needle not in handoff_text:
-                        errors.append(
-                            f"{handoff}: handoff must emit {needle!r} for a usable PR body"
-                        )
             doctor = manifest_path.parent / "commands" / "speckit.delivery.doctor.md"
             if doctor.is_file():
                 doctor_text = doctor.read_text(encoding="utf-8")
@@ -1702,7 +1601,6 @@ def validate(root: Path, expected_version: str | None = None) -> list[str]:
                 for needle in (
                     "scripts/delivery_runtime.py",
                     "scripts/delivery_tasks.py",
-                    "scripts/delivery_outcome.py",
                     "templates/runtime.md",
                     "templates/core-adapter.md",
                     "readme_structure.py",
@@ -1782,7 +1680,7 @@ def validate(root: Path, expected_version: str | None = None) -> list[str]:
                         "### II. Cohesive Object-Oriented Design",
                         "### III. DRY with Clear Ownership",
                         "### IV. Testable Contracts and Precise Types",
-                        "### V. Simplicity, Incremental Delivery, and Evidence",
+                        "### V. Simplicity, Incremental Delivery, and Verification",
                         "## Governance",
                         "MUST",
                     ),
@@ -1806,21 +1704,6 @@ def validate(root: Path, expected_version: str | None = None) -> list[str]:
                 errors.append(
                     f"{repair_docs}: repair must re-check README structure ('README_STRUCTURE')"
                 )
-            close = manifest_path.parent / "commands" / "speckit.delivery.close.md"
-            if close.is_file():
-                close_text = close.read_text(encoding="utf-8")
-                if "never delete `evidence.md`" not in close_text.lower():
-                    errors.append(
-                        f"{close}: close must define the outcome contract ('never delete `evidence.md`')"
-                    )
-                for needle in (
-                    "DELIVERY_STATUS:",
-                    "outcome=merged|closed|superseded",
-                ):
-                    if needle not in close_text:
-                        errors.append(
-                            f"{close}: close must define the outcome contract ({needle!r})"
-                        )
         if extension_id == "quality":
             helper = manifest_path.parent / "scripts" / "quality_profile.py"
             if not helper.is_file():

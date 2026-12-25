@@ -94,8 +94,8 @@ already in the user's request. The three choices are:
 
 Both inputs default to `false`. For a direct workflow, the operator supplies
 the chosen inputs and names the scenario in the lane request. For a shared
-session, the router passes the actual choice to the observe owner and Evidence
-for this run. An unanswered optional question leaves capture off and never
+session, the router passes the actual choice to the observe owner for this run.
+An unanswered optional question leaves capture off and never
 blocks delivery. When browser observation has been requested separately,
 continue with text results. The presence of UI changes, a failed assertion,
 an upstream Skill example, or a prior run's selection grants no capture.
@@ -105,8 +105,8 @@ The final `observe` route is the only owner that may create or change
 and Review may run their configured browser checks and save owner-specific
 transcripts under `runtime/`, but they must not write, replace, or reference
 the final observation result. Review uses its own stable probe transcript or
-the Quality check receipt at that point. Evidence consumes `result.md` only
-after the final observe companion has completed.
+the Quality check receipt at that point. Final Review and PR readiness consume
+`result.md` only after the final observe companion has completed.
 
 When asked to observe, use the named scenario, reachable entry point, and the
 reviewed version. Save the assertion and outcome, and only relevant text

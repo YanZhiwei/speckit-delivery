@@ -2,8 +2,8 @@
 
 Creates project-local delivery configuration, checks installed components,
 investigates and scopes a request, plans internal review slices plus an
-execution/publication policy, routes delivery, and renders slice or rollup PR
-handoffs. Distributed defaults do not assume a framework, ADR path,
+execution/publication policy, and routes delivery to a reviewed PR/MR candidate.
+Distributed defaults do not assume a framework, ADR path,
 stack provider, or check; reader-facing artifact prose follows the project's
 explicit convention or the request language through the shared
 [language contract](templates/language.md).
@@ -31,11 +31,8 @@ Invoke commands through the active host, not as shell executables:
 - `speckit.delivery.route`: orchestrate the selected lane and user approvals.
 - `speckit.delivery.lightweight`: perform a bounded mechanical change.
 - `speckit.delivery.review-fix`: coordinate one verified, lane-owned repair pass.
-- `speckit.delivery.handoff`: render an evidence-backed PR body locally.
 - `speckit.delivery.pr-status`: read the current GitHub PR head, checks, review
   threads, merge state, and blockers without mutating remote state.
-- `speckit.delivery.close`: record the actual PR outcome and retire abandoned
-  run-workspace artifacts.
 
 Starting with `0.4.0`, the manifest declares `sd` as an alias of
 `speckit.delivery.route`. The installer creates `/sd` in OpenCode,
@@ -157,8 +154,8 @@ Core Spec Kit planning with focused Harness/documentation and ADR references,
 Ralph Story execution, and one final Review. Proposed ADRs are extracted from
 native planning outputs only where a durable decision changed. Finalize those
 records locally after confirmation in the same Review, before the same PR.
-There is no mandatory Explore, Slice, extra execution gate or SD Evidence
-report. The remaining checkpoint contracts in this section apply to governed
+There is no mandatory Explore, Slice, or extra execution gate. The remaining
+checkpoint contracts in this section apply to governed
 and frozen legacy runs or explicitly invoked capabilities.
 
 The [Plan checkpoint](templates/exploration.md#implementation-contract-preflight) also owns
@@ -260,7 +257,7 @@ result block.
 | `implement` | Ralph or approved lane implementation | Matt Pocock `tdd` at `4ae2317d` |
 | `test` | Named regression or acceptance owner | Superpowers `writing-good-tests` at `2ce8aa15` |
 | `simplify` | Lightweight Simplify scan and approval | Sentry `code-simplifier` at `a582c51e` |
-| `observe` | Optional final acceptance observation before Evidence | Playwright CLI at `2bd93655` |
+| `observe` | Optional final acceptance observation before PR readiness | Playwright CLI at `2bd93655` |
 
 New Delivery configurations use `provider: builtin` in every route. To opt in,
 copy only the desired entry from [the pinned examples](skill-routes.opt-in.yml)
@@ -285,11 +282,11 @@ keep text-only results, or choose screenshots of an agreed screen. Direct
 workflow runs use `--input with_observe=true` for browser verification and
 add `--input capture_screenshots=true` only when the operator chooses images.
 Both inputs default to `false`. Playwright needs an available CLI, a supported
-browser, and a reachable scenario. The observe companion runs before Evidence
-and writes to the same run's `observations/` directory. See the
+browser, and a reachable scenario. The observe companion runs before Review and
+writes to the same run's `observations/` directory. See the
 [observation policy](templates/skill-execution.md#browser-observation-and-screenshots).
-Lightweight still runs its configured simplification, Quality, Standards,
-Review, Evidence, and Handoff steps after the Skill returns.
+Lightweight still runs its configured simplification, Quality, Standards, and
+Review steps after the Skill returns.
 
 Bugfix runs the same structural exploration before official `bug.assess`, which
 retains ownership of reproduction, diagnosis, and red evidence. Its existing
@@ -328,13 +325,14 @@ results, approval receipts, phase, fingerprints, and bounded-attempt counters on
 under the exact `.specify/delivery/<run>/runtime/` directory. Each approval
 receipt records its actual source (`workflow-gate`, `user-reply`, `imported`, or
 legacy `unspecified`) and, for a shared-session reply, the user's exact quoted
-words. A workflow gate cannot be represented as a user reply, and an inline
-reply cannot omit its quote. `init` adds that
+words and the current `presentation_id`. A workflow gate cannot be represented
+as a user reply, and an inline reply cannot omit its quote or presentation ID;
+re-presenting a gate creates a new ID. `init` adds that
 exact directory and Spec Kit's operational `.specify/workflows/runs/` ledger to
 Git's local `.git/info/exclude`, preserving existing entries; tracked files stay
-tracked. Exploration, slices, code-context, simplifications, receipts, and
-`evidence.md` keep their canonical run-root `artifact_policy`. They also remain
-freshness inputs: changing one invalidates a stored Review/receipt that consumed it.
+tracked. Exploration, slices, code-context, simplifications, and receipts keep
+their canonical run-root `artifact_policy`. They also remain freshness inputs:
+changing one invalidates a stored Review/receipt that consumed it.
 
 The `/sd` control surface supports the run-safe actions below:
 
@@ -358,8 +356,7 @@ The `/sd` control surface supports the run-safe actions below:
   commits. It cannot stage unrelated work, approve design, or start Ralph from a
   dirty entry.
 - `action=phase delivery_run=<id> name=<phase>` records the current owner phase;
-  it is not a completion assertion. [Handoff readiness](templates/runtime.md#handoff-and-outcome)
-  requires the current Review approval, Evidence, and native PR body receipt.
+  it is not a completion assertion.
 
 The installed helper also supports cross-worktree and telemetry operations:
 
@@ -372,9 +369,7 @@ The installed helper also supports cross-worktree and telemetry operations:
 - `metrics --run <id>` returns stable status, phase, stage, blocker, approval,
   attempt, acceptance, and migration counters for the environment that owns
   the local Run. Its telemetry block adds elapsed time, repeat checks, human
-  interventions, stage durations, and repair resolution efficiency. A clean
-  publication checkout should consume the JSON output from
-  `verify-publication` instead of invoking local-Run metrics.
+  interventions, stage durations, and repair resolution efficiency.
 
 Shell conditions consume newline-free `needs` booleans. A false need skips the
 conditional owner/model branch entirely; there are no fixed no-op model slots. A
@@ -402,20 +397,16 @@ the [Analyze boundary](templates/core-adapter.md#analyze-boundary) limits Analyz
 to read-only artifact consistency and coverage across Spec/Plan/Tasks/Slices;
 Plan owns the design-to-repository preflight, Runtime/Doctor own identity,
 freshness, Quality Profile and policy, Decision owns ADR lifecycle, and
-Quality/Standards/Review/Evidence own execution behavior and delivery proof.
+Quality/Standards/Review own execution behavior and delivery proof.
 Analyze resolves blocking artifact findings before the one combined
 Analyze/execution/Slice gate; the Delivery writer records the actual choice before
-Ralph consumes the queue. Handoff reports readiness for separately authorized
-publication, not a terminal outcome; Close records only a verified external
-outcome. [Doctor](commands/speckit.delivery.doctor.md) uses the current run
-phase/checkpoint when judging missing Evidence, allowing a legitimate pre-Evidence
-absence only when no Evidence was recorded and the required packet/checkpoint
-exists. Missing post-Evidence or final-phase Evidence blocks; unrelated runs are
-maintenance findings. Reusing a planning approval or Evidence record requires
-unchanged relevant bytes and the same requirements/policy fingerprint; a
-project-authorized planning commit may be associated only when it is content-
-equivalent and limited to approved paths. Changed inputs require fresh
-presentation/approval, never a restamped digest.
+Ralph consumes the queue. `pr-ready` and `core-finish` report local readiness for
+separately authorized publication; GitHub PR observation is optional, and the
+repository's own PR/MR and CI record owns the actual outcome. Reusing a planning
+approval or Review receipt requires unchanged relevant bytes and the same
+requirements/policy fingerprint; a project-authorized planning commit may be
+associated only when it is content-equivalent and limited to approved paths.
+Changed inputs require fresh presentation/approval, never a restamped digest.
 
 ## Delivery slices and publication policy
 
@@ -475,7 +466,7 @@ the single policy owner: it resolves both the Ralph `Execution mode` and remote
 `Publication mode`, records the explicit slice-to-publication-group map, and
 blocks unresolved or incompatible plans. A `single` publication plan may have
 multiple internal boundaries but keeps the ordinary Ralph branch; it does not
-turn an `integration-only` slice into a target-safe prefix. No final handoff may
+turn an `integration-only` slice into a target-safe prefix. PR closeout may not
 amend this choice.
 
 Analyze runs against the planned slices before the one combined
@@ -504,33 +495,24 @@ Batch supports linear `single`/`stacked` execution; `integration` requires
 `per-task` unless the approved base is already one candidate checkout
 containing every task commit.
 
-`speckit.delivery.handoff` consumes the approved publication groups and renders
-an internal slice artifact, one PR body, stacked layer bodies, or an integration
-rollup according to that plan. It writes to
-`.specify/delivery/<run>/pull-request.md` (or `pull-request-<slice>.md`) and
-prints `PR_BODY_PATH` plus a `gh pr create --body-file` hint. With
-`pr_slicing: single`, `handoff slice=<id>` can render boundary evidence but it
-does not imply a separate remote PR; final `mode=auto` renders the one approved
-PR body. Installing the extension does not change GitHub's UI template: GitHub
-reads the target repository's `.github` template unless `--body-file` is
-supplied. `speckit.delivery.init` may install a static project template only
-with explicit approval; dynamic bodies still come from handoff. Publishing and
-merging remain separately authorized. Stacked deliveries merge each layer with
-the configured slice method; an integration delivery squash-merges slices into
-the integration branch and merges the final rollup with a merge commit. Never
-squash the final rollup, never rebase a shared integration branch, and never
-merge the target into a stack branch. See the [slice command](commands/speckit.delivery.slice.md)
-and [plan template](templates/slices.md).
+Published candidates follow the approved slice publication plan. Installing the
+extension does not change GitHub's UI template: GitHub reads the target
+repository's `.github` template. `speckit.delivery.init` may install a static
+project template only with explicit approval. Publishing and merging remain
+separately authorized. Stacked deliveries merge each layer with the configured
+slice method; an integration delivery squash-merges slices into the integration
+branch and merges the final rollup with a merge commit. Never squash the final
+rollup, never rebase a shared integration branch, and never merge the target into
+a stack branch. See the [slice command](commands/speckit.delivery.slice.md) and
+[plan template](templates/slices.md).
 
-The [handoff contract](commands/speckit.delivery.handoff.md#required-sections)
-renders a concise core with conditional details. A slice artifact also carries
-the User Story walkthrough and a direction check. `aligned` requires a real
-scenario observation, while `not-run` and `unavailable` keep the evidence gap
+A slice boundary records its User Story walkthrough, classification, real entry
+point, and verification results in the native delivery artifacts. `aligned`
+requires actual observation, while `not-run` and `unavailable` keep the gap
 visible. `needs-clarify` routes to requirement ownership, `needs-replan` routes
 to design or task ownership, and implementation-only gaps route through
-Converge. UI evidence shows comparable before/after captures or explains
-missing evidence. Repeated Bugfix corrections are summarized from the original
-and retained continuation reports, with actual regression/re-review outcomes
+Converge. Repeated Bugfix corrections are summarized from the original and
+retained continuation reports, with actual regression and re-review outcomes
 and finding identity. History is only as complete as the retained records;
 repair attempts are scope-level passes, not a lifetime per-Bug count or
 automatic correlation across delivery runs.
@@ -542,66 +524,26 @@ Delivery and Ralph with the selected policy and verifies the shared Git rules.
 Use `artifact_policy=tracked` in `speckit.delivery.init` to request shared
 planning and run working files. Upgrades preserve existing project settings.
 
-`evidence.md` is the durable, self-contained record. `exploration.md`,
-`decision-context.md`, `slices.md`, `receipts/`, per-task `task-verdicts.yml`
-and `slice-verdicts.yml`, `reviews/`, and `pull-request*.md` are run workspace
-and follow `artifact_policy`; when it is ephemeral, keep them local instead of
-committing them. Batch state under `runtime/` remains local. Bind evidence to
-the reviewed head the PR publishes plus the PR
-reference, not to a merge commit that does not exist before publication. A
-successful Handoff reports `HANDOFF_READY: ready` and a waiting-for-publication
-or waiting-for-outcome state; it is not a terminal Delivery result.
-Projects sharing Evidence in Git can check the actual single or final PR head
-before merge with the read-only [final publication check](templates/runtime.md#final-publication-check).
+`exploration.md`, `decision-context.md`, `slices.md`, `receipts/`, per-task
+`task-verdicts.yml` and `slice-verdicts.yml`, `reviews/`, and rendered PR
+bodies are run workspace and follow `artifact_policy`; when it is ephemeral,
+keep them local instead of committing them. Batch state under `runtime/`
+remains local. Approved ADRs and the implementation remain in the same PR/MR;
+CI and merge results belong to that repository change record. GitHub PR status
+observation remains optional through `pr-link` and `pr-refresh`.
 
-With `outcome_policy: git`, finalize approved ADRs and include the sealed
-Evidence in the same PR/MR. The next SD run or `/sd status` checks the locally
-available target history. See the [Git outcome policy](templates/runtime.md#git-outcome-policy)
-for the proof and required target ref. New runs use `git` by default after an
-upgrade, without rewriting the project config. Set `outcome_policy: tracked`
-to keep Close for new runs; existing runs retain their original policy.
+### Sync ADR status
 
-### Sync ADR and Evidence status
+Use `/sd sync adr` for a project-wide, read-only check of the configured
+decision roots. The report shows covered roots, scanned and healthy counts, and
+issues with `fix_status` for each ADR record.
 
-Use `/sd sync adr`, `/sd sync evidence`, or `/sd sync adr,evidence`
-for a project-wide, read-only check. ADR sync scans the configured decision
-roots. Evidence sync scans canonical records for every locally visible
-`.specify/delivery/` run and lists historical `.specify/bugs/**/evidence.md`
-separately. Historical Bug files remain read-only. The report shows covered roots,
-scanned and healthy counts, and issues with `fix_status`. Missing canonical
-Evidence is counted separately from files read. The counts describe this checkout.
-
-Add `mode=apply` to update confirmed items through their native owners. SD first
-reports the exact ADR paths and Evidence runs, then uses the approved scope.
-Decision acceptance requires the decision owner's disposition. Refresh an open
-PR/MR on its source branch. Git-integrated Evidence stays immutable, and tracked
-legacy outcomes follow verified Close. Each selected update is checked against
-the original scan before SD reports it as `fixed`. Failed updates report
-`blocked` with the remaining requirement, and deferred items report `skipped`.
-`/sd sync` without an artifact selector still checks project governance and harness
-settings.
-
-In tracked mode, after the PR merges or closes, run
-`speckit.delivery.close outcome=merged|closed|superseded`:
-
-- `merged` → `delivered`, with the PR or merge reference and outcome date;
-- `closed` without merge → `abandoned`, with the closed PR and reason; keep one
-  self-contained `evidence.md` retirement note and delete that run's workspace
-  artifacts;
-- `superseded` → `superseded`, with a resolvable `superseded_by` and reason.
-
-If the PR, tracker, credentials, or observed outcome is unavailable, Close
-returns `PR_OUTCOME: unverified` and stops before writing terminal status/history
-or deleting any workspace. Absence of `status` means active. A record without an
-accurate status is not a closed delivery. Close also carries the run's decision
-state: run Decision Finalize/Check when the maintainer accepts the design at
-closeout, then record `--adr-sync synced|pending` with the referenced
-`--adr-ref` records; `synced` fails closed while a referenced record is still
-open. Installation, upgrade, and bootstrap records are operational
-one-offs, not delivery runs; keep their authoritative copy in the project's
-durable evidence root instead of maintaining a second copy under
-`.specify/delivery/`. See the
-[close command](commands/speckit.delivery.close.md).
+Add `mode=apply` to route confirmed ADR repairs through the Decision owner.
+Decision acceptance requires that owner's disposition. Each selected update is
+checked against the original scan before SD reports it as `fixed`. Failed
+updates report `blocked` with the remaining requirement, and deferred items
+report `skipped`. `/sd sync` without an artifact selector still checks project
+governance and harness settings.
 
 ## Task closure mode
 
@@ -615,7 +557,7 @@ without `slice-verdicts.yml`. `batch` uses `tasks.md` boxes and per-task commits
 as implementation progress, records them with `task-implement`, and performs
 formal verification once after the code is complete. The Feature workflow then
 runs outgoing Quality, Standards, and Review on the complete candidate, executes
-`batch-gate`, and requires `task-closure` before Evidence and Handoff. The
+`batch-gate`, and requires `task-closure` at final closure. The
 [runtime contract](templates/runtime.md#task-close-transport) owns the exact
 state, snapshot, and staleness rules; [Ralph's contract](../ralph/README.md)
 owns implementation execution. Existing projects with multi-story work should
@@ -638,10 +580,9 @@ precedence and approved exceptions are recorded rather than inferred.
 The final Review includes an advisory architecture and maintainability closeout
 across the integrated change and affected consumers in every lane.
 The [Reviewer closeout contract](../review/templates/reviewer.md#architecture-and-maintainability-closeout)
-owns its checks and finding references. Evidence retains the summary with the
-source snapshot, and Handoff presents it in the selected PR template.
-Legacy reports with a missing summary show the reason under existing readiness
-rules.
+owns its checks and finding references. The native Review report retains the
+summary with the source snapshot. Legacy reports with a missing summary show
+the reason under existing readiness rules.
 
 The [review-fix command](commands/speckit.delivery.review-fix.md) owns one repair
 pass and lane routing. Feature keeps `tasks.md` as the only execution queue and
@@ -670,7 +611,7 @@ mandatory invocation/wait/results, and current round report context. Incompatibl
 hooks that require stale/overwritten originals block for an integration decision.
 
 After ADR/finalization changes, refresh review if contents or requirements changed.
-Handoff again checks actual fingerprints, including uncommitted and relevant
+PR readiness checks actual fingerprints, including uncommitted and relevant
 untracked contents. Missing findings never count as resolved.
 
 A Review `pass` may retain only explicitly accepted minor follow-ups with a

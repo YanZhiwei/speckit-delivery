@@ -216,14 +216,15 @@ def run_planning_checkpoint_smoke(
     )
     approved = [bindings[name] for name in ("spec", "plan", "tasks")]
     presentation_inputs = [item for name in decision_docs for item in ("--input", name)]
-    json_output(runtime_cli(
+    presentation = json_output(runtime_cli(
         helper, project, "present", "--run", run, "--name", "design",
         *presentation_inputs, "--json",
     ))
     json_output(runtime_cli(
         helper, project, "decide", "--run", run, "--name", "design",
         "--choice", "approve", "--source", "user-reply",
-        "--quote", "Approve these design files for the installation fixture.", "--json",
+        "--quote", "Approve these design files for the installation fixture.",
+        "--presentation-id", presentation["presentation_id"], "--json",
     ))
 
     analyze = json_output(
@@ -339,10 +340,6 @@ def run_lightweight_quality_smoke(
     )
     if initialized.get("delivery_run") != run or initialized.get("lane") != "lightweight":
         raise RuntimeError("installed helper lightweight init returned the wrong run identity")
-    policy = re.search(rb"(?m)^outcome_policy:[ \t]*(git|tracked)\b", config_before)
-    expected_policy = policy[1].decode() if policy else "git"
-    if initialized.get("outcome_policy") != expected_policy:
-        raise RuntimeError("installed helper did not apply the configured or default outcome policy")
     assert_config_unchanged(config, config_before)
 
     pending = json_output(
@@ -566,10 +563,10 @@ def run_runtime_install_smoke(project: Path, helper: Path) -> None:
     config = project / CONFIG_RELATIVE
     config_before = config.read_bytes() if config.is_file() else b""
     source, source_before = ensure_git_fixture(project)
-    artifact_scan = json_output(runtime_cli(helper, project, "sync-artifacts", "--kind", "adr,evidence", "--json"))
+    artifact_scan = json_output(runtime_cli(helper, project, "sync-artifacts", "--kind", "adr", "--json"))
     if artifact_scan.get("scope") != "project" or artifact_scan.get("mode") != "check" or any(
         artifact_scan.get(kind) != [] or artifact_scan["summary"][kind]["scanned"] != 0
-        for kind in ("adr", "evidence")
+        for kind in ("adr",)
     ):
         raise RuntimeError(f"installed artifact sync did not report an empty inventory: {artifact_scan}")
     run_planning_checkpoint_smoke(helper, project, config, config_before)

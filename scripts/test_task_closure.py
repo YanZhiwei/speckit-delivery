@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import sys
 import unittest
+from unittest import mock
 
 
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -535,6 +536,17 @@ class TaskClosureTest(RuntimeFixture, unittest.TestCase):
                 record = runtime.task_record("T001", commit)
                 self.assertEqual(record["status"], "committed")
                 self.assertTrue(runtime.audit_task_closure()["audited"])
+
+    def test_reviewed_tree_batches_clean_path_diff_checks(self) -> None:
+        runtime, _ = self.task_fixture("reviewed-tree-batch")
+        closure = runtime._component("tasks").TaskClosure(runtime, RUNTIME.ProtocolError)
+        with mock.patch.object(runtime, "git", wraps=runtime.git) as git:
+            tree = closure._reviewed_tree()
+        self.assertTrue(tree)
+        diff_calls = [call.args for call in git.call_args_list if call.args and call.args[0] == "diff"]
+        self.assertEqual(len(diff_calls), 1)
+        self.assertTrue(any("--name-only" in args for args in diff_calls))
+        self.assertFalse(any("--quiet" in args for args in diff_calls))
 
     def test_dependency_order_allows_t002_commit_before_dependent_t001(self) -> None:
         tasks = (

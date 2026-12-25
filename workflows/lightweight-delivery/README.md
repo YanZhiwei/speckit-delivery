@@ -17,7 +17,7 @@ skips application; accepted candidates stay within the bounded request and
 must pass native `simplify.verify`.
 
 After any accepted simplification, Runtime screens the outgoing diff for Package
-README work. Set `target_ref` to the intended full Git ref or let the workflow
+README work. The Workflow binds `target_ref` at runtime initialization; set it to the intended full Git ref or let the workflow
 use the local `origin/HEAD`. An empty or clearly test-only diff can skip the
 README command; an uncertain target, potentially relevant change, or required
 README policy still dispatches it. `with_package_readme=true` requests the
@@ -42,6 +42,4 @@ semantic judgment is not replaced by this transport. See the
 Default closeout returns the local `pr-ready` summary from approved native
 receipts. Supply the intended full `target_ref`, or use the locally configured
 `origin/HEAD`. Use that summary in one regular PR after separate authorization;
-CI and merge results come from that PR, not a required SD `evidence.md` file.
-Set `with_evidence=true` only when the project intentionally uses the original
-sealed Evidence/Handoff and outcome policy. Its repository-check rules remain.
+CI and merge results come from that PR and the repository's own change record.

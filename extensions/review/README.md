@@ -24,7 +24,7 @@
 - An advisory architecture and maintainability closeout for every lane's final
   review, covering boundaries, ownership, complexity, test maintenance, and
   integrated behavior. It records evidence and references native finding IDs.
-  Evidence and Handoff carry the same summary and reviewed snapshot.
+  The same native Review report carries the summary and reviewed snapshot.
 - Stable finding IDs and `open/fixed-pending-review/resolved/dismissed` states.
   Omitted findings do not become resolved; fixers cannot approve their own fixes.
 - Reviewer-specific reading inputs with purpose/authority and required/conditional

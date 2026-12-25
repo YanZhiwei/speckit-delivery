@@ -8,7 +8,6 @@ pull_request_template 或自己的 .github/pull_request_template.md 覆盖本模
 Delivery-Run:
 Delivery-Lane:
 Delivery-Reviewed-Head:
-Delivery-Evidence:
 
 ## 摘要
 
@@ -46,7 +45,7 @@ Part of #<issue>；仅最终发布层或最终汇总使用 Closes #<issue>。
 
 ## 架构与维护性审查
 
-<!-- 从最终 Review 与同一快照的 Evidence 汇总。保留原 finding ID 和处理结论。
+<!-- 从最终 Review 同一快照的 architecture_maintainability 汇总。保留原 finding ID 和处理结论。
      覆盖依赖边界、职责与状态归属、复杂度、测试维护成本、跨任务集成。
      旧报告缺少小结时说明缺失原因；本节为报告项，沿用既有审查判定。 -->
 
@@ -59,7 +58,7 @@ Part of #<issue>；仅最终发布层或最终汇总使用 Closes #<issue>。
 ## 用户／操作员观察
 
 <!-- 仅在本次交付请求了 Playwright observe 时填写。保留实际场景、固定
-     Skill 路由、命令结果、产物路径和限制。截图取自 Evidence 中本次
+     Skill 路由、命令结果、产物路径和限制。截图取自本次 run 中此次
      选择并核实的产物。 -->
 
 - 状态：`observed`、`not-run` 或 `unavailable`
@@ -156,7 +155,7 @@ Part of #<issue>；仅最终发布层或最终汇总使用 Closes #<issue>。
 - Expected observable result / 预期可观察结果：
 - Observed result / 实际观察结果：`observed`、`not-run` 或 `unavailable`
 - Direction check：`not-run`、`aligned`、`needs-clarify` 或 `needs-replan`
-- Evidence / next route：
+- 验证记录 / next route：
 
 ### Rollup（仅最终汇总 PR）
 

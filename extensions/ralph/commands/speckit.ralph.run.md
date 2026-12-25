@@ -90,8 +90,12 @@ The preflight is already complete on the pinned Feature branch; there is no
 second approval, checkpoint dispatch or required Analyze receipt. Story
 transitions check the active branch and commit again. Use the existing worktree; no
 per-Story branch, worktree, or parallel worker. Verify the actual branch and
-HEAD before any edit. On resume recover the exact active occurrence rather than
-resetting tracked or ignored `tasks.md` or discarding the candidate.
+HEAD before any edit. On resume read Runtime `status` and the active Story
+receipt before selecting work. Recover on the same branch and worktree:
+
+- `started`: continue from the current edits and reuse actual check results whose inputs can still be verified. Save the acceptance once the required checks pass.
+- `gated` with HEAD at the recorded parent: run `story-gate --run <id> --story <USi>` without `--file` to verify the saved gate. Keep its original acceptance and any exact checkbox changes already made, then finish step 4. If inputs changed, verify the affected checks before writing a fresh gate.
+- `gated` with a Story commit already at HEAD: try `story-record` with that SHA. If validation fails, report the mismatch and preserve the commit and worktree for recovery.
 
 1. Use the next Story in the approved order only after the previous Story is
    recorded. There is no separate Story dependency graph. Read Spec acceptance and the bound Tasks;
@@ -99,8 +103,10 @@ resetting tracked or ignored `tasks.md` or discarding the candidate.
    infer new tasks or copy the queue into a second plan.
 2. Run `story-start --run <id> --story <USi> --branch <approved-branch>` with
    one `--input` per exact allowed Task path. This records a recoverable local
-   occurrence. Apply the existing Quality Brief and native implementation
-   rules to the relevant paths; finish every Task and verify Story acceptance.
+   occurrence. Read the applicable approved Plan language constraints for the
+   Story's exact Task paths. Apply them with the Quality Brief and native
+   implementation rules, and include the selected checks in Story acceptance.
+   Finish every Task and verify Story acceptance before committing.
    Do not dispatch an implementation Skill unless `skill_routes.implement`
    explicitly sets `provider: skill` and its local resources pass the shared
    Skill execution contract.
@@ -108,9 +114,10 @@ resetting tracked or ignored `tasks.md` or discarding the candidate.
 3. Write the native acceptance JSON inside the run's `runtime/` directory:
    `story`, exact ordered `tasks`, and nonempty `checks`. Each check has
    `description`, `verdict: pass`, and a `report` reference (`path`, `sha256`)
-   to actual test or acceptance evidence. Run `story-gate --run <id> --story
-   <USi> --file <path>` to bind that evidence to the exact implementation tree.
-   Failed or unexecuted required checks are not passing evidence.
+   to actual test or acceptance output. Reuse the original run-local output for
+   every check it covers. Run `story-gate --run <id> --story <USi> --file <path>`
+   to bind the results to the exact implementation tree. A passing receipt
+   requires actual successful execution of the applicable checks.
 4. Only after the gate, mark exactly the Story's Task checkboxes `[x]`, then
    make **one** authorized local commit naming the Story (e.g. `feat: US1 …`).
    Stage only the Story's changed paths and the bound queue if already tracked;
@@ -211,8 +218,9 @@ brief, or editing any file.
 5. Run `git status --short --untracked-files=all`. If the worktree is dirty,
    report the exact paths and stop. Ignore only declared run operational records
    under `.specify/delivery/<delivery_run>/` (`runtime/`, `reviews/`, `receipts/`,
-   `task-verdicts.yml`, `slice-verdicts.yml`, `evidence.md`,
-   `pull-request*.md`) and Spec Kit's `.specify/workflows/runs/` ledger; they may
+   `checks/`, `observations/`, `repairs/`, `task-verdicts.yml`, `slice-verdicts.yml`,
+   `pull-request*.md`) and Spec Kit's
+   `.specify/workflows/runs/` ledger; they may
    remain local or be committed separately under artifact policy. Any source,
    Spec/Plan/Tasks, test, policy, config, or other dirty path blocks. Never stash,
    reset, clean, discard, or stage changes that existed before this run, and never
@@ -500,7 +508,7 @@ the remaining dependency graph, or the configured iteration limit is reached:
     such. Associate it with the resulting commit only after verifying identical
     reviewed production contents and requirement inputs; only declared
     checkbox/receipt/progress bookkeeping may differ. Do not relabel an old
-    review as a review of new code. Evidence-only records must not create tracked
+    review as a review of new code. Receipt records must not create tracked
     post-commit dirtiness. For an SD run, execute runtime
     `task-record --task <TaskID> --commit <SHA>` before selecting another task.
     It associates the preserved pre-commit owner receipts only after checking
@@ -559,7 +567,7 @@ For an SD run, completion follows the frozen closure mode:
   closure. Do not require or fabricate `task-verdicts.yml`, `slice-verdicts.yml`,
   `slice-check`, or per-task owner passes. The Feature workflow must still run
   outgoing Quality/Standards/Review on the complete candidate, execute
-  `batch-gate`, and pass `require --kind task-closure` before Evidence/Handoff.
+  `batch-gate`, and pass `require --kind task-closure` at final closure.
 
 The active branch must be the Ralph branch and the worktree must be clean.
 Never substitute a Feature-derived receipt when `delivery_run` is present.
@@ -577,5 +585,4 @@ If incomplete tasks remain but none is dependency-ready, report the blocking
 task ids and downstream tasks held by them. Do not emit the completion signal.
 The command also stops without completion when the configured iteration limit
 is reached. Ralph never creates, pushes, or merges a PR and never mutates a
-remote; Delivery Handoff and the separately authorized PR outcome own those
-transitions.
+remote; the separately authorized project PR/MR flow owns those transitions.

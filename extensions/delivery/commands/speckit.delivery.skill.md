@@ -54,8 +54,8 @@ transcripts and must not write or reference the final result.
    the configured test decision.
 4. Return the exact result block from `templates/skill-execution.md`, including
    changed paths, commands/results, observations, and blockers. The owner
-   records the native report and decides whether Quality, Standards, Review, or
-   Evidence can advance.
+   records the native report and decides whether Quality, Standards, or Review
+   can advance.
 
 An invalid route, missing digest, changed input identity, unsafe path, or
 unsupported Skill operation is `SKILL_ROUTE: blocked`. A valid but unavailable

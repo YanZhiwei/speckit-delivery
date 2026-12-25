@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only GitHub pull request status inspection for Delivery Handoff follow-up."""
+"""Read-only GitHub pull request status inspection for Delivery Runs."""
 
 from __future__ import annotations
 
@@ -381,9 +381,9 @@ def collect_status(
         }
         terminal_status = "merged" if state == "MERGED" else "closed"
         terminal_action = (
-            "Delivery Close may record the verified merge outcome."
+            "The repository change record carries the verified merge outcome."
             if state == "MERGED"
-            else "Delivery Close may record the verified closed outcome."
+            else "The repository change record carries the verified closed outcome."
         )
         return _result(
             repository=repository,

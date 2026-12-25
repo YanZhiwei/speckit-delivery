@@ -4,7 +4,7 @@
 规则应删除，不要创建空页面或假命令。
 -->
 
-<!-- sd-governance: documentation@2 -->
+<!-- sd-governance: documentation@3 -->
 # [PROJECT_NAME] 文档规则
 
 本文件拥有项目的文档布局、入口、维护与索引规则；`AGENTS.md` 和
@@ -83,7 +83,7 @@ docs/
 - 如果项目存在 CLI、API、Web、Desktop 或其他实际用户入口，并且需要可重跑的用户
   路径验收，使用 `development/verification-map.md` 维护场景配方。它是条件性页面；
   没有可核实入口或驱动方式时不创建空页。Harness 记录如何启动和驱动，Verification
-  Map 记录用户路径与可观察结果，Evidence 记录每次运行结果。
+  Map 记录用户路径与可观察结果，每次交付的 PR/MR、CI 与验收记录承载实际运行结果。
 - ADR 使用四位递增编号和描述性 slug：`NNNN-<slug>.md`，编号不复用，历史不改写。
 - `docs/README.md` 与 `docs/decisions/README.md` 是必需的规则和索引入口；
   `repository-map.md`、`quality-gates.md` 与语言约定仅在有可核实项目事实或对应
@@ -147,16 +147,32 @@ docs/
 - 生成文档必须从真实来源重新生成，不手工编辑生成投影，也不维护第二份权威定义。
 - 文档和交付证据不得包含密钥、令牌、私有连接信息、真实用户或生产数据以及本机私有
   路径；示例使用合成或脱敏内容。
-- 共享文档不得依赖被 Git 忽略的 `specs/`、Feature 指针、运行缓存或会话记录。长期
-  需求进入正式文档，决策进入 ADR，实际验收进入原生 Evidence 或项目约定的持久记录。
 - [PROJECT_SPECIFIC_DOCUMENTATION_RULES_OR_NONE]
+
+<!-- sd-section: delivery-artifact-handoff -->
+### 从当次交付沉淀长期内容
+
+合并或归档前，从绑定的 Feature Spec、Plan、Research、Tasks 或 Bug 评估中提取实际
+变化，按下面的归属更新现有资料。为仍在运行或等待交接的工作保留恢复所需的工件。
+
+| 需要长期保留的事实 | 维护位置 |
+| --- | --- |
+| 已确认的公开行为、接口、配置与限制 | 已有用户文档、接口契约或入口 README |
+| 已接受的长期设计决定、理由与取舍 | `docs/decisions/` 或项目现有 ADR 根，处置规则见 ADR 索引 |
+| 需要持续回归的验收场景 | 已有测试。需要人工或宿主驱动的可重跑场景同时关联验证地图 |
+| 当次范围、验收结果、未覆盖项与实际 PR／CI 结果 | 同一 PR/MR 及其 CI 与仓库变更记录 |
+
+共享文档与交接引用能随 Git 或项目服务访问的代码、契约、测试、ADR 或交付记录。
+采用 `ephemeral` 时，交接完成并确认必要内容可由维护者独立查阅后，按项目策略处理
+临时规划和 Bug 评估。采用 `tracked` 时，按项目历史保留已跟踪工件。
 
 <!-- sd-section: architecture-decisions -->
 ## 4. 架构决策
 
 ADR 默认位于 `docs/decisions/`；编号、描述性文件名、背景和取舍记录、状态、批准、
-索引及替代规则由 `docs/decisions/README.md` 单独拥有。新增或改变 ADR 时同时更新
-索引、相关架构和开发文档以及 Delivery、Decision 配置中的 ADR 根。
+索引及替代规则由 `docs/decisions/README.md` 单独拥有。新增或改变 ADR 时核对
+索引及受影响的架构、开发文档。ADR 根目录迁移时，同步更新 Delivery、Decision
+及其他适用配置中的路径。
 
 <!-- sd-section: verification -->
 ## 5. 验证

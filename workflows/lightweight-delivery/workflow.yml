@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: "lightweight-delivery"
   name: "Spec Kit Lightweight Delivery"
-  version: "0.11.0"
+  version: "0.12.0"
   author: "Yan Zhiwei"
   description: "Proportional delivery for mechanical, documentation-only, or behavior-preserving changes with guarded quality and review dispatch."
 
@@ -28,10 +28,6 @@ inputs:
     type: string
     default: "python"
     prompt: "Verified Python 3.11+ invocation (for example python, python3, or py -3 on Windows)"
-  with_evidence:
-    type: boolean
-    default: false
-    prompt: "Use the optional governed Evidence and Handoff archive instead of normal PR closeout?"
   with_observe:
     type: boolean
     default: false
@@ -62,7 +58,7 @@ steps:
     type: shell
     run: >-
       {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} init
-      --run {{ inputs.delivery_run }} --lane lightweight
+      --run {{ inputs.delivery_run }} --lane lightweight --target-ref {{ inputs.target_ref }}
 
   - id: delivery-doctor
     command: speckit.delivery.doctor
@@ -516,42 +512,9 @@ steps:
             permitted artifacts under the supplied path using the shared Skill
             execution contract.
 
-  - id: publication-closeout
-    type: if
-    condition: "{{ inputs.with_evidence }}"
-    then:
-      - id: evidence
-        command: speckit.evidence.collect
-        integration: "{{ inputs.integration }}"
-        input:
-          args: >-
-            lane=lightweight delivery_run={{ inputs.delivery_run }}
-            evidence=.specify/delivery/{{ inputs.delivery_run }}/evidence.md
-            with_observe={{ inputs.with_observe }} capture_screenshots={{ inputs.capture_screenshots }}
-            observation=.specify/delivery/{{ inputs.delivery_run }}/observations
-            {{ inputs.change }} Bind this run's canonical evidence to the actual reviewed
-            content, bounded request, observation result, and PR identity.
-
-      - id: runtime-require-evidence
-        type: shell
-        run: >-
-          {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} require
-          --run {{ inputs.delivery_run }} --kind evidence
-
-      - id: handoff
-        command: speckit.delivery.handoff
-        integration: "{{ inputs.integration }}"
-        input: { args: "delivery_run={{ inputs.delivery_run }} lane=lightweight {{ inputs.change }} Render a truthful handoff and stop before publication; do not push, create, or merge a PR." }
-
-      - id: runtime-phase-handoff
-        type: shell
-        run: >-
-          {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} phase
-          --run {{ inputs.delivery_run }} --name handoff
-    else:
-      - id: pr-ready
-        type: shell
-        output_format: json
-        run: >-
-          {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} pr-ready
-          --run {{ inputs.delivery_run }}
+  - id: pr-ready
+    type: shell
+    output_format: json
+    run: >-
+      {{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} pr-ready
+      --run {{ inputs.delivery_run }}

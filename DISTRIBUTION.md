@@ -6,7 +6,7 @@ Each extension is a root-layout zip containing `extension.yml`; workflows are
 versioned YAML; the bundle is built after catalog references resolve.
 
 ```text
-decision  ralph  review  simplify  evidence  quality  docs-sync  diagram  delivery
+decision  ralph  review  simplify  quality  docs-sync  diagram  delivery
                          + feature / bugfix / lightweight workflows
                          + speckit-delivery bundle
 ```
@@ -74,7 +74,6 @@ python scripts/test_delivery_runtime.py
 python scripts/test_delivery_pr_status.py
 python scripts/test_quality_profile_contract.py
 python scripts/test_task_closure.py
-python scripts/test_delivery_outcome.py
 python scripts/test_workflow_runtime.py
 python scripts/test_smoke_records.py
 python scripts/test_public_release.py
@@ -98,7 +97,10 @@ repair-docs, review-fix, and Ralph slice resources survive packaging/installatio
 the active host renders the commands, and all three installed workflows match source.
 Where supported, it checks that the `sd` alias shares the router body/input and
 registry owner. All hosts check entry restoration/removal and configuration preservation.
-Its default host is OpenCode; `--integration all` checks all six native hosts,
+The Windows OpenCode matrix also runs the installed launcher through a real
+model-free Workflow shell step, pauses/resumes the same gate occurrence, and
+verifies that post-gate work does not run without an operator choice. Its
+standard host is OpenCode; `--integration all` checks all six native hosts,
 including Skills layouts and Gemini's parsed TOML prompt/native argument input.
 The local release-shaped catalogs are served over ephemeral HTTPS because current
 Spec Kit CLI catalog validation requires HTTPS. The probe needs `openssl`; on
@@ -137,7 +139,7 @@ Checking or migrating pre-existing block-style slice YAML uses a verified
 Python environment with PyYAML. Its coordinator ignore rules cover the exact per-run
 `.specify/delivery/<delivery_run>/runtime/` directory and Spec Kit's operational
 `.specify/workflows/runs/` ledger. Existing tracked files stay tracked. Canonical run-root
-planning artifacts and `evidence.md` keep the project's existing artifact policy.
+planning artifacts keep the project's existing artifact policy.
 
 `scripts/test_delivery_runtime.py` uses temporary Git projects, the real helper
 CLI, and fake native report/receipt files to check identity, freshness, evidence
@@ -157,14 +159,12 @@ manifest, and refuses to mark the comparison executed until both real Smoke
 records are present. The checked-in template under `evals/smoke-records/` is
 intentionally `not-executed`.
 
-The consumer-facing downstream CI example is
-`examples/downstream-ci/.github/workflows/speckit-delivery.yml`. It reads the
-machine fields in the Handoff PR body, runs `verify-publication` against the
-actual base/source/reviewed commits, and uploads the resulting publication
-verification packet. `metrics --run` remains a local-Run operation because it
-reads `.specify/delivery/<run>/runtime/state.json`. Its telemetry block reports
-elapsed stage timing, repeated checks, human interventions, and bounded repair
-resolution efficiency. The template validates
+The [downstream closeout example](examples/downstream-ci/README.md) shows how a
+repository delivers implementation, approved ADRs, acceptance results, and CI
+in the project's existing PR or MR flow. `metrics --run` remains a local-Run
+operation because it reads `.specify/delivery/<run>/runtime/state.json`. Its
+telemetry block reports elapsed stage timing, repeated checks, human
+interventions, and bounded repair resolution efficiency. These examples validate
 recorded content and runtime transport without claiming a model run.
 
 The post-release workflow is

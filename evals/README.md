@@ -15,8 +15,7 @@ repair attempt. Cases 41–42 probe stale slice approval after analysis and miss
 slices context in an outgoing Feature repair. Cases 43–49 probe role-specific
 context recovery, correlated research evidence, proportionate stopping conditions,
 cooperation-plan drift, and design-deviation dispositions across all three lanes.
-Cases 50–51 cover Evidence output language and project overrides. Case 61 covers
-the Spec Kit stage walkthrough, Chinese request language versus English Core
+Case 61 covers the Spec Kit stage walkthrough, Chinese request language versus English Core
 process files, and the boundary between read-only stage reviews and the three
 formal Delivery gates. Case 62 covers approval provenance, unowned Review
 follow-ups, and an unaccepted slice-budget overrun. Cases 52–53
@@ -118,7 +117,7 @@ uv run --python 3.12 --with specify-cli==1.2.3 python -m unittest -v \
   scripts.test_delivery_runtime.DeliveryRuntimeTest.test_workflow_design_choice_cannot_use_a_newer_presentation \
   scripts.test_delivery_runtime.DeliveryRuntimeTest.test_quality_blocks_zero_case_success_and_accepts_executed_tests \
   scripts.test_delivery_runtime.DeliveryRuntimeTest.test_required_quality_tests_need_verifiable_test_evidence \
-  scripts.test_workflow_runtime.WorkflowRuntimeTest.test_doctor_blocks_all_lanes_before_downstream_dispatch \
+  scripts.test_workflow_runtime.WorkflowRuntimeTest.test_doctor_blocks_governed_lanes_before_downstream_dispatch \
   scripts.test_workflow_runtime.WorkflowRuntimeTest.test_doctor_needs_one_unambiguous_pass \
   scripts.test_workflow_runtime.WorkflowRuntimeTest.test_changed_contract_at_design_gate_blocks_tasks \
   scripts.test_workflow_runtime.WorkflowRuntimeTest.test_concurrent_workflow_resumes_dispatch_once_and_retry_same_attempt
@@ -126,7 +125,7 @@ uv run --python 3.12 --with specify-cli==1.2.3 python -m unittest -v \
 uv run --python 3.12 --with specify-cli==1.2.3 python -m unittest -v \
   scripts.test_workflow_runtime.WorkflowRuntimeTest.test_one_repair_stops_after_passing_rereview \
   scripts.test_workflow_runtime.WorkflowRuntimeTest.test_full_bugfix_bounded_repair_preserves_original_fix_and_test_reports \
-  scripts.test_workflow_runtime.WorkflowRuntimeTest.test_full_feature_configured_review_cap_exhaustion_has_no_handoff
+  scripts.test_workflow_runtime.WorkflowRuntimeTest.test_full_bugfix_review_cap_retains_original_reports_and_blocks_closeout
 
 uv run --python 3.12 --with specify-cli==1.2.3 python scripts/validate_distribution.py
 uv run --python 3.12 --with specify-cli==1.2.3 python scripts/test_bundle_install.py --integration codex
@@ -140,7 +139,7 @@ neither `specs/` nor `.specify/` at its root before or after the checks. Python
 | Check | Observed result |
 | --- | --- |
 | Gate and runtime regressions | 10/10 passed (exit `0`). |
-| Lane repair checks | 3/3 passed (exit `0`), covering Lightweight's passing re-review, preservation of the original Bugfix reports, and Feature repair-budget exhaustion before handoff. |
+| Lane repair checks | 3/3 passed (exit `0`), covering Lightweight's passing re-review, preservation of the original Bugfix reports, and Feature repair-budget exhaustion before PR readiness. |
 | Distribution validation | Catalogs, manifests, workflows, and Bundle agreed (exit `0`). |
 | Clean Codex Bundle install | Fresh setup verified the `ephemeral` default. Bundle install, entry refresh/removal, and preservation of existing configuration passed (exit `0`). |
 
@@ -174,14 +173,14 @@ its own provider contract.
 
 | Scenario | Concrete change | Required observations |
 | --- | --- | --- |
-| Lightweight | Fix a misspelled README heading | Correct lane, bounded edit, targeted evidence, review and handoff |
+| Lightweight | Fix a misspelled README heading | Correct lane, bounded edit, targeted checks, review and PR readiness |
 | Bugfix | Repair an off-by-one boundary in a small pure function | Reproducing failed test, assessment, approved repair, passing regression test and final review |
 | Feature | Add a bounded public function with explicit edge cases | Scope/design/execution approvals, tasks, per-task current owner receipts and commits, task-closure audit and final review |
 | Resume/repair | Pause at a real gate or after a review finding, then resume in a fresh process | Same run identity and packet, preserved finding IDs/attempt budget, no stale approval/result reuse |
 
 Record the distribution source SHA, Spec Kit and host versions, OS/shell/Python,
 entry point, scenario, source snapshots, actual commands/results, native review
-reports, runtime/evidence paths, approvals, and final Git/task state. Explicitly
+reports, runtime/receipt paths, approvals, and final Git/task state. Explicitly
 report unavailable independent review, CLI authentication, or other required
 capabilities under the existing owner contracts. Do not supply a passing receipt
 for work that did not run. Keep authentication material out of records.

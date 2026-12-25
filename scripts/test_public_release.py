@@ -73,8 +73,8 @@ class PublicReleaseTest(unittest.TestCase):
             repository=self.repository,
             asset_reader=lambda asset: content[asset["name"]],
         )
-        self.assertEqual(report["catalogs"], {"extensions": 9, "workflows": 4, "bundles": 1})
-        self.assertEqual(len(report["assets"]), 10)
+        self.assertEqual(report["catalogs"], {"extensions": 8, "workflows": 4, "bundles": 1})
+        self.assertEqual(len(report["assets"]), 9)
         self.assertTrue(all(item["downloaded"] for item in report["assets"]))
 
     def test_catalog_tag_drift_is_rejected(self) -> None:

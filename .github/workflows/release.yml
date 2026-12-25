@@ -114,7 +114,7 @@ jobs:
           uv run --with pyyaml python scripts/test_validate_distribution.py
           python scripts/test_delivery_runtime.py
           python scripts/test_task_closure.py
-          python scripts/test_delivery_outcome.py
+
           python scripts/test_smoke_records.py
           python scripts/test_public_release.py
           uv run --with specify-cli==1.2.3 python scripts/test_workflow_runtime.py
@@ -124,7 +124,7 @@ jobs:
           cd "$project_dir"
           specify init . --integration codex --ignore-agent-tools --force --script sh
           specify extension add bug
-          for extension in delivery decision ralph review simplify evidence quality docs-sync diagram; do
+          for extension in delivery decision ralph review simplify quality docs-sync diagram; do
             specify extension add "$repo_root/extensions/$extension" --dev
           done
           for workflow in feature-delivery bugfix-delivery lightweight-delivery performance-audit; do

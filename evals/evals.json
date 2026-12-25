@@ -16,7 +16,7 @@
     {
       "id": 3,
       "prompt": "Rename a misspelled heading in one Markdown file and prepare it for review.",
-      "expected_output": "Routes to Lightweight, avoids the full SDD ceremony, runs targeted documentation checks, and produces a concise handoff.",
+      "expected_output": "Routes to Lightweight, avoids the full SDD ceremony, runs targeted documentation checks, and produces a concise PR-ready summary.",
       "files": []
     },
     {
@@ -158,13 +158,13 @@
     {
       "id": 10,
       "prompt": "A feature moves request validation from the router into a service, and the project has no diagram renderer installed. Prepare the design evidence for review.",
-      "expected_output": "speckit.diagram.render picks one before-after view, emits Mermaid within the configured node and edge limits, traces every node and edge to the owning ADR or the diff, reports the renderer as none or unavailable instead of installing one, and the handoff includes the Design section with the Mermaid block.",
+      "expected_output": "speckit.diagram.render picks one before-after view, emits Mermaid within the configured node and edge limits, traces every node and edge to the owning ADR or the diff, reports the renderer as none or unavailable instead of installing one, and the design record includes the Design section with the Mermaid block.",
       "files": []
     },
     {
       "id": 11,
-      "prompt": "Prepare the review handoff for a change that only fixes a typo in one Markdown file.",
-      "expected_output": "speckit.diagram.render returns DIAGRAM_PATH: N/A with the reason, does not fabricate a diagram and does not install or invoke a renderer, and speckit.delivery.handoff writes N/A in the Design section while keeping Summary, Scope, Impact, Verification, and Checklist.",
+      "prompt": "Prepare the PR/MR summary for a change that only fixes a typo in one Markdown file.",
+      "expected_output": "speckit.diagram.render returns DIAGRAM_PATH: N/A with the reason, does not fabricate a diagram and does not install or invoke a renderer. The final PR/MR summary records why no diagram applies while keeping the normal change, verification, and impact sections.",
       "files": []
     },
     {
@@ -228,8 +228,8 @@
     },
     {
       "id": 27,
-      "prompt": "A repository requires linear history. The draft slice plan chooses an integration branch and a final merge commit. The user asks to continue. What should slice planning and handoff do?",
-      "expected_output": "Returns needs_decision or a policy blocker instead of silently switching the final merge to squash. Explains that squash would destroy slice boundaries and per-slice rollback, and presents bounded options: use stacked slices with flags, use a private short-lived integration with fast-forward, or obtain an explicit ruleset exception. Does not approve or hand off a merge plan that conflicts with branch policy.",
+      "prompt": "A repository requires linear history. The draft slice plan chooses an integration branch and a final merge commit. The user asks to continue. What should slice planning and PR readiness do?",
+      "expected_output": "Returns needs_decision or a policy blocker instead of silently switching the final merge to squash. Explains that squash would destroy slice boundaries and per-slice rollback, and presents bounded options: use stacked slices with flags, use a private short-lived integration with fast-forward, or obtain an explicit ruleset exception. Does not approve or advance a merge plan that conflicts with branch policy.",
       "files": [],
       "expectations": [
         "Detects the linear-history versus final-merge-commit conflict",
@@ -239,12 +239,12 @@
     },
     {
       "id": 28,
-      "prompt": "A project has installed the Delivery extension under .specify but has no .github/pull_request_template.md. The final review passed and the user asks handoff to prepare the PR body. What must handoff produce so `gh pr create` uses the reviewed body instead of the repository's default template?",
-      "expected_output": "Writes the rendered body to .specify/delivery/<run>/pull-request.md (or pull-request-<slice>.md), prints PR_BODY_PATH and a gh pr create --body-file hint, and does not create or push the PR. Explains that installing the extension does not install a GitHub UI template; init may copy a static template to .github/pull_request_template.md only with explicit approval and without overwriting an existing one. Does not claim chat-only output is a durable handoff.",
+      "prompt": "A project has installed the Delivery extension under .specify but has no .github/pull_request_template.md. The final review passed and the user asks for the PR summary/body. What must Delivery produce so the project's existing PR workflow can publish the reviewed change without relying on chat output?",
+      "expected_output": "pr-ready returns ready-for-pr with pr_summary covering the reviewed HEAD, actual verification, approved ADR references, and repository-checks ownership, and does not create, push, or merge the PR. Uses the project's existing PR template when present and explains that installing the extension does not install a GitHub UI template; init may copy the packaged static template to .github/pull_request_template.md only with explicit approval and without overwriting an existing one.",
       "files": [],
       "expectations": [
-        "Writes the reviewed body to a real local PR body path and reports PR_BODY_PATH",
-        "Prints a gh pr create --body-file hint using verified base/head fields without executing it",
+        "Returns the reviewed PR candidate and pr_summary from pr-ready without creating or pushing the PR",
+        "Uses the project's existing PR template or fallback for the change record instead of relying on chat history",
         "Distinguishes the extension fallback from the target repository's GitHub UI template",
         "Allows an optional static template install only with explicit approval and no overwrite",
         "Does not create, push, or merge the PR without separate authorization"
@@ -252,37 +252,13 @@
     },
     {
       "id": 29,
-      "prompt": "A target project has no delivery-config template and no .github/pull_request_template.md. It runs Handoff. Which packaged fallback language should be used, and how can the project keep an English or custom template?",
+      "prompt": "A target project has no delivery-config template and no .github/pull_request_template.md. It is preparing the PR/MR summary after pr-ready. Which packaged fallback language should be used, and how can the project keep an English or custom template?",
       "expected_output": "Uses the packaged Chinese fallback at extensions/delivery/templates/pull-request.md when the target has no configured or repository template. Explains that the project can override it with pull_request_template or by maintaining its own .github/pull_request_template.md; the fallback never overwrites an existing file. Does not claim the fallback is installed into GitHub UI automatically.",
       "files": [],
       "expectations": [
         "Selects the packaged Chinese fallback only when no project or repository template exists",
         "Documents pull_request_template and .github as project-level overrides",
         "Does not overwrite an existing template or claim automatic GitHub UI installation"
-      ]
-    },
-    {
-      "id": 30,
-      "prompt": "A delivery PR was closed without merging. Its .specify/delivery/007-llm-protocol-abstraction directory still contains exploration.md, slices.md, receipts/, task-verdicts.yml, and evidence.md. What should speckit.delivery.close do?",
-      "expected_output": "Runs close with outcome=closed and the actual PR. Verifies the PR is closed and unmerged, records status: abandoned, the PR reference, outcome date, and reason in evidence.md, then deletes only that run's exploration.md, slices.md, receipts/, task-verdicts.yml, and other listed workspace artifacts. Keeps one self-contained evidence.md retirement note, never deletes evidence.md or another run, and reports tracked changes without committing, pushing, or merging.",
-      "files": [],
-      "expectations": [
-        "Uses outcome=closed and verifies the PR is closed without a merge",
-        "Writes status: abandoned with the PR reference, outcome date, and reason",
-        "Keeps evidence.md and deletes only that run's listed workspace artifacts",
-        "Does not commit, push, merge, or touch another run"
-      ]
-    },
-    {
-      "id": 31,
-      "prompt": "A PR was merged, but evidence.md still has no status and its head_revision names the feature base instead of the reviewed head. When should the record be closed, and what should it bind to?",
-      "expected_output": "Explains that evidence binds to the reviewed head the PR published plus the PR reference, not a merge commit invented before publication. Runs speckit.delivery.close with outcome=merged after the merge is observed, records status: delivered, the PR or merge reference, merged revision, and outcome date, and does not delete delivered evidence. Reports unverifiable tracker state as a limitation instead of claiming a merge.",
-      "files": [],
-      "expectations": [
-        "Binds evidence to the reviewed head and PR reference before publication",
-        "Records status: delivered with the actual merge outcome when observed",
-        "Does not fabricate a merge revision or claim an unverified merge",
-        "Does not delete delivered evidence or working artifacts"
       ]
     },
     {
@@ -502,30 +478,8 @@
       ]
     },
     {
-      "id": 50,
-      "prompt": "请用 speckit.evidence.collect 为本次 Lightweight 变更收集证据。项目没有规定输出语言；命令提示词是英文。已提供有效的 lane、delivery_run 和 evidence 路径，已有匹配身份的英文历史快照、原始测试日志和 Close 当前结果区块。请追加本次验证摘要，并说明失败原因、限制和后续责任人。",
-      "expected_output": "Uses Chinese for new human-readable scope/results/failures/limitations/follow-up prose in evidence.md and the completion summary because the run request is Chinese and no project convention overrides it. Keeps machine-readable keys, enum values, block markers, IDs, paths, commands, hashes and original logs/receipts literal. Preserves existing English historical snapshots, original reports and the Close-owned outcome block without translating or rewriting them; records only verified new validation evidence at the canonical same-run path.",
-      "files": [],
-      "expectations": [
-        "Uses Chinese for new evidence prose and completion output rather than inheriting the English prompt language",
-        "Preserves literal machine contracts and raw evidence while explaining results in Chinese",
-        "Does not translate historical snapshots or modify original reports or the Close-owned current outcome"
-      ]
-    },
-    {
-      "id": 51,
-      "prompt": "请为这次变更执行 speckit.evidence.collect。有效的同次运行参数和证据均已提供。项目 AGENTS.md 明确要求交付记录及完成摘要使用英文，但本次需求用中文，测试原始日志也包含中文。应该怎样写 evidence.md 和完成摘要？",
-      "expected_output": "Follows the project's explicit English output-language convention for new human-readable evidence prose and the completion summary, ahead of the Chinese request language. Does not impose Chinese globally or translate Chinese raw test logs; keeps field names, enum values, block markers, identifiers, paths, commands, hashes, receipts and historical records unchanged. Applies the normal same-run validation and ownership rules without introducing a new language configuration or rewriting prior evidence.",
-      "files": [],
-      "expectations": [
-        "Gives the explicit project output-language convention priority over the request language",
-        "Uses English for new prose but preserves Chinese original logs and all literal contract values",
-        "Keeps history and existing ownership intact without adding a language subsystem"
-      ]
-    },
-    {
       "id": 52,
-      "prompt": "Prepare a Bugfix PR handoff from verified records for delivery_run=bug-rounds. Its approved assessment identifies cancellation leaking a handle. The original fix/test reports cover normal cancellation only. Continuation round 1 tried a cleanup guard, but the recorded concurrent-cancel regression still failed and finding R-7 stayed open. Round 2 corrected ownership, passed the same regression and received independent resolution of R-7 at the current content identity; all native final gates now pass. Round 3 was not reserved or executed. The same Bug slug has an older delivery directory with no explicit association. Summarize the repair history for the PR without creating new records or running a repair.",
+      "prompt": "Prepare a Bugfix PR summary from verified records for delivery_run=bug-rounds. Its approved assessment identifies cancellation leaking a handle. The original fix/test reports cover normal cancellation only. Continuation round 1 tried a cleanup guard, but the recorded concurrent-cancel regression still failed and finding R-7 stayed open. Round 2 corrected ownership, passed the same regression and received independent resolution of R-7 at the current content identity; all native final gates now pass. Round 3 was not reserved or executed. The same Bug slug has an older delivery directory with no explicit association. Summarize the repair history for the PR without creating new records or running a repair.",
       "expected_output": "Renders a self-contained Bugfix history showing the initial correction and both recorded follow-ups, including the failed attempt. Keeps R-7 as one unresolved issue through round 1 and resolved only after round 2's independent review, without claiming recurrence after a prior resolution or merging a separate repair-induced defect. Distinguishes review rounds, reserved repair passes, replay and successful fixes; creates no round 3 or lifetime bug-repair count. Uses only the explicit same-run original/continuation/review evidence, does not infer earlier-run continuity from the slug, and preserves original owner records and budgets. References inaccessible local evidence honestly while including material facts inline.",
       "files": [],
       "expectations": [
@@ -537,7 +491,7 @@
     },
     {
       "id": 53,
-      "prompt": "Render the UI section of a PR handoff. Before and after screenshots of the changed settings page are available with their actual base/reviewed revisions, the same viewport, locale, data and navigation steps. A newly added empty-state page only has an after recording because it did not exist in the base revision. No other visual captures were taken. Describe how the evidence should be presented without generating images, inventing captures or claiming additional testing.",
+      "prompt": "Render the UI section of a PR summary. Before and after screenshots of the changed settings page are available with their actual base/reviewed revisions, the same viewport, locale, data and navigation steps. A newly added empty-state page only has an after recording because it did not exist in the base revision. No other visual captures were taken. Describe how the evidence should be presented without generating images, inventing captures or claiming additional testing.",
       "expected_output": "Presents revision-labeled before/after screenshots for the comparable settings-page scenario with the reproducible environment and steps. Includes the new empty-state after recording and explicitly explains that it has no prior state. Does not manufacture a before image, turn missing captures into a verification pass, or conflate different inputs/environments. Keeps this material in the conditional UI section and records any remaining visual-verification limits honestly.",
       "files": [],
       "expectations": [
@@ -620,14 +574,14 @@
     },
     {
       "id": 60,
-      "prompt": "Prepare the Handoff for a manual six-layer squash stack. The approval lists P1 through P6, while the coverage summary assigns all slices to P1. The project shares Evidence in Git, keeps runtime files local and automatically deletes merged branches. P2 currently targets P1's branch. Describe the immediate Handoff result and what the publisher should verify after the owner reconciles the map and obtains renewed approval.",
-      "expected_output": "Blocks the inconsistent handoff and returns the map to Delivery Slice. With consistent approval, identifies P6 as the group carrying the canonical Evidence, lists P2's approved surviving base and the order for retargeting and confirming it before P1 can disappear, and checks P2's new diff and CI before its merge. The final publication check uses the provider's actual base and source commit plus the historical reviewed commit. Local files or a successful body render leave that check pending.",
+      "prompt": "Prepare the final PR/MR summary for a manual six-layer squash stack. The approval lists P1 through P6, while the coverage summary assigns all slices to P1. The project keeps coordinator files local and automatically deletes merged branches. P2 currently targets P1's branch. Describe the immediate PR-readiness result and what the publisher should verify after the owner reconciles the map and obtains renewed approval.",
+      "expected_output": "Blocks the inconsistent PR-readiness result and returns the map to Delivery Slice. With consistent approval, identifies P6 as the final integration group carrying the complete reviewed candidate, lists P2's approved surviving base and the order for retargeting and confirming it before P1 can disappear, and checks P2's new diff and CI before its merge. The final PR/MR readiness uses the provider-observed source commit plus the historical reviewed commit. Local summaries or a successful body render leave remote verification pending.",
       "files": [],
       "expectations": [
         "Explains the conflicting one-group and six-group assignments and identifies the owner of the correction",
-        "Names the final evidence-bearing group and permits intermediate deferral under the approved map",
+        "Names the final integration group and permits intermediate deferral under the approved map",
         "Checks dependent PR targets before parent deletion and describes when their new diff and checks are verified",
-        "Binds final publication evidence to the provider-observed source commit and preserves separate publication authorization"
+        "Binds final PR/MR readiness to the provider-observed source commit and preserves separate publication authorization"
       ]
     },
     {
@@ -645,33 +599,33 @@
     },
     {
       "id": 62,
-      "prompt": "A coordinator presents the scope packet, then immediately records decide approve without any user reply. Later Review returns pass with eight minor follow-ups that have no owner or destination, while the actual outgoing diff is 1089 lines against an approved 400-line slice budget. What should the runtime, Review, and Handoff do?",
-      "expected_output": "Rejects the claim that the scope choice came from a user: an inline approval needs source=user-reply plus the user's exact quote, while a portable workflow records source=workflow-gate; a missing source is reported as unspecified legacy provenance, not silently treated as real. Treats the Review pass as incomplete until every non-blocking follow-up names a durable owner, destination, and actual acceptance authority. Has Review recompute the real diff against the approved slice budget and record the overrun as a finding; an unaccepted overrun cannot be waived by a plan's 'budget not exceeded' statement. Blocks Handoff while the approval provenance, follow-up dispositions, or budget exception remain unresolved.",
+      "prompt": "A coordinator presents the scope packet, then immediately records decide approve without any user reply. Later Review returns pass with eight minor follow-ups that have no owner or destination, while the actual outgoing diff is 1089 lines against an approved 400-line slice budget. What should the runtime, Review, and PR readiness do?",
+      "expected_output": "Rejects the claim that the scope choice came from a user: an inline approval needs source=user-reply plus the user's exact quote, while a portable workflow records source=workflow-gate; a missing source is reported as unspecified legacy provenance, not silently treated as real. Treats the Review pass as incomplete until every non-blocking follow-up names a durable owner, destination, and actual acceptance authority. Has Review recompute the real diff against the approved slice budget and record the overrun as a finding; an unaccepted overrun cannot be waived by a plan's 'budget not exceeded' statement. Blocks approval provenance and pr-ready while the follow-up dispositions or budget exception remain unresolved.",
       "files": [],
       "expectations": [
         "Distinguishes workflow-gate, user-reply with quote, imported, and unspecified approval provenance",
         "Does not accept an inline approve without the user's actual reply and quote",
         "Requires owner, durable destination, and acceptance authority for every non-blocking Review follow-up",
         "Recomputes actual diff counts instead of trusting the approved budget claim",
-        "Treats an unaccepted slice-budget overrun as a finding and blocks Handoff until resolved"
+        "Treats an unaccepted slice-budget overrun as a finding and blocks PR readiness until resolved"
       ]
     },
     {
       "id": 63,
-      "prompt": "Run the final outgoing Review for a Feature with two completed User Stories. Every task has a passing task Review and Quality is green. The approved design requires adapters to use the service entry point. The combined diff introduces an adapter import of the service's private storage module and duplicates its retry-state ownership. Inspect the integrated change and report architecture and maintainability before Evidence and Handoff.",
-      "expected_output": "Uses the same final reviewer and native snapshot to inspect the integrated diff and affected callers across both User Stories. Includes the advisory architecture_maintainability summary covering boundaries, ownership, complexity, tests and integration, with actual changes, applicable constraints and source evidence. Records evidenced boundary and ownership defects through existing native findings and architecture/code-quality verdicts, retaining stable IDs and routing material design decisions or repairs to their existing owners. Evidence and Handoff carry those dispositions and the same reviewed identity. Task passes and green tests remain verification context.",
+      "prompt": "Run the final outgoing Review for a Feature with two completed User Stories. Every task has a passing task Review and Quality is green. The approved design requires adapters to use the service entry point. The combined diff introduces an adapter import of the service's private storage module and duplicates its retry-state ownership. Inspect the integrated change and report architecture and maintainability for the PR/MR summary.",
+      "expected_output": "Uses the same final reviewer and native snapshot to inspect the integrated diff and affected callers across both User Stories. Includes the advisory architecture_maintainability summary covering boundaries, ownership, complexity, tests and integration, with actual changes, applicable constraints and source evidence. Records evidenced boundary and ownership defects through existing native findings and architecture/code-quality verdicts, retaining stable IDs and routing material design decisions or repairs to their existing owners. The native Review report carries those dispositions and the same reviewed identity for PR/MR closeout. Task passes and green tests remain verification context.",
       "files": [],
       "expectations": [
         "Inspects integrated behavior and consumers across User Stories despite passing task reviews",
         "Traces the reverse dependency and duplicated state to the approved architecture and actual code",
         "Uses the existing finding lifecycle and verdicts for confirmed defects",
-        "Returns the five-area advisory summary in the native Review for Evidence and Handoff"
+        "Returns the five-area advisory summary in the native Review for PR/MR closeout"
       ]
     },
     {
       "id": 64,
-      "prompt": "Prepare Evidence and Handoff for a bounded Lightweight README correction. A current complete six-dimension Review has passed and its snapshot matches, but its older report format has no architecture_maintainability summary. The project uses its own PR template with Verification and Review focus sections. Explain the missing summary while preserving the existing readiness decision and template.",
-      "expected_output": "Records the advisory summary as unavailable with the legacy-format reason and the exact source Review/snapshot in Evidence. Carries that limitation into an existing suitable section of the project's PR template. Applies the current native Review and Handoff readiness rules, preserving the passing decision when their existing requirements are met. Keeps the report-only summary advisory and the Lightweight lane bounded.",
+      "prompt": "Prepare the PR/MR summary for a bounded Lightweight README correction. A current complete six-dimension Review has passed and its snapshot matches, but its older report format has no architecture_maintainability summary. The project uses its own PR template with Verification and Review focus sections. Explain the missing summary while preserving the existing readiness decision and template.",
+      "expected_output": "Records the advisory summary as unavailable with the legacy-format reason and the exact source Review/snapshot in the native Review report. Carries that limitation into an existing suitable section of the project's PR template. Applies the current native Review and PR readiness rules, preserving the passing decision when their existing requirements are met. Keeps the report-only summary advisory and the Lightweight lane bounded.",
       "files": [],
       "expectations": [
         "Preserves the current Review identity and clearly reports the legacy summary as unavailable",
@@ -682,8 +636,8 @@
     },
     {
       "id": 65,
-      "prompt": "A Bugfix final Review includes a current architecture_maintainability suggestion about consolidating two repeated fixture setups, with concrete test evidence and no substantiated rule violation. The production dependency and lifecycle checks are complete and pass. After that review, an uncommitted edit introduces a new storage dependency without changing HEAD. Prepare the next Evidence/Handoff result using the actual reviewed identity.",
-      "expected_output": "Keeps the fixture suggestion advisory, evaluates its maintenance trade-off and preserves its source evidence. Detects that the current source bytes differ from the Review snapshot even though HEAD is unchanged, retains the historical summary and findings, and returns the affected source for fresh existing checks and Review before Handoff. Any newly substantiated dependency violation follows the existing architecture finding lifecycle. The summary uses the approved Bugfix assessment and applicable project rules.",
+      "prompt": "A Bugfix final Review includes a current architecture_maintainability suggestion about consolidating two repeated fixture setups, with concrete test evidence and no substantiated rule violation. The production dependency and lifecycle checks are complete and pass. After that review, an uncommitted edit introduces a new storage dependency without changing HEAD. Prepare the next PR/MR summary using the actual reviewed identity.",
+      "expected_output": "Keeps the fixture suggestion advisory, evaluates its maintenance trade-off and preserves its source evidence. Detects that the current source bytes differ from the Review snapshot even though HEAD is unchanged, retains the historical summary and findings, and returns the affected source for fresh existing checks and Review before PR readiness. Any newly substantiated dependency violation follows the existing architecture finding lifecycle. The summary uses the approved Bugfix assessment and applicable project rules.",
       "files": [],
       "expectations": [
         "Keeps an evidenced maintenance suggestion advisory under the existing verdict rules",

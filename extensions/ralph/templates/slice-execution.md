@@ -390,8 +390,9 @@ is ready. Coordinator/runtime bookkeeping remains in the local run runtime
 area and is not appended to this receipt merely to record a transition.
 
 Ralph does not create, push, or merge a PR, mutate a remote, or silently extend
-the approved slice/publication plan. Handoff consumes the approved publication
-groups, and the separately authorized PR outcome owns remote transitions.
+the approved slice/publication plan. PR closeout follows the approved
+publication groups, and the separately authorized project PR/MR flow owns remote
+transitions.
 
 ## Batch slice boundary and next-slice transition
 
@@ -430,4 +431,4 @@ For `integration` execution in batch mode, block unless the approved base is
 already one candidate checkout containing every task commit; otherwise require
 `per-task` closure or an approved re-plan. At final completion, the Feature
 workflow runs outgoing Quality/Standards/Review, `batch-gate`, and
-`require --kind task-closure` before Evidence/Handoff.
+`require --kind task-closure` at final closure.

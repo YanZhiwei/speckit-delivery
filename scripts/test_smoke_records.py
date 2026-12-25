@@ -147,21 +147,6 @@ class SmokeRecordTest(unittest.TestCase):
                 0,
             )
 
-    def test_downstream_ci_template_checks_publication_and_metrics(self) -> None:
-        workflow = (
-            ROOT / "examples/downstream-ci/.github/workflows/speckit-delivery.yml"
-        ).read_text(encoding="utf-8")
-        for marker in (
-            "Delivery-Run:",
-            "Delivery-Lane:",
-            "Delivery-Reviewed-Head:",
-            "verify-publication",
-            "delivery-publication.json",
-            "upload-artifact",
-        ):
-            self.assertIn(marker, workflow)
-        self.assertNotIn("metrics --run", workflow)
-
 
 if __name__ == "__main__":
     unittest.main()

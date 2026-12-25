@@ -37,7 +37,9 @@ This adapter receives no `key=value` arguments.
    `present --run <id> --name scope --input .specify/delivery/<id>/exploration.md`.
    Ask the user for an explicit scope decision. Only after an actual answer,
    record it with `decide --run <id> --name scope --choice approve|reject
-   --source user-reply --quote "<the user's actual words>"`.
+   --source user-reply --quote "<the user's actual words>" \
+   --presentation-id <current-presentation-id>`. The ID must come from the
+   current `present` result; a re-presentation creates a new ID.
    On rejection or a critical gap, report `ACTION: blocked`, stop the
    surrounding Specify, and route the user back to `/sd`.
 6. A stale packet or changed scope after a recorded approval requires renewed
