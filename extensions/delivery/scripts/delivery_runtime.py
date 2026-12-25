@@ -3817,10 +3817,12 @@ class Runtime:
             return binding["core_review_target"] == target
         return entry["base_head"] == target["target_head"]
 
-    def _require_core_review_target(self, state: dict[str, Any], binding: dict[str, Any], head: str) -> dict[str, str]:
+    def _require_core_review_target(
+        self, state: dict[str, Any], binding: dict[str, Any], head: str, *, check_merge: bool = False,
+    ) -> dict[str, str]:
         entry = self._story_entry(state, check_ref=False)
         prior_target = binding.get("core_review_target", {}).get("target_head")
-        target = self._core_review_target(entry, head, previous_target=prior_target)
+        target = self._core_review_target(entry, head, check_merge=check_merge, previous_target=prior_target)
         if not self._core_target_matches(binding, entry, target):
             raise ProtocolError("Core Review target advanced after the reviewed snapshot; obtain a fresh outgoing Review in the same Run.")
         return target
@@ -3878,10 +3880,7 @@ class Runtime:
         data = review["data"]
         before, now = review["output_snapshot"], self.snapshot(state)
         target = self._require_core_review_target(state, review, before["head"])
-        final_target = self._core_review_target(
-            entry, now["head"], check_merge=True, previous_target=target["target_head"]
-        )
-        self._validate_core_adr_choices(state, data, review_base=final_target["merge_base"])
+        self._validate_core_adr_choices(state, data, review_base=target["merge_base"])
         choices = data["adr_dispositions"]
         committed = before["head"] != now["head"]
         if self.git("branch", "--show-current").decode().strip() != entry["execution_branch"]:
@@ -3900,7 +3899,7 @@ class Runtime:
             raise ProtocolError("Non-ADR content changed after Review; obtain a fresh Review before publication.")
         return {"before": before, "now": now, "entry": entry, "approval": approval, "choices": choices,
                 "changed": changed, "adr_commit_present": committed, "implementation": implementation,
-                "core_review_target": final_target, "state": state}
+                "core_review_target": target, "state": state}
 
     def _core_adr_reviewed_bytes(self, name: str, current: bytes, before: dict[str, Any]) -> bytes:
         if digest(current) == before["files"].get(name):
@@ -4134,9 +4133,8 @@ class Runtime:
         target = closeout.get("core_review_target") or closeout["entry"]
         candidate_head = None if pending else closeout["now"]["head"]
         if candidate_head is not None and "target_head" in target:
-            self._core_review_target(
-                closeout["entry"], candidate_head, check_merge=True,
-                previous_target=target["target_head"],
+            self._require_core_review_target(
+                closeout["state"], closeout, candidate_head, check_merge=True,
             )
         result = self._pr_closeout_result(
             lane="feature", branch=closeout["entry"]["execution_branch"], target_ref=target["target_ref"],
