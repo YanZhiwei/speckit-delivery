@@ -7,6 +7,15 @@
 
 下一版本的变化将在这里记录。
 
+## [0.13.1] - 2026-12-27
+
+### 修复
+
+- 共享 `$sd` 路由在 Feature 实施前核对原生规划、适用的必选 Hook 结果，以及所选实现命令的前置检查。续跑已有 Feature 时从最早未核实的阶段继续，缺少必需结果时保留受影响的待办任务。
+- Feature 验收核对原生阶段与首次实施写入的顺序，并加入已有规划文件但缺失阶段执行证据的回归场景。
+
+已有 Bundle 的项目可更新固定版本的 Catalog，再运行 `specify bundle update speckit-delivery`。多宿主项目用 `specify integration use <host>` 依次刷新各入口，最后恢复原默认宿主。见[升级与宿主验证步骤](https://github.com/YanZhiwei/speckit-delivery/blob/v0.13.1/快速配置.md#从-catalog-升级-bundle)。
+
 ## [0.13.0] - 2026-12-26
 
 ### 新增

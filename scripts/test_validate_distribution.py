@@ -422,13 +422,27 @@ class DistributionContractTest(unittest.TestCase):
         self.assertTrue(any("missing scripts/delivery_check.py" in error for error in errors), errors)
 
     def test_router_must_preserve_native_delegation_and_adr_sync(self) -> None:
-        for marker in ("Do not launch a Workflow", "speckit.implement", "speckit.bug.assess", "sync-adr --json"):
+        for marker in (
+            "Do not launch a Workflow",
+            "speckit.implement",
+            "speckit.bug.assess",
+            "sync-adr --json",
+            "Keep implementation files read-only until",
+            "Wait for results of enabled mandatory hooks",
+            "Before the first implementation edit",
+            "run the selected implementation owner's pre-edit checks",
+            "Wait for those results before issuing any implementation write",
+            "Resume at the earliest unverified stage",
+            "leave the affected implementation work untouched",
+        ):
             with self.subTest(marker=marker):
                 root = self.fixture()
                 path = root / "extensions/delivery/commands/speckit.delivery.route.md"
                 text = path.read_text(encoding="utf-8")
-                self.assertIn(marker, text)
-                path.write_text(text.replace(marker, "REMOVED"), encoding="utf-8")
+                pattern = r"\s+".join(re.escape(word) for word in marker.split())
+                edited, replacements = re.subn(pattern, "REMOVED", text, count=1)
+                self.assertEqual(replacements, 1, marker)
+                path.write_text(edited, encoding="utf-8")
                 errors = validator.validate(root)
                 self.assertTrue(any("route contract" in error and marker in error for error in errors), errors)
 

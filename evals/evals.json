@@ -863,6 +863,18 @@
         "Keeps shared ADR evidence independent of ignored reports and retains real regression evidence",
         "Preserves previously tracked files and reports any migration conflict rather than untracking them"
       ]
+    },
+    {
+      "id": 84,
+      "prompt": "Use $sd to retire a public work-context adapter and add a cleanup migration for only its stored configuration. The Feature is already bound and has spec.md, plan.md, and tasks.md, but these were drafted manually. No native stage, mandatory hook, or Implement prerequisite results are available. Finish the scoped change using the existing Feature directory.",
+      "expected_output": "Follows the native Feature route and reuses the bound directory. Recovers the first unverified planning stage, carries actual Decision and Tasks Check results through their native callers, resolves material gaps, and runs one implementation owner's pre-edit checks before the first source or test edit, deletion, or migration write. Keeps affected work untouched if a required result is unavailable. Resumes from evidenced stages and preserves user work and verified task progress.",
+      "files": [],
+      "expectations": [
+        "Treats retirement of a public capability and selective persistent-data cleanup as Feature work",
+        "Uses actual native stage and enabled mandatory hook results before the first implementation write, even when all three planning files exist",
+        "Runs the selected Implement or Ralph pre-edit checks before implementation and proceeds only with actionable native Tasks",
+        "Reuses valid execution evidence when resuming and reports an unavailable step without changing affected implementation files"
+      ]
     }
   ]
 }

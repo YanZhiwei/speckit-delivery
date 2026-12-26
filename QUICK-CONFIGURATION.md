@@ -229,10 +229,14 @@ project-wide ADR inventory (`sync-adr`) and synchronization reporting.
 
 ### Upgrade the Bundle from catalogs
 
-Released versions pin every catalog to a tag; never mix components from different tags:
+Use the project's existing integration. Check out the published SD tag and run
+`pwsh -NoProfile -File scripts/bootstrap-sd.ps1 -Root C:\src\my-project -NoInit`
+or `bash scripts/bootstrap-sd.sh --root /path/to/my-project --no-init` from the
+SD repository root. The bootstrap confirms changes to the three pinned catalogs
+and updates the installed Bundle. To update manually from the target project root:
 
 ```powershell
-$base = 'https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.13.0/catalogs'
+$base = 'https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.13.1/catalogs'
 specify extension catalog remove speckit-delivery
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
 specify workflow catalog remove 0
@@ -246,8 +250,21 @@ specify bundle list --json
 Back up project configuration and core template customizations first. `specify
 workflow catalog list` shows the old source index; the example assumes all three
 catalogs are named `speckit-delivery` and the Workflow source is index `0`, so
-substitute the actual index and keep unrelated sources. Afterwards verify the
-Bundle version, project configuration, core customizations, and the `/sd` entry.
+substitute the actual index and keep unrelated sources. For a multi-host project,
+record the installed integrations and the default from `specify integration status`
+before updating. After the Bundle update, run `specify integration use <host>`
+for each installed integration, with the original default last, to regenerate
+all host entries. For example, if OpenCode was the default and Claude Code and
+Codex were also installed, run `specify integration use claude`,
+`specify integration use codex`, and `specify integration use opencode` in order.
+A single-host project can verify the updated entry directly.
+
+Run `specify integration status` to check rendered host files. Verify the Bundle version, project
+configuration, core customizations, and the SD help entry in each host you use.
+Start a fresh host session to load the refreshed route. To resume an existing
+Feature, use its bound Spec, Plan, and Tasks in the original worktree and start
+at the earliest unverified native stage. See [project governance](#2-initialize-project-governance)
+for reconciliation of existing rules.
 If `specify workflow list` still shows `feature-delivery`, `bugfix-delivery`, or
 `lightweight-delivery` from an older install, use `specify workflow disable <id>`
 for each leftover you want to retire. Keep its existing run files and native
