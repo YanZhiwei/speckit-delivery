@@ -45,7 +45,9 @@ def _stamp_yaml(path: Path, version: str) -> str:
     )
 
 
-README_TAG = re.compile(r"(speckit-delivery/)v\d+\.\d+\.\d+/")
+README_TAG = re.compile(
+    r"(speckit-delivery/(?:releases/tag/)?)v\d+\.\d+\.\d+(?=/|\b)"
+)
 BOOTSTRAP_VERSION = re.compile(r'^DEFAULT_VERSION = "\d+\.\d+\.\d+"$', re.MULTILINE)
 # Docs that carry a copy-pasteable, version-pinned install URL.
 PINNED_URL_DOCS = (
@@ -58,7 +60,7 @@ PINNED_URL_DOCS = (
 
 def _stamp_readme(path: Path, tag: str) -> str:
     text = path.read_text(encoding="utf-8")
-    updated, count = README_TAG.subn(rf"\g<1>{tag}/", text)
+    updated, count = README_TAG.subn(rf"\g<1>{tag}", text)
     if count == 0:
         raise ValueError(f"{path}: no versioned release URL found")
     return updated

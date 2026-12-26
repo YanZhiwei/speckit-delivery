@@ -601,7 +601,14 @@ def _check_readme_docs(root: Path, version: str, errors: list[str]) -> None:
             errors.append(f"{name}: missing bilingual README")
             continue
         text = path.read_text(encoding="utf-8")
-        tags = sorted(set(re.findall(r"speckit-delivery/(v\d+\.\d+\.\d+)/", text)))
+        tags = sorted(
+            set(
+                re.findall(
+                    r"speckit-delivery/(?:releases/tag/)?(v\d+\.\d+\.\d+)(?=/|\b)",
+                    text,
+                )
+            )
+        )
         if not tags:
             errors.append(f"{name}: no versioned release URL")
             continue
