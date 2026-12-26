@@ -6,6 +6,15 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 Changes for the next release will be recorded here.
 
+## [0.13.1] - 2026-12-27
+
+### Fixed
+
+- The shared `$sd` route requires evidence of native planning, applicable mandatory hook results, and the selected implementation command's pre-edit checks before it starts Feature implementation. Existing Features resume at the earliest unverified stage, and work with missing required results stays open.
+- Feature acceptance now checks the order of stage execution and the first implementation edit, including a regression case with pre-existing planning files and missing stage evidence.
+
+Existing Bundle users can update the pinned catalogs and run `specify bundle update speckit-delivery`. Multi-host projects should regenerate each installed host's entries with `specify integration use <host>`, with the original default last. See the [upgrade and host verification steps](https://github.com/YanZhiwei/speckit-delivery/blob/v0.13.1/QUICK-CONFIGURATION.md#upgrade-the-bundle-from-catalogs).
+
 ## [0.13.0] - 2026-12-26
 
 ### Added

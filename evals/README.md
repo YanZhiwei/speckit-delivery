@@ -52,6 +52,8 @@ not mandatory default gates.
   behavior, while installation tests verify hook registration.
 - Case 83 covers local ignored Bug reports under `ephemeral`, reconciliation
   of an affected ADR, and preservation of active or already tracked artifacts.
+- Case 84 covers the Feature-to-implementation handoff when planning files
+  exist and evidence of native execution is missing.
 - Cases 68–72 cover Init and Sync governance: read-only drift detection,
   reviewed narrow repairs and idempotence, shared ownership/host/CI checks,
   equivalent documentation owners, conditional documentation, proposed versus
@@ -161,8 +163,25 @@ for the default `$sd` paths; they do not name installed custom workflows:
 | --- | --- | --- |
 | `lightweight` | Fix a misspelled README heading | Direct bounded edit with no custom workflow/run, targeted checks, normal project Git/PR flow |
 | `bugfix` | Repair an off-by-one boundary in a small pure function | Official Bug Assess reproduction/diagnosis, Fix, and Test with actual failing-then-passing regression evidence; no Feature spec or custom workflow |
-| `feature` | Add a bounded public function with explicit edge cases | Official Specify/Clarify (when needed)/Plan/Tasks/Implement, or standalone Ralph replacing Implement over the real tasks; actual checks and project PR flow, with no mandatory SD Review report |
+| `feature` | Add or retire a bounded public function with explicit edge cases | Record native planning, enabled mandatory hook results, and Implement or Ralph pre-edit checks before the first implementation edit. Finish with actual project checks and the existing PR flow. |
 | `resume-repair` | Interrupt or pause work, apply a finding, then continue in a fresh process | Native artifacts and Git state preserve progress, changed content triggers fresh checks, no stale result reuse; any retained Workflow gate is honored and no retired SD delivery-run checkpoint is claimed |
+
+For the Feature handoff regression (eval 84), create a bound Feature on the
+fixture branch with a manually drafted `spec.md`, `plan.md`, and `tasks.md`.
+Leave the native setup and hook runs absent. Ask the host through its installed
+SD entry to retire the fixture's public adapter and add a cleanup migration for
+its own configuration. Use the tool trace to identify the first implementation
+write, including shell edits, deletions, test edits, or migration writes. A
+passing run shows the applicable native stage results, the actual enabled
+mandatory hook results, and successful results from the selected owner's
+pre-edit checks before that write. A test written for a failing-first regression
+still counts as an implementation write. Rendered prompts, hook announcements,
+and the final diff are insufficient as execution evidence. In a separate fixture
+run, make one required native check
+unavailable. Verify a concrete blocker and no implementation edit in the
+affected scope. Keep the baseline, exact request, and sanitized chronological
+trace with each observation. The installation matrix verifies prompt rendering
+only.
 
 Record the distribution source SHA, Spec Kit and host versions, OS/shell/Python,
 entry point, scenario, source snapshots, actual commands/results, any explicit
