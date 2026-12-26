@@ -4,7 +4,7 @@
 不要把模板中的目录、命令或规则当成项目已存在的事实。
 -->
 
-<!-- sd-governance: agents@4 -->
+<!-- sd-governance: agents@7 -->
 # [PROJECT_NAME] 项目协作与工程规则
 
 本文件是 Agent 在 [PROJECT_NAME] 仓库的工作入口。`.specify/memory/constitution.md`
@@ -46,28 +46,24 @@ Constitution 和适用的安全规则，不在本文件另建一套定义。
 <!-- sd-section: delivery-lanes -->
 ### 0.1 选择交付路线
 
-| 路线 | 起步动作 |
+| 变更 | 执行入口 |
 | --- | --- |
-| Lightweight | 文档、规则或行为保持的窄改动：锁定路径和可观察结果。 |
-| Bugfix | 有界缺陷：先复现，再修复和回归。 |
-| Feature | 新增行为、跨模块或公共/持久/安全/架构契约变更：先完成 Spec、Plan、Tasks 和相应确认。 |
+| 文档、机械或行为保持的窄改动 | 明确影响路径和可观察结果，直接修改并验证。 |
+| 需要诊断的缺陷 | 按需运行官方 `speckit.bug.assess`、`speckit.bug.fix` 和 `speckit.bug.test`。 |
+| 新增行为或需要设计的变更 | 按需使用原生 `speckit.specify`、`speckit.plan`、`speckit.tasks` 和 `speckit.implement`。材料有歧义时使用 `speckit.clarify`。 |
 
-范围不明时先调查，有证据再调整路线。文档变更若实质改变架构、安全或产品契约，按
-Feature 评估。
-首次治理建立使用实际安装宿主的 `speckit.delivery.init`，已有治理校准使用
-`speckit.delivery.sync` 和原生 Spec Kit Workflow 检查。这些项目维护
-操作不创建业务 Feature 或 Delivery Run；改变产品或长期约束时按实际风险选择路线。
-具体阶段、审批与收口执行已安装 SD 协议，不在此复制完整工作流。
+首次建立项目治理使用 `speckit.delivery.init`，已有治理校准使用 `speckit.delivery.sync`。
+项目工作由已安装的原生入口和项目自己的 PR/MR 流程承接。入口用法见
+`[SPEC_KIT_AND_DELIVERY_DOCS]`。
 
 <!-- sd-section: planning-and-evidence -->
 ### 0.2 规划、执行与证据
 
-- 开始或恢复前确认已绑定的 Run 和 Feature 目录或 Bug 评估。Feature 的 `tasks.md`
-  是唯一执行队列。Bugfix 按已批准的 `assessment.md`、复现证据和回归范围继续。
-- Feature 使用 Story 模式时，在已绑定的分支和 worktree 按 `tasks.md` 顺序执行。
-  已在 Feature worktree 时继续使用该工作区。每个 Story 通过验收后，在已有授权下
-  提交一次，提交信息包含 Story ID。禁止为单个 Story 开分支或子 worktree。
-  验收、入账和恢复细节见已安装 Ralph 的 Story 模式协议。
+- 从实际的 Spec Kit Feature 目录或官方 Bug 评估继续。反馈影响范围或设计时，修改对应
+  的原生文档，更新受影响的工作。涉及长期架构决策时，沿用适用 ADR，或按项目规则提出新决定。
+- 原生 `tasks.md` 是规划后唯一的任务队列。复杂工作可以将实现交给 `speckit.ralph.run`，
+  由它在当前工作分支按依赖执行、验证并在已有授权下提交。普通任务使用
+  `speckit.implement`。同一任务只交给一个实现命令。
 - 并行 Agent 工作仅在用户或适用规则明确要求时使用；先解决路径重叠和共享契约。
   项目实际支持的隔离和恢复方式见 `[PROJECT_HARNESS_DOC]`。
 - 工件策略、长期记录与例外按 Constitution 和项目配置执行；文档与 ADR 按各自
@@ -87,8 +83,8 @@ Feature 评估。
 ## 2. 修改前锁定基准
 
 1. 记录 `git status --short --branch` 和 `git rev-parse HEAD`，识别并保留已有改动。
-2. 明确受影响的模块、接口、数据、事件、配置、权限、文档和外部依赖；列出计划修改的
-   路径及验证方式。
+2. 找到受影响规则的权威来源，核对实际代码、配置、适用 ADR 和项目验证入口。
+   规则基线缺失时，先按 0.1 节建立适用规则。列出受影响的边界、修改路径及验证方式。
 3. 行为或契约变化前固定返回值、异常、授权、状态迁移、序列化、事件顺序或 UI 可观察
    结果。基线跑不通时记录具体阻塞和替代证据。
 4. 文档以实际文件、链接和声明的一致性为准；不要创建空目录、假命令或占位质量配置来
@@ -114,9 +110,9 @@ Feature 评估。
 <!-- sd-section: code-and-types -->
 ### 4.1 代码与类型
 
-阅读 `[LANGUAGE_STYLE_DOCS]`，按 `[PROJECT_QUALITY_DOC]` 选择机械检查和独立标准
-审查。类型、测试与替身原则由 Constitution 拥有；阈值与排除范围由原生配置和
-Quality Profile 拥有，不能以本文件中的摘要替代。
+阅读 `[LANGUAGE_STYLE_DOCS]`，按 `[PROJECT_QUALITY_DOC]` 选择适用的项目检查和评审。
+类型、测试与替身原则由 Constitution 拥有。阈值与排除范围采用项目原生配置；采用
+Quality 时同时读取适用的 Profile。
 
 <!-- sd-section: data-and-authorization -->
 ### 4.2 数据、授权与外部服务
@@ -129,15 +125,17 @@ Quality Profile 拥有，不能以本文件中的摘要替代。
 ### 4.3 文档与长期决策
 
 文档布局、入口、语言配对与维护规则见 `docs/README.md`；ADR 编号、状态、批准、
-索引与替代规则见 `docs/decisions/README.md`。修改拥有该事实的来源，并同步受影响
-引用；普通文档维护使用 Docs Sync，治理或 Harness 漂移才使用项目 Sync。
+索引与替代规则见 `docs/decisions/README.md`。修改拥有该事实的来源并同步受影响引用。
+普通文档维护遵循项目规则；采用 Docs Sync 时使用已启用的能力。治理或 Harness 漂移
+使用项目 Sync 校准。
 
 <!-- sd-section: verification-and-delivery -->
 ## 5. 验证与交付
 
 从 `[PROJECT_QUALITY_DOC]` 选择与变更匹配的实际入口，在其要求的工作目录执行。
-机械检查、标准审查、本机结果与远端 CI 分别记录；未执行和 blocked 不写成通过。
-交付前核对共享宿主入口、治理引用与实际差异，避免将命令目录当作本机缓存忽略。
+为受影响的行为核对可重跑的验证；涉及部署或拓扑时，核对结构化定义和适用检查。
+核对共享宿主入口和治理引用，长期取舍记录在 ADR，验证结果留在项目交付记录。
+机械检查、标准审查、本机结果与远端 CI 分别记录，未执行和 blocked 如实报告。
 
 交付时说明变更路径、结果、设计取舍、兼容或迁移影响、检查命令与工作目录、退出码、
 未覆盖内容和剩余阻塞。最后运行 `git diff --check` 和 `git status --short --branch`

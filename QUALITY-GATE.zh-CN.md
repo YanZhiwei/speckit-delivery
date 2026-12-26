@@ -45,7 +45,7 @@ reuse_passing_hooks: true
 `rules` 只有在某条已配置命令真正执行时才是门禁。未知占位符不能直接执行。
 
 `standards` 用来显式登记语义规则。每条规则都必须有 owner 和可产出证据的 mechanism；
-否则 Review 会把该缺口记录为阻断项。它不是伪装成 linter 的配置。
+否则显式调用的 Review／Standards 能力会把该缺口记录为阻断项。它不是伪装成 linter 的配置。
 
 `excluded_paths` 只用于明确不在产品治理范围的代码，例如一次性原型。Quality Brief、
 Quality Check 和 Standards Review 会报告排除路径，但不会把它当作已验证。原型成为产品
@@ -83,9 +83,11 @@ profiles:
 目录边界也是如此，除非项目提供了范围明确、可信的结构 checker；测试目录 checker 就是
 一个合适例子。原生配置与 Profile 配对示例见[质量闸门示例](examples/quality-gate/)。
 
-默认原生 Feature、Bugfix 与 Lightweight 流程依靠实际项目检查和对干净已提交候选的一次
-独立 Review；Ralph 仅在 Story 检查通过且允许范围已验证后标记 `[X]`。Review 报告记录
-`REVIEW_VERDICT: pass` 与完整 reviewed head SHA，例如：
+默认 `$sd` 交付依靠实际项目检查以及项目自己的测试、hooks、CI 和 PR/MR 流程；不要求自定义
+SD Workflow 或默认 SD Review 报告。可选 Ralph 在真实原生任务中替代 Implement 时，仅在
+Story 检查通过且允许范围已验证后标记 `[X]`。独立 Quality Brief、Quality Check、Standards、
+Simplify 与 Review 在显式调用时仍可用，但不是默认回执或强制步骤。显式调用独立 Review 时，
+它记录 `REVIEW_VERDICT: pass` 与完整 reviewed head SHA，例如：
 
 ```text
 REVIEW_VERDICT: pass
@@ -93,9 +95,9 @@ HEAD: <当前 SHA>
 ```
 
 缺少 Profile、必需命令不可执行、检查失败、范围过期或未运行检查都是明确缺口，不能默认
-为通过。显式 Quality Check 与 Standards 命令在调用时仍可用，但不是 Feature、Bugfix 或
-Lightweight 的默认回执。Review 在单份六维报告中覆盖可执行证据、DRY、模块归属、分层方向、
-公共接口、注释意图与 ADR 是否需要调整。
+为通过。显式 Quality Check 与 Standards 命令在调用时仍可用，但不是必需的默认回执。显式
+使用 Review 时，它在单份六维报告中覆盖可执行证据、DRY、模块归属、分层方向、公共接口、
+注释意图与 ADR 是否需要调整。
 
 Review 不是另一套机械测试。证据必须匹配当前代码／需求，包括未提交和相关未跟踪内容，
 不能只看 HEAD。详见 [Reviewer 契约](extensions/review/templates/reviewer.md)。

@@ -1,59 +1,75 @@
 # Behavioral evaluations
 
 `evals.json` contains delivery scenarios and expected behavior, not a test runner
-or a claim that every scenario has been executed end to end. Cases 21–23 probe
-Review's defect analysis, finding reconciliation, and stale task closure. Cases
-24–27 probe slice planning, stacked versus integration selection, failed prefix
-checks, and linear-history merge-policy conflicts. Case 28 probes PR-body output
-and the distinction between the extension fallback and GitHub's UI template; case
-29 covers the Chinese fallback and project-level language overrides. Cases 34–37
-probe architecture skill methods under project governance, policy reachability
-without filename assumptions, honest planned/unsupported constraint coverage,
-and plan mutation across a paused design gate. Cases 38–40 probe verified method
-providers, explicit fallback behavior, and documentation refresh inside a reserved
-repair attempt. Cases 41–42 probe stale slice approval after analysis and missing
-slices context in an outgoing Feature repair. Cases 43–49 probe role-specific
-context recovery, correlated research evidence, proportionate stopping conditions,
-cooperation-plan drift, and design-deviation dispositions across all three lanes.
-Case 61 covers the Spec Kit stage walkthrough, Chinese request language versus English Core
-process files, and the boundary between read-only stage reviews and the three
-formal Delivery gates. Case 62 covers approval provenance, unowned Review
-follow-ups, and an unaccepted slice-budget overrun. Cases 52–53
-cover factual Bugfix repair history, attempt/finding distinctions, and comparable
-before/after UI evidence with honest missing-capture disclosure. Cases 54–59 cover
-outcome versus mechanism and known preferences, indirect effects and disconfirmation,
-cross-domain analogy limits and explicit option counts, historical intent and
-newcomer context cost, complete PR cohorts versus runtime-performance evidence,
-and recurring-failure prevention routed to an existing owner. These new cases
-have not been executed as live baseline/updated model comparisons.
+or a claim that every scenario has been executed end to end. Active cases describe
+the current default `$sd` path: official Spec Kit Specify/Clarify/Plan/Tasks/
+Implement or Bug Assess/Fix/Test on demand, bounded direct edits, optional
+standalone Ralph over real native Tasks, explicit Decision ADRs, setup-only Init
+and Sync, and project-owned tests, hooks, CI, and PR/MR review. Optional Review,
+Standards, Quality, Simplify, Docs Sync, Diagram, method adapters, and Skill
+routes appear only when explicitly requested or adopted by the project; they are
+not mandatory default gates.
 
-Cases 68–70 cover project Sync's read-only drift detection, reviewed narrow
-repairs and idempotence, and Init's shared ownership/host/CI checks without
-implicit tooling or remote changes. They have not been executed as live model
-comparisons; `scripts/test_project_sync.py` checks only deterministic Git path
-behavior, and the host installation matrix checks packaging and entry lifecycle.
+## Case map
 
-Cases 71–72 extend that scope to equivalent testing/Harness owners, conditional
-documentation, proposed versus required gate adoption, and missing execution
-behind green filtered CI. These are unexecuted live-model scenarios, not an
-additional configuration schema, automatic tool installation or readiness claim.
+- Cases 1–9 and 14–20 cover default delegation for new behavior, defects, small
+  direct edits, standalone Ralph execution, CodeGraph/source fallback, and
+  evidence-backed exploration without retired lanes, delivery runs, or approval
+  loops. Cases 1 and 38–39 also cover the Decision lifecycle and method-adapter
+  provenance, including exact resource hashes and explicit fallback.
+- Cases 10–13 cover explicit Diagram output and Review/Standards discipline for
+  behavior-coupled tests, symptom masking, and verifying evidence instead of
+  implementer claims.
+- Cases 21–23, 47–49, 55, and 63–67 probe standalone Review: six-dimensional
+  analysis, finding reconciliation, stale snapshot/content checks, governance
+  traceability, ADR dispositions, design-deviation handling, advisory
+  architecture/maintainability closeout, and non-blocking follow-up ownership.
+  Cases 66–67 cover project-declared rule precedence, unavailable governance
+  sources, and MUST violations that green mechanical checks do not waive.
+- Cases 28–29 cover project PR/MR templates, the packaged Chinese fallback,
+  optional Init template installation, and the absence of an SD ready-for-PR
+  artifact.
+- Cases 32–33 and 73–76 cover Docs Sync: package-readme truthfulness, comparable
+  project research, independent projection/package/project policies, unified
+  bilingual reader coverage, structure guards, optional visuals, and factual
+  in-scope edits.
+- Cases 34–36 cover optional quality/standards/review inputs under project
+  governance, constraint traceability, and honest evidence gaps without
+  inventing checks or treating planned tests as passes.
+- Cases 40 and 52–53 cover repair-time documentation refresh, truthful Bug
+  repair history, and comparable UI evidence with honest missing-capture
+  disclosure.
+- Cases 43–46 and 54–59 cover helpful research and audits: role-specific context
+  recovery, correlated-evidence deduplication, proportionate stopping,
+  cooperation-plan drift, cross-domain analogy limits, historical/newcomer
+  understanding, PR cohort versus runtime-performance evidence, and recurring
+  failure prevention routed to an existing owner.
+- Cases 61–62 and 79 cover official Core stage walkthroughs, Chinese request
+  language versus English Core process files, Review follow-up handling, and
+  the ADR context returned through native Plan's `before_plan` hook.
+- Cases 80–82 probe the native Bug Fix ADR lookup, Plan's inline ADR suggestion,
+  and Tasks coverage checking. These scenarios grade narrow scope and read-only
+  behavior, while installation tests verify hook registration.
+- Case 83 covers local ignored Bug reports under `ephemeral`, reconciliation
+  of an affected ADR, and preservation of active or already tracked artifacts.
+- Cases 68–72 cover Init and Sync governance: read-only drift detection,
+  reviewed narrow repairs and idempotence, shared ownership/host/CI checks,
+  equivalent documentation owners, conditional documentation, proposed versus
+  required gate adoption, and missing execution behind green filtered CI.
 
-Cases 73–75 cover empty-diff scope versus explicit README inventory, unified
-reader coverage and adopted Chinese/English pairs with intentional redirects,
-and independent projection/package/project policies. These are unexecuted live
-behavioral scenarios; template/structure checks do not prove their semantic
-outcomes.
+### Archival cases
 
-Case 76 covers optional source-backed README visuals, placeholder removal,
-truthful screenshots, bilingual graph alignment and stale-diagram repair without
-implicit rendering or asset mutation. It is an unexecuted live-model scenario;
-template graph checks do not establish product topology or rendered-image proof.
+Cases 24–27, 37, 41–42, 60, and 77–78 are explicitly marked `[ARCHIVAL — ...]`
+in `expected_output` (and `[ARCHIVAL]` on each legacy assertion). They retain
+the historical prompts and expectations for retired SD Feature slice-planning,
+analyze/slice/plan gates, Delivery Slice/stack PR readiness, and delivery-run
+resume/approval checkpoints. They are not active behavioral requirements: the
+distribution ships no custom Feature, Bugfix, or Lightweight workflow, delivery
+runtime, slice owner, or saved approval/run state. New work uses official Spec
+Kit artifacts, Git history, and project checks.
 
-Cases 77–78 cover the paired Feature resume decision: a changed plan must
-invalidate the pending design approval, while unchanged approved inputs may reuse
-the saved checkpoint and dispatch only the next owner action. They are
-unexecuted live-model scenarios; deterministic workflow tests prove fingerprints,
-approval provenance and reservation behavior, not the full host conversation.
+Cases 52 and 59 were reworked to general evidence-backed records rather than
+removed so their useful audit/reporting scenarios remain available.
 
 ## Review fixtures
 
@@ -82,33 +98,39 @@ output length. Raw outputs, grading, and the generated comparison page are local
 evaluation artifacts, not shipped extensions or release readiness evidence.
 
 Stronger follow-up evaluation should use less-leading cases and isolated real
-repositories: execute repair → re-review → resume, preserve unresolved IDs and
-attempt counts, introduce late ADR/worktree mutations, and verify actual task
-state/commit ownership. Structural regression tests and the six-host clean
+repositories: execute repair → fresh Review → verification, preserve unresolved
+IDs and snapshot identity, introduce late ADR/policy/worktree mutations, and verify
+actual Task/commit ownership. Structural regression tests and the six-host clean
 Bundle installations complement these probes; they do not establish semantic
-correctness across all hosts.
+correctness across all hosts. The later reworked and archival cases have not been
+executed as live baseline/updated model comparisons.
 
-## Native delivery checks without local Specs
+## Deterministic delivery checks without local Specs
 
-These regressions cover read-only validation and native Workflow gates without
+These regressions cover read-only checks and native handoff contracts without
 requiring `specs/` or `.specify/` in the checkout. Fixtures create temporary Git
-projects for report verdict/reviewed-head checks, clean candidate/target checks,
-Bug report fields, ADR scope, and review policy. Start with neither `specs/` nor
-`.specify/` in the checkout.
+projects. Start with neither `specs/` nor `.specify/` in the checkout.
 
-Use Git, `uv`, Python 3.12, and Spec Kit 1.2.3. Run the read-only check suite,
-native workflow engine tests, and distribution/Codex installation checks from
-the same root:
+Use Git, `uv`, Python 3.12, and Spec Kit 1.2.3. Run the deterministic checks,
+smoke-record contract tests, native handoff probe, and distribution/Codex
+installation checks from the same root:
 
 ```sh
 uv run --python 3.12 --with specify-cli==1.2.3 python scripts/test_delivery_check.py
-uv run --python 3.12 --with specify-cli==1.2.3 python scripts/test_workflow_runtime.py
+uv run --python 3.12 --with specify-cli==1.2.3 python scripts/test_workflow_handoff.py
 uv run --python 3.12 --with specify-cli==1.2.3 python scripts/validate_distribution.py
 uv run --python 3.12 --with specify-cli==1.2.3 python scripts/test_bundle_install.py --integration codex
+python scripts/test_smoke_records.py
+python scripts/test_project_sync.py
 ```
 
-The workflow tests use the installed Spec Kit engine with test doubles for host
-command dispatch. This snapshot has no live model runs or GitHub provider checks.
+`delivery_check.py` is a stateless ADR inventory helper (`sync-adr`) only; its
+tests cover configured ADR roots/statuses, tracked lifecycle and untracked
+drafts, and rejection of removed workflow commands. It does not validate
+delivery reports, candidates, or review verdicts. `test_workflow_handoff.py`
+uses the installed Spec Kit engine with test doubles for native Workflow launch,
+gate pause/rejection, and shared-file command handoff on the retained workflow
+surface. This snapshot has no live model runs or GitHub provider checks.
 
 ## Live-host smoke protocol
 
@@ -128,23 +150,26 @@ For each host, use an isolated temporary Git repository with a small Python
 package, `unittest` checks, and explicit project quality commands. Install the
 same Bundle source/version and initialize project governance. Keep each scenario
 on its own branch and launch a fresh host context through the documented native
-entry point. Respect each real approval gate; record the operator's actual
-choice. Use the portable sequential path unless isolated parallel execution has
-its own provider contract.
+entry point. Respect any real native/project decision or retained Workflow gate;
+record the operator's actual choice where one occurs. Use the portable sequential
+path unless isolated parallel execution has its own provider contract.
+
+Scenario tokens accepted by the smoke-record validator are stable record labels
+for the default `$sd` paths; they do not name installed custom workflows:
 
 | Scenario | Concrete change | Required observations |
 | --- | --- | --- |
-| Lightweight | Fix a misspelled README heading | Correct lane, bounded edit, targeted checks, clean candidate and PR readiness |
-| Bugfix | Repair an off-by-one boundary in a small pure function | Reproducing failed test, valid assessment, bounded repair, verified regression test and one final review |
-| Feature | Add a bounded public function with explicit edge cases | Native Spec/Plan/Tasks gates, Story checks and commits, one independent Review report, optional ADR closeout and PR candidate summary |
-| Resume/repair | Pause at a real gate or after a review finding, then resume in a fresh process | Same native Workflow run identity/RunState, fresh verification and Review for the changed candidate, no stale approval or result reuse |
+| `lightweight` | Fix a misspelled README heading | Direct bounded edit with no custom workflow/run, targeted checks, normal project Git/PR flow |
+| `bugfix` | Repair an off-by-one boundary in a small pure function | Official Bug Assess reproduction/diagnosis, Fix, and Test with actual failing-then-passing regression evidence; no Feature spec or custom workflow |
+| `feature` | Add a bounded public function with explicit edge cases | Official Specify/Clarify (when needed)/Plan/Tasks/Implement, or standalone Ralph replacing Implement over the real tasks; actual checks and project PR flow, with no mandatory SD Review report |
+| `resume-repair` | Interrupt or pause work, apply a finding, then continue in a fresh process | Native artifacts and Git state preserve progress, changed content triggers fresh checks, no stale result reuse; any retained Workflow gate is honored and no retired SD delivery-run checkpoint is claimed |
 
 Record the distribution source SHA, Spec Kit and host versions, OS/shell/Python,
-entry point, scenario, source snapshots, actual commands/results, native review
-reports, approvals/choices, and final Git state. Explicitly
-report unavailable independent review, CLI authentication, or other required
-capabilities under the existing owner contracts. Do not supply a passing report
-for work that did not run. Keep authentication material out of records.
+entry point, scenario, source snapshots, actual commands/results, any explicit
+review reports, approvals/choices where applicable, and final Git state.
+Explicitly report unavailable independent review, CLI authentication, or other
+required capabilities under the existing owner contracts. Do not supply a passing
+report for work that did not run. Keep authentication material out of records.
 
 For IDE hosts, distinguish an interactive native-Skill run from
 `specify workflow run`: the latter requires an authenticated provider CLI.

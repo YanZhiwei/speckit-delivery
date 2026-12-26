@@ -48,8 +48,9 @@ run from repository root; `rules` is metadata unless a configured command
 actually enforces it. Do not execute unknown literal placeholders.
 
 `standards` makes semantic rules explicit. Every stated rule needs an owner and
-an evidence-producing mechanism, or Review records the gap as a blocker. It is
-deliberately not a fake linter configuration.
+an evidence-producing mechanism, or an explicitly invoked Review/Standards
+capability records the gap as a blocker. It is deliberately not a fake linter
+configuration.
 
 Use `excluded_paths` only for deliberately out-of-scope code such as throwaway
 prototypes. Quality Brief, Quality Check, and Standards Review report excluded
@@ -96,11 +97,14 @@ narrow, credible structural checker; a test-layout checker is a useful example.
 See [examples](examples/quality-gate/) for native configuration plus matching
 Profile fragments.
 
-Default native Feature, Bugfix, and Lightweight flows rely on actual project
-checks and one independent Review on the clean committed candidate; Ralph marks
-`[X]` only after the Story checks pass and the allowed scope is verified. The
-Review report records `REVIEW_VERDICT: pass` and the full reviewed head SHA, for
-example:
+Default `$sd` delivery relies on actual project checks and the project's own
+tests, hooks, CI, and PR/MR flow; no custom SD Workflow or default SD Review
+report is required. When optional Ralph replaces Implement on real native tasks,
+it marks `[X]` only after the Story checks pass and the allowed scope is
+verified. Standalone Quality Brief, Quality Check, Standards, Simplify, and
+Review remain available when explicitly invoked, but are not default receipts
+or mandatory steps. When standalone Review is invoked, it records
+`REVIEW_VERDICT: pass` and the full reviewed head SHA, for example:
 
 ```text
 REVIEW_VERDICT: pass
@@ -109,10 +113,10 @@ HEAD: <current SHA>
 
 Missing profiles, unavailable required commands, failed checks, stale scope, or
 unrun checks are explicit gaps, never an implicit pass. Explicit Quality Check
-and Standards commands remain available when invoked, but they are not default
-receipts in Feature, Bugfix, or Lightweight. The Review covers executable
-evidence, DRY, ownership, layer direction, public surface, comment intent, and
-whether an ADR must change within its single six-dimensional report.
+and Standards commands remain available when invoked, but they are not required
+default receipts. When Review is explicitly used, it covers executable evidence,
+DRY, ownership, layer direction, public surface, comment intent, and whether an
+ADR must change within its single six-dimensional report.
 
 Review is not another mechanical suite. Evidence must match current
 code/requirements, including uncommitted and relevant untracked contents, not

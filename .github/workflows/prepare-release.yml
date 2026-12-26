@@ -93,7 +93,7 @@ jobs:
           python scripts/test_project_sync.py
           python scripts/test_smoke_records.py
           python scripts/test_public_release.py
-          uv run --with specify-cli==1.2.3 python scripts/test_workflow_runtime.py
+          uv run --with specify-cli==1.2.3 python scripts/test_workflow_handoff.py
           python scripts/test_bundle_install.py --version "$VERSION" --integration all
           python scripts/package_components.py --version "$VERSION" --output dist
           git diff --check

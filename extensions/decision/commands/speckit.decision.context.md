@@ -1,54 +1,70 @@
 ---
-description: "Retrieve architecture decisions and durable project context governing the current work"
+description: "Retrieve applicable architecture decisions for native Plan, Bug Fix, or a standalone inquiry"
 ---
 
 # Decision Context
-
-## Input and run/output binding
 
 ```text
 $ARGUMENTS
 ```
 
-When invoked by a Delivery workflow, require explicit
-`lane=feature|bugfix|lightweight` and `delivery_run=<id>`. Validate the run as a
-safe single path segment and use the exact canonical output
-`.specify/delivery/<delivery_run>/decision-context.md`; the run id is not a
-Feature or Bug slug. A standalone invocation without `delivery_run` returns the
-context inline and reports `DECISION_CONTEXT_PATH: inline`; it must not infer
-another active Feature, create a directory, or relocate an existing packet.
+## Resolve the scope
 
-The decision context is the native report at
-`.specify/delivery/<delivery_run>/decision-context.md`. Do not create Runtime
-state, tickets, receipts, or JSON envelopes. Native Workflow RunState owns
-progress and gates; return this report for the current stage.
+Select the input from the current invocation:
 
-Read the project's decision-memory configuration when present. Discover the Constitution, agent instructions, domain context, configured ADR roots, and the code area named by the work. Search ADR titles, status, links, terms, components, configuration keys, APIs, storage formats, and supersession relations. Only Git-tracked ADR records are durable decisions: treat an untracked file under a configured ADR root as a local draft or abandoned leftover, not as an active constraint or governing reference, and do not cite it as an active ADR. A tracked Proposed record is an open decision, not an active constraint; accepted records are active, and rejected, superseded, deprecated, or withdrawn records are history.
+- **`before_plan`** uses the Plan request and the active Feature's `spec.md`.
+  The hook runs before Plan setup. Use the explicit Feature directory or the
+  verified `SPECIFY_FEATURE_DIRECTORY` / `.specify/feature.json` binding. If
+  the artifact is unavailable, use the caller's established scope and report
+  the gap. Never select a Feature by recency.
+- **`before_bug_fix`** uses the exact `.specify/bugs/<slug>/assessment.md`
+  already resolved by native Bug Fix in this session. Use its proposed repair,
+  likely paths and boundaries. If the assessment is unavailable, invalid, or
+  lacks a bounded repair scope, report the gap and return without searching.
+  Search only when the assessment references an applicable ADR or the repair
+  affects ownership, an inter-module boundary, a data invariant, a public
+  contract, authorization, or a security rule. Otherwise return
+  `DECISION_CONTEXT: inline` with the reason
+  discovery was skipped. Leave diagnosis and repair scope with native Bug Fix.
+- **Standalone** uses the supplied request and scope.
 
-Classify results as:
+Read `.specify/extensions/decision/decision-config.yml` when present. Use its
+ADR roots and status settings, or the extension defaults. Read relevant
+Constitution, agent instructions, and configured context files to identify
+affected paths, boundaries, and explicitly linked governing decisions.
 
-- active constraints;
-- superseded historical context;
-- conflicts with the proposed work;
-- open decisions the plan must resolve; and
-- missing evidence.
+## Find applicable decisions
 
-In pre-spec discovery mode, return terminology and constraints without selecting a solution.
-Use Project context for Spec Kit stages and Applicable language conventions in
-the installed Delivery `templates/exploration.md` when available. Follow the SDD
-Harness and project-documentation links from the project entry and Constitution.
-Record the affected paths, applicable language rules with exact document sections,
-and the stages that need each rule in the existing Decision Context. For Specify,
-provide only the relevant guidance for requirements and acceptance; for Plan,
-reference the design, configuration and verification sections when applicable.
-Report exact headings, config keys or ADR IDs/statuses and why they matter,
-not copied document bodies or private effective environment values. In pre-plan resolve mode, follow relevant ADR dependencies and compare their claims with current code.
+1. Enumerate Git-tracked files under the ADR roots using `git ls-files`. Search
+   the tracked ADR titles and bodies for relevant paths, components, APIs,
+   config keys, storage formats, and terms from the scoped request or artifact. Include
+   decisions linked by applicable project rules. Read each candidate's real
+   clauses before deciding whether it applies.
+2. Verify each candidate's status using the project settings. Accepted records
+   can govern within their scope. Proposed records describe open decisions.
+   Follow replacement and dependency links where applicable, and treat
+   superseded, rejected, deprecated, or withdrawn records as history. Untracked
+   drafts cannot govern. If tracking, a status, or a material relationship
+   cannot be verified, report the missing evidence.
+3. Return only applicable constraints, relevant historical context, conflicts,
+   and open decisions. For each applicable constraint, give the ADR ID, status,
+   path and section, affected area, and concrete implication. Cite exact
+   project-rule sections when they constrain this scope. Preserve artifact
+   language and reference identifiers and omit private configuration values.
+   Reuse verified context for the same inputs and refresh affected results only
+   when scope or relevant ADRs change.
 
-When `delivery_run` is supplied, write or update only
-`.specify/delivery/<delivery_run>/decision-context.md`; never derive the path
-from a Feature/Bug slug or move a packet after identity becomes known. Without a
-run, report the result inline and do not create a directory. Return
-`LANE: <feature|bugfix|lightweight|standalone>`, `DELIVERY_RUN: <id or none>`,
-and `DECISION_CONTEXT_PATH: <actual path or inline>`. The command is complete
-when every cited ADR was read, is Git-tracked, its status is known, and conflicts/open decisions
-are explicit.
+## Return to the caller
+
+Return `DECISION_CONTEXT: inline`, the scope and ADR roots searched, and the
+applicable results. If no governing ADR was found, say so for that searched
+scope. A no-match result needs no extra confirmation. Report material conflicts
+and unresolved required decisions to the project decision owner.
+
+Return the result to the caller in the current session. Native Plan records
+applicable constraints in `plan.md`. Native Bug Fix uses them within the
+assessed repair and records relevant evidence in its normal fix report. When a
+conflict requires a scope or design decision, surface it to the caller before
+work on the affected boundary. Hooks leave project files unchanged. In
+standalone use, write a result only to an exact path explicitly requested by
+the caller.

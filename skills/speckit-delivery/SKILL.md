@@ -1,6 +1,6 @@
 ---
 name: speckit-delivery
-description: 启动 Speckit Delivery 的手动 SDD 路由。
+description: 按需调用原生 Spec Kit 命令和项目工程检查。
 disable-model-invocation: true
 ---
 
@@ -16,11 +16,9 @@ the same extension command through their native surface: Claude Code uses
 `/speckit-delivery-route`, OpenCode uses `/speckit.delivery.route`, and generic
 adapters use the rendered command file. Do not rely on `Get-Command`,
 `which`, or PATH lookup as the installed-command check for any of these hosts.
-The extension command is the canonical cross-integration owner of lane
-routing, ADR lifecycle, Ralph orchestration, and completion conditions.
-
-The native skill is a convenience surface only. Preserve the selected project's
-existing workflow and report a missing Delivery extension as an installation
-blocker only when neither the rendered extension command nor the matching
-Codex skill entry is available. Do not publish, push, merge, or create external
-resources unless the user separately authorized that action.
+The extension command selects the relevant native Spec Kit commands in the
+current project. It can delegate to standalone Ralph for complex Tasks and to
+Decision for durable ADR changes. Follow the project's verification, CI, and
+PR process. If the extension command is missing, name the missing entry; a
+request explicitly calling for a native Spec Kit command can still use the
+installed Core or official Bug command.

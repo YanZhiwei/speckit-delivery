@@ -15,10 +15,10 @@ import sys
 from tempfile import TemporaryDirectory
 
 
-EXTENSIONS = Path(__file__).resolve().parents[2]
+DELIVERY_ROOT = Path(__file__).resolve().parents[1]
 DELIVERY_TEMPLATES = {
-    "agents": ("AGENTS.md", "delivery/templates/init/agents.md"),
-    "constitution": (".specify/memory/constitution.md", "delivery/templates/init/constitution.md"),
+    "agents": ("AGENTS.md", "templates/init/agents.md"),
+    "constitution": (".specify/memory/constitution.md", "templates/init/constitution.md"),
 }
 DOCS_TARGETS = {
     "documentation": "docs/README.md",
@@ -37,7 +37,7 @@ DOCS_TARGETS = {
 }
 TEMPLATES = {
     **DELIVERY_TEMPLATES,
-    **{key: (target, "docs-sync/templates/project-docs/" + target.removeprefix("docs/"))
+    **{key: (target, "templates/project-docs/" + target.removeprefix("docs/"))
        for key, target in DOCS_TARGETS.items()},
 }
 
@@ -183,7 +183,7 @@ def required_sections(markdown: Markdown) -> dict[str, dict]:
 
 def load_template(template_id: str) -> tuple[dict, set[str]]:
     target, relative_path = TEMPLATES[template_id]
-    source = EXTENSIONS / relative_path
+    source = DELIVERY_ROOT / relative_path
     markdown = parse_markdown(source.read_text(encoding="utf-8-sig"))
     titles = [heading for heading in markdown.headings if heading.level == 1]
     marker = DOCUMENT.fullmatch(titles[0].marker) if len(titles) == 1 else None

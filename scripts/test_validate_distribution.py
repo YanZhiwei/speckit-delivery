@@ -42,68 +42,6 @@ class DistributionContractTest(unittest.TestCase):
             shutil.copy2(ROOT / name, root / name)
         return root
 
-    def find_step(self, workflow: dict, predicate):
-        return next(
-            (step for step in validator._walk_steps(workflow["steps"]) if predicate(step)),
-            None,
-        )
-
-    def remove_step(self, workflow: dict, predicate) -> None:
-        target = self.find_step(workflow, predicate)
-        if target is None:
-            return
-        def recurse(steps: list) -> bool:
-            for index, step in enumerate(steps):
-                if step is target:
-                    steps.pop(index)
-                    return True
-                if not isinstance(step, dict):
-                    continue
-                for key in ("steps", "then", "else"):
-                    children = step.get(key)
-                    if isinstance(children, list) and recurse(children):
-                        return True
-            return False
-        recurse(workflow["steps"])
-
-    def test_core_feature_cannot_skip_context_planning_or_final_review(self) -> None:
-        for command in ("speckit.specify", "speckit.plan", "speckit.tasks", "speckit.review.run"):
-            with self.subTest(command=command):
-                root = self.fixture()
-                path = root / "workflows/feature-delivery/workflow.yml"
-                workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
-                self.remove_step(workflow, lambda step, c=command: step.get("command") == c)
-                path.write_text(yaml.safe_dump(workflow), encoding="utf-8")
-                self.assertTrue(validator.validate(root))
-        for needle in ("review-pass", "candidate"):
-            with self.subTest(needle=needle):
-                root = self.fixture()
-                path = root / "workflows/feature-delivery/workflow.yml"
-                workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
-                self.remove_step(
-                    workflow,
-                    lambda step, n=needle: step.get("type") == "shell"
-                    and "delivery_check.py" in str(step.get("run", ""))
-                    and n in str(step.get("run", "")),
-                )
-                path.write_text(yaml.safe_dump(workflow), encoding="utf-8")
-                self.assertTrue(validator.validate(root))
-
-    def test_native_feature_reads_context_docs_at_specification(self) -> None:
-        path = ROOT / "workflows/feature-delivery/workflow.yml"
-        workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
-        steps = validator._walk_steps(workflow["steps"])
-        context = next(
-            step for step in steps
-            if step.get("command") == "speckit.decision.context"
-            or "context.md" in str(step.get("input", {}).get("args", ""))
-        )
-        self.assertIn("context.md", str(context.get("input", {}).get("args", "")))
-        specify = next(step for step in steps if step.get("command") == "speckit.specify")
-        plan = next(step for step in steps if step.get("command") == "speckit.plan")
-        self.assertIn("context.md", str(specify.get("input", {}).get("args", "")))
-        self.assertIn("context.md", str(plan.get("input", {}).get("args", "")))
-
     def test_repository_contract_is_valid(self) -> None:
         self.assertEqual(validator.validate(ROOT), [])
 
@@ -111,13 +49,13 @@ class DistributionContractTest(unittest.TestCase):
         root = self.fixture()
         catalog_path = root / "catalogs" / "workflows.json"
         catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
-        catalog["workflows"]["feature-delivery"]["requires"] = {
+        catalog["workflows"]["performance-audit"]["requires"] = {
             "speckit_version": ">=0.16.4"
         }
         catalog_path.write_text(json.dumps(catalog), encoding="utf-8")
         errors = validator.validate(root)
         self.assertTrue(
-            any("feature-delivery: requires" in error for error in errors), errors
+            any("performance-audit: requires" in error for error in errors), errors
         )
 
     def test_bundle_component_version_must_match_catalog(self) -> None:
@@ -128,59 +66,24 @@ class DistributionContractTest(unittest.TestCase):
         bundle_path.write_text(yaml.safe_dump(bundle), encoding="utf-8")
         errors = validator.validate(root)
         self.assertTrue(
-            any("workflow 'feature-delivery'" in error for error in errors), errors
+            any("workflow 'performance-audit'" in error for error in errors), errors
         )
 
-    def test_each_workflow_requires_metadata_must_match_yaml(self) -> None:
-        for workflow_id in (
-            "feature-delivery",
-            "bugfix-delivery",
-            "lightweight-delivery",
-        ):
-            with self.subTest(workflow_id=workflow_id):
-                root = self.fixture()
-                workflow_path = root / "workflows" / workflow_id / "workflow.yml"
-                workflow = yaml.safe_load(workflow_path.read_text(encoding="utf-8"))
-                workflow["requires"]["speckit_version"] = ">=0.16.4"
-                workflow_path.write_text(
-                    yaml.safe_dump(workflow, sort_keys=False, allow_unicode=True),
-                    encoding="utf-8",
-                )
-                errors = validator.validate(root)
-                self.assertTrue(
-                    any(f"{workflow_id}: requires" in error for error in errors),
-                    errors,
-                )
-
     def test_workflow_requirement_floor_cannot_be_lowered_in_both_metadata_copies(self) -> None:
-        for workflow_id in (
-            "feature-delivery",
-            "bugfix-delivery",
-            "lightweight-delivery",
-        ):
-            with self.subTest(workflow_id=workflow_id):
-                root = self.fixture()
-                workflow_path = root / "workflows" / workflow_id / "workflow.yml"
-                workflow = yaml.safe_load(workflow_path.read_text(encoding="utf-8"))
-                workflow["requires"]["speckit_version"] = ">=1.2.2"
-                workflow_path.write_text(
-                    yaml.safe_dump(workflow, sort_keys=False, allow_unicode=True),
-                    encoding="utf-8",
-                )
-                catalog_path = root / "catalogs" / "workflows.json"
-                catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
-                catalog["workflows"][workflow_id]["requires"]["speckit_version"] = ">=1.2.2"
-                catalog_path.write_text(json.dumps(catalog), encoding="utf-8")
-                errors = validator.validate(root)
-                self.assertTrue(
-                    any(
-                        workflow_id in error
-                        and "1.2.3" in error
-                        and "speckit_version" in error
-                        for error in errors
-                    ),
-                    errors,
-                )
+        root = self.fixture()
+        workflow_path = root / "workflows/performance-audit/workflow.yml"
+        workflow = yaml.safe_load(workflow_path.read_text(encoding="utf-8"))
+        workflow["requires"]["speckit_version"] = ">=1.2.2"
+        workflow_path.write_text(yaml.safe_dump(workflow), encoding="utf-8")
+        catalog_path = root / "catalogs/workflows.json"
+        catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
+        catalog["workflows"]["performance-audit"]["requires"]["speckit_version"] = ">=1.2.2"
+        catalog_path.write_text(json.dumps(catalog), encoding="utf-8")
+        errors = validator.validate(root)
+        self.assertTrue(
+            any("performance-audit" in error and "speckit_version must be >=1.2.3" in error for error in errors),
+            errors,
+        )
 
     def test_release_urls_must_match_expected_version(self) -> None:
         root = self.fixture()
@@ -188,7 +91,7 @@ class DistributionContractTest(unittest.TestCase):
         self.assertTrue(any("catalog_url" in error for error in errors), errors)
 
     def test_sd_alias_must_belong_to_the_delivery_router(self) -> None:
-        for other_command in (None, "speckit.delivery.lightweight"):
+        for other_command in (None, "speckit.delivery.sync"):
             with self.subTest(other_command=other_command):
                 root = self.fixture()
                 path = root / "extensions/delivery/extension.yml"
@@ -241,6 +144,69 @@ class DistributionContractTest(unittest.TestCase):
         path.write_text(path.read_text(encoding="utf-8") + "\n[ACTUAL_QUALITY_ENTRYPOINTS]\n",
                         encoding="utf-8")
         self.assertTrue(any("agent entry duplicates" in error for error in validator.validate(root)))
+
+    def test_delivery_governance_templates_must_ship_with_delivery(self) -> None:
+        for relative in (
+            "extensions/delivery/templates/project-docs/README.md",
+            "extensions/delivery/templates/project-docs/development/harness.md",
+        ):
+            with self.subTest(relative=relative):
+                root = self.fixture()
+                (root / relative).unlink()
+                errors = validator.validate(root)
+                self.assertTrue(
+                    any("missing project governance template" in error for error in errors),
+                    errors,
+                )
+
+    def test_delivery_init_must_reference_local_governance_baselines(self) -> None:
+        root = self.fixture()
+        path = root / "extensions/delivery/commands/speckit.delivery.init.md"
+        path.write_text(
+            path.read_text(encoding="utf-8").replace(
+                ".specify/extensions/delivery/templates/project-docs/", "REMOVED"
+            ),
+            encoding="utf-8",
+        )
+        errors = validator.validate(root)
+        self.assertTrue(
+            any("init must keep the delivery governance default" in error for error in errors),
+            errors,
+        )
+
+    def test_delivery_init_has_no_cross_extension_docs_sync_paths_or_required_readme_defaults(self) -> None:
+        text = (
+            ROOT / "extensions/delivery/commands/speckit.delivery.init.md"
+        ).read_text(encoding="utf-8")
+        for forbidden in (
+            ".specify/extensions/docs-sync/",
+            "package_readme: required",
+            "project_readme: required",
+        ):
+            self.assertNotIn(forbidden, text)
+        self.assertIn(".specify/extensions/delivery/templates/project-docs/", text)
+
+    def test_shared_contract_keeps_optional_adoption_and_required_check_paths(self) -> None:
+        for marker in (
+            "### Optional project integrations",
+            "When Quality or Docs Sync is installed and adopted",
+            "When an extension is unadopted, continue with the project's native checks",
+            "When an adopted check is unavailable",
+            "A required check that cannot be verified blocks readiness",
+            "For adopted Quality Profiles, run the installed",
+            "For adopted Docs Sync policies",
+        ):
+            with self.subTest(marker=marker):
+                root = self.fixture()
+                path = root / "extensions/delivery/templates/project-sync.md"
+                text = path.read_text(encoding="utf-8")
+                self.assertIn(marker, text)
+                path.write_text(text.replace(marker, "REMOVED"), encoding="utf-8")
+                errors = validator.validate(root)
+                self.assertTrue(
+                    any("project sync contract missing" in error for error in errors),
+                    errors,
+                )
 
     def test_new_project_defaults_align_governance_and_decision_paths(self) -> None:
         delivery = yaml.safe_load(
@@ -301,19 +267,6 @@ class DistributionContractTest(unittest.TestCase):
                     any("skill_routes.implement" in error for error in errors),
                     errors,
                 )
-
-    def test_package_readme_must_carry_lane(self) -> None:
-        root = self.fixture()
-        path = root / "workflows/bugfix-delivery/workflow.yml"
-        workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
-        node = next(step for step in validator._walk_steps(workflow["steps"]) if step.get("id") == "package-readme")
-        node["input"]["args"] = node["input"]["args"].replace("lane=bugfix ", "")
-        path.write_text(
-            yaml.safe_dump(workflow, sort_keys=False, allow_unicode=True),
-            encoding="utf-8",
-        )
-        errors = validator.validate(root)
-        self.assertTrue(any("package-readme must pass lane=bugfix" in error for error in errors), errors)
 
     def test_reviewer_report_must_carry_governance_traceability(self) -> None:
         root = self.fixture()
@@ -425,7 +378,8 @@ class DistributionContractTest(unittest.TestCase):
                     "## 提交前确认",
                 ):
                     self.assertIn(marker, text)
-                self.assertIn("只填写真实发生且能由本次 run 记录核验的轮次", text)
+                self.assertIn("仅在执行了本地 AI 审查时记录可核验的发现、处理结果和证据", text)
+                self.assertIn("仅在已执行独立审查且需要记录版本时填写本节", text)
                 self.assertIn("未执行或未覆盖的验证及原因", text)
                 bugfix = text.split("### Bugfix", 1)[1].split("### ", 1)[0]
                 ui = text.split("### UI、", 1)[1].split("### ", 1)[0]
@@ -439,57 +393,6 @@ class DistributionContractTest(unittest.TestCase):
                 self.assertIn("缺失对比证据及原因", ui)
                 self.assertNotIn("每一行变更都已审阅和验证", text)
 
-    def test_current_default_workflows_do_not_use_delivery_runtime(self) -> None:
-        for workflow_id in ("feature-delivery", "bugfix-delivery", "lightweight-delivery"):
-            with self.subTest(workflow_id=workflow_id):
-                text = (ROOT / "workflows" / workflow_id / "workflow.yml").read_text(encoding="utf-8")
-                for token in (
-                    "delivery_runtime.py",
-                    "--workflow-run",
-                    "--lean-flow",
-                    "delivery_profile",
-                    "runtime_stage",
-                    "runtime_result",
-                    ".specify/delivery/{{ inputs.delivery_run }}/runtime",
-                    "pr-ready",
-                    "core-finish",
-                ):
-                    self.assertNotIn(token, text)
-        root = self.fixture()
-        path = root / "workflows/bugfix-delivery/workflow.yml"
-        workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
-        workflow["steps"].append({
-            "id": "runtime-init",
-            "type": "shell",
-            "run": "{{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} init --run {{ inputs.delivery_run }} --lean-flow",
-        })
-        path.write_text(yaml.safe_dump(workflow), encoding="utf-8")
-        errors = validator.validate(root)
-        self.assertTrue(any("runtime" in error.lower() or "lean-flow" in error for error in errors), errors)
-
-    def test_lean_defaults_reject_legacy_doctor_explore_quality_and_repair_steps(self) -> None:
-        legacy_steps = (
-            ("delivery-doctor", {"id": "delivery-doctor", "command": "speckit.delivery.doctor"}, "delivery-doctor"),
-            ("explore", {"id": "explore", "command": "speckit.delivery.explore"}, "explore"),
-            ("quality", {"id": "quality", "command": "speckit.quality.check"}, "quality"),
-            ("review-repair-if-needed", {"id": "review-repair-if-needed", "type": "if", "condition": "true", "then": []}, "review-repair-if-needed"),
-        )
-        for workflow_id in ("bugfix-delivery", "lightweight-delivery"):
-            for label, extra, signal in legacy_steps:
-                with self.subTest(workflow=workflow_id, step=label):
-                    root = self.fixture()
-                    path = root / "workflows" / workflow_id / "workflow.yml"
-                    workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
-                    workflow["steps"].append(extra)
-                    path.write_text(
-                        yaml.safe_dump(workflow, sort_keys=False, allow_unicode=True),
-                        encoding="utf-8",
-                    )
-                    errors = validator.validate(root)
-                    self.assertTrue(
-                        any(signal in error for error in errors), errors
-                    )
-
     def test_artifact_language_contract_must_ship(self) -> None:
         root = self.fixture()
         (root / "extensions/delivery/templates/language.md").unlink()
@@ -497,437 +400,28 @@ class DistributionContractTest(unittest.TestCase):
             any("templates/language.md" in error for error in validator.validate(root))
         )
 
-    def test_delivery_check_helper_and_lean_contract_must_ship(self) -> None:
-        for relative in (
-            "extensions/delivery/scripts/delivery_check.py",
-            "extensions/delivery/templates/lean-delivery.md",
-        ):
-            with self.subTest(relative=relative):
-                root = self.fixture()
-                (root / relative).unlink()
-                errors = validator.validate(root)
-                self.assertTrue(
-                    any(relative.split("extensions/delivery/", 1)[1] in error for error in errors), errors
-                )
-
-    def test_route_owns_native_flow_and_gate_authenticity(self) -> None:
-        text = (ROOT / "extensions/delivery/commands/speckit.delivery.route.md").read_text(encoding="utf-8")
-        for rule in (
-            "Native Flow contract",
-            "no Runtime",
-            "Runtime-less shell check",
-            "delivery_check.py review-pass",
-            "delivery_check.py candidate",
-            "delivery_check.py review-needed",
-            "Gates and resume",
-            "Never answer a gate on the user's behalf",
-        ):
-            self.assertIn(rule, text)
-
-    def test_required_scope_and_plan_gates_cannot_be_removed_or_bypassed(self) -> None:
-        cases = (
-            ("feature-delivery", "spec-gate"),
-            ("feature-delivery", "plan-gate"),
-        )
-        for workflow_id, gate_id in cases:
-            for mutation in ("remove", "continue"):
-                with self.subTest(workflow=workflow_id, gate=gate_id, mutation=mutation):
-                    root = self.fixture()
-                    path = root / "workflows" / workflow_id / "workflow.yml"
-                    workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
-                    gate = next(
-                        step for step in validator._walk_steps(workflow["steps"])
-                        if step.get("id") == gate_id
-                    )
-                    if mutation == "remove":
-                        if gate in workflow["steps"]:
-                            workflow["steps"].remove(gate)
-                        else:
-                            container = next(
-                                parent[key]
-                                for parent in validator._walk_steps(workflow["steps"])
-                                for key in ("steps", "then", "else")
-                                if isinstance(parent.get(key), list) and gate in parent[key]
-                            )
-                            container.remove(gate)
-                    else:
-                        gate["on_reject"] = "continue"
-                    path.write_text(yaml.safe_dump(workflow), encoding="utf-8")
-                    errors = validator.validate(root)
-                    self.assertTrue(any(gate_id in error for error in errors), errors)
-        for mutation in ("remove", "continue"):
-            with self.subTest(workflow="bugfix-delivery", gate="confirm_scope", mutation=mutation):
-                root = self.fixture()
-                path = root / "workflows/bugfix-delivery/workflow.yml"
-                workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
-                branch = next(
-                    step for step in workflow["steps"]
-                    if step.get("type") == "if" and step.get("condition") == "{{ inputs.confirm_scope }}"
-                )
-                gate = next(step for step in validator._walk_steps(branch.get("then", [])) if step.get("type") == "gate")
-                gate_id = str(gate.get("id"))
-                if mutation == "remove":
-                    branch["then"].remove(gate)
-                else:
-                    gate["on_reject"] = "continue"
-                path.write_text(yaml.safe_dump(workflow), encoding="utf-8")
-                errors = validator.validate(root)
-                self.assertTrue(any(gate_id in error or "scope gate" in error for error in errors), errors)
-
-    def test_native_workflows_have_no_default_repair_loop_or_runtime_closeout(self) -> None:
-        for workflow_id in ("feature-delivery", "bugfix-delivery", "lightweight-delivery"):
-            workflow = yaml.safe_load(
-                (ROOT / "workflows" / workflow_id / "workflow.yml").read_text(
-                    encoding="utf-8"
-                )
-            )
-            serialized = json.dumps(workflow)
-            for legacy in (
-                "delivery_runtime.py",
-                "review-repair-loop",
-                "review-repair-if-needed",
-                "review-final",
-                "review-close-if-stale",
-                "review-renewal-if-needed",
-                "pr-ready",
-                "core-finish",
-            ):
-                self.assertNotIn(legacy, serialized)
-        bugfix = yaml.safe_load(
-            (ROOT / "workflows/bugfix-delivery/workflow.yml").read_text(encoding="utf-8")
-        )
-        bugfix_commands = [step.get("command") for step in validator._walk_steps(bugfix["steps"])]
-        self.assertIn("speckit.review.run", bugfix_commands)
-        self.assertIn("speckit.bug.assess", bugfix_commands)
-        self.assertIn("speckit.bug.fix", bugfix_commands)
-        self.assertIn("speckit.bug.test", bugfix_commands)
-        lightweight = yaml.safe_load(
-            (ROOT / "workflows/lightweight-delivery/workflow.yml").read_text(encoding="utf-8")
-        )
-        top_commands = [step.get("command") for step in lightweight["steps"]]
-        self.assertNotIn("speckit.review.run", top_commands)
-        review_branch = next(
-            step for step in lightweight["steps"]
-            if step.get("type") == "if"
-            and "review-needed" in str(step.get("condition", ""))
-        )
-        nested_commands = [
-            step.get("command") for step in validator._walk_steps(review_branch.get("then", []))
-        ]
-        self.assertIn("speckit.review.run", nested_commands)
-
-    def test_feature_rejects_reintroducing_default_converge_or_runtime_receipt_requirement(self) -> None:
-        for extra in (
-            {"id": "converge", "command": "speckit.converge"},
-            {"id": "convergence-require", "type": "shell", "run": "python delivery_runtime.py require --kind convergence"},
-        ):
-            with self.subTest(step=extra["id"]):
-                root = self.fixture()
-                path = root / "workflows/feature-delivery/workflow.yml"
-                workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
-                workflow["steps"].append(extra)
-                path.write_text(yaml.safe_dump(workflow), encoding="utf-8")
-                errors = validator.validate(root)
-                self.assertTrue(
-                    any("converge" in error.lower() or "delivery_runtime" in error for error in errors),
-                    errors,
-                )
-
-    def test_decision_context_must_forward_the_active_lane(self) -> None:
+    def test_adr_inventory_helper_must_ship(self) -> None:
         root = self.fixture()
-        path = root / "workflows/feature-delivery/workflow.yml"
-        workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
-        step = self.find_step(
-            workflow,
-            lambda item: item.get("command") == "speckit.decision.context",
-        )
-        self.assertIsNotNone(step)
-        step["input"]["args"] = str(step["input"]["args"]).replace("lane=feature ", "")
-        path.write_text(
-            yaml.safe_dump(workflow, sort_keys=False, allow_unicode=True),
-            encoding="utf-8",
-        )
+        (root / "extensions/delivery/scripts/delivery_check.py").unlink()
         errors = validator.validate(root)
-        self.assertTrue(
-            any(str(step.get("id")) in error and "lane" in error for error in errors),
-            errors,
-        )
+        self.assertTrue(any("missing scripts/delivery_check.py" in error for error in errors), errors)
 
-    def test_default_pr_closeout_is_native_candidate_not_runtime_pr_ready(self) -> None:
-        for lane in ("bugfix-delivery", "lightweight-delivery"):
-            with self.subTest(lane=lane):
-                workflow = yaml.safe_load((ROOT / "workflows" / lane / "workflow.yml").read_text(encoding="utf-8"))
-                ids = [step.get("id") for step in validator._walk_steps(workflow["steps"])]
-                self.assertNotIn("pr-ready", ids)
-                self.assertNotIn("with_evidence", workflow["inputs"])
-                self.assertNotIn("speckit.evidence.collect", json.dumps(workflow))
-                self.assertIsNotNone(
-                    self.find_step(
-                        workflow,
-                        lambda step: step.get("type") == "shell"
-                        and "delivery_check.py" in str(step.get("run", ""))
-                        and " candidate " in str(step.get("run", "")),
-                    )
-                )
-
-    def test_optional_simplify_rejection_skips_but_mandatory_gates_abort(self) -> None:
-        for workflow_id in (
-            "bugfix-delivery",
-            "lightweight-delivery",
-        ):
-            with self.subTest(workflow=workflow_id, gate="simplify-gate"):
+    def test_router_must_preserve_native_delegation_and_adr_sync(self) -> None:
+        for marker in ("Do not launch a Workflow", "speckit.implement", "speckit.bug.assess", "sync-adr --json"):
+            with self.subTest(marker=marker):
                 root = self.fixture()
-                path = root / "workflows" / workflow_id / "workflow.yml"
-                workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
-                simplify_gate = next(
-                    step for step in validator._walk_steps(workflow["steps"])
-                    if step.get("id") == "simplify-gate"
-                )
-                self.assertEqual(simplify_gate.get("on_reject"), "skip")
-                simplify_gate["on_reject"] = "abort"
-                path.write_text(
-                    yaml.safe_dump(workflow, sort_keys=False, allow_unicode=True),
-                    encoding="utf-8",
-                )
+                path = root / "extensions/delivery/commands/speckit.delivery.route.md"
+                text = path.read_text(encoding="utf-8")
+                self.assertIn(marker, text)
+                path.write_text(text.replace(marker, "REMOVED"), encoding="utf-8")
                 errors = validator.validate(root)
-                self.assertTrue(
-                    any("simplify-gate" in error for error in errors), errors
-                )
-
-        for gate_id in ("spec-gate", "plan-gate", "review-gate"):
-            with self.subTest(workflow="feature-delivery", gate=gate_id):
-                root = self.fixture()
-                path = root / "workflows/feature-delivery/workflow.yml"
-                workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
-                gate = next(step for step in workflow["steps"] if step.get("id") == gate_id)
-                self.assertEqual(gate.get("on_reject"), "abort")
-                gate["on_reject"] = "skip"
-                path.write_text(
-                    yaml.safe_dump(workflow, sort_keys=False, allow_unicode=True),
-                    encoding="utf-8",
-                )
-                errors = validator.validate(root)
-                self.assertTrue(any(gate_id in error for error in errors), errors)
-
-    def test_bugfix_assessment_precedes_fix_regression_and_review(self) -> None:
-        root = self.fixture()
-        path = root / "workflows/bugfix-delivery/workflow.yml"
-        workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
-        assess = self.find_step(workflow, lambda step: step.get("command") == "speckit.bug.assess")
-        self.assertIsNotNone(assess)
-        workflow["steps"].remove(assess)
-        workflow["steps"].append(assess)
-        path.write_text(yaml.safe_dump(workflow), encoding="utf-8")
-        errors = validator.validate(root)
-        self.assertTrue(any("assess" in error for error in errors), errors)
-
-    def test_lightweight_does_not_require_full_exploration(self) -> None:
-        workflow = yaml.safe_load(
-            (ROOT / "workflows/lightweight-delivery/workflow.yml").read_text(encoding="utf-8")
-        )
-        self.assertNotIn(
-            "speckit.delivery.explore",
-            [step.get("command") for step in workflow["steps"]],
-        )
-
-    def test_mature_skill_companions_keep_native_owner_nodes(self) -> None:
-        lightweight = yaml.safe_load(
-            (ROOT / "workflows/lightweight-delivery/workflow.yml").read_text(
-                encoding="utf-8"
-            )
-        )
-        lightweight = lightweight["steps"]
-        lightweight_flat = list(validator._walk_steps(lightweight))
-        lightweight_ids = [step.get("id") for step in lightweight_flat]
-        lightweight_commands = {step.get("id"): step.get("command") for step in lightweight_flat}
-        self.assertEqual(
-            lightweight_commands["implement"], "speckit.delivery.lightweight"
-        )
-        self.assertEqual(
-            lightweight_commands["mature-skill-simplify"], "speckit.delivery.skill"
-        )
-        self.assertLess(
-            lightweight_ids.index("implement"),
-            lightweight_ids.index("mature-skill-simplify"),
-        )
-        self.assertLess(
-            lightweight_ids.index("mature-skill-simplify"),
-            lightweight_ids.index("simplify"),
-        )
-        self.assertIn(
-            "purpose=simplify",
-            next(
-                step
-                for step in lightweight_flat
-                if step.get("id") == "mature-skill-simplify"
-            )["input"]["args"],
-        )
-        companion_gate = next(
-            step
-            for step in lightweight_flat
-            if step.get("id") == "mature-skill-simplify-if-requested"
-        )
-        self.assertEqual(companion_gate["type"], "if")
-        self.assertIn("inputs.with_mature_skill_simplify", companion_gate["condition"])
-
-        bugfix = yaml.safe_load((ROOT / "workflows/bugfix-delivery/workflow.yml").read_text(encoding="utf-8"))
-        nodes = {step["id"]: step for step in bugfix["steps"]}
-        self.assertEqual(nodes["fix"]["command"], "speckit.bug.fix")
-        self.assertEqual(nodes["regression-test"]["command"], "speckit.bug.test")
-        self.assertNotIn("mature-skill-test", nodes)
-        self.assertIs(bugfix["inputs"]["with_mature_skill_test"]["default"], False)
-        companion = nodes["mature-skill-test-if-requested"]
-        self.assertEqual(companion["condition"], "{{ inputs.with_mature_skill_test }}")
-        self.assertEqual(companion["then"][0]["command"], "speckit.delivery.skill")
-        self.assertIn("purpose=test", companion["then"][0]["input"]["args"])
-        ordered_ids = list(nodes)
-        self.assertLess(ordered_ids.index("fix"), ordered_ids.index(companion["id"]))
-        self.assertLess(ordered_ids.index(companion["id"]), ordered_ids.index("regression-test"))
-
-    def test_observe_companion_is_optional_and_precedes_commit_and_review_in_all_lanes(self) -> None:
-        for workflow_id in ("bugfix-delivery", "lightweight-delivery"):
-            workflow = yaml.safe_load((ROOT / "workflows" / workflow_id / "workflow.yml").read_text(encoding="utf-8"))
-            for name in ("with_observe", "capture_screenshots"):
-                definition = workflow["inputs"][name]
-                self.assertEqual(definition["type"], "boolean")
-                self.assertIs(definition["default"], False)
-            steps = workflow["steps"]
-            guard_index = next(
-                i for i, step in enumerate(steps)
-                if step.get("type") == "if" and step.get("condition") == "{{ inputs.with_observe }}"
-            )
-            commit_index = next(
-                i for i, step in enumerate(steps)
-                if step.get("command") == "speckit.delivery.route"
-                and "action=commit-candidate" in str(step.get("input", {}).get("args", ""))
-            )
-            self.assertLess(guard_index, commit_index)
-            observe = next(
-                step for step in validator._walk_steps(steps[guard_index].get("then", []))
-                if step.get("id") == "mature-skill-observe"
-            )
-            self.assertEqual(observe["command"], "speckit.delivery.skill")
-            self.assertIn("purpose=observe", observe["input"]["args"])
-            self.assertNotIn("speckit.evidence.collect", json.dumps(workflow))
-
-    def test_required_assessment_cannot_be_optional_or_an_unrelated_command(self) -> None:
-        for mutation in ("optional", "wrong-command", "duplicate"):
-            with self.subTest(mutation=mutation):
-                root = self.fixture()
-                path = root / "workflows/bugfix-delivery/workflow.yml"
-                workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
-                assess = next(step for step in workflow["steps"] if step["id"] == "assess")
-                if mutation == "optional":
-                    assess["continue_on_error"] = True
-                elif mutation == "wrong-command":
-                    assess["command"] = "speckit.specify"
-                else:
-                    workflow["steps"].append(assess.copy())
-                path.write_text(yaml.safe_dump(workflow), encoding="utf-8")
-                errors = validator.validate(root)
-                self.assertTrue(any("assess" in error for error in errors), errors)
-
-    def test_downstream_prompts_consume_canonical_assessment(self) -> None:
-        workflow = yaml.safe_load(
-            (ROOT / "workflows/bugfix-delivery/workflow.yml").read_text(encoding="utf-8")
-        )
-        steps = {step["id"]: step for step in workflow["steps"]}
-        for step_id in ("assess", "fix", "regression-test"):
-            with self.subTest(step=step_id):
-                args = steps[step_id]["input"]["args"]
-                self.assertIn("assessment=.specify/bugs/{{ inputs.bug_slug }}/assessment.md", args)
-                self.assertIn("slug={{ inputs.bug_slug }}", args)
-                self.assertNotIn("exploration=", args)
+                self.assertTrue(any("route contract" in error and marker in error for error in errors), errors)
 
     def test_reviewer_template_must_ship(self) -> None:
         root = self.fixture()
         (root / "extensions/review/templates/reviewer.md").unlink()
         errors = validator.validate(root)
         self.assertTrue(any("missing templates/reviewer.md" in error for error in errors), errors)
-
-    def test_native_review_contracts_cannot_be_bypassed(self) -> None:
-        for mutation, signal in (
-            ("missing-review", "speckit.review.run"),
-            ("bypass-gate", "review-gate"),
-            ("wrong-review-report", "Review gate"),
-            ("missing-review-pass", "review-pass"),
-            ("missing-commit", "commit-candidate"),
-        ):
-            with self.subTest(workflow="bugfix-delivery", mutation=mutation):
-                root = self.fixture()
-                path = root / "workflows/bugfix-delivery/workflow.yml"
-                workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
-                if mutation == "missing-review":
-                    self.remove_step(workflow, lambda step: step.get("command") == "speckit.review.run")
-                elif mutation == "missing-review-pass":
-                    self.remove_step(
-                        workflow,
-                        lambda step: step.get("type") == "shell"
-                        and "delivery_check.py" in str(step.get("run", ""))
-                        and " review-pass " in str(step.get("run", "")),
-                    )
-                elif mutation == "missing-commit":
-                    self.remove_step(
-                        workflow,
-                        lambda step: step.get("command") == "speckit.delivery.route"
-                        and "action=commit-candidate" in str(step.get("input", {}).get("args", "")),
-                    )
-                else:
-                    gate = self.find_step(
-                        workflow,
-                        lambda step: step.get("type") == "gate"
-                        and "review.md" in str(step.get("show_file", "")),
-                    )
-                    self.assertIsNotNone(gate)
-                    if mutation == "bypass-gate":
-                        gate["on_reject"] = "continue"
-                        signal = str(gate.get("id"))
-                    else:
-                        gate["show_file"] = "some-other-review.md"
-                        signal = "Review gate"
-                path.write_text(yaml.safe_dump(workflow), encoding="utf-8")
-                errors = validator.validate(root)
-                self.assertTrue(any(signal in error for error in errors), errors)
-
-        for mutation, signal in (
-            ("unguarded-review", "Review"),
-            ("missing-review-needed", "review-needed"),
-            ("missing-nested-gate", "Review gate"),
-            ("top-level-review", "opt-in"),
-        ):
-            with self.subTest(workflow="lightweight-delivery", mutation=mutation):
-                root = self.fixture()
-                path = root / "workflows/lightweight-delivery/workflow.yml"
-                workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
-                branch = next(
-                    step for step in workflow["steps"]
-                    if step.get("type") == "if"
-                    and "review-needed" in str(step.get("condition", ""))
-                )
-                if mutation == "unguarded-review":
-                    branch["condition"] = "true"
-                elif mutation == "missing-review-needed":
-                    self.remove_step(
-                        workflow,
-                        lambda step: step.get("type") == "shell"
-                        and "delivery_check.py" in str(step.get("run", ""))
-                        and " review-needed " in str(step.get("run", "")),
-                    )
-                elif mutation == "missing-nested-gate":
-                    branch["then"] = [
-                        child for child in branch["then"]
-                        if child.get("type") != "gate"
-                    ]
-                else:
-                    review = self.find_step(
-                        workflow,
-                        lambda step: step.get("command") == "speckit.review.run",
-                    )
-                    self.remove_step(workflow, lambda step: step is review)
-                    workflow["steps"].append(review)
-                path.write_text(yaml.safe_dump(workflow), encoding="utf-8")
-                errors = validator.validate(root)
-                self.assertTrue(any(signal in error for error in errors), errors)
 
     def test_review_output_has_six_dimensions_and_snapshot_coverage(self) -> None:
         text = (ROOT / "extensions/review/templates/reviewer.md").read_text(encoding="utf-8")
@@ -1027,183 +521,169 @@ class DistributionContractTest(unittest.TestCase):
         path.write_text(json.dumps(catalog), encoding="utf-8")
         self.assertTrue(any("command count" in error for error in validator.validate(root)))
 
-    def test_bugfix_required_inputs_assessment_and_optional_gate_cannot_be_dropped(self) -> None:
-        for mutation, signal in (
-            ("run", "delivery_run"),
-            ("slug", "slug"),
-            ("assessment", "assessment"),
-            ("gate", "scope gate"),
-            ("gate-condition", "confirm_scope"),
-        ):
-            with self.subTest(mutation=mutation):
+    def test_catalog_hook_count_matches_manifest(self) -> None:
+        for extension_id in ("decision", "delivery"):
+            with self.subTest(extension_id=extension_id):
                 root = self.fixture()
-                path = root / "workflows/bugfix-delivery/workflow.yml"
-                workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
-                if mutation == "run":
-                    del workflow["inputs"]["delivery_run"]
-                elif mutation == "slug":
-                    fix = self.find_step(workflow, lambda step: step.get("command") == "speckit.bug.fix")
-                    fix["input"]["args"] = fix["input"]["args"].replace("{{ inputs.bug_slug }}", "missing")
-                elif mutation == "assessment":
-                    test = self.find_step(workflow, lambda step: step.get("command") == "speckit.bug.test")
-                    test["input"]["args"] = test["input"]["args"].replace(
-                        "assessment=.specify/bugs/{{ inputs.bug_slug }}/assessment.md", "missing"
-                    )
-                else:
-                    branch = next(
-                        step for step in workflow["steps"]
-                        if step.get("type") == "if"
-                        and step.get("condition") == "{{ inputs.confirm_scope }}"
-                    )
-                    if mutation == "gate":
-                        branch["then"] = [
-                            child for child in branch["then"]
-                            if child.get("type") != "gate"
-                        ]
-                    else:
-                        branch["condition"] = "true"
-                path.write_text(yaml.safe_dump(workflow), encoding="utf-8")
-                errors = validator.validate(root)
-                self.assertTrue(any(signal in error for error in errors), errors)
-
-    def test_bug_identity_is_explicit_in_official_commands_and_coordinator(self) -> None:
-        for command in ("speckit.bug.assess", "speckit.bug.fix", "speckit.bug.test"):
-            with self.subTest(command=command):
-                root = self.fixture()
-                path = root / "workflows/bugfix-delivery/workflow.yml"
-                workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
-                step = self.find_step(workflow, lambda item, c=command: item.get("command") == c)
-                self.assertIsNotNone(step)
-                step["input"]["args"] = step["input"]["args"].replace("{{ inputs.bug_slug }}", "missing")
-                path.write_text(yaml.safe_dump(workflow), encoding="utf-8")
-                self.assertTrue(any("slug" in error or "assessment" in error for error in validator.validate(root)))
-
-    def test_native_bugfix_contract_and_read_only_checks(self) -> None:
-        for mutation, signal in (
-            ("runtime-token", "delivery_runtime"),
-            ("confirm-scope", "confirm_scope"),
-            ("bug-assessment", "bug-assessment"),
-            ("bug-test", "bug-test"),
-            ("commit-action", "commit-candidate"),
-            ("review-pass", "review-pass"),
-            ("review-gate", "review-gate"),
-            ("candidate", "candidate"),
-        ):
-            with self.subTest(mutation=mutation):
-                root = self.fixture()
-                path = root / "workflows/bugfix-delivery/workflow.yml"
-                workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
-                if mutation == "runtime-token":
-                    workflow["steps"].append({
-                        "id": "legacy-runtime",
-                        "type": "shell",
-                        "run": "{{ inputs.runtime_python }} .specify/extensions/delivery/scripts/delivery_runtime.py --workflow-run {{ context.run_id }} init --lean-flow",
-                    })
-                elif mutation == "confirm-scope":
-                    workflow["inputs"]["confirm_scope"]["default"] = True
-                elif mutation in {"bug-assessment", "bug-test"}:
-                    self.remove_step(
-                        workflow,
-                        lambda step, m=mutation: step.get("type") == "shell"
-                        and "delivery_check.py" in str(step.get("run", ""))
-                        and f" {m} " in str(step.get("run", "")),
-                    )
-                elif mutation == "commit-action":
-                    route = self.find_step(
-                        workflow,
-                        lambda step: step.get("command") == "speckit.delivery.route"
-                        and "action=commit-candidate" in str(step.get("input", {}).get("args", "")),
-                    )
-                    route["input"]["args"] = route["input"]["args"].replace(
-                        "action=commit-candidate", "action=publication-checkpoint"
-                    )
-                elif mutation == "review-pass":
-                    self.remove_step(
-                        workflow,
-                        lambda step: step.get("type") == "shell"
-                        and "delivery_check.py" in str(step.get("run", ""))
-                        and " review-pass " in str(step.get("run", "")),
-                    )
-                elif mutation == "review-gate":
-                    gate = self.find_step(
-                        workflow,
-                        lambda step: step.get("type") == "gate"
-                        and "review.md" in str(step.get("show_file", "")),
-                    )
-                    gate["show_file"] = "wrong-report.md"
-                else:
-                    self.remove_step(
-                        workflow,
-                        lambda step: step.get("type") == "shell"
-                        and "delivery_check.py" in str(step.get("run", ""))
-                        and " candidate " in str(step.get("run", ""))
-                        and "--review" in str(step.get("run", "")),
-                    )
-                path.write_text(yaml.safe_dump(workflow), encoding="utf-8")
+                path = root / "catalogs/extensions.json"
+                catalog = json.loads(path.read_text(encoding="utf-8"))
+                catalog["extensions"][extension_id]["provides"]["hooks"] = 0
+                path.write_text(json.dumps(catalog), encoding="utf-8")
                 errors = validator.validate(root)
                 self.assertTrue(
-                    any(signal in error for error in errors)
-                    or (mutation == "review-gate" and any("Review gate" in error for error in errors)),
+                    any(
+                        f"{extension_id}: hook count differs from manifest" in error
+                        for error in errors
+                    ),
                     errors,
                 )
 
-    def test_lightweight_review_mode_and_config_cannot_bypass_project_review(self) -> None:
-        for mutation, signal in (
-            ("review-default", "review_mode"),
-            ("review-needed-mode", "review-needed"),
-            ("config-off", "lightweight_review"),
-            ("config-required", "lightweight_review"),
-        ):
-            with self.subTest(mutation=mutation):
-                root = self.fixture()
-                if mutation in {"review-default", "review-needed-mode"}:
-                    path = root / "workflows/lightweight-delivery/workflow.yml"
-                    workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
-                    if mutation == "review-default":
-                        workflow["inputs"]["review_mode"]["default"] = "pr"
-                    else:
-                        step = self.find_step(
-                            workflow,
-                            lambda item: item.get("type") == "shell"
-                            and "delivery_check.py" in str(item.get("run", ""))
-                            and " review-needed " in str(item.get("run", "")),
-                        )
-                        self.assertIsNotNone(step)
-                        step["run"] = re.sub(
-                            r'--review-mode\s+"?\{\{\s*inputs\.review_mode\s*\}\}"?',
-                            "--review-mode pr",
-                            step["run"],
-                        )
-                    path.write_text(yaml.safe_dump(workflow), encoding="utf-8")
-                else:
-                    path = root / "extensions/delivery/config-template.yml"
-                    config = yaml.safe_load(path.read_text(encoding="utf-8"))
-                    config["lightweight_review"] = "off" if mutation == "config-off" else "required"
-                    path.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
-                errors = validator.validate(root)
-                self.assertTrue(any(signal in error for error in errors), errors)
+    def test_required_hooks_cannot_be_removed_redirected_or_optional(self) -> None:
+        expected_hooks = {
+            "decision": {
+                "before_plan": "speckit.decision.context",
+                "before_bug_fix": "speckit.decision.context",
+                "after_plan": "speckit.decision.suggest",
+            },
+            "delivery": {
+                "after_tasks": "speckit.delivery.tasks-check",
+            },
+        }
+        self.assertEqual(validator.REQUIRED_HOOKS, expected_hooks)
 
-    def test_observe_must_precede_commit_candidate(self) -> None:
-        for workflow_id in ("bugfix-delivery", "lightweight-delivery"):
-            with self.subTest(workflow=workflow_id):
+        def validate_mutation(extension_id: str, mutate) -> list[str]:
+            root = self.fixture()
+            path = root / "extensions" / extension_id / "extension.yml"
+            manifest = yaml.safe_load(path.read_text(encoding="utf-8"))
+            mutate(manifest)
+            path.write_text(yaml.safe_dump(manifest), encoding="utf-8")
+            return validator.validate(root)
+
+        for extension_id, hooks in expected_hooks.items():
+            label = f"{extension_id} hook"
+            first_event = next(iter(hooks))
+            with self.subTest(extension=extension_id, case="removed"):
+                errors = validate_mutation(
+                    extension_id, lambda manifest: manifest.pop("hooks", None)
+                )
+                self.assertTrue(
+                    any(f"{label}: must declare" in error for error in errors),
+                    errors,
+                )
+            with self.subTest(extension=extension_id, case="extra event"):
+                def add_extra_event(manifest: dict) -> None:
+                    manifest["hooks"]["unexpected_event"] = dict(
+                        manifest["hooks"][first_event]
+                    )
+
+                errors = validate_mutation(extension_id, add_extra_event)
+                self.assertTrue(
+                    any(f"{label}: must declare only" in error for error in errors),
+                    errors,
+                )
+            with self.subTest(extension=extension_id, case="moved event"):
+                def move_event(manifest: dict) -> None:
+                    manifest["hooks"]["unexpected_event"] = manifest["hooks"].pop(
+                        first_event
+                    )
+
+                errors = validate_mutation(extension_id, move_event)
+                self.assertTrue(
+                    any(f"{label}: must declare only" in error for error in errors),
+                    errors,
+                )
+            wrong_command = (
+                "speckit.decision.propose"
+                if extension_id == "decision"
+                else "speckit.delivery.route"
+            )
+            for event, command in hooks.items():
+                cases = (
+                    (
+                        "wrong command",
+                        lambda manifest, event=event: manifest["hooks"][event].update(
+                            command=wrong_command
+                        ),
+                        f"{label}.{event}: command must be {command!r}",
+                    ),
+                    (
+                        "optional true",
+                        lambda manifest, event=event: manifest["hooks"][event].update(
+                            optional=True
+                        ),
+                        f"{label}.{event}: hook must set optional: false",
+                    ),
+                    (
+                        "optional omitted",
+                        lambda manifest, event=event: manifest["hooks"][event].pop(
+                            "optional"
+                        ),
+                        f"{label}.{event}: hook must set optional: false",
+                    ),
+                    (
+                        "duplicate entry",
+                        lambda manifest, event=event: manifest["hooks"].__setitem__(
+                            event,
+                            [
+                                manifest["hooks"][event],
+                                dict(manifest["hooks"][event]),
+                            ],
+                        ),
+                        f"{label}.{event}: must declare exactly one hook entry",
+                    ),
+                    (
+                        "condition added",
+                        lambda manifest, event=event: manifest["hooks"][event].update(
+                            condition="config.decisions == 'yes'"
+                        ),
+                        f"{label}.{event}: hook must not declare a condition",
+                    ),
+                    (
+                        "condition null key",
+                        lambda manifest, event=event: manifest["hooks"][event].update(
+                            condition=None
+                        ),
+                        f"{label}.{event}: hook must not declare a condition",
+                    ),
+                )
+                for name, mutate, expected in cases:
+                    with self.subTest(
+                        extension=extension_id, event=event, case=name
+                    ):
+                        errors = validate_mutation(extension_id, mutate)
+                        self.assertTrue(
+                            any(expected in error for error in errors),
+                            (errors,),
+                        )
+
+    def test_router_delegates_adr_discovery_to_native_plan_hook(self) -> None:
+        for marker in (
+            "Let native Plan run any enabled Decision",
+            "Do not dispatch a separate",
+        ):
+            with self.subTest(removed=marker):
                 root = self.fixture()
-                path = root / "workflows" / workflow_id / "workflow.yml"
-                workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
-                observe = next(
-                    step for step in workflow["steps"]
-                    if step.get("type") == "if"
-                    and step.get("condition") == "{{ inputs.with_observe }}"
-                )
-                workflow["steps"].remove(observe)
-                commit_index = next(
-                    index for index, step in enumerate(workflow["steps"])
-                    if step.get("command") == "speckit.delivery.route"
-                    and "action=commit-candidate" in str(step.get("input", {}).get("args", ""))
-                )
-                workflow["steps"].insert(commit_index + 1, observe)
-                path.write_text(yaml.safe_dump(workflow), encoding="utf-8")
+                path = root / "extensions/delivery/commands/speckit.delivery.route.md"
+                text = path.read_text(encoding="utf-8")
+                self.assertIn(marker, text)
+                path.write_text(text.replace(marker, "REMOVED"), encoding="utf-8")
                 errors = validator.validate(root)
-                self.assertTrue(any("observe-if-requested" in error for error in errors), errors)
+                self.assertTrue(
+                    any("route contract" in error for error in errors),
+                    errors,
+                )
+        root = self.fixture()
+        path = root / "extensions/delivery/commands/speckit.delivery.route.md"
+        path.write_text(
+            path.read_text(encoding="utf-8")
+            + "\nAlways run `speckit.decision.context` before planning.\n",
+            encoding="utf-8",
+        )
+        errors = validator.validate(root)
+        self.assertTrue(
+            any("duplicate context call" in error for error in errors),
+            errors,
+        )
 
 
 if __name__ == "__main__":

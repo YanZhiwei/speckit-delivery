@@ -1,13 +1,10 @@
 schema_version: "1.0"
-# Governs Spec artifacts and local run scratch documents (context, reports,
-# observations, rendered PR body). Delivery Runtime state does not exist.
+# ephemeral keeps specs/, .specify/bugs/, and Delivery scratch files local.
+# Durable ADRs and project rules remain shared; tracked permits shared work artifacts.
 artifact_policy: ephemeral
 issue_tracker: github
 context_files: [AGENTS.md]
 adr_directories: [docs/decisions]
-# Lightweight normally leaves independent review to the PR. Set required to
-# require one pre-PR Review; a workflow review_mode=pr cannot override this.
-lightweight_review: pr
 docs_sync: auto
 # Optional methods inside existing phases. Builtin requires no external skills or
 # extra model round. Explicit skill providers use reviewed local resources only.

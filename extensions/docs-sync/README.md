@@ -77,18 +77,24 @@ and documentation owners. `READER_COVERAGE` and `BILINGUAL_ALIGNMENT` report
 content and language results separately: structural pass alone proves neither
 complete reader coverage nor valid API examples or bilingual equivalence.
 
-## Project governance templates
+## Project governance templates and documentation ownership
 
-The packaged project-docs baselines are
-[`templates/project-docs/README.md`](templates/project-docs/README.md) for the
-documentation layout, README, maintenance, and decision-link rules, and
-[`templates/project-docs/decisions/README.md`](templates/project-docs/decisions/README.md)
-for ADR numbering, status, approval, supersession, and index rules.
-`speckit.delivery.init` fills their fixed sections from verified project facts
-and follows the separate [`templates/project-readme.md`](templates/project-readme.md)
-profile for the project README. For governance template adoption, structure
-checks and incremental upgrades, see the Delivery
-[governance template contract](../delivery/templates/project-sync.md#governance-template-structure).
+Delivery, not Docs Sync, packages the project governance baselines. The
+documentation layout, README, maintenance, and decision-link rules live in
+[`../delivery/templates/project-docs/README.md`](../delivery/templates/project-docs/README.md),
+and ADR numbering, status, approval, supersession, and index rules live in
+[`../delivery/templates/project-docs/decisions/README.md`](../delivery/templates/project-docs/decisions/README.md).
+`speckit.delivery.init` and `speckit.delivery.sync` use these templates and the
+shared Delivery
+[governance template contract](../delivery/templates/project-sync.md#governance-template-structure)
+without requiring Docs Sync to be installed. Docs Sync owns the README reader
+contract and its English/Chinese templates, the optional project and package
+README profiles, the deterministic `scripts/readme_structure.py` structure
+guard, authored-source synchronization, and generated projections. Integration
+with Docs Sync happens only when it is installed and explicitly adopted;
+`speckit.delivery.init` then follows the separate
+[`project-readme.md`](templates/project-readme.md) profile for the project
+README.
 
 The canonical new-project layout is `docs/README.md` for the documentation rules
 and index; `docs/architecture/repository-map.md` for verified structure and
@@ -102,30 +108,32 @@ baselines cover Python (`python-conventions.md`), TypeScript/JavaScript
 (`rust-conventions.md`). `speckit.delivery.init` includes only languages detected
 from verified project facts or explicitly confirmed by the user.
 
-For maintained products, the [architecture boundaries](templates/project-docs/architecture/boundaries.md)
+For maintained products, the [architecture boundaries](../delivery/templates/project-docs/architecture/boundaries.md)
 template indexes binding rules, their ADR sources and verification. The
-[code governance](templates/project-docs/development/code-governance.md) template
-provides defaults for cross-language design, refactoring and review.
-[Technical debt](templates/project-docs/development/technical-debt.md) records
-the project's adopted historical comparison and exit policy. These templates
-reuse equivalent owners, checks and work tracking already in the project.
+[code governance](../delivery/templates/project-docs/development/code-governance.md)
+template provides defaults for cross-language design, refactoring and review.
+[Technical debt](../delivery/templates/project-docs/development/technical-debt.md)
+records the project's adopted historical comparison and exit policy. These
+templates reuse equivalent owners, checks and work tracking already in the
+project.
 
-The [testing-policy baseline](templates/project-docs/development/testing-policy.md)
+The [testing-policy baseline](../delivery/templates/project-docs/development/testing-policy.md)
 owns test layers, discovery/selection, isolation and acceptance; the
-[Harness baseline](templates/project-docs/development/harness.md) owns actual host
-entries, instruction reachability, shared files, restoration and verification
-capabilities. When a project has user-facing paths that need a repeatable
-walkthrough, the optional
-[verification map](templates/project-docs/development/verification-map.md)
+[Harness baseline](../delivery/templates/project-docs/development/harness.md)
+owns actual host entries, instruction reachability, shared files, restoration
+and verification capabilities. When a project has user-facing paths that need
+a repeatable walkthrough, the optional
+[verification map](../delivery/templates/project-docs/development/verification-map.md)
 owns those scenario recipes and entry-point coverage; it does not replace
-Harness, Testing Policy, or Quality. Init adapts these documents only
-from real facts, including an explicitly absent test baseline or unverified
-invocation, and preserves equivalent existing owners. The quality-gates baseline indexes adopted versus proposed checks without
-introducing a second executable policy. Compatibility, security and recovery
-pages are conditional; no empty or unverified capability pages are required.
+Harness, Testing Policy, or Quality. Init adapts these documents only from real
+facts, including an explicitly absent test baseline or unverified invocation,
+and preserves equivalent existing owners. The quality-gates baseline indexes
+adopted versus proposed checks without introducing a second executable policy.
+Compatibility, security and recovery pages are conditional; no empty or
+unverified capability pages are required.
 
-New projects initialized by `speckit.delivery.init` default to
-`package_readme: required` and `project_readme: required` unless their project
-policy says otherwise. Existing projects preserve their explicit configuration;
-the shipped config template keeps `auto` for compatibility when a key or config
-is absent.
+When Docs Sync is installed and explicitly adopted during setup, new projects
+initialized by `speckit.delivery.init` keep its stock `package_readme: auto`
+and `project_readme: auto` settings unless the project's approved policy
+differs; blocking README checks require an explicit `required` choice. Existing
+projects preserve their explicit configuration.

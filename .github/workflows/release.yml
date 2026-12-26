@@ -115,7 +115,7 @@ jobs:
           python scripts/test_delivery_check.py
           python scripts/test_smoke_records.py
           python scripts/test_public_release.py
-          uv run --with specify-cli==1.2.3 python scripts/test_workflow_runtime.py
+          uv run --with specify-cli==1.2.3 python scripts/test_workflow_handoff.py
           python scripts/package_components.py --version "$VERSION" --output dist
           repo_root="$PWD"
           project_dir="$(mktemp -d)"
@@ -125,9 +125,7 @@ jobs:
           for extension in delivery decision ralph review simplify quality docs-sync diagram; do
             specify extension add "$repo_root/extensions/$extension" --dev
           done
-          for workflow in feature-delivery bugfix-delivery lightweight-delivery performance-audit; do
-            specify workflow add "$repo_root/workflows/$workflow/workflow.yml" --dev
-          done
+          specify workflow add "$repo_root/workflows/performance-audit/workflow.yml" --dev
           # Keep validation rooted in the clean project so the CLI resolves
           # the components installed above, not an unrelated checkout-local
           # .specify directory.

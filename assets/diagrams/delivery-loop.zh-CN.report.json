@@ -1,7 +1,7 @@
 {
   "canvas": {
-    "height": 760.0,
-    "width": 1120.0
+    "height": 890.0,
+    "width": 1180.0
   },
   "composition": {
     "limits": {
@@ -18,10 +18,10 @@
     "metrics": {
       "bridged_crossings": 0,
       "max_route_stretch": 1.0,
-      "minimum_container_gutter": null,
-      "minimum_node_gap": 60.0,
-      "shortest_segment": 24.0,
-      "total_bends": 2
+      "minimum_container_gutter": 20.0,
+      "minimum_node_gap": 40.0,
+      "shortest_segment": 48.0,
+      "total_bends": 3
     },
     "ok": true,
     "profile": "showcase",
@@ -33,28 +33,61 @@
       "bends": 0,
       "bridges": [],
       "crossings": [],
-      "id": "context-spec",
-      "length": 60.0,
+      "id": "init-agents",
+      "length": 48.0,
       "route": [
         [
-          260.0,
-          159.0
+          416.0,
+          198.0
         ],
         [
-          320.0,
-          159.0
+          464.0,
+          198.0
         ]
       ],
       "route_stretch": 1.0,
-      "source": "context",
+      "source": "init",
       "source_port": [
-        260.0,
-        159.0
+        416.0,
+        198.0
       ],
-      "target": "spec",
+      "target": "agents",
       "target_port": [
-        320.0,
-        159.0
+        464.0,
+        198.0
+      ],
+      "waypoints": []
+    },
+    {
+      "bends": 1,
+      "bridges": [],
+      "crossings": [],
+      "id": "entry-specify",
+      "length": 264.0,
+      "route": [
+        [
+          120.0,
+          470.0
+        ],
+        [
+          120.0,
+          354.0
+        ],
+        [
+          268.0,
+          354.0
+        ]
+      ],
+      "route_stretch": 1.0,
+      "source": "entry",
+      "source_port": [
+        120.0,
+        470.0
+      ],
+      "target": "specify",
+      "target_port": [
+        268.0,
+        354.0
       ],
       "waypoints": []
     },
@@ -62,28 +95,90 @@
       "bends": 0,
       "bridges": [],
       "crossings": [],
-      "id": "spec-plan",
-      "length": 60.0,
+      "id": "entry-bugassess",
+      "length": 64.0,
       "route": [
         [
-          540.0,
-          159.0
+          204.0,
+          510.0
         ],
         [
-          600.0,
-          159.0
+          268.0,
+          510.0
         ]
       ],
       "route_stretch": 1.0,
-      "source": "spec",
+      "source": "entry",
       "source_port": [
-        540.0,
-        159.0
+        204.0,
+        510.0
+      ],
+      "target": "assess",
+      "target_port": [
+        268.0,
+        510.0
+      ],
+      "waypoints": []
+    },
+    {
+      "bends": 1,
+      "bridges": [],
+      "crossings": [],
+      "id": "entry-direct",
+      "length": 264.0,
+      "route": [
+        [
+          120.0,
+          550.0
+        ],
+        [
+          120.0,
+          666.0
+        ],
+        [
+          268.0,
+          666.0
+        ]
+      ],
+      "route_stretch": 1.0,
+      "source": "entry",
+      "source_port": [
+        120.0,
+        550.0
+      ],
+      "target": "direct",
+      "target_port": [
+        268.0,
+        666.0
+      ],
+      "waypoints": []
+    },
+    {
+      "bends": 0,
+      "bridges": [],
+      "crossings": [],
+      "id": "specify-plan",
+      "length": 48.0,
+      "route": [
+        [
+          416.0,
+          354.0
+        ],
+        [
+          464.0,
+          354.0
+        ]
+      ],
+      "route_stretch": 1.0,
+      "source": "specify",
+      "source_port": [
+        416.0,
+        354.0
       ],
       "target": "plan",
       "target_port": [
-        600.0,
-        159.0
+        464.0,
+        354.0
       ],
       "waypoints": []
     },
@@ -92,27 +187,27 @@
       "bridges": [],
       "crossings": [],
       "id": "plan-tasks",
-      "length": 60.0,
+      "length": 48.0,
       "route": [
         [
-          820.0,
-          159.0
+          676.0,
+          354.0
         ],
         [
-          880.0,
-          159.0
+          724.0,
+          354.0
         ]
       ],
       "route_stretch": 1.0,
       "source": "plan",
       "source_port": [
-        820.0,
-        159.0
+        676.0,
+        354.0
       ],
       "target": "tasks",
       "target_port": [
-        880.0,
-        159.0
+        724.0,
+        354.0
       ],
       "waypoints": []
     },
@@ -120,28 +215,28 @@
       "bends": 0,
       "bridges": [],
       "crossings": [],
-      "id": "tasks-handoff",
-      "length": 122.0,
+      "id": "tasks-impl",
+      "length": 67.0,
       "route": [
         [
-          980.0,
-          198.0
+          872.0,
+          354.0
         ],
         [
-          980.0,
-          320.0
+          939.0,
+          354.0
         ]
       ],
       "route_stretch": 1.0,
       "source": "tasks",
       "source_port": [
-        980.0,
-        198.0
+        872.0,
+        354.0
       ],
-      "target": "handoff",
+      "target": "implement",
       "target_port": [
-        980.0,
-        320.0
+        939.0,
+        354.0
       ],
       "waypoints": []
     },
@@ -149,28 +244,28 @@
       "bends": 0,
       "bridges": [],
       "crossings": [],
-      "id": "handoff-ralph",
-      "length": 60.0,
+      "id": "bugassess-fix",
+      "length": 48.0,
       "route": [
         [
-          880.0,
-          359.0
+          416.0,
+          510.0
         ],
         [
-          820.0,
-          359.0
+          464.0,
+          510.0
         ]
       ],
       "route_stretch": 1.0,
-      "source": "handoff",
+      "source": "assess",
       "source_port": [
-        880.0,
-        359.0
+        416.0,
+        510.0
       ],
-      "target": "ralph",
+      "target": "fix",
       "target_port": [
-        820.0,
-        359.0
+        464.0,
+        510.0
       ],
       "waypoints": []
     },
@@ -178,28 +273,28 @@
       "bends": 0,
       "bridges": [],
       "crossings": [],
-      "id": "ralph-review",
-      "length": 60.0,
+      "id": "fix-bugtest",
+      "length": 48.0,
       "route": [
         [
-          600.0,
-          359.0
+          676.0,
+          510.0
         ],
         [
-          540.0,
-          359.0
+          724.0,
+          510.0
         ]
       ],
       "route_stretch": 1.0,
-      "source": "ralph",
+      "source": "fix",
       "source_port": [
-        600.0,
-        359.0
+        676.0,
+        510.0
       ],
-      "target": "review",
+      "target": "test",
       "target_port": [
-        540.0,
-        359.0
+        724.0,
+        510.0
       ],
       "waypoints": []
     },
@@ -207,28 +302,61 @@
       "bends": 0,
       "bridges": [],
       "crossings": [],
-      "id": "review-finish",
-      "length": 60.0,
+      "id": "direct-checks",
+      "length": 504.0,
       "route": [
         [
-          320.0,
-          359.0
+          416.0,
+          666.0
         ],
         [
-          260.0,
-          359.0
+          920.0,
+          666.0
         ]
       ],
       "route_stretch": 1.0,
-      "source": "review",
+      "source": "direct",
       "source_port": [
-        320.0,
-        359.0
+        416.0,
+        666.0
       ],
-      "target": "finish",
+      "target": "checks",
       "target_port": [
-        260.0,
-        359.0
+        920.0,
+        666.0
+      ],
+      "waypoints": []
+    },
+    {
+      "bends": 1,
+      "bridges": [],
+      "crossings": [],
+      "id": "bugtest-checks",
+      "length": 255.0,
+      "route": [
+        [
+          872.0,
+          510.0
+        ],
+        [
+          1011.0,
+          510.0
+        ],
+        [
+          1011.0,
+          626.0
+        ]
+      ],
+      "route_stretch": 1.0,
+      "source": "test",
+      "source_port": [
+        872.0,
+        510.0
+      ],
+      "target": "checks",
+      "target_port": [
+        1011.0,
+        626.0
       ],
       "waypoints": []
     },
@@ -236,94 +364,57 @@
       "bends": 0,
       "bridges": [],
       "crossings": [],
-      "id": "finish-pr",
-      "length": 122.0,
+      "id": "impl-checks",
+      "length": 232.0,
       "route": [
         [
-          150.0,
-          398.0
+          1029.0,
+          394.0
         ],
         [
-          150.0,
-          520.0
+          1029.0,
+          626.0
         ]
       ],
       "route_stretch": 1.0,
-      "source": "finish",
+      "source": "implement",
       "source_port": [
-        150.0,
-        398.0
+        1029.0,
+        394.0
+      ],
+      "target": "checks",
+      "target_port": [
+        1029.0,
+        626.0
+      ],
+      "waypoints": []
+    },
+    {
+      "bends": 0,
+      "bridges": [],
+      "crossings": [],
+      "id": "checks-pr",
+      "length": 48.0,
+      "route": [
+        [
+          1020.0,
+          706.0
+        ],
+        [
+          1020.0,
+          754.0
+        ]
+      ],
+      "route_stretch": 1.0,
+      "source": "checks",
+      "source_port": [
+        1020.0,
+        706.0
       ],
       "target": "pr",
       "target_port": [
-        150.0,
-        520.0
-      ],
-      "waypoints": []
-    },
-    {
-      "bends": 0,
-      "bridges": [],
-      "crossings": [],
-      "id": "pr-outcome",
-      "length": 60.0,
-      "route": [
-        [
-          260.0,
-          559.0
-        ],
-        [
-          320.0,
-          559.0
-        ]
-      ],
-      "route_stretch": 1.0,
-      "source": "pr",
-      "source_port": [
-        260.0,
-        559.0
-      ],
-      "target": "outcome",
-      "target_port": [
-        320.0,
-        559.0
-      ],
-      "waypoints": []
-    },
-    {
-      "bends": 2,
-      "bridges": [],
-      "crossings": [],
-      "id": "review-recovery",
-      "length": 402.0,
-      "route": [
-        [
-          430.0,
-          398.0
-        ],
-        [
-          430.0,
-          422.0
-        ],
-        [
-          710.0,
-          422.0
-        ],
-        [
-          710.0,
-          520.0
-        ]
-      ],
-      "route_stretch": 1.0,
-      "source": "review",
-      "source_port": [
-        430.0,
-        398.0
-      ],
-      "target": "recovery",
-      "target_port": [
-        710.0,
-        520.0
+        1020.0,
+        754.0
       ],
       "waypoints": []
     }
@@ -336,18 +427,18 @@
     "legend": {
       "actual": [
         48.0,
-        680.0
+        768.0
       ],
       "bounds": [
         38.0,
-        666.0,
-        629.76,
-        712.0
+        754.0,
+        267.68,
+        844.0
       ],
       "moved": false,
       "requested": [
         48.0,
-        680.0
+        768.0
       ]
     }
   },
@@ -365,8 +456,8 @@
   },
   "summary": {
     "bridged_crossings": 0,
-    "edges": 10,
-    "nodes": 11
+    "edges": 13,
+    "nodes": 16
   },
   "text_metrics": "heuristic-v1"
 }

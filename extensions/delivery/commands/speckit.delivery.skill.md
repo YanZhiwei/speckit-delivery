@@ -1,63 +1,37 @@
 ---
-description: "Execute a verified mature Skill inside an existing Delivery owner"
+description: "Execute a verified external Skill inside a named implementation or verification scope"
 ---
 
 # Delivery Skill Route
-
-## Input
 
 ```text
 $ARGUMENTS
 ```
 
-Accept `purpose=implement|test|simplify|observe`, the explicit lane and
-`delivery_run`, the owner scope, and the exact approved packet or excerpts.
-Read `.specify/extensions/delivery/templates/skill-execution.md` in full before
-acting. Resolve the matching `skill_routes.<purpose>` entry from
-`.specify/extensions/delivery/delivery-config.yml`.
-Every shipped default and every absent map or route uses `provider: builtin`.
-The packaged `skill-routes.opt-in.yml` is a reference for projects that choose
-pinned external resources; it is never loaded as active configuration.
-Use the project's recorded entrypoint and digest exactly; do not replace a
-revision with a branch or a mutable tag.
+Accept `purpose=implement|test|simplify|observe`, the owning work and exact
+native inputs or excerpts. An explicit `delivery_run` is an optional scratch
+namespace. Observation needs an exact evidence location.
 
-This command is an execution adapter, not another workflow. It runs inside the
-owning Feature/Ralph, Bugfix, or Lightweight phase and returns to that owner.
-It does not create a task queue, approval, report ledger, commit, branch, PR, or
-release.
+1. Read `.specify/extensions/delivery/templates/skill-execution.md`. Identify the
+   supplied owner, relevant native artifacts, current HEAD and working changes,
+   allowed paths, and required checks. Use the supplied `TEST_REUSE` and
+   `ARCHITECTURE_ENTRY` decisions when applicable.
+2. Resolve `skill_routes.<purpose>` from the project Delivery configuration.
+   An absent entry uses `provider: builtin`; return `SKILL_ROUTE: builtin` and
+   leave the existing owner responsible for the work. For `provider: skill`,
+   verify the recorded resource digests and revision before reading the Skill.
+   `skill-routes.opt-in.yml` provides examples and is never active configuration.
+3. Execute only the delegated purpose within the allowed paths. `implement`
+   and `test` may edit owner-authorized paths. `simplify` returns suggestions.
+   `observe` is the only owner that may create or change its final observation
+   result. Use `capture_screenshots` only from the current invocation and follow
+   the shared observation policy before using any upstream capture example.
+4. Return the `SKILL_*` result from the shared contract, including changed
+   paths, actual commands and results, observations, and blockers. The owner
+   decides which existing project checks or reviews are applicable.
 
-For browser evidence, the final `observe` route is the only owner that may create or change
-`observations/result.md`. Quality, Standards, and Review retain their own runtime
-transcripts and must not write or reference the final result.
-
-## Procedure
-
-1. Establish the actual lane, run, owner, current HEAD, allowed paths, approved
-   requirement/design/assessment identity, `TEST_REUSE`, `ARCHITECTURE_ENTRY`,
-   and required checks from the supplied packet. Do not infer a run or choose
-   the newest artifact from disk.
-2. Resolve `skill_routes.<purpose>`. For `provider: builtin`, return
-   `SKILL_ROUTE: builtin` with no source or test edit and leave the existing
-   native workflow node responsible for the work. For `provider: skill`, verify
-   the local entrypoint and every declared resource against its SHA-256 digest
-   before reading the Skill. The shipped route must resolve inside the installed
-   Delivery extension or an explicitly verified project-local override. Never
-   install a Skill or fetch mutable instructions during the run.
-3. For `provider: skill`, execute only the selected purpose inside the owner's
-   scope. `implement` and `test` may edit explicitly allowed paths.
-   `simplify` returns suggestions to the existing native Simplify owner.
-   `observe` writes only inside the exact same-run observation directory and
-   records the result there. Apply the shared browser observation and screenshot
-   policy before following any upstream capture example. Read `capture_screenshots`
-   only from the current owner's run inputs. Treat narrative request text and
-   older artifacts as scenario context. Preserve the owner's contracts and use
-   the configured test decision.
-4. Return the exact result block from `templates/skill-execution.md`, including
-   changed paths, commands/results, observations, and blockers. The owner
-   records the native report and decides whether Quality, Standards, or Review
-   can advance.
-
-An invalid route, missing digest, changed input identity, unsafe path, or
-unsupported Skill operation is `SKILL_ROUTE: blocked`. A valid but unavailable
-resource is `SKILL_ROUTE: fallback` only with an explicit `fallback: builtin`;
-the owner then continues with its original native node.
+A malformed route, an unsafe path, or a mismatch in inputs or digests returns
+`SKILL_ROUTE: blocked`. A valid but unavailable optional resource returns
+`SKILL_ROUTE: fallback` only when the project explicitly configured builtin
+fallback. Keep Spec/Plan/Tasks, ADR status, Git actions, and publication with
+their owners.

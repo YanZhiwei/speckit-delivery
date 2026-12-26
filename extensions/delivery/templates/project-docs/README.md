@@ -4,7 +4,7 @@
 规则应删除，不要创建空页面或假命令。
 -->
 
-<!-- sd-governance: documentation@3 -->
+<!-- sd-governance: documentation@5 -->
 # [PROJECT_NAME] 文档规则
 
 本文件拥有项目的文档布局、入口、维护与索引规则；`AGENTS.md` 和
@@ -34,9 +34,8 @@
 | `docs/decisions/README.md` 和 `docs/decisions/` | ADR 索引、状态与长期架构决定 | 被本地 `specs/` 或会话替代的临时规划 |
 | `[PROJECT_ADDITIONAL_DOC_PATHS_OR_NONE]` | [按项目实际的文档责任] | [明确不适用的内容] |
 
-如果项目采用不同的目录，只保留一套路径契约，并同步更新本表、Docs Sync 的
-`readme_docs_root`/`source_roots`、Delivery 和 Decision 的 ADR 根、Quality 的
-`policy_sources` 以及入口引用。
+如果项目采用不同的目录，同步更新本表、入口引用、现有 ADR 根和已采用工具中
+实际引用这些目录的配置。保留项目已有的权威路径。
 
 已有架构文档拥有设计定位与取舍时，`repository-map.md` 只维护经源码、manifest、
 solution/workspace 核实的当前路径和实现地图，并引用已有设计来源。发现文档互相
@@ -90,8 +89,8 @@ docs/
   语言时创建。需要其他主题页时沿用同一 kebab-case 命名并放在对应目录，例如
   `architecture/boundaries.md`、`development/code-governance.md`、
   `development/technical-debt.md`，只在适用且没有等价拥有者时创建。文件或目录改名时，同时更新
-  README 文档地图、Docs Sync 配置、Delivery/Decision/Quality 引用和相关链接，
-  不能保留悬空引用。
+  README 文档地图、Delivery 和 Decision 的适用引用，以及已采用的 Quality 或 Docs Sync
+  配置中实际受影响的路径。
 
 公共 API/包/schema 存在时才考虑 `development/compatibility.md`；有真实信任、数据
 或工具边界时才考虑 `security/threat-model.md`；有真实运维或恢复需求时才考虑
@@ -114,9 +113,9 @@ docs/
   索引和链接；只有当没有章节拥有该事实时才新增章节，并在同一改动中更新目录或索引。
 - 不追加尾部段落，不重复已有表格，不新增没有从入口 README 或其索引可达的长期文档。
   `docs/` 下每个实际存在的新页面都必须登记在适用的入口 README 中。
-- 遵循 `.specify/extensions/docs-sync/docs-sync-config.yml` 中的 `readme_paths`、
-  `readme_max_lines`、`readme_sections` 和 `readme_docs_root`。提高行数预算或固定
-  章节列表是需要审核的策略变更，不是普通排版调整。
+- README 路径、行数预算与必需章节采用项目已批准的规则。项目采用 Docs Sync 时，
+  这些设置从 `.specify/extensions/docs-sync/docs-sync-config.yml` 读取。变更行数预算或
+  必需章节属于项目策略调整。
 - 项目声明多个语言版本入口 README（[PROJECT_BILINGUAL_README_RULE_OR_NONE]）时，
   状态、示例、配置、命令、限制和导航必须对齐并互相链接；安装器或固定上游内容的
   来源约定不自动改写。
@@ -129,9 +128,9 @@ docs/
   图的节点、关系与图注须来自实际代码/契约和权威文档，不能形成第二份架构定义。
   中英文结构和事实保持一致，仅翻译说明。模板占位骨架必须替换或删除；
   简单包缺图不阻断，不用生成图片冒充实际运行，不自动安装渲染器或上传资源。
-- `README_STRUCTURE` 由 `.specify/extensions/docs-sync/scripts/readme_structure.py`
-  按配置校验。`required` 下结构阻断会阻止完成，`auto` 报告缺口但不阻断，`off`
-  明确报告不检查或 not-applicable；不要用宽松配置掩盖失效链接或未登记页面。
+- 使用项目已采用的 README 检查。采用 Docs Sync 时，由 `readme_structure.py` 按配置
+  报告 `README_STRUCTURE`。`required` 的阻断项按项目规则处理，`auto` 报告缺口，
+  `off` 记为不适用。检查仍需覆盖项目要求的链接可达性与文档登记。
 
 <!-- sd-section: content-and-maintenance -->
 ## 3. 内容与维护
@@ -142,8 +141,8 @@ docs/
   不保留空模板、失效链接、占位命令或无依据的验证结论。
 - 变更 API、事件、配置、依赖、权限、迁移或命令时同步相关文档与契约；变更架构、
   安全或长期依赖决策时更新 ADR。
-- 机械规则必须落到项目原生工具配置和真实质量入口，不能只写在 Markdown；语义规则
-  由 Standards Review、Simplify 或 ADR 拥有，并在 Quality 配置中记录明确拥有者。
+- 机械规则由项目原生工具与检查入口执行。语义规则记录在实际拥有者处，例如项目评审
+  规则或 ADR。采用 Quality 时，在它的配置中引用适用的规则来源。
 - 生成文档必须从真实来源重新生成，不手工编辑生成投影，也不维护第二份权威定义。
 - 文档和交付证据不得包含密钥、令牌、私有连接信息、真实用户或生产数据以及本机私有
   路径；示例使用合成或脱敏内容。
@@ -152,8 +151,9 @@ docs/
 <!-- sd-section: delivery-artifact-handoff -->
 ### 从当次交付沉淀长期内容
 
-合并或归档前，从绑定的 Feature Spec、Plan、Research、Tasks 或 Bug 评估中提取实际
-变化，按下面的归属更新现有资料。为仍在运行或等待交接的工作保留恢复所需的工件。
+完成当次工作前，从实际的 Spec、Plan、Tasks，以及 Bug 的 `assessment.md`、`fix.md`、
+`test.md` 和代码差异中核对需要长期保留的变化，按下表更新现有资料。ADR 维护长期设计
+约束及其理由，项目规则、产品文档、测试和 PR/MR 分别维护各自的事实。
 
 | 需要长期保留的事实 | 维护位置 |
 | --- | --- |
@@ -162,9 +162,13 @@ docs/
 | 需要持续回归的验收场景 | 已有测试。需要人工或宿主驱动的可重跑场景同时关联验证地图 |
 | 当次范围、验收结果、未覆盖项与实际 PR／CI 结果 | 同一 PR/MR 及其 CI 与仓库变更记录 |
 
-共享文档与交接引用能随 Git 或项目服务访问的代码、契约、测试、ADR 或交付记录。
-采用 `ephemeral` 时，交接完成并确认必要内容可由维护者独立查阅后，按项目策略处理
-临时规划和 Bug 评估。采用 `tracked` 时，按项目历史保留已跟踪工件。
+Bug 修复后核对适用 ADR：恢复既有决定时保持记录；路径、验证或解释失实但决定不变时，
+按授权修正对应说明；改变长期决定时，按 ADR 索引的提案、批准及替代规则处理。
+
+`ephemeral` 下 `specs/` 和 `.specify/bugs/` 是本地工作材料，官方命令仍在原目录内读写。
+运行、复验和交接尚需这些材料时保留它们。长期 ADR 和文档引用可共享的代码、契约、
+测试或 PR/MR，不依赖被忽略的规划和 Bug 报告。完成知识交接后再按项目策略清理本地
+材料。`tracked` 允许共享这些工作产物；已跟踪文件的迁移单独处理。
 
 <!-- sd-section: architecture-decisions -->
 ## 4. 架构决策
@@ -179,5 +183,4 @@ ADR 默认位于 `docs/decisions/`；编号、描述性文件名、背景和取�
 
 文档与规则改动至少核对实际 diff、文档结构和本地链接、适用的多语言一致性、
 `git diff --check`，以及项目配置的真实检查入口。无法执行的结构守卫或链接检查必须
-标为未执行并说明原因，不能写成通过。实际命令、参数和平台限制由项目质量说明与已安装
-Docs Sync 契约拥有。
+标为未执行并说明原因。实际命令、参数和平台限制由既有项目检查拥有者维护。

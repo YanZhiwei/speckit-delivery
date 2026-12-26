@@ -5,10 +5,6 @@ pull_request_template 或自己的 .github/pull_request_template.md 覆盖本模
 保持 `Part of #` / `Closes #` 为英文，GitHub 依赖这些关键字关联和关闭 Issue。
 -->
 
-Delivery-Run:
-Delivery-Lane:
-Delivery-Reviewed-Head:
-
 ## 摘要
 
 <!-- 用几句话说明解决的问题、合并后的最终行为，以及本次明确不包含的范围。 -->
@@ -83,6 +79,8 @@ Part of #<issue>；仅最终发布层或最终汇总使用 Closes #<issue>。
 
 ## 审查身份
 
+<!-- 仅在已执行独立审查且需要记录版本时填写本节。 -->
+
 - `base_revision`：
 - `reviewed_head`：
 - `content_fingerprint`：
@@ -92,7 +90,7 @@ Part of #<issue>；仅最终发布层或最终汇总使用 Closes #<issue>。
 
 ## 本地 AI Code Review 与修复历程
 
-<!-- 只填写真实发生且能由本次 run 记录核验的轮次；不要粘贴完整对话或原始日志。 -->
+<!-- 仅在执行了本地 AI 审查时记录可核验的发现、处理结果和证据。 -->
 
 | 轮次 | 工具 / 方法 | 审查版本或范围 | 主要发现与状态 | 修复 / 复审结论 |
 | --- | --- | --- | --- | --- |

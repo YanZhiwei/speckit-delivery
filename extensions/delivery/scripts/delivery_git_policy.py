@@ -8,7 +8,6 @@ import difflib
 import json
 import os
 from pathlib import Path
-import re
 import subprocess
 import sys
 import tempfile
@@ -27,6 +26,7 @@ OPERATIONAL = (
 )
 EPHEMERAL = (
     "/specs/",
+    "/.specify/bugs/",
     "/.specify/delivery/",
 )
 DURABLE = (
@@ -36,8 +36,6 @@ DURABLE = (
     ".specify/memory/constitution.md",
     ".specify/extensions/delivery/delivery-config.yml",
     ".specify/extensions/ralph/ralph-config.yml",
-    ".specify/extensions/quality/quality-config.yml",
-    ".specify/workflows/feature-delivery/workflow.yml",
     ".specify/workflows/workflow-registry.json",
 )
 
@@ -186,7 +184,6 @@ def main() -> int:
     parser.add_argument("action", choices=("preview", "apply", "check"))
     parser.add_argument("--artifact-policy", required=True, choices=("ephemeral", "tracked"))
     parser.add_argument("--feature-dir", help="exact Feature directory, overriding the Core feature binding for this check")
-    parser.add_argument("--delivery-run", help="exact existing Delivery run to check")
     parser.add_argument("--shared-path", action="append", default=[],
                         help="exact existing shared host entry or governing file to verify (repeatable; check only)")
     args = parser.parse_args()
@@ -238,10 +235,6 @@ def main() -> int:
         ignored = tuple(map(sample, rules))
         shareable = DURABLE + shared
         project_artifacts = feature_probes(args.feature_dir)
-        if args.delivery_run:
-            if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}", args.delivery_run) or ".." in args.delivery_run or args.delivery_run.endswith("."):
-                raise ValueError("Use one safe Delivery run ID for the concrete Git rule check.")
-            project_artifacts += tuple(sample(rule.replace("*", args.delivery_run, 1)) for rule in EPHEMERAL[1:])
         if args.artifact_policy == "ephemeral":
             ignored += project_artifacts
             if project_artifacts:

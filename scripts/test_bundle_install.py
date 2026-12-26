@@ -30,6 +30,20 @@ TAG_URL = re.compile(
 ASSET_URL = re.compile(
     r"https://github\.com/YanZhiwei/speckit-delivery/releases/download/v[^/]+/"
 )
+CORE_COMMANDS = ("speckit.specify", "speckit.plan", "speckit.tasks", "speckit.implement")
+BUG_COMMANDS = ("speckit.bug.assess", "speckit.bug.fix", "speckit.bug.test")
+RETIRED_WORKFLOWS = {"feature-delivery", "bugfix-delivery", "lightweight-delivery"}
+DECISION_CONTEXT_COMMAND = "speckit.decision.context"
+EXPECTED_HOOKS = {
+    "decision": {
+        "before_plan": "speckit.decision.context",
+        "before_bug_fix": "speckit.decision.context",
+        "after_plan": "speckit.decision.suggest",
+    },
+    "delivery": {
+        "after_tasks": "speckit.delivery.tasks-check",
+    },
+}
 
 
 @dataclass(frozen=True)
@@ -74,6 +88,128 @@ def read_prompt(path: Path) -> str:
     return text
 
 
+def read_registered_hooks(
+    project: Path, integration: str
+) -> dict[str, list[dict[str, str]]]:
+    """Parse the hooks section Spec Kit 1.2.3 writes to .specify/extensions.yml."""
+    path = project / ".specify" / "extensions.yml"
+    if not path.is_file():
+        raise RuntimeError(f"{integration}: project is missing .specify/extensions.yml")
+    events: dict[str, list[dict[str, str]]] = {}
+    in_hooks = False
+    current_event: str | None = None
+    current_entry: dict[str, str] | None = None
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        if not in_hooks:
+            if re.match(r"^hooks:[ \t]*$", raw):
+                in_hooks = True
+            continue
+        if raw and not raw[0].isspace():
+            break
+        event = re.match(r"^  ([A-Za-z0-9_]+):[ \t]*$", raw)
+        if event:
+            current_event = event.group(1)
+            current_entry = None
+            events.setdefault(current_event, [])
+            continue
+        if current_event is None:
+            continue
+        entry = re.match(r"^  - ([A-Za-z0-9_]+):[ \t]*(.*)$", raw)
+        if entry:
+            current_entry = {entry.group(1): entry.group(2).strip()}
+            events[current_event].append(current_entry)
+            continue
+        field = re.match(r"^    ([A-Za-z0-9_]+):[ \t]*(.*)$", raw)
+        if field and current_entry is not None:
+            current_entry[field.group(1)] = field.group(2).strip()
+    if not in_hooks:
+        raise RuntimeError(f"{integration}: no hooks section in .specify/extensions.yml")
+    return events
+
+
+def check_registered_hooks(project: Path, integration: str) -> None:
+    """Verify Spec Kit 1.2.3 registered each expected automatic read-only hook once."""
+    events = read_registered_hooks(project, integration)
+    expected = {
+        (extension_id, event): command
+        for extension_id, hooks in EXPECTED_HOOKS.items()
+        for event, command in hooks.items()
+    }
+    actual = [
+        (entry.get("extension", ""), event, entry.get("command", ""))
+        for event, entries in events.items()
+        for entry in entries
+        if entry.get("extension") in EXPECTED_HOOKS
+    ]
+    expected_entries = [
+        (extension_id, event, command)
+        for (extension_id, event), command in expected.items()
+    ]
+    if sorted(actual) != sorted(expected_entries):
+        raise RuntimeError(
+            f"{integration}: expected hook registrations {sorted(expected_entries)}, "
+            f"found {sorted(actual)}"
+        )
+    for (extension_id, event), command in expected.items():
+        entries = [
+            entry
+            for entry in events.get(event, [])
+            if entry.get("extension") == extension_id
+        ]
+        if len(entries) != 1:
+            raise RuntimeError(
+                f"{integration}: expected one {extension_id} {event} hook, found {entries}"
+            )
+        hook = entries[0]
+        for field, value in {
+            "command": command,
+            "enabled": "true",
+            "optional": "false",
+            "condition": "null",
+        }.items():
+            if hook.get(field) != value:
+                raise RuntimeError(
+                    f"{integration}: {extension_id} {event} hook {field} must be "
+                    f"{value!r}, got {hook.get(field)!r}"
+                )
+
+
+def check_native_hook_support(
+    project: Path, integration: str, *, require_bug_fix: bool = False
+) -> None:
+    """Verify rendered upstream commands still dispatch each registered hook event."""
+    expected = (
+        (
+            "speckit.plan",
+            ("hooks.before_plan", "hooks.after_plan", "EXECUTE_COMMAND"),
+        ),
+        ("speckit.tasks", ("hooks.after_tasks", "EXECUTE_COMMAND")),
+        ("speckit.bug.fix", ("hooks.before_bug_fix", "EXECUTE_COMMAND")),
+    )
+    for name, markers in expected:
+        path = rendered_command(project, integration, name)
+        if name == "speckit.bug.fix" and not path.is_file() and not require_bug_fix:
+            continue
+        if not path.is_file():
+            raise RuntimeError(f"{integration} native {name} command is missing")
+        text = " ".join(read_prompt(path).split())
+        for marker in markers:
+            if marker not in text:
+                raise RuntimeError(
+                    f"{integration} native {name} prompt lost hook handling marker: {marker}"
+                )
+
+
+def check_hooks(
+    project: Path, integration: str, *, require_bug_fix: bool = False
+) -> None:
+    """Assert one complete hook contract for the current installed state."""
+    check_registered_hooks(project, integration)
+    check_native_hook_support(
+        project, integration, require_bug_fix=require_bug_fix
+    )
+
+
 def check_delivery_install(
     project: Path, dist: Path, version: str, integration: str
 ) -> None:
@@ -83,15 +219,13 @@ def check_delivery_install(
             "commands/speckit.delivery.init.md",
             "commands/speckit.delivery.sync.md",
             "commands/speckit.delivery.route.md",
-            "commands/speckit.delivery.lightweight.md",
             "commands/speckit.delivery.method.md",
             "commands/speckit.delivery.pr-status.md",
             "commands/speckit.delivery.audit.md",
             "commands/speckit.delivery.skill.md",
+            "commands/speckit.delivery.tasks-check.md",
             "templates/exploration.md",
-            "templates/lean-delivery.md",
             "templates/focused-audits.md",
-            "templates/repair-docs.md",
             "templates/method-adapter.md",
             "templates/method-design.md",
             "templates/method-diagnose.md",
@@ -100,6 +234,22 @@ def check_delivery_install(
             "templates/init/agents.md",
             "templates/init/constitution.md",
             "templates/project-sync.md",
+            "templates/project-docs/README.md",
+            "templates/project-docs/decisions/README.md",
+            "templates/project-docs/architecture/repository-map.md",
+            "templates/project-docs/architecture/boundaries.md",
+            "templates/project-docs/development/code-governance.md",
+            "templates/project-docs/development/technical-debt.md",
+            "templates/project-docs/development/quality-gates.md",
+            "templates/project-docs/development/testing-policy.md",
+            "templates/project-docs/development/harness.md",
+            "templates/project-docs/development/verification-map.md",
+            "templates/project-docs/development/python-conventions.md",
+            "templates/project-docs/development/typescript-conventions.md",
+            "templates/project-docs/development/csharp-conventions.md",
+            "templates/project-docs/development/go-conventions.md",
+            "templates/project-docs/development/java-conventions.md",
+            "templates/project-docs/development/rust-conventions.md",
             "config-template.yml",
             "skill-routes.opt-in.yml",
             "templates/skill-resources/tdd/LICENSE",
@@ -131,7 +281,9 @@ def check_delivery_install(
             "scripts/delivery_workflow.py",
             "scripts/delivery_pr_status.py",
         ),
-        "decision": ("commands/speckit.decision.propose.md", "commands/speckit.decision.finalize.md",
+        "decision": ("extension.yml", "commands/speckit.decision.context.md",
+                     "commands/speckit.decision.suggest.md",
+                     "commands/speckit.decision.propose.md", "commands/speckit.decision.finalize.md",
                      "commands/speckit.decision.check.md", "templates/adr.md",
                      "examples/python-orm-selection.md"),
         "review": ("commands/speckit.review.run.md", "commands/speckit.review.standards.md", "templates/reviewer.md"),
@@ -156,22 +308,6 @@ def check_delivery_install(
             "templates/readme.md",
             "templates/readme.zh-CN.md",
             "templates/project-readme.md",
-            "templates/project-docs/README.md",
-            "templates/project-docs/decisions/README.md",
-            "templates/project-docs/architecture/repository-map.md",
-            "templates/project-docs/architecture/boundaries.md",
-            "templates/project-docs/development/code-governance.md",
-            "templates/project-docs/development/technical-debt.md",
-            "templates/project-docs/development/quality-gates.md",
-            "templates/project-docs/development/testing-policy.md",
-            "templates/project-docs/development/harness.md",
-            "templates/project-docs/development/verification-map.md",
-            "templates/project-docs/development/python-conventions.md",
-            "templates/project-docs/development/typescript-conventions.md",
-            "templates/project-docs/development/csharp-conventions.md",
-            "templates/project-docs/development/go-conventions.md",
-            "templates/project-docs/development/java-conventions.md",
-            "templates/project-docs/development/rust-conventions.md",
             "scripts/readme_structure.py",
             "config-template.yml",
         ),
@@ -186,8 +322,19 @@ def check_delivery_install(
                 if not installed.is_file() or installed.read_bytes() != expected:
                     raise RuntimeError(f"installed {extension_id} resource missing/stale: {relative}")
 
+    for name in (
+        *CORE_COMMANDS, *BUG_COMMANDS,
+        "speckit.decision.context", "speckit.decision.finalize", "speckit.decision.check",
+    ):
+        rendered = rendered_command(project, integration, name)
+        if not rendered.is_file() or not read_prompt(rendered).strip():
+            raise RuntimeError(f"{integration} native or Decision command missing: {name}")
+
     for name, marker in (
+        ("speckit.decision.context", "DECISION_CONTEXT: inline"),
+        ("speckit.decision.suggest", "ADR_SUGGESTION:"),
         ("speckit.decision.propose", ".specify/extensions/decision/templates/adr.md"),
+        ("speckit.delivery.tasks-check", "TASK_COVERAGE:"),
         ("speckit.delivery.sync", "PROJECT_SYNC:"),
         ("speckit.delivery.sync", "In `mode=check`, remain read-only"),
         ("speckit.delivery.sync", "user's actual approval before writing"),
@@ -197,7 +344,7 @@ def check_delivery_install(
         ("speckit.delivery.method", "METHOD_STATUS"),
         ("speckit.delivery.skill", "SKILL_ROUTE"),
         ("speckit.delivery.skill", "only owner that may create or change"),
-        ("speckit.delivery.lightweight", "skill_routes.simplify"),
+        ("speckit.delivery.audit", "SD_AUDIT_NEXT"),
         ("speckit.delivery.pr-status", "PR_STATUS:"),
         ("speckit.docs-sync.package-readme", "PACKAGE_README_VERDICT"),
         ("speckit.docs-sync.package-readme", "README_STRUCTURE"),
@@ -231,6 +378,13 @@ def check_delivery_install(
         if not rendered.is_file() or marker not in read_prompt(rendered):
             raise RuntimeError(f"{integration} command missing/stale: {name}")
 
+    check_hooks(project, integration, require_bug_fix=True)
+    print(
+        f"{integration} Decision and Delivery hooks registered and upstream "
+        "Plan, Tasks, and Bug Fix hook dispatch verified.",
+        flush=True,
+    )
+
     reviewer_template = project / ".specify/extensions/review/templates/reviewer.md"
     reviewer_path = ".specify/extensions/review/templates/reviewer.md"
     wrong_path = ".specify/extensions/delivery/templates/reviewer.md"
@@ -257,34 +411,31 @@ def check_delivery_install(
             setup,
             (
                 "PROJECT_SETUP: ready",
-                "Governance template structure",
+                "PROJECT_SETUP: blocked",
                 ".specify/extensions/delivery/templates/project-sync.md",
                 "--shared-path",
                 "scripts/delivery_git_policy.py",
                 "[PROJECT_NAME]",
                 ".specify/extensions/delivery/templates/init/agents.md",
                 ".specify/extensions/delivery/templates/init/constitution.md",
-                ".specify/extensions/docs-sync/templates/project-docs/README.md",
-                ".specify/extensions/docs-sync/templates/project-docs/decisions/README.md",
-                "python-conventions.md",
-                "csharp-conventions.md",
-                "go-conventions.md",
-                "docs/operations/",
-                "package_readme: required",
-                "project_readme: required",
-                "README_STRUCTURE",
-                ".specify/extensions/docs-sync/templates/project-docs/development/testing-policy.md",
-                ".specify/extensions/docs-sync/templates/project-docs/development/harness.md",
-                 ".specify/extensions/docs-sync/templates/project-docs/development/verification-map.md",
-                ".specify/extensions/docs-sync/templates/readme-contract.md",
-                ".specify/extensions/docs-sync/templates/readme.md",
-                ".specify/extensions/docs-sync/templates/readme.zh-CN.md",
+                ".specify/extensions/delivery/templates/project-docs/",
+                "governance_template.py list",
+                "development/quality-gates.md",
+                "development/testing-policy.md",
+                "development/harness.md",
+                "development/verification-map.md",
                 "**Engineering gate inventory.**",
+                "**Adopted extension configuration.**",
+                "Use the shared adoption rules",
+                "has not adopted is not a blocker",
+                "DOCUMENTATION_OWNERS",
+                "GATE_COVERAGE",
             ),
         ),
         (staging, ("tasks.md", "bypass hooks", "current branch")),
         (sync, (".specify/extensions/delivery/templates/project-sync.md",
                 "mode=check|apply", "target=all|sdd|harness",
+                "uses optional extensions only where adopted",
                 "template-drift",
                 "PROJECT_SYNC: unchanged | drift | synced | blocked",
                 "DOCUMENTATION_OWNERS:",
@@ -309,6 +460,18 @@ def check_delivery_install(
         "executed|configured|unavailable|not-configured",
         "Missing new default filenames alone",
         "Do not add a new runtime Gate",
+        "### Optional project integrations",
+        "When Quality or Docs Sync is installed and adopted",
+        "When an extension is unadopted, continue with the project's native checks",
+        "When an adopted check is unavailable",
+        "A required check that cannot be verified blocks readiness",
+        "For adopted Quality Profiles, run the installed",
+        "For adopted Docs Sync policies",
+        "README_STRUCTURE",
+        "BLOCKERS",
+        "existing required check",
+        "Use Delivery's packaged",
+        "templates/project-docs/development/testing-policy.md",
     ):
         if marker not in contract_text:
             raise RuntimeError(f"{integration} installed project-sync contract lost {marker}")
@@ -318,23 +481,17 @@ def check_delivery_install(
         *installed_workflows.rglob("*.yml"),
         *installed_workflows.rglob("*.yaml"),
     ]
-    for workflow_id in ("feature-delivery", "bugfix-delivery", "lightweight-delivery", "performance-audit"):
-        expected = (ROOT / "workflows" / workflow_id / "workflow.yml").read_text(
-            encoding="utf-8"
-        )
-        # The CLI chooses installed filenames; compare newline-normalized
-        # source contents rather than coupling this check to a naming convention.
-        if not any(path.read_text(encoding="utf-8") == expected for path in candidates):
-            raise RuntimeError(f"installed workflow missing/stale: {workflow_id}")
-        workflow_markers = {
-            "bugfix-delivery": ("speckit.delivery.skill", "purpose=test"),
-            "lightweight-delivery": ("speckit.delivery.skill", "purpose=simplify"),
-        }.get(workflow_id, ())
-        if any(marker not in expected for marker in workflow_markers):
-            raise RuntimeError(
-                f"source workflow missing mature Skill companion markers: {workflow_id}"
-            )
-    print("Explore/Review/Ralph resources, rendering, and all workflows verified.", flush=True)
+    expected = (ROOT / "workflows/performance-audit/workflow.yml").read_text(encoding="utf-8")
+    # The CLI chooses installed filenames. Compare newline-normalized source contents.
+    if not any(path.read_text(encoding="utf-8") == expected for path in candidates):
+        raise RuntimeError("installed workflow missing/stale: performance-audit")
+    registry = json.loads((installed_workflows / "workflow-registry.json").read_text(encoding="utf-8"))
+    installed_ids = set(registry["workflows"])
+    if "performance-audit" not in installed_ids or RETIRED_WORKFLOWS & installed_ids:
+        raise RuntimeError(f"unexpected workflows registered after Bundle installation: {sorted(installed_ids)}")
+    if rendered_command(project, integration, "speckit.delivery.lightweight").exists():
+        raise RuntimeError(f"{integration} still installed the retired lightweight command")
+    print("Native Core and Bug commands, Delivery resources, and performance audit verified.", flush=True)
 
 
 def check_router_entry(project: Path, integration: str) -> tuple[Path, Path | None]:
@@ -353,12 +510,22 @@ def check_router_entry(project: Path, integration: str) -> tuple[Path, Path | No
         raise RuntimeError(f"{integration} sd alias differs from the installed router")
     if host.arguments not in alias_text:
         raise RuntimeError(f"{integration} entry lost its native request argument")
-    if ".specify/extensions/delivery/scripts/delivery_check.py" not in router_text:
-        raise RuntimeError(f"{integration} route/alias lost its stateless delivery check reference")
-    if "sync-adr --json" not in alias_text:
-        raise RuntimeError(f"{integration} route/alias lost the ADR sync entry")
-    if "delivery_runtime.py" in router_text:
-        raise RuntimeError(f"{integration} route/alias still references the removed Delivery Runtime")
+    markers = (
+        "Use the applicable native commands in the active host", "Do not launch a Workflow",
+        *CORE_COMMANDS, *BUG_COMMANDS, "speckit.ralph.run",
+        "speckit.delivery.init", "speckit.delivery.sync",
+        ".specify/extensions/delivery/scripts/delivery_check.py sync-adr --json",
+        "Let native Plan run any enabled Decision `before_plan` hook",
+        "Do not dispatch a separate ADR search around Plan",
+    )
+    prompt = " ".join(router_text.split())
+    for marker in markers:
+        if marker not in prompt:
+            raise RuntimeError(f"{integration} route/alias lost the native delegation contract: {marker}")
+    if DECISION_CONTEXT_COMMAND in prompt:
+        raise RuntimeError(
+            f"{integration} route/alias duplicates the native Plan Decision hook call"
+        )
     if host.skills:
         for entry in (router, alias):
             if entry is not None and not re.search(
@@ -603,16 +770,82 @@ def check_first_setup_git(project: Path, integration: str) -> bytes:
     gitignore = project / ".gitignore"
     project_rules = (gitignore.read_bytes() if gitignore.exists() else b"") + b"\n/custom-local/\n"
     gitignore.write_bytes(project_rules)
+    bug_reports = {
+        ".specify/bugs/retry-check/assessment.md": "# Bug assessment\n",
+        ".specify/bugs/retry-check/fix.md": "# Bug fix\n",
+        ".specify/bugs/retry-check/test.md": "# Bug test\n",
+    }
+    spec_artifacts = {
+        "specs/002-install-policy/spec.md": "# Spec\n",
+        "specs/002-install-policy/plan.md": "# Plan\n",
+        "specs/002-install-policy/tasks.md": "# Tasks\n",
+    }
+    local_files = {
+        **bug_reports,
+        **spec_artifacts,
+        "local/project-note.md": "# Project note\n",
+    }
+    for relative, content in local_files.items():
+        path = project / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+    original_files = {
+        relative: (project / relative).read_bytes() for relative in local_files
+    }
+    ephemeral_artifacts = (*bug_reports, *spec_artifacts)
+
+    def assert_local_files() -> None:
+        for relative, content in original_files.items():
+            if (project / relative).read_bytes() != content:
+                raise RuntimeError(f"Git policy changed local file: {relative}")
+
+    def ignored(paths: tuple[str, ...]) -> set[str]:
+        result = subprocess.run(
+            ["git", "check-ignore", "--no-index", "--", *paths],
+            cwd=project, capture_output=True, text=True, encoding="utf-8",
+        )
+        if result.returncode not in (0, 1):
+            raise RuntimeError(f"git check-ignore failed: {result.stderr.strip()}")
+        return set(result.stdout.splitlines())
+
+    def assert_not_staged() -> None:
+        staged = run(
+            ["git", "ls-files", "--cached", "--", *ephemeral_artifacts], project
+        ).stdout.strip()
+        if staged:
+            raise RuntimeError(
+                f"Git policy accidentally included or force-added Bug/Spec files: {staged}"
+            )
+
     script = [sys.executable, ".specify/extensions/delivery/scripts/delivery_git_policy.py"]
     preview = run([*script, "preview", "--artifact-policy", "ephemeral"], project)
-    if "+/specs/" not in preview.stdout or gitignore.read_bytes() != project_rules:
+    if (
+        any(rule not in preview.stdout for rule in ("+/specs/", "+/.specify/bugs/"))
+        or gitignore.read_bytes() != project_rules
+    ):
         raise RuntimeError("Git policy preview did not advertise the new rules without changing the project")
+    assert_local_files()
 
     run([*script, "apply", "--artifact-policy", "ephemeral"], project)
     ephemeral_rules = gitignore.read_bytes()
     attributes = project / ".gitattributes"
     if b".specify/extensions/delivery/templates/skill-resources/** -text" not in attributes.read_bytes():
         raise RuntimeError("Git policy did not add the byte-preserving Skill resource rule")
+    if ignored(ephemeral_artifacts) != set(ephemeral_artifacts):
+        raise RuntimeError("Ephemeral Git policy did not ignore installed Bug reports and specs")
+    assert_local_files()
+    assert_not_staged()
+    add_dry_run = subprocess.run(
+        ["git", "add", "--dry-run", "--", "."],
+        cwd=project, capture_output=True, text=True, encoding="utf-8",
+    )
+    if add_dry_run.returncode or any(
+        path in add_dry_run.stdout for path in ephemeral_artifacts
+    ):
+        raise RuntimeError("Ephemeral Git policy would accidentally include Bug/Spec files in git add")
+    run([*script, "check", "--artifact-policy", "ephemeral"], project)
+    assert_local_files()
+    assert_not_staged()
     original_attributes = attributes.read_bytes()
     run([*script, "apply", "--artifact-policy", "ephemeral"], project)
     if (
@@ -621,10 +854,15 @@ def check_first_setup_git(project: Path, integration: str) -> bytes:
         or not ephemeral_rules.startswith(project_rules)
     ):
         raise RuntimeError("Git policy apply is not idempotent or overwrote project rules")
+    assert_local_files()
     run([*script, "apply", "--artifact-policy", "tracked"], project)
     tracked_rules = gitignore.read_bytes()
     if b"/specs/" in tracked_rules or not tracked_rules.startswith(project_rules):
         raise RuntimeError("Tracked policy did not remove only the managed ephemeral rules")
+    if ignored(ephemeral_artifacts):
+        raise RuntimeError("Tracked policy still ignores installed Bug reports or specs")
+    assert_local_files()
+    assert_not_staged()
     if b".specify/extensions/delivery/templates/skill-resources/** -text" not in attributes.read_bytes():
         raise RuntimeError("Tracked policy removed the byte-preserving Skill resource rule")
 
@@ -664,6 +902,276 @@ def check_first_setup_git(project: Path, integration: str) -> bytes:
     gitignore.write_bytes(tracked_rules)
     run([*script, "check", "--artifact-policy", "tracked", *shared_arguments], project)
     return tracked_rules
+
+
+def check_minimal_install(specify: str) -> None:
+    """Install Delivery/Decision/Ralph from local sources without optional extensions.
+
+    This exercises the real Spec Kit CLI plus deterministic installed-marker,
+    governance-helper, and Git-policy probes. It does not run a live-model Init
+    or Sync.
+    """
+    temporary = Path(tempfile.mkdtemp(prefix="speckit-minimal-install-"))
+    try:
+        project = temporary / "project"
+        project.mkdir()
+        print(
+            "Minimal Delivery/Decision/Ralph installation probe "
+            "(real CLI; no optional Quality/Docs Sync; no live-model Init).",
+            flush=True,
+        )
+        initialize = [
+            specify, "init", ".", "--integration", "opencode",
+            "--script", "ps" if os.name == "nt" else "sh",
+            "--ignore-agent-tools", "--non-interactive",
+        ]
+        run(initialize, project)
+        for extension in ("delivery", "decision", "ralph"):
+            run(
+                [specify, "extension", "add", str(ROOT / "extensions" / extension), "--dev"],
+                project,
+            )
+
+        registry = json.loads(
+            (project / ".specify/extensions/.registry").read_text(encoding="utf-8")
+        )
+        installed_ids = set(registry.get("extensions", {}))
+        optional_ids = {"quality", "docs-sync"} & installed_ids
+        if not {"delivery", "decision", "ralph"} <= installed_ids or optional_ids:
+            raise RuntimeError(
+                f"Minimal install has the wrong extension set: {sorted(installed_ids)}"
+            )
+        listing = json.loads(
+            run([specify, "extension", "list", "--json"], project).stdout
+        )
+        entries = listing.get("extensions", listing) if isinstance(listing, dict) else listing
+        listed_ids: set[str] = set()
+        for entry in entries:
+            value = entry.get("id") or entry.get("name") if isinstance(entry, dict) else entry
+            if isinstance(value, str):
+                listed_ids.add(value)
+        if not {"delivery", "decision", "ralph"} <= listed_ids or (
+            {"quality", "docs-sync"} & listed_ids
+        ):
+            raise RuntimeError(
+                f"Minimal extension list disagrees with installed extensions: {sorted(listed_ids)}"
+            )
+        for absent in ("quality", "docs-sync"):
+            if (project / ".specify/extensions" / absent).exists():
+                raise RuntimeError(f"Minimal install unexpectedly contains {absent}")
+        for absent_command in (
+            "speckit.quality.check", "speckit.quality.brief",
+            "speckit.docs-sync.run", "speckit.docs-sync.package-readme",
+        ):
+            if rendered_command(project, "opencode", absent_command).exists():
+                raise RuntimeError(
+                    f"Minimal install unexpectedly rendered {absent_command}"
+                )
+
+        source_docs = ROOT / "extensions/delivery/templates/project-docs"
+        installed_docs = project / ".specify/extensions/delivery/templates/project-docs"
+        expected_docs = {
+            path.relative_to(source_docs).as_posix() for path in source_docs.rglob("*.md")
+        }
+        actual_docs = (
+            {path.relative_to(installed_docs).as_posix() for path in installed_docs.rglob("*.md")}
+            if installed_docs.is_dir() else set()
+        )
+        if actual_docs != expected_docs:
+            raise RuntimeError(
+                "Minimal Delivery install did not carry the relocated project-docs templates"
+            )
+        for relative in sorted(expected_docs):
+            if (installed_docs / relative).read_bytes() != (source_docs / relative).read_bytes():
+                raise RuntimeError(
+                    f"Minimal Delivery install has a stale governance template: {relative}"
+                )
+
+        for name in (
+            "speckit.decision.context", "speckit.decision.suggest",
+            "speckit.decision.propose", "speckit.decision.finalize",
+            "speckit.decision.check",
+        ):
+            command = rendered_command(project, "opencode", name)
+            if not command.is_file() or not read_prompt(command).strip():
+                raise RuntimeError(f"Minimal install is missing Decision command: {name}")
+        for name, marker in (
+            ("speckit.decision.context", "DECISION_CONTEXT: inline"),
+            ("speckit.decision.suggest", "ADR_SUGGESTION:"),
+            ("speckit.delivery.tasks-check", "TASK_COVERAGE:"),
+        ):
+            command = rendered_command(project, "opencode", name)
+            if not command.is_file() or marker not in read_prompt(command):
+                raise RuntimeError(f"Minimal rendered {name} prompt lost {marker}")
+        setup = rendered_command(project, "opencode", "speckit.delivery.init")
+        sync = rendered_command(project, "opencode", "speckit.delivery.sync")
+        ralph = rendered_command(project, "opencode", "speckit.ralph.run")
+        setup_text = " ".join(read_prompt(setup).split())
+        for marker in (
+            "PROJECT_SETUP: ready",
+            ".specify/extensions/delivery/templates/project-sync.md",
+            ".specify/extensions/delivery/templates/project-docs/",
+            "governance_template.py list",
+            "Use the shared adoption rules",
+            "has not adopted is not a blocker",
+        ):
+            if marker not in setup_text:
+                raise RuntimeError(f"Minimal rendered Init prompt lost {marker}")
+        for forbidden in (
+            ".specify/extensions/docs-sync/templates/project-docs/",
+            "package_readme: required",
+            "project_readme: required",
+        ):
+            if forbidden in setup_text:
+                raise RuntimeError(f"Minimal rendered Init prompt still requires {forbidden}")
+        sync_text = " ".join(read_prompt(sync).split())
+        for marker in (
+            ".specify/extensions/delivery/templates/project-sync.md",
+            "PROJECT_SYNC: unchanged | drift | synced | blocked",
+            "uses optional extensions only where adopted",
+        ):
+            if marker not in sync_text:
+                raise RuntimeError(f"Minimal rendered Sync prompt lost {marker}")
+        if "tasks.md" not in read_prompt(ralph):
+            raise RuntimeError("Minimal rendered Ralph prompt lost its native task contract")
+        check_router_entry(project, "opencode")
+        check_hooks(project, "opencode", require_bug_fix=False)
+        for relative in ("extension.yml", "commands/speckit.decision.context.md",
+                         "commands/speckit.decision.suggest.md"):
+            installed = (
+                project / ".specify" / "extensions" / "decision" / relative
+            )
+            source = ROOT / "extensions" / "decision" / relative
+            if not installed.is_file() or installed.read_bytes() != source.read_bytes():
+                raise RuntimeError(
+                    f"Minimal Decision install is missing or stale: {relative}"
+                )
+        decision_config = (
+            project / ".specify" / "extensions" / "decision" / "decision-config.yml"
+        )
+        preserved_decision_config = (
+            decision_config.read_bytes()
+            + b"# Minimal Decision hook reinstall preservation probe\n"
+        )
+        decision_config.write_bytes(preserved_decision_config)
+        run(
+            [
+                specify,
+                "extension",
+                "add",
+                str(ROOT / "extensions" / "decision"),
+                "--dev",
+                "--force",
+            ],
+            project,
+        )
+        check_hooks(project, "opencode", require_bug_fix=False)
+        if decision_config.read_bytes() != preserved_decision_config:
+            raise RuntimeError(
+                "Minimal Decision reinstall overwrote its project configuration"
+            )
+        print(
+            "Minimal Decision and Delivery hooks, reinstall, upstream Plan/Tasks hook "
+            "dispatch, and configuration preservation verified.",
+            flush=True,
+        )
+
+        helper = [
+            sys.executable,
+            ".specify/extensions/delivery/scripts/governance_template.py",
+        ]
+        governance = run([*helper, "list"], project)
+        governance_entries = json.loads(governance.stdout)
+        delivery_templates = (
+            project / ".specify/extensions/delivery/templates"
+        ).resolve()
+        for entry in governance_entries:
+            source = Path(entry["source"]).resolve()
+            if not source.is_relative_to(delivery_templates):
+                raise RuntimeError(
+                    f"Minimal governance template is not Delivery-local: {entry['source']}"
+                )
+        governance_paths = {entry["default_path"] for entry in governance_entries}
+        expected_owners = {
+            "AGENTS.md", ".specify/memory/constitution.md",
+            "docs/README.md", "docs/decisions/README.md",
+            "docs/architecture/repository-map.md",
+            "docs/development/quality-gates.md",
+            "docs/development/testing-policy.md",
+            "docs/development/harness.md",
+            "docs/development/verification-map.md",
+            "docs/development/python-conventions.md",
+        }
+        if not expected_owners <= governance_paths:
+            raise RuntimeError(
+                f"Minimal governance list lost owners: {sorted(expected_owners - governance_paths)}"
+            )
+        quality_gates = next(
+            entry for entry in governance_entries if entry["template"] == "quality-gates"
+        )
+        if Path(quality_gates["source"]).name != "quality-gates.md":
+            raise RuntimeError("Minimal governance list resolved quality-gates to the wrong source")
+        facts = {
+            slot: (
+                "required" if slot == "GATE_OBLIGATION"
+                else "configured: deterministic fixture"
+                if slot == "GATE_EXECUTION_AND_EVIDENCE"
+                else "Verified fixture fact"
+            )
+            for slot in quality_gates["slots"]
+        }
+        facts_path = temporary / "governance-facts.json"
+        facts_path.write_text(json.dumps(facts), encoding="utf-8")
+        rendered = json.loads(
+            run([*helper, "render", "quality-gates", str(facts_path)], project).stdout
+        )
+        content = rendered.get("content")
+        if (
+            rendered.get("status") != "pass"
+            or not isinstance(content, str)
+            or "sd-governance: quality-gates@" not in content
+        ):
+            raise RuntimeError("Minimal governance render of quality-gates failed")
+        draft = temporary / "quality-gates-draft.md"
+        draft.write_text(content, encoding="utf-8")
+        checked = json.loads(
+            run(
+                [*helper, "check", "quality-gates", str(draft), "--require-managed"],
+                project,
+            ).stdout
+        )
+        if checked.get("status") != "pass":
+            raise RuntimeError(
+                f"Minimal governance check of quality-gates failed: {checked.get('findings')}"
+            )
+        draft_bytes = draft.read_bytes()
+        repeated = json.loads(
+            run(
+                [*helper, "check", "quality-gates", str(draft), "--require-managed"],
+                project,
+            ).stdout
+        )
+        if repeated != checked or draft.read_bytes() != draft_bytes:
+            raise RuntimeError("Repeated minimal governance check was not read-only and repeatable")
+
+        check_first_setup_git(project, "opencode")
+        policy = [
+            sys.executable,
+            ".specify/extensions/delivery/scripts/delivery_git_policy.py",
+        ]
+        ignore = project / ".gitignore"
+        ignore_rules = ignore.read_bytes() + b"\n/.specify/extensions/quality/\n"
+        ignore.write_bytes(ignore_rules)
+        run([*policy, "check", "--artifact-policy", "tracked"], project)
+        if ignore.read_bytes() != ignore_rules:
+            raise RuntimeError("Git policy check modified project ignore rules")
+        print(
+            "Minimal Delivery/Decision/Ralph install, relocated governance helper, "
+            "and native Git policy probes passed without optional Quality/Docs Sync.",
+            flush=True,
+        )
+    finally:
+        remove_temporary_tree(temporary)
 
 
 def main() -> int:
@@ -797,9 +1305,7 @@ def main() -> int:
             initialize.append("--integration-options=--skills")
         run(initialize, project)
         core_files = [project / ".specify/templates" / f"{name}-template.md" for name in ("spec", "plan", "tasks")]
-        if args.integration == "opencode":
-            core_files.extend(rendered_command(project, args.integration, f"speckit.{name}")
-                              for name in ("specify", "plan", "tasks"))
+        core_files.extend(rendered_command(project, args.integration, name) for name in CORE_COMMANDS)
         core_before = {path: path.read_bytes() for path in core_files}
         commands = [
             [
@@ -839,7 +1345,7 @@ def main() -> int:
         for path, original in core_before.items():
             if not path.is_file() or path.read_bytes() != original:
                 raise RuntimeError(f"Bundle install changed a native Spec Kit file: {path.relative_to(project)}")
-        print("Native Spec Kit planning templates preserved.", flush=True)
+        print("Native Spec Kit commands and planning templates preserved.", flush=True)
         installed = run([args.specify, "bundle", "list", "--json"], project)
         data = json.loads(installed.stdout)
         text = json.dumps(data, ensure_ascii=False)
@@ -850,12 +1356,27 @@ def main() -> int:
             [sys.executable, ".specify/extensions/delivery/scripts/governance_template.py", "list"],
             project,
         )
-        governance_paths = {entry["default_path"] for entry in json.loads(governance.stdout)}
+        governance_entries = json.loads(governance.stdout)
+        governance_paths = {entry["default_path"] for entry in governance_entries}
         representative_owners = {
             "AGENTS.md", ".specify/memory/constitution.md", "docs/development/harness.md",
+            "docs/development/quality-gates.md", "docs/development/testing-policy.md",
+            "docs/development/verification-map.md",
         }
         if not representative_owners <= governance_paths:
             raise RuntimeError("Installed governance helper cannot resolve both template owners")
+        installed_delivery_templates = (
+            project / ".specify/extensions/delivery/templates"
+        ).resolve()
+        for entry in governance_entries:
+            if not Path(entry["source"]).resolve().is_relative_to(installed_delivery_templates):
+                raise RuntimeError(
+                    f"Installed governance template is not owned by Delivery: {entry['source']}"
+                )
+        print(
+            "Deterministic installed governance list/render probes passed (not live Init).",
+            flush=True,
+        )
         facts = project.parent / "governance-facts.json"
         facts.write_text(json.dumps({
             "PROJECT_NAME": "Bundle installation probe",
@@ -887,21 +1408,32 @@ def main() -> int:
         original_ralph_config = ralph_config.read_bytes()
         original_ignore = check_first_setup_git(project, args.integration)
         original_attributes = (project / ".gitattributes").read_bytes()
-        custom_config = config_path.read_text(encoding="utf-8").replace(
-            "lightweight_review: pr", "lightweight_review: required"
-        )
+        original_context = "context_files: [AGENTS.md]"
+        if original_context not in delivery_config_text:
+            raise RuntimeError("Fresh project lost the default context file list")
         config_path.write_text(
-            custom_config + "\n# Project-owned setting: preserve this customization.\n",
+            config_path.read_text(encoding="utf-8").replace(
+                original_context, "context_files: [AGENTS.md, docs/README.md]"
+            ),
             encoding="utf-8",
         )
         original_config = config_path.read_bytes()
+
+        adr = Path("docs/decisions/0001-probe.md")
+        pending = "# Probe decision\n\nStatus: Proposed\n"
+        (project / adr).parent.mkdir(parents=True, exist_ok=True)
+        (project / adr).write_text(pending, encoding="utf-8")
+        run(["git", "add", "--", adr.as_posix()], project)
         installed_helper = project / ".specify/extensions/delivery/scripts/delivery_check.py"
-        checked = run(
-            [sys.executable, str(installed_helper), "--root", str(project), "sync-adr", "--json"],
-            project,
-        )
-        if json.loads(checked.stdout).get("scope") != "project":
-            raise RuntimeError("installed stateless delivery check did not inspect the project")
+        checked = run([sys.executable, str(installed_helper), "sync-adr", "--json"], project)
+        inventory = json.loads(checked.stdout)
+        if inventory["summary"]["adr"]["issues"] != 1 or not any(
+            item["path"] == adr.as_posix() and item["fix_status"] == "approval-required"
+            for item in inventory["adr"]
+        ):
+            raise RuntimeError("The installed ADR inventory did not report the tracked proposed decision")
+        if (project / adr).read_text(encoding="utf-8") != pending:
+            raise RuntimeError("The read-only ADR inventory changed a tracked decision")
         if os.name == "nt" and args.integration == "opencode":
             run(
                 [
@@ -916,6 +1448,20 @@ def main() -> int:
                 ],
                 project,
             )
+        decision_config = (
+            project / ".specify" / "extensions" / "decision" / "decision-config.yml"
+        )
+        preserved_decision_config = (
+            decision_config.read_bytes()
+            + b"# Decision hook reinstall/upgrade preservation probe\n"
+        )
+        decision_config.write_bytes(preserved_decision_config)
+        run([args.specify, "extension", "add", "decision", "--force"], project)
+        check_hooks(project, args.integration, require_bug_fix=True)
+        if decision_config.read_bytes() != preserved_decision_config:
+            raise RuntimeError(
+                "Reinstalling Decision overwrote its project configuration"
+            )
         check_controlled_alias_upgrade(
             project,
             args.specify,
@@ -923,6 +1469,11 @@ def main() -> int:
             original_config,
             config_path,
         )
+        check_hooks(project, args.integration, require_bug_fix=True)
+        if decision_config.read_bytes() != preserved_decision_config:
+            raise RuntimeError(
+                "Bundle update lost Decision hook registration or project configuration"
+            )
         if (
             ralph_config.read_bytes() != original_ralph_config
             or (project / ".gitignore").read_bytes() != original_ignore
@@ -937,6 +1488,7 @@ def main() -> int:
             missing_entry.parent.rmdir()
         run([args.specify, "extension", "add", "delivery", "--force"], project)
         check_router_entry(project, args.integration)
+        check_hooks(project, args.integration, require_bug_fix=True)
         sync_entry = rendered_command(project, args.integration, "speckit.delivery.sync")
         if not sync_entry.is_file() or "PROJECT_SYNC:" not in read_prompt(sync_entry):
             raise RuntimeError(f"{args.integration} refresh lost the Sync command")
@@ -948,6 +1500,8 @@ def main() -> int:
         if config_path.read_bytes() != original_config:
             raise RuntimeError("Removing Delivery with --keep-config lost the project configuration")
         print(f"{args.integration}: Bundle install, entry refresh/removal, and config preservation passed.", flush=True)
+        if args.integration == "opencode":
+            check_minimal_install(args.specify)
         return 0
     except (OSError, RuntimeError, ValueError, KeyError, zipfile.BadZipFile) as exc:
         print(f"Bundle installation test failed: {exc}")

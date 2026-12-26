@@ -22,7 +22,9 @@ creates `.gemini/commands/sd.toml` and uses the native `{{args}}` placeholder.
 Where an alias is rendered, it and the full command share the same router source and belong
 to Delivery in the installation registry. Refreshing or removing the extension
 refreshes or removes both entries; there is no second lifecycle prompt to
-maintain.
+maintain. The installed route delegates to applicable official Spec Kit commands
+and the project's own flow in the current host/session; it starts no custom
+Feature, Bugfix, or Lightweight delivery Workflow.
 
 Versions through `0.3.2` do not declare this alias. Follow the
 [existing-Bundle upgrade steps](../README.en.md#upgrade-an-existing-bundle) to
@@ -86,14 +88,15 @@ The optional pinned routes are:
 
 | Route | Reference Skill | Delivery owner |
 | --- | --- | --- |
-| `implement` | [Matt Pocock `tdd`](https://github.com/mattpocock/skills/tree/4ae2317ddb22b046e26455e4f9c9b3aaaf62212d/skills/engineering/tdd) `4ae2317d` | Ralph task or approved lane implementation |
+| `implement` | [Matt Pocock `tdd`](https://github.com/mattpocock/skills/tree/4ae2317ddb22b046e26455e4f9c9b3aaaf62212d/skills/engineering/tdd) `4ae2317d` | Ralph Story or explicit implementation owner |
 | `test` | [Superpowers writing-good-tests](https://github.com/obra/superpowers/tree/2ce8aa15d05bd57213e6f746f953aafb7ded7a8b/skills/test-driven-development) `2ce8aa15` | Named regression or acceptance owner |
-| `simplify` | [Sentry `code-simplifier`](https://github.com/getsentry/skills/tree/a582c51ee29d0f35e6ac321340796f77d43da733/skills/code-simplifier) `a582c51e` | Lightweight implementation |
-| `observe` | [Playwright CLI](https://github.com/microsoft/playwright/tree/2bd93655b4dbc01b2688bad2ade512482234f3f3/packages/playwright-core/src/tools/skills/playwright-cli) `2bd93655` | Final acceptance observation before Review and PR readiness |
+| `simplify` | [Sentry `code-simplifier`](https://github.com/getsentry/skills/tree/a582c51ee29d0f35e6ac321340796f77d43da733/skills/code-simplifier) `a582c51e` | Explicit simplification request |
+| `observe` | [Playwright CLI](https://github.com/microsoft/playwright/tree/2bd93655b4dbc01b2688bad2ade512482234f3f3/packages/playwright-core/src/tools/skills/playwright-cli) `2bd93655` | Explicit observation before final commit |
 
 These fixed resources supply execution guidance. Spec Kit retains requirement,
-planning, task, and acceptance ownership. Delivery retains path scope, task
-commits, Quality, Standards, Review, and PR readiness. Read the
+planning, task, and acceptance ownership. Delivery retains path scope, owner
+boundaries, and explicit routes; project checks and Git flow own completion.
+Review, Quality, Standards, and Simplify remain opt-in capabilities. Read the
 [direct Skill contract](../extensions/delivery/templates/skill-execution.md)
 and [optional pinned bindings](../extensions/delivery/skill-routes.opt-in.yml)
 before enabling a route.

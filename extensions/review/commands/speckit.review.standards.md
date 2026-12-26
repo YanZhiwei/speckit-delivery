@@ -10,16 +10,14 @@ description: "Review a task or batch diff against project standards and return a
 $ARGUMENTS
 ```
 
-New delivery does not dispatch a separate Standards phase; semantic standards
-are checked in the single Review. This command remains a standalone optional
-semantic review: write its native report with an explicit `STANDARDS_VERDICT`
-header and actual evidence; no Runtime state, ticket, receipt JSON or envelope
-exists. Missing, stale or incomplete evidence is blocked/incomplete, never
-upgraded because the host exited zero.
+This command is an explicit standalone optional semantic review; default SD
+commands do not dispatch it automatically. Write its native report with an
+explicit `STANDARDS_VERDICT` header and actual evidence; no run state,
+ticket, report envelope, or approval ledger exists. Missing, stale, or incomplete
+evidence is blocked/incomplete, never upgraded because the host exited zero.
 
-Standards may inspect outputs from the configured browser check, but the final
-acceptance observation belongs to `speckit.delivery.skill` after Review.
-Standards must not create, update, or reference `observations/result.md`.
+Standards may inspect outputs from configured browser checks, but Standards
+must not create, update, or reference `observations/result.md`.
 
 Resolve the live base, HEAD, task or batch scope, and changed paths. Read only
 the applicable sources for that scope: root and path-scoped `AGENTS.md` plus
@@ -34,9 +32,9 @@ their anchors in `POLICY_FINGERPRINT` and list the exact sources read in
 `POLICY_SOURCES`. Do not repeat executable checks owned by
 `speckit.quality.check`.
 
-Honor the supplied lane and run; do not infer Feature from unrelated files or
-branch state. For an explicitly identified Feature, resolve the exact plan from
-the supplied canonical exploration packet or scope-bound plan/excerpts and
+Honor any supplied lane or run context; do not infer Feature from unrelated files
+or branch state. For an explicitly identified Feature, resolve the exact plan
+from any supplied canonical exploration packet or scope-bound plan/excerpts and
 validate its recorded approved identity. Read applicable `Architecture constraints`,
 follow the cited binding sources, and report findings by constraint ID. Check only the task's applicable rows at task scope;
 final review must cover the outgoing change's full set. Include these plan rows

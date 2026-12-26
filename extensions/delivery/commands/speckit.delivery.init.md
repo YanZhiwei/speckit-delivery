@@ -1,286 +1,122 @@
 ---
-description: "Discover project governance and initialize project-local Spec Kit Delivery configuration"
+description: "Initialize project-local Spec Kit governance, host entry points, and native verification"
 ---
 
 # Initialize Delivery
 
-Read `$ARGUMENTS`. Accept an optional `artifact_policy=ephemeral|tracked` as a
-requested choice for the setup proposal. Run this from the project root after
-Bundle installation. This is project configuration outside any delivery run.
+Read `$ARGUMENTS`. Accept an optional `artifact_policy=ephemeral|tracked` for
+review in the setup proposal. Run from the target project root with native Spec
+Kit and Delivery installed. Establish the project Harness once. The project's
+own checks and PR process handle per-change verification.
 
-Read `.specify/extensions/delivery/templates/project-sync.md` in full and use
-its discovery, rule-ownership, Harness, approval, and verification contract
-within the single setup sequence below. Init owns first-time creation and the
-defaults below; an already initialized project needing reconciliation should use
-`speckit.delivery.sync`. Do not dispatch a second Sync approval round.
-
-Use the packaged governance baselines when drafting missing project rules:
-
-- `.specify/extensions/delivery/templates/init/agents.md`
-- `.specify/extensions/delivery/templates/init/constitution.md`
-- `.specify/extensions/docs-sync/templates/project-docs/README.md`
-- `.specify/extensions/docs-sync/templates/project-docs/decisions/README.md`
-
-Apply the shared contract's Governance template structure to each new owner.
-Render the packaged defaults with verified repository facts for the slots.
-Remove template-only guidance and inapplicable optional content, and mark
-missing decisions unresolved. Do
-not import another repository's product names, technologies, commands, ADR
-numbers, paths, or status claims. Preserve existing project governance and
-configuration. Write target governance in the project's explicit documentation
-language; when the project has no convention, follow the request language while
-preserving the baseline structure and clauses.
+Read `.specify/extensions/delivery/templates/project-sync.md` in full. It owns
+shared discovery, rule ownership, optional integration adoption, approval, and
+verification. Use its contract within the sequence below. Use
+`speckit.delivery.sync` for reconciliation of already initialized governance.
+Do not dispatch a second Sync approval round.
 
 ## 1. Discover the project
 
-Inspect existing agent instructions, Constitution, contribution docs, CI, build/test/lint configuration, documentation generators, entry READMEs, documentation layout, issue tracker instructions, ADR locations, and Spec artifact policy. Read the installed Delivery, Ralph, Decision, Quality, and Docs Sync configurations, their templates, and Git tracking/ignore rules. Prefer existing project facts over distributed defaults. Verify Git is available and identify the project Git root. If the project has no repository, include Git initialization in the setup proposal. Never initialize Git inside an unrelated enclosing repository or create a commit on the user's behalf without authorization.
+Inspect the actual host entries, agent instructions, Constitution, documentation
+and ADR layout, Git policy, build/test/lint commands, hooks, task runners, and CI.
+Identify their project owners and applicable scopes from repository evidence.
+Use the shared adoption rules before proposing work for Quality or Docs Sync.
+Preserve existing settings and report unavailable required capabilities with
+source and scope. Verify the project Git root. If Git initialization is needed,
+include it in the proposal for the actual project root.
 
-## 2. Prepare a single proposal
+## 2. Prepare one setup proposal
 
-- **Agent instructions.** Preserve existing `AGENTS.md` and any authoritative
-  host-specific instructions. When `AGENTS.md` is missing, draft a concise root
-  entry from `.specify/extensions/delivery/templates/init/agents.md` with
-   verified project entry points, quality and evidence owners, and links to the
-   Constitution, documentation rules, existing agent instructions, and other
-   policy owners. Keep the template's precedence, lane entry, baseline and
-   delivery checklist; link detailed principles, architecture, testing, Harness,
-   language and quality rules to their single owners rather than repeating them;
-   remove inapplicable optional content and replace every placeholder from verified
-  repository evidence. Associate each verified language convention with the
-   project modules or paths it governs. Add only reviewed links to existing
-   files. Do not invent
-  module maps, commands, or status claims.
-- **Constitution.** Inspect `.specify/memory/constitution.md`. Treat a missing
-  file or a Core template with unresolved governance placeholders (for
-  example `[PROJECT_NAME]` or `[PRINCIPLE_1_NAME]` in live text) as uninitialized.
-  Read the installed Core Constitution command and template for their authoring
-  and consistency requirements. When uninitialized, draft it from
-  `.specify/extensions/delivery/templates/init/constitution.md` plus the Core
-  contract: retain the five cross-feature principles, replace architecture,
-  data, security, workflow, quality, and evidence placeholders with verified
-  project rules, and leave missing facts explicitly unresolved. Do not copy
-  another project's product constraints or claim ratification before the user
-  approves the setup. Include the Sync Impact Report required by the installed
-  Core Constitution contract and fill ratification dates only after approval.
-  Keep an existing project Constitution and surface any unresolved principles
-  for review.
-- **Documentation rules and Docs Sync.** Inspect entry READMEs, `docs/`,
-  manifests, source and configuration file types, CI, documentation generators,
-  ADR locations, and
-  `.specify/extensions/docs-sync/docs-sync-config.yml` with its installed
-  `config-template.yml`. Read
-  `.specify/extensions/docs-sync/templates/project-docs/README.md`,
-  `.specify/extensions/docs-sync/templates/project-docs/decisions/README.md`,
-  `.specify/extensions/docs-sync/templates/project-docs/architecture/repository-map.md`,
-  `.specify/extensions/docs-sync/templates/project-docs/architecture/boundaries.md`,
-  `.specify/extensions/docs-sync/templates/project-docs/development/code-governance.md`,
-  `.specify/extensions/docs-sync/templates/project-docs/development/technical-debt.md`,
-  `.specify/extensions/docs-sync/templates/project-docs/development/quality-gates.md`,
-  `.specify/extensions/docs-sync/templates/project-docs/development/testing-policy.md`,
-  `.specify/extensions/docs-sync/templates/project-docs/development/harness.md`,
-`.specify/extensions/docs-sync/templates/project-docs/development/verification-map.md`,
-  the language baselines under
-  `.specify/extensions/docs-sync/templates/project-docs/development/`
-  (`python-conventions.md`, `typescript-conventions.md`,
-  `csharp-conventions.md`, `go-conventions.md`, `java-conventions.md`,
-  `rust-conventions.md`),
-   `.specify/extensions/docs-sync/templates/readme-contract.md`,
-   the applicable English `.specify/extensions/docs-sync/templates/readme.md` or
-   Chinese `.specify/extensions/docs-sync/templates/readme.zh-CN.md` form, and
-   `.specify/extensions/docs-sync/templates/project-readme.md`. Preserve
-  existing documentation rules, README structure, ADR paths, and explicit
-  config choices. When any default documentation file is missing, draft it
-  from its packaged project-docs baseline and adapt it to verified project
-  facts: always `docs/README.md` and `docs/decisions/README.md` for the default
-  layout; `docs/architecture/repository-map.md` when architecture facts exist;
-  `docs/development/quality-gates.md` when command and CI facts exist;
-  `docs/development/testing-policy.md` when actual tests/code families or a
-  confirmed intended language provide evidence; `docs/development/harness.md`
-  from the installed active integration; and
-  `docs/development/verification-map.md` when the project has at least one
-verified user-facing CLI, API, browser, desktop, or other driveable entry with
-an observable result and a cleanup boundary; and
-  `docs/development/<language>-conventions.md` for active or confirmed
-  languages. Apply the shared applicability rules to the architecture
-  boundaries, code governance, and technical debt baselines. Register the
-  adopted rule owners in project references and applicable Quality `policy_sources`;
-  keep actual decisions with the installed Decision extension. If facts are
-  insufficient, omit the page and report the gap
-  instead of leaving placeholders or fake content. For a new setup with no
-  established documentation policy (the governance files are uninitialized, or
-  the Docs Sync config is absent or unchanged from its stock template), propose
-  the canonical layout and naming contract owned by the project-docs README:
-  `docs/README.md` owns documentation rules and the index;
-  `docs/decisions/README.md` owns ADR numbering, status, approval,
-  supersession, and index rules; `docs/architecture/repository-map.md`,
-  `docs/development/quality-gates.md`, and
-  `docs/development/<language>-conventions.md` hold durable architecture,
-  quality, and language rules; `docs/development/testing-policy.md` owns test
-layering/selection/isolation; `docs/development/harness.md` owns host
-discovery/shared entries/restoration and tool capabilities; and the optional
-`docs/development/verification-map.md` owns user-facing entry-point recipes,
-observable outcomes and cleanup boundaries. The repository's own change record
-and CI own each run's actual delivery result.
-  Preserve reachable equivalent owners in established projects. An absent test
-  baseline or unverified host invocation is a recorded limitation, not invented
-  code, commands or a pass. `docs/operations/` is optional and only exists
-  for real operational content; the root README is the entry index. Detect
-  active languages from verified manifests, source files, and CI, then include
-  only their matching language convention docs. For a new project with no code
-  yet, include only languages selected in the request or confirmed by the user,
-  not every template. Do not create docs for absent languages, empty
-  architecture/development pages, fake commands, or example ADRs. Existing
-  projects keep their verified documentation paths. Link each new or existing
-  documentation page from the entry README or its documentation map in the same
-  proposal, following the README rules rather than appending a trailing
-  section. Propose
-  `.specify/extensions/docs-sync/docs-sync-config.yml` values consistent with
-  that layout: `source_roots: [docs]`, `readme_docs_root: docs`,
-  `readme_paths` set to verified entry READMEs, and, for the new setup,
-  `package_readme: required` and `project_readme: required`; keep `enabled:
-  false` and generated-projection fields unset unless a verified generator is
-  configured. If no entry README exists, include a minimal README from
-  `.specify/extensions/docs-sync/templates/project-readme.md` in the proposal
-   using the unified content template in the actual project/request language.
-   Preserve/adapt an adopted bilingual pair together; do not infer that an
-   English template means English output or create pairs for unrelated packages.
-   Otherwise explain why the README policy stays `auto` or `off`. Preserve explicit
-  existing values such as
-  `auto`, `off`, or custom paths; show any policy change for approval. Wire
-  only existing or approved paths into `delivery-config.yml`
-  `context_files`/`adr_directories`, `decision-config.yml`
-  `adr_directories`/`context_files`, and Quality `policy_sources`/standards.
-  For a new setup, use `docs/decisions` as the default ADR root across
-  Delivery, Decision, and documentation.
-- **Conditional documentation.** Use the shared project-sync applicability
-  contract for public API/package compatibility, actual trust/data/tool
-  boundaries, and operational/workspace recovery. Draft only evidence-backed
-  adopted content, preserve existing owners and do not create empty compatibility,
-  security, recovery or dependency-rule pages merely to fill a directory tree.
-  Identify omitted pages and their reason in the same proposal.
-- **Artifact policy.** Preserve the existing Delivery and Ralph policy when
-  configured consistently. For a new setup with no established policy use
-  `ephemeral`. If freshly installed defaults conflict with a documented project
-  policy, or Delivery and Ralph disagree, present both values and their evidence
-  for explicit resolution. Show any requested switch to `tracked` or
-  `ephemeral` for approval. Record the selected value in both configurations.
-  For `ephemeral`, explain that local scratch reports are not durable and
-  should not be relied on across worktrees; Git history and tracked native
-  documents remain authoritative.
-- **Shared Git rules.** From the project root use a verified Python 3.11+ invocation
-  of `.specify/extensions/delivery/scripts/delivery_git_policy.py preview
-  --artifact-policy <policy>`. Review the exact change to the SD-managed block in
-  root `.gitignore` and the byte-preserving Skill resource rule in
-  `.gitattributes`. For apply/check, pass an exact `--feature-dir` or
-  `--delivery-run` when available. In an existing repository check project-specific ADR directories
-  and custom Spec paths separately with `git check-ignore --no-index`. A tracked local-only path
-  or an existing rule hiding a required shared path is a setup conflict. Show
-  it for resolution. Never untrack existing files or change other ignore rules
-  as part of the generated block.
-- **Quality Profile.** Discover candidate profiles in this order: existing
-  quality policy, repository build/tool configuration, CI commands, local
-  hooks, and documented developer commands. Preserve existing valid profiles.
-  For each changed-code family record the applicable globs, verified commands,
-  and authoritative architecture/style paths. Mechanical rules belong to
-  Quality, while semantic rules name Standards Review, Simplify, or ADR as
-  their owner. Leave unresolved commands unset with a reason. Keep
-  `unprofiled_changed_paths: block` for new configurations unless explicitly
-  changed by project policy. Use the installed
-  `.specify/extensions/quality/scripts/quality_profile.py validate` helper to
-  check the saved profile shape and discovery files, then use its `plan`
-  operation with representative real paths to confirm that only applicable
-  profiles are selected. Do not add a language profile from a filename alone.
-- **Hook integration.** Discover existing pre-commit, Git hook, CI, or task-runner
-  checks and record them as optional reuse candidates. Do not install, enable,
-  rewrite, or require a Hook as part of Init. Keep `reuse_passing_hooks` aligned
-  with the project's explicit choice; a Hook result is reusable only when
-  Quality can prove the same checked bytes, command, configuration, scope and
-  repository identity.
-- **Engineering gate inventory.** Apply the shared project-sync gate coverage
-  inventory. Show actual required checks, advisory checks, justified
-  not-applicable rows and proposed new controls separately from execution state.
-  Include test discovery/assertions, governance references and membership,
-  applicable architecture/API/generated artifacts/security checks, and supported
-  clean-checkout/host/negative-contract verification. Map each to a native
-  executable or semantic owner. Reuse verified project entry points in Quality
-  and CI; missing recommended controls are explicit proposals, not silently
-  installed tools, generated snapshots, product baseline fixes or remote changes.
-  Preserve existing required checks and approved exceptions.
-
-In `delivery-config.yml` retain configured project choices. Wire existing or
-approved context paths, ADR paths, verification entry points, documentation sync
-settings, Lightweight review policy, and active integration capability. Keep the
-ADR directory aligned with `decision-config.yml` and documentation rules. Do not
-keep a stock context path the project neither has nor plans to create.
-
-Include the shared project-sync contract's rule-owner map, active-host entry
-portability, host-instruction conflicts, and local/Quality/CI coverage matrix in
-this same proposal. Default required shared host entries to tracked, not caches.
-Keep a verified explicit regeneration policy when already established. Separate
-existing drift repairs from opt-in new tooling, CI gates, remote settings, and
-product-code fixes; those are not implied by initialization.
-
-Discover the project's existing GitHub PR template (`pull_request_template`), if any, and record its path. If none exists, ask whether to install the packaged static fallback at `.github/pull_request_template.md`; only with explicit approval and `install_pull_request_template: true` may you create it. Never overwrite an existing template. State clearly that this static template affects the GitHub UI, while each change body is authored for the actual PR/MR.
-
-Draft `method_adapters` for `design`, `diagnose`, and `review` only when the project
-already has a corresponding skill/method it wants to use. Default a missing phase
-to `builtin` and preserve any existing explicit provider; do not reset a configured
-entry to builtin. For an explicit external provider, record origin, fixed revision,
-local entrypoint/resources, SHA-256 digests, and fallback only from verified files.
-Never install or fetch a skill during initialization, and never invent hashes.
+- **Agent instructions and Constitution.** Preserve existing applicable owners.
+  For missing instructions use `.specify/extensions/delivery/templates/init/agents.md`.
+  Link verified project commands, checks, ownership, and native Spec Kit entry
+  points. If `.specify/memory/constitution.md` is missing or has Core scaffold
+  placeholders such as `[PROJECT_NAME]` and `[PRINCIPLE_1_NAME]`, use
+  `.specify/extensions/delivery/templates/init/constitution.md` with the installed
+  Core Constitution contract. Include its Sync Impact Report. Use actual
+  project facts and fill ratification dates only after approval.
+- **Governance documentation.** Use the Delivery baselines under
+  `.specify/extensions/delivery/templates/project-docs/` through
+  `governance_template.py list` and `render`. Apply the shared applicability
+  and structure rules. Preserve equivalent existing paths. For the default
+  layout propose `docs/README.md` and `docs/decisions/README.md`. Use verified
+  facts to select the applicable architecture and development baselines,
+  including `development/testing-policy.md`, `development/harness.md`,
+  `development/quality-gates.md`, and the conditional
+  `development/verification-map.md`. Add language conventions only for actual
+  or confirmed languages. Keep template IDs and sections in the published
+  draft, resolve placeholders from project evidence, and surface missing facts
+  without inventing commands or scaffolding empty pages. Use the declared
+  artifact language. Link the owners from the project entry or documentation
+  index. If a project README is needed, include its actual purpose, usage and
+  existing checks that can be verified. Preserve an adopted bilingual pair.
+- **Project settings and ADRs.** Wire verified context files, active host and
+  ADR roots into the applicable project configuration. Use `docs/decisions`
+  for new default layouts and align it with `decision-config.yml` when Decision
+  is installed. The project's ADR policy owns decisions and their approval.
+  Keep existing artifact policy; for a new setup without a policy use
+  `ephemeral`. Explain that `specs/`, `.specify/bugs/`, and Delivery scratch
+  files stay local and ignored under this policy. Keep active work artifacts
+  available until verification and durable knowledge handoff are complete.
+  `tracked` permits sharing the native planning and Bug reports. When Ralph is
+  installed, align its artifact policy
+  with Delivery. Present disagreements or a requested policy switch in the
+  proposal and keep durable project rules and ADRs trackable.
+- **Shared Git rules and host portability.** Use a verified Python 3.11+
+  invocation of `.specify/extensions/delivery/scripts/delivery_git_policy.py
+  preview --artifact-policy <policy>` to propose the exact managed `.gitignore`
+  and `.gitattributes` changes. Pass the exact native `--feature-dir` for
+  `apply` or `check` when available. Check custom Spec paths, ADR roots and
+  required host entries with effective Git rules. Keep the project's verified
+  regeneration policy or propose tracking its required shared entries.
+- **Engineering gate inventory.** Record project's actual native test,
+  formatter, lint, build and review entry points, along with their scope,
+  prerequisites, required/advisory status and observed verification. Relate
+  local checks, hooks and CI through the shared inventory. Preserve existing
+  required checks and approved exceptions. Record absent coverage or tooling
+  as a gap or proposal. Setup does not authorize new hooks, tooling, product
+  changes or remote settings.
+- **Adopted extension configuration.** Apply the shared adoption rules. For
+  an installed, adopted Quality extension, preserve its valid profiles and
+  connect any approved profile, discovery files, `policy_sources` and checks
+  to the verified project definitions. For an installed, adopted Docs Sync
+  capability, preserve the chosen README and projection policies and propose
+  only needed path or configuration fixes. Use the extension's stock settings
+  for newly adopted options unless the project's approved policy differs.
+  In particular, adding project documentation does not make its package or
+  project README check `required`. Without adoption, the proposal contains
+  no Quality or Docs Sync setup. Report an adopted unavailable check using
+  the shared obligation rules.
+- **Other explicit choices.** Preserve an existing GitHub PR template. Offer
+  the packaged fallback only when none exists, and copy it only with explicit
+  approval and `install_pull_request_template: true`. Preserve configured
+  method adapters. Set up a new external method only when the project selects
+  it and its local resources, fixed revision and digests can be verified.
 
 ## 3. Review, apply, and verify
 
-Present the proposed content or diffs, policy choice, and remaining gaps as one
-setup review. Include any required setup commit and its exact paths in that
-review so the user can authorize it alongside the file changes. Show the
-governance baseline used, project-specific replacements, and draft structure
-check for each new owner. Wait for the
-user's actual approval before writing governance,
-configurations, or shared ignore rules. Initialize Git if the approved proposal
-requires it, then verify the approved Git change
-using the Git policy script with `apply --artifact-policy <policy>`. If the
-project already has equivalent shared rules and needs no managed block, use
-`check --artifact-policy <policy>` instead. Resolve any failed Git checks before
-changing the configured policy. Apply the remaining approved changes, using
-the installed Core Constitution contract for its approved content.
+Present the governance drafts, exact paths and configuration diff, owner map,
+coverage inventory, optional capabilities, policy choices and gaps in one
+review. Include any required setup commit and exact paths for authorization.
+Wait for actual approval before writing. Initialize Git only if approved,
+then apply the approved Git policy with `apply --artifact-policy <policy>`,
+or use `check` when the project already has equivalent rules. Apply the
+remaining edits, following Core's contract for approved Constitution content.
 
-Reread the saved Delivery, Ralph, Decision, Quality, and Docs Sync configs.
-Use the shared project-sync verification sequence within this setup review.
-Run the Git policy helper's `check --artifact-policy <policy>` with repeated
-`--shared-path <exact existing project-relative file>` for required shared host
-entries and governing documents. A required entry hidden by an ignore rule,
-unverified host discovery, or a missing required execution capability must not
-be reported as ready. Preserve unused optional capabilities as limitations.
-Confirm the same inputs would produce no further repair; do not write timestamp
-sections or renew an unchanged Constitution merely to mark setup complete.
-Check the two artifact-policy values agree, the Constitution has substantive
-governing principles, approved references resolve, ADR directories agree, and
-applicable Quality Profiles are executable. When the default documentation
-contract is adopted, verify each detected or confirmed language has its
-convention document or a recorded existing owner/reason. Verify configured Docs Sync paths:
-when `project_readme` is not `off`, `readme_docs_root` and each configured
-`readme_paths` entry must resolve; when `package_readme` is not `off`, each
-configured nonempty `package_roots` entry must resolve. Run the installed
-`.specify/extensions/docs-sync/scripts/readme_structure.py` for every configured
-`readme_paths` entry against the configured docs root when those README files
-exist, adding `--base HEAD` when a Git baseline commit exists, and report its
-literal `README_STRUCTURE` and `BLOCKERS` results. Under `required`, a missing
-README or `README_STRUCTURE: blocked` is a setup blocker; under `auto`, report
-it as a gap; under `off`, report not-applicable.
-Verify a Git baseline exists and report pending setup paths that would block
-Ralph's clean entry. Commit only the reviewed setup paths if authorized.
-Verify the selected Git rules match the project policy, the setup paths are ready
-for the intended lane, configured project checks are discoverable, and no
-documentation check is blocked under `required` (gaps under `auto` are reported
-without blocking, and `off` reports not-applicable). Report `PROJECT_SETUP: ready`
-only when those facts hold; otherwise report `PROJECT_SETUP: blocked` with the
-specific remaining files, rules, commands, or decisions. No Delivery Runtime or
-separate readiness state is created.
+Reread saved rules and configuration and follow the shared verification sequence.
+Use `check --artifact-policy <policy>` with repeated `--shared-path <exact existing
+project-relative file>` for required host entries and governing files, including
+any adopted configuration the project requires to share. Verify the native
+command surface, constitution, references, ADR roots and Git policy. Run the
+applicable native checks and adopted Quality or Docs Sync verifiers. Verify that
+the same inputs produce no further repair and keep existing versions and
+ratification dates when the approved content is unchanged. Report the Git
+baseline and any pending setup changes. Commit reviewed paths only if authorized.
 
-Include `DOCUMENTATION_OWNERS` and `GATE_COVERAGE` from the shared project-sync
-reporting contract in the setup result, with actual verification and deferred
-unapproved controls. A documented command, installed host entry or proposed
-checker is not execution evidence. Missing adopted required documentation or
-unavailable existing required checks cannot be reported as ready; unadopted
-optional filenames and recommended future tooling alone do not block setup.
+Report `PROJECT_SETUP: ready` when the applicable setup requirements are met or
+`PROJECT_SETUP: blocked` with the exact unresolved requirement. Include
+`DOCUMENTATION_OWNERS` and `GATE_COVERAGE`, distinguishing actual evidence from
+configured, unverified and deferred checks. An optional extension that the
+project has not adopted is not a blocker. Leave an unavailable adopted required
+check visible as a blocker. Setup does not create a Delivery Run or readiness
+state file.

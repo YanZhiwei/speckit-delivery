@@ -7,6 +7,24 @@
 
 下一版本的变化将在这里记录。
 
+## [0.13.0] - 2026-12-26
+
+### 新增
+
+- Spec Kit 原生只读 hook 在 Plan 前检索适用 ADR，必要时也在 Bug Fix 前检索；Plan 后提示值得记录的长期决策，Tasks 后指出关键验收、契约或 ADR 约束的覆盖缺口。结果返回给当前命令，ADR 提案与接受由显式 Decision 命令处理。
+- 宪法与 `AGENTS.md` 模板纳入单一事实来源、可执行验证、结构化部署与拓扑，以及可交接、可替换、可迁移的维护要求。README 的中英文流程图展示这些实践如何接入原生交付。
+
+### 变更
+
+- `$sd` 委派原生 Spec Kit 规划与实现，或官方 Bug Assess → Fix → Test。小改动直接实施。需要 Story 检查点时，Ralph 可读取原生 `tasks.md` 执行。验证与集成依托项目已有的测试、Git hooks、CI 和 PR/MR。
+- Harness Init／Sync 使用 Delivery 自带的治理模板和项目原生检查，项目采纳后再接入 Quality 或 Docs Sync。已有受管文档沿用模板 ID 和目标路径。
+- 默认 `ephemeral` 忽略 `specs/`、`.specify/bugs/` 和 `.specify/delivery/`。Bug 报告保留在工作区供验证和交接。长期决策沉淀到 ADR，回归证据留在测试与 PR/MR。项目可以选用 `tracked` 共享工件，已有跟踪文件与策略冲突时单独处理。
+- `delivery_check.py` 通过 `sync-adr` 提供只读 ADR 盘点。新 Ralph 配置使用工件策略，升级沿用项目已有配置。
+
+### 移除
+
+- Bundle 停用自定义 Feature、Bugfix、Lightweight Workflow 及其阶段间编排。已有工作可沿用原生工件，通过官方命令继续处理。现有本地文件保留。Bundle 提供官方 Bug 命令和按需使用的 Performance Audit Workflow。
+
 ## [0.12.1] - 2026-12-26
 
 ### 新增

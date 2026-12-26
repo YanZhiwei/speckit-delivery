@@ -26,9 +26,9 @@
 2026-12-16 按固定提交读取 Spec Kit 宪法、Codex justfile/CI、Goose CI/审查指令、
 ArchUnitNET 和 Pydantic Evals。源码与采纳边界见
 [英文调研表](REFERENCE-REVIEW.md#project-governance-harness-and-gate-references)。
-方法归属为[项目校准契约](extensions/delivery/templates/project-sync.md)，以及 Docs Sync
-的[测试策略](extensions/docs-sync/templates/project-docs/development/testing-policy.md)和
-[Harness 基线](extensions/docs-sync/templates/project-docs/development/harness.md)。
+方法归属为[项目校准契约](extensions/delivery/templates/project-sync.md)，以及 Delivery
+的[测试策略](extensions/delivery/templates/project-docs/development/testing-policy.md)和
+[Harness 基线](extensions/delivery/templates/project-docs/development/harness.md)。
 
 借鉴绑定规则到真实测试、非修改检查与修复分离、路径过滤后的稳定必选汇总、固定依赖、
 生成协议检查、安装/平台覆盖与有意义断言。不复制各项目的技术栈、发布/贡献策略，

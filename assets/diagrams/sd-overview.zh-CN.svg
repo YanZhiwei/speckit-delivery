@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 864 616" width="864" height="616" data-generator="fireworks-tech-graph" data-schema-version="1" data-text-metrics="heuristic-v1" data-style-id="1" data-visual-theme="Flat Icon" data-diagram-type="architecture" data-motion-scene="" data-semantic-profile="generic" data-semantic-valid="true" data-quality-profile="showcase" data-max-bends-per-edge="2" data-max-total-bends="8" data-max-route-stretch="1.35" data-max-bridged-crossings="0" data-min-node-gap="40.0" data-min-container-gutter="20.0" data-min-label-clearance="4.0" data-min-segment-length="16.0">
+  <defs>
+    <marker id="arrowA" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#7c3aed"/>
+    </marker>
+    <marker id="arrowB" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#10b981"/>
+    </marker>
+    <marker id="arrowC" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#2563eb"/>
+    </marker>
+    <marker id="arrowE" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#f97316"/>
+    </marker>
+    <marker id="arrowF" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#7c3aed"/>
+    </marker>
+    <marker id="arrowG" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#ef4444"/>
+    </marker>
+    <marker id="arrowH" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#6b7280"/>
+    </marker>
+    <filter id="shadowSoft" x="-20%" y="-20%" width="140%" height="160%">
+      <feDropShadow dx="0" dy="3" stdDeviation="6" flood-color="#0f172a" flood-opacity="0.12"/>
+    </filter>
+    <filter id="shadowGlass" x="-20%" y="-20%" width="140%" height="160%">
+      <feDropShadow dx="0" dy="10" stdDeviation="16" flood-color="#020617" flood-opacity="0.28"/>
+    </filter>
+    <style>
+    text { font-family: 'Helvetica Neue', Helvetica, Arial, 'PingFang SC', 'Microsoft YaHei', 'Microsoft JhengHei', 'SimHei', sans-serif; }
+    .title { font-size: 30px; font-weight: 700; fill: #111827; }
+    .subtitle { font-size: 14px; font-weight: 500; fill: #6b7280; }
+    .section { font-size: 13px; font-weight: 700; fill: #2563eb; letter-spacing: 1.4px; }
+    .section-sub { font-size: 12px; font-weight: 500; fill: #94a3b8; }
+    .node-title { font-weight: 700; fill: #111827; }
+    .node-sub { font-size: 12px; font-weight: 500; fill: #6b7280; }
+    .node-type { font-size: 12px; font-weight: 700; fill: #9ca3af; letter-spacing: 0.08em; }
+    .arrow-label { font-size: 12px; font-weight: 600; fill: #6b7280; }
+    .legend { font-size: 12px; font-weight: 500; fill: #6b7280; }
+    .footnote { font-size: 12px; font-weight: 500; fill: #94a3b8; }
+    .metric-label { font-size: 8.5px; font-weight: 700; fill: #94a3b8; text-transform: uppercase; }
+    .metric-value { font-size: 9.5px; font-weight: 700; fill: #111827; }
+    </style>
+  </defs>
+  <rect data-graph-role="background" width="864.0" height="616.0" fill="#ffffff"/>
+  <text x="432.0" y="56" text-anchor="middle" class="title">Spec Kit Delivery 如何接入第三方仓库</text>
+  <g id="sd-layer" data-graph-role="container" data-container-id="sd-layer" data-semantic-role="boundary" data-graph-bounds="28,84,836,220">
+  <rect data-graph-role="container" x="28.0" y="84.0" width="808.0" height="136.0" rx="16.0" fill="none" stroke="#dbe5f1" stroke-width="1.4" stroke-dasharray="6 5"/>
+  <text x="46.0" y="108.0" class="section">SPEC KIT DELIVERY 补充的能力</text>
+    <rect id="sd-layer-header" data-graph-role="reserved" data-reserved-kind="container-header" x="36" y="90" width="215.38" height="30" fill="none" stroke="none"/>
+  </g>
+  <g id="spec-kit-layer" data-graph-role="container" data-container-id="spec-kit-layer" data-semantic-role="boundary" data-graph-bounds="28,246,836,382">
+  <rect data-graph-role="container" x="28.0" y="246.0" width="808.0" height="136.0" rx="16.0" fill="none" stroke="#dbe5f1" stroke-width="1.4" stroke-dasharray="6 5"/>
+  <text x="46.0" y="270.0" class="section">官方 SPEC KIT</text>
+    <rect id="spec-kit-layer-header" data-graph-role="reserved" data-reserved-kind="container-header" x="36" y="252" width="114.76" height="30" fill="none" stroke="none"/>
+  </g>
+  <g id="project-layer" data-graph-role="container" data-container-id="project-layer" data-semantic-role="boundary" data-graph-bounds="28,414,836,550">
+  <rect data-graph-role="container" x="28.0" y="414.0" width="808.0" height="136.0" rx="16.0" fill="none" stroke="#dbe5f1" stroke-width="1.4" stroke-dasharray="6 5"/>
+  <text x="46.0" y="438.0" class="section">项目仓库负责</text>
+    <rect id="project-layer-header" data-graph-role="reserved" data-reserved-kind="container-header" x="36" y="420" width="108" height="30" fill="none" stroke="none"/>
+  </g>
+  <path id="read-project-context" data-graph-role="edge" data-edge-id="read-project-context" data-source="project-knowledge" data-target="official-commands" data-edge-kind="flow" data-topic-id="" data-flow="read" data-motion-role="" data-motion-stage="" data-motion-order="" data-protocol="" data-via="" data-critical-path-id="" data-critical-hop="" data-critical-hops="" data-critical="false" data-bends="2" data-route-stretch="1.0" data-bridges="" d="M 241,456 L 241,398 L 423,398 L 423,360" fill="none" stroke="#2563eb" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrowC)"/>
+  <path id="verify-change" data-graph-role="edge" data-edge-id="verify-change" data-source="official-commands" data-target="project-checks" data-edge-kind="flow" data-topic-id="" data-flow="write" data-motion-role="" data-motion-stage="" data-motion-order="" data-protocol="" data-via="" data-critical-path-id="" data-critical-hop="" data-critical-hops="" data-critical="false" data-bends="2" data-route-stretch="1.0" data-bridges="" d="M 441,360 L 441,398 L 645,398 L 645,456" fill="none" stroke="#10b981" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrowB)"/>
+  <path id="delegate-commands" data-graph-role="edge" data-edge-id="delegate-commands" data-source="delivery" data-target="official-commands" data-edge-kind="flow" data-topic-id="" data-flow="control" data-motion-role="" data-motion-stage="" data-motion-order="" data-protocol="" data-via="" data-critical-path-id="" data-critical-hop="" data-critical-hops="" data-critical="false" data-bends="0" data-route-stretch="1.0" data-bridges="" d="M 432,198 L 432,288" fill="none" stroke="#7c3aed" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrowA)"/>
+  <g id="node-decision" data-graph-role="node" data-node-id="decision" data-semantic-role="rect" data-motion-role="" data-motion-stage="" data-motion-order="" data-parent="" data-deployment-id="" data-topic-id="" data-span-id="" data-station-order="" data-status="" data-start-ms="" data-duration-ms="" data-parent-span="" data-graph-bounds="50,126,274,198">
+  <rect x="50.0" y="126.0" width="224.0" height="72.0" rx="10.0" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.8"/>
+  <text x="162.0" y="162.0" text-anchor="middle" class="node-title" font-size="18.0">Decision</text>
+  <text x="162.0" y="184.0" text-anchor="middle" class="node-sub">ADR 生命周期 · 只读钩子</text>
+  </g>
+  <g id="node-delivery" data-graph-role="node" data-node-id="delivery" data-semantic-role="rect" data-motion-role="" data-motion-stage="" data-motion-order="" data-parent="" data-deployment-id="" data-topic-id="" data-span-id="" data-station-order="" data-status="" data-start-ms="" data-duration-ms="" data-parent-span="" data-graph-bounds="320,126,544,198">
+  <rect x="320.0" y="126.0" width="224.0" height="72.0" rx="10.0" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8"/>
+  <text x="432.0" y="162.0" text-anchor="middle" class="node-title" font-size="18.0">Delivery · $sd</text>
+  <text x="432.0" y="184.0" text-anchor="middle" class="node-sub">Harness Init / Sync</text>
+  </g>
+  <g id="node-optional" data-graph-role="node" data-node-id="optional" data-semantic-role="rect" data-motion-role="" data-motion-stage="" data-motion-order="" data-parent="" data-deployment-id="" data-topic-id="" data-span-id="" data-station-order="" data-status="" data-start-ms="" data-duration-ms="" data-parent-span="" data-graph-bounds="590,126,814,198">
+  <rect x="590.0" y="126.0" width="224.0" height="72.0" rx="10.0" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.8"/>
+  <text x="702.0" y="162.0" text-anchor="middle" class="node-title" font-size="18.0">可选扩展</text>
+  <text x="702.0" y="184.0" text-anchor="middle" class="node-sub">Ralph · 其他按需采纳的扩展</text>
+  </g>
+  <g id="node-official-commands" data-graph-role="node" data-node-id="official-commands" data-semantic-role="rect" data-motion-role="" data-motion-stage="" data-motion-order="" data-parent="" data-deployment-id="" data-topic-id="" data-span-id="" data-station-order="" data-status="" data-start-ms="" data-duration-ms="" data-parent-span="" data-graph-bounds="50,288,814,360">
+  <rect x="50.0" y="288.0" width="764.0" height="72.0" rx="10.0" fill="#f5f3ff" stroke="#8b5cf6" stroke-width="1.8"/>
+  <text x="432.0" y="324.0" text-anchor="middle" class="node-title" font-size="17.0">Specify → Plan → Tasks → Implement │ Bug Assess → Fix → Test</text>
+  <text x="432.0" y="346.0" text-anchor="middle" class="node-sub">工作文件默认留在本地 · specs/ · .specify/bugs/</text>
+  </g>
+  <g id="node-project-knowledge" data-graph-role="node" data-node-id="project-knowledge" data-semantic-role="rect" data-motion-role="" data-motion-stage="" data-motion-order="" data-parent="" data-deployment-id="" data-topic-id="" data-span-id="" data-station-order="" data-status="" data-start-ms="" data-duration-ms="" data-parent-span="" data-graph-bounds="50,456,432,528">
+  <rect x="50.0" y="456.0" width="382.0" height="72.0" rx="10.0" fill="#ecfdf5" stroke="#10b981" stroke-width="1.8"/>
+  <text x="241.0" y="492.0" text-anchor="middle" class="node-title" font-size="18.0">项目规则、文档和决策</text>
+  <text x="241.0" y="514.0" text-anchor="middle" class="node-sub">AGENTS.md · 项目宪法 · docs/ · Git 跟踪的 ADR</text>
+  </g>
+  <g id="node-project-checks" data-graph-role="node" data-node-id="project-checks" data-semantic-role="rect" data-motion-role="" data-motion-stage="" data-motion-order="" data-parent="" data-deployment-id="" data-topic-id="" data-span-id="" data-station-order="" data-status="" data-start-ms="" data-duration-ms="" data-parent-span="" data-graph-bounds="476,456,814,528">
+  <rect x="476.0" y="456.0" width="338.0" height="72.0" rx="10.0" fill="#ecfdf5" stroke="#10b981" stroke-width="1.8"/>
+  <text x="645.0" y="492.0" text-anchor="middle" class="node-title" font-size="18.0">项目检查 → PR/MR</text>
+  <text x="645.0" y="514.0" text-anchor="middle" class="node-sub">测试 · Git hooks · CI</text>
+  </g>
+  <g id="legend" data-graph-role="legend">
+    <rect id="legend-zone" data-graph-role="reserved" data-reserved-kind="legend" x="40" y="561" width="646.64" height="46" rx="10" fill="none" stroke="none"/>
+    <line data-graph-role="decoration" x1="50.0" y1="575.0" x2="80.0" y2="575.0" stroke="#7c3aed" stroke-width="2.4" marker-end="url(#arrowA)"/>
+    <text data-graph-role="decoration" x="90.0" y="579.0" class="legend">$sd 委派给官方命令</text>
+    <line data-graph-role="decoration" x1="227.2" y1="575.0" x2="257.2" y2="575.0" stroke="#2563eb" stroke-width="2.4" marker-end="url(#arrowC)"/>
+    <text data-graph-role="decoration" x="267.2" y="579.0" class="legend">为 Plan／适用的 Fix 提供只读上下文，不授予审批</text>
+    <line data-graph-role="decoration" x1="566.6399999999999" y1="575.0" x2="596.6399999999999" y2="575.0" stroke="#10b981" stroke-width="2.4" marker-end="url(#arrowB)"/>
+    <text data-graph-role="decoration" x="606.6399999999999" y="579.0" class="legend">验证并集成</text>
+  </g>
+</svg>

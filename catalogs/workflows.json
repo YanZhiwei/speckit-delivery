@@ -1,102 +1,15 @@
 {
   "schema_version": "1.0",
   "updated_at": "2026-11-04T00:00:00Z",
-  "catalog_url": "https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.12.1/catalogs/workflows.json",
+  "catalog_url": "https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.13.0/catalogs/workflows.json",
   "workflows": {
-    "feature-delivery": {
-      "id": "feature-delivery",
-      "name": "Spec Kit Feature Delivery",
-      "description": "Native Spec Kit Feature delivery with project context, Spec/Plan/Tasks gates, verified Story commits, one independent Review, and optional ADR closeout.",
-      "author": "Yan Zhiwei",
-      "version": "0.12.1",
-      "url": "https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.12.1/workflows/feature-delivery/workflow.yml",
-      "repository": "https://github.com/YanZhiwei/speckit-delivery",
-      "license": "MIT",
-      "requires": {
-        "speckit_version": ">=1.2.3",
-        "integrations": {
-          "any": [
-            "codex",
-            "claude",
-            "copilot",
-            "gemini",
-            "opencode",
-            "cursor-agent",
-            "generic"
-          ]
-        }
-      },
-      "tags": [
-        "sdd",
-        "feature",
-        "delivery"
-      ]
-    },
-    "bugfix-delivery": {
-      "id": "bugfix-delivery",
-      "name": "Spec Kit Bugfix Delivery",
-      "description": "Official Bug assessment, bounded repair and regression validation, one independent Review on the committed candidate, and PR readiness.",
-      "author": "Yan Zhiwei",
-      "version": "0.12.1",
-      "url": "https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.12.1/workflows/bugfix-delivery/workflow.yml",
-      "repository": "https://github.com/YanZhiwei/speckit-delivery",
-      "license": "MIT",
-      "requires": {
-        "speckit_version": ">=1.2.3",
-        "integrations": {
-          "any": [
-            "codex",
-            "claude",
-            "copilot",
-            "gemini",
-            "opencode",
-            "cursor-agent",
-            "generic"
-          ]
-        }
-      },
-      "tags": [
-        "sdd",
-        "bugfix",
-        "delivery"
-      ]
-    },
-    "lightweight-delivery": {
-      "id": "lightweight-delivery",
-      "name": "Spec Kit Lightweight Delivery",
-      "description": "Bounded mechanical or behavior-preserving changes with actual project checks and PR-owned Review by default.",
-      "author": "Yan Zhiwei",
-      "version": "0.12.1",
-      "url": "https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.12.1/workflows/lightweight-delivery/workflow.yml",
-      "repository": "https://github.com/YanZhiwei/speckit-delivery",
-      "license": "MIT",
-      "requires": {
-        "speckit_version": ">=1.2.3",
-        "integrations": {
-          "any": [
-            "codex",
-            "claude",
-            "copilot",
-            "gemini",
-            "opencode",
-            "cursor-agent",
-            "generic"
-          ]
-        }
-      },
-      "tags": [
-        "small-change",
-        "lightweight",
-        "delivery"
-      ]
-    },
     "performance-audit": {
       "id": "performance-audit",
       "name": "Spec Kit Delivery Performance Audit",
       "description": "Read-only measurement and bottleneck analysis for CI, Actions, and Delivery runs.",
       "author": "Yan Zhiwei",
-      "version": "0.12.1",
-      "url": "https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.12.1/workflows/performance-audit/workflow.yml",
+      "version": "0.13.0",
+      "url": "https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.13.0/workflows/performance-audit/workflow.yml",
       "repository": "https://github.com/YanZhiwei/speckit-delivery",
       "license": "MIT",
       "requires": {

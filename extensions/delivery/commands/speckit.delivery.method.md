@@ -10,8 +10,9 @@ description: "Apply a configured design, diagnosis/testing, or review method wit
 $ARGUMENTS
 ```
 
-Accept `phase=design|diagnose|review`, explicit lane/run/scope, and the owner's
-exact packet paths or preserved excerpts. The design phase also needs its actual
+Accept `phase=design|diagnose|review`, the explicit scope, and the owner's
+exact source paths or preserved excerpts. Reuse a supplied run identity when
+relevant; a standalone invocation uses the owning work's native artifacts. The design phase also needs its actual
 approved-plan path (or the explicitly supplied plan draft for a fresh
 walkthrough). This helper runs inside an existing phase, not as another approval,
 execution queue, or repair loop. It returns analysis to the owner without writing

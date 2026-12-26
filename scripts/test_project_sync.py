@@ -20,6 +20,17 @@ GOVERNANCE = ROOT / "extensions/delivery/scripts/governance_template.py"
 
 
 class SharedProjectPathsTest(unittest.TestCase):
+    BUG_REPORTS = (
+        ".specify/bugs/retry-fix/assessment.md",
+        ".specify/bugs/retry-fix/fix.md",
+        ".specify/bugs/retry-fix/test.md",
+    )
+    SPEC_ARTIFACTS = (
+        "specs/001-probe/spec.md",
+        "specs/001-probe/plan.md",
+        "specs/001-probe/tasks.md",
+    )
+
     def setUp(self) -> None:
         temporary = tempfile.TemporaryDirectory(prefix="sd-project-sync-")
         self.addCleanup(temporary.cleanup)
@@ -56,6 +67,18 @@ class SharedProjectPathsTest(unittest.TestCase):
     def check(self, *paths: str, expected: int = 0) -> subprocess.CompletedProcess[str]:
         arguments = [item for path in paths for item in ("--shared-path", path)]
         return self.invoke("check", "--artifact-policy", "tracked", *arguments, expected=expected)
+
+    def check_policy(self, policy: str, *paths: str, expected: int = 0) -> subprocess.CompletedProcess[str]:
+        arguments = [item for path in paths for item in ("--shared-path", path)]
+        return self.invoke("check", "--artifact-policy", policy, *arguments, expected=expected)
+
+    def ignored_paths(self, *paths: str) -> set[str]:
+        result = subprocess.run(
+            ["git", "check-ignore", "--no-index", "--", *paths],
+            cwd=self.root, env=self.env, capture_output=True, text=True, encoding="utf-8",
+        )
+        self.assertIn(result.returncode, (0, 1), result.stderr)
+        return set(result.stdout.splitlines())
 
     def snapshot(self) -> dict[str, bytes]:
         return {path.relative_to(self.root).as_posix(): path.read_bytes()
@@ -149,19 +172,133 @@ class SharedProjectPathsTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual((clone / self.entry).read_bytes(), (self.root / self.entry).read_bytes())
 
+    def test_ephemeral_policy_ignores_bug_reports_and_specs_without_touching_local_files(self) -> None:
+        artifacts = {
+            **{path: f"# {path}\n" for path in self.BUG_REPORTS + self.SPEC_ARTIFACTS},
+            "local/notes.md": "# Local notes\n",
+        }
+        for path, content in artifacts.items():
+            self.write(path, content)
+        ignore = self.root / ".gitignore"
+        local_rule = b"/custom-local/\n"
+        ignore.write_bytes(ignore.read_bytes() + local_rule)
+        original = {path: (self.root / path).read_bytes() for path in artifacts}
+        before_ignore = ignore.read_bytes()
+        before_attributes = (self.root / ".gitattributes").read_bytes()
+
+        preview = self.invoke("preview", "--artifact-policy", "ephemeral")
+        self.assertIn("+/.specify/bugs/", preview.stdout)
+        self.assertIn("+/specs/", preview.stdout)
+        self.assertEqual(ignore.read_bytes(), before_ignore)
+        self.assertEqual((self.root / ".gitattributes").read_bytes(), before_attributes)
+        second_preview = self.invoke("preview", "--artifact-policy", "ephemeral")
+        self.assertEqual(preview.stdout, second_preview.stdout)
+
+        self.invoke("apply", "--artifact-policy", "ephemeral")
+        ephemeral_ignore = ignore.read_bytes()
+        ephemeral_attributes = (self.root / ".gitattributes").read_bytes()
+        self.assertIn(local_rule, ephemeral_ignore)
+        self.assertEqual(
+            self.ignored_paths(*self.BUG_REPORTS, *self.SPEC_ARTIFACTS),
+            set(self.BUG_REPORTS + self.SPEC_ARTIFACTS),
+        )
+        for path, content in original.items():
+            self.assertEqual((self.root / path).read_bytes(), content)
+
+        self.invoke("apply", "--artifact-policy", "ephemeral")
+        self.assertEqual(ignore.read_bytes(), ephemeral_ignore)
+        self.assertEqual((self.root / ".gitattributes").read_bytes(), ephemeral_attributes)
+        for path, content in original.items():
+            self.assertEqual((self.root / path).read_bytes(), content)
+
+        self.check_policy("ephemeral")
+        self.assertEqual(ignore.read_bytes(), ephemeral_ignore)
+        self.assertEqual((self.root / ".gitattributes").read_bytes(), ephemeral_attributes)
+        self.assertEqual(
+            self.ignored_paths(*self.BUG_REPORTS, *self.SPEC_ARTIFACTS),
+            set(self.BUG_REPORTS + self.SPEC_ARTIFACTS),
+        )
+        for path, content in original.items():
+            self.assertEqual((self.root / path).read_bytes(), content)
+
+    def test_tracked_policy_removes_bug_ignore_and_allows_tracking(self) -> None:
+        for path in self.BUG_REPORTS + self.SPEC_ARTIFACTS:
+            self.write(path, f"# {path}\n")
+        self.invoke("apply", "--artifact-policy", "ephemeral")
+        self.assertEqual(
+            self.ignored_paths(*self.BUG_REPORTS, *self.SPEC_ARTIFACTS),
+            set(self.BUG_REPORTS + self.SPEC_ARTIFACTS),
+        )
+
+        self.invoke("apply", "--artifact-policy", "tracked")
+        self.assertEqual(self.ignored_paths(*self.BUG_REPORTS, *self.SPEC_ARTIFACTS), set())
+        self.git("add", "--", *self.BUG_REPORTS)
+        tracked = set(self.git("ls-files", "--", *self.BUG_REPORTS).stdout.splitlines())
+        self.assertEqual(tracked, set(self.BUG_REPORTS))
+        self.check_policy("tracked", *self.BUG_REPORTS)
+
+    def test_ephemeral_policy_rejects_tracked_bugs_without_edits(self) -> None:
+        for path in self.BUG_REPORTS:
+            self.write(path, f"# {path}\n")
+        self.git("add", "--", *self.BUG_REPORTS)
+        self.git("commit", "--quiet", "-m", "existing Bug reports")
+        ignore = self.root / ".gitignore"
+        attributes = self.root / ".gitattributes"
+        index = self.root / ".git/index"
+        before = self.snapshot()
+        before_ignore = ignore.read_bytes()
+        before_attributes = attributes.read_bytes()
+        before_index = index.read_bytes()
+        for action in ("preview", "apply", "check"):
+            with self.subTest(action=action):
+                result = self.invoke(action, "--artifact-policy", "ephemeral", expected=1)
+                self.assertIn("Already tracked under a local-only rule:", result.stderr)
+                for path in self.BUG_REPORTS:
+                    self.assertIn(path, result.stderr)
+                self.assertEqual(self.snapshot(), before)
+                self.assertEqual(ignore.read_bytes(), before_ignore)
+                self.assertEqual(attributes.read_bytes(), before_attributes)
+                self.assertEqual(index.read_bytes(), before_index)
+
+    def test_custom_adr_roots_remain_trackable_and_specify_is_not_blanket_ignored(self) -> None:
+        adrs = (
+            "docs/adr/0001-custom-root.md",
+            ".specify/adr/0002-custom-root.md",
+        )
+        for path in adrs:
+            self.write(path, "# ADR\n\nStatus: accepted\n")
+        self.write(self.BUG_REPORTS[0], "# Bug assessment\n")
+        for policy in ("ephemeral", "tracked"):
+            with self.subTest(policy=policy):
+                self.invoke("apply", "--artifact-policy", policy)
+                self.assertEqual(self.ignored_paths(*adrs), set())
+                self.check_policy(policy, *adrs)
+                if policy == "ephemeral":
+                    self.assertEqual(self.ignored_paths(self.BUG_REPORTS[0]), {self.BUG_REPORTS[0]})
+                    self.git("add", "--", *adrs)
+                else:
+                    self.assertEqual(self.ignored_paths(self.BUG_REPORTS[0]), set())
+                self.assertEqual(
+                    set(self.git("ls-files", "--", *adrs).stdout.splitlines()), set(adrs)
+                )
+
 
 class GovernanceTemplateTest(unittest.TestCase):
     def setUp(self) -> None:
         temporary = tempfile.TemporaryDirectory(prefix="sd-governance-")
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
-        extensions = self.root / ".specify/extensions"
-        self.helper = extensions / "delivery/scripts/governance_template.py"
+        self.extensions = self.root / ".specify/extensions"
+        self.helper = self.extensions / "delivery/scripts/governance_template.py"
         self.helper.parent.mkdir(parents=True)
         shutil.copyfile(GOVERNANCE, self.helper)
-        shutil.copytree(ROOT / "extensions/delivery/templates/init", extensions / "delivery/templates/init")
-        shutil.copytree(ROOT / "extensions/docs-sync/templates/project-docs",
-                        extensions / "docs-sync/templates/project-docs")
+        shutil.copytree(ROOT / "extensions/delivery/templates/init",
+                        self.extensions / "delivery/templates/init")
+        shutil.copytree(ROOT / "extensions/delivery/templates/project-docs",
+                        self.extensions / "delivery/templates/project-docs")
+        # Delivery owns the governance baselines; no Docs Sync extension is copied
+        # into this minimal fixture.
+        self.assertFalse((self.extensions / "docs-sync").exists())
         self.templates = {entry["template"]: entry for entry in self.run_helper("list")}
 
     def run_helper(self, *arguments: str, expected: int = 0):
@@ -195,9 +332,17 @@ class GovernanceTemplateTest(unittest.TestCase):
 
     def test_every_packaged_template_accepts_a_filled_project_draft(self) -> None:
         paths = {entry["default_path"] for entry in self.templates.values()}
-        expected_docs = {"docs/" + path.relative_to(ROOT / "extensions/docs-sync/templates/project-docs").as_posix()
-                         for path in (ROOT / "extensions/docs-sync/templates/project-docs").rglob("*.md")}
+        project_docs = ROOT / "extensions/delivery/templates/project-docs"
+        expected_docs = {"docs/" + path.relative_to(project_docs).as_posix()
+                         for path in project_docs.rglob("*.md")}
         self.assertEqual(paths, {"AGENTS.md", ".specify/memory/constitution.md"} | expected_docs)
+        for name, entry in self.templates.items():
+            self.assertTrue(
+                Path(entry["source"]).resolve().is_relative_to(
+                    (self.extensions / "delivery").resolve()
+                ),
+                entry["source"],
+            )
         for name in self.templates:
             with self.subTest(template=name):
                 facts = self.root / "facts.json"

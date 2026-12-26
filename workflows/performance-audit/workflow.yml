@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: "performance-audit"
   name: "Spec Kit Delivery Performance Audit"
-  version: "0.12.1"
+  version: "0.13.0"
   author: "Yan Zhiwei"
   description: "Read-only measurement and bottleneck analysis for CI, Actions, and Delivery runs."
 
@@ -33,8 +33,8 @@ steps:
       args: >-
         observation_window={{ inputs.observation_window }}
         {{ inputs.scope }}
-        This is a read-only performance audit. Do not initialize a delivery run,
-        create a Feature or task queue, edit files, create branches, dispatch
-        implementation/review agents, or infer approval for a follow-up change.
-        Return the required SD_AUDIT machine summary and distinguish measured
-        facts from hypotheses.
+        This is a read-only performance audit. Do not create Feature or Bug
+        records, queues, files, or branches, dispatch implementation or review
+        agents, or start the recommended follow-up. Return the SD_AUDIT summary
+        required by speckit.delivery.audit and distinguish measured facts from
+        hypotheses.

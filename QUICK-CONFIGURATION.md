@@ -5,8 +5,10 @@ mixed-language and multi-module projects without assuming a repository layout
 or package manager.
 
 The rule is simple: every standard needs **pre-edit guidance, post-edit
-verification, and honest results before readiness**. `.specify/` may be Git-ignored;
-ADRs, native tool configuration, and CI remain tracked by the project.
+verification, and honest results before readiness**. `.specify/` may be Git-ignored
+(under the default `ephemeral` policy, official Bug reports under `.specify/bugs/`
+stay local during work); ADRs, native tool configuration, and CI remain tracked by
+the project.
 
 ## Guided bootstrap
 
@@ -133,11 +135,13 @@ enabled.
 
 ## 0.1 Recommended governance layout
 
-New projects initialized by `speckit.delivery.init` start from the packaged
-`AGENTS.md`, Constitution, and documentation-rule baselines. Keep durable,
-human-and-agent-readable rules in `docs/`; keep executable rules in native
-language tools. Existing projects preserve their own verified paths and
-configurations.
+New projects initialized by `speckit.delivery.init` start from the `AGENTS.md`,
+Constitution, and documentation-rule baselines packaged with Delivery. Keep
+durable, human-and-agent-readable rules in `docs/`; keep executable rules in
+native language tools. Existing projects preserve their own verified paths and
+configurations. Init uses project-owned native checks and does not require
+Quality or Docs Sync; only installed and explicitly adopted extensions supply
+profile or README structure validation.
 
 ```text
 AGENTS.md                              # entry, scope, workflow, docs and quality links
@@ -184,38 +188,51 @@ C#/.NET, Go, Java, and Rust; initialization includes only matching languages.
 
 ## 1. Install extensions and workflows
 
-Run this in the target repository root. Replace `$delivery` with the local path
-to this repository; use a catalog or zip installation after publishing.
+Run this in the target repository root after official Spec Kit initialization.
+Replace `$delivery` with the local path to this repository. Install Delivery
+and Decision for the core Harness.
 
 ```powershell
 $delivery = 'D:\Repos\Github\speckit-delivery'
 
+specify extension add --dev "$delivery\extensions\delivery"
 specify extension add --dev "$delivery\extensions\decision"
+```
+
+Run only the optional installations the project needs. Ralph supports Story
+execution and the official Bug extension provides Assess, Fix, and Test.
+
+```powershell
 specify extension add --dev "$delivery\extensions\ralph"
+specify extension add bug
 specify extension add --dev "$delivery\extensions\review"
 specify extension add --dev "$delivery\extensions\simplify"
 specify extension add --dev "$delivery\extensions\quality"
 specify extension add --dev "$delivery\extensions\docs-sync"
 specify extension add --dev "$delivery\extensions\diagram"
-specify extension add --dev "$delivery\extensions\delivery"
 
-specify workflow add --dev "$delivery\workflows\feature-delivery\workflow.yml"
-specify workflow add --dev "$delivery\workflows\bugfix-delivery\workflow.yml"
-specify workflow add --dev "$delivery\workflows\lightweight-delivery\workflow.yml"
+specify workflow add --dev "$delivery\workflows\performance-audit\workflow.yml"
 ```
 
+The version-pinned Bundle remains the full composition and no separate core
+Bundle is published. Harness Init/Sync use Delivery's packaged governance
+baselines and project-native checks, so missing optional Quality or Docs Sync
+extensions do not block them; integration with those extensions happens only
+when installed and explicitly adopted or configured.
+
 When upgrading, add `--force` for changed extensions. Verify with `specify
-extension list` and `specify workflow list`; verify Quality, Delivery and Review
-commands against their installed manifests rather than a historical count. Delivery also installs
-the read-only `extensions/delivery/scripts/delivery_check.py` helper used by
-native workflow checks.
+extension list` and `specify workflow list`; verify Quality, Delivery, and Docs
+Sync commands against their installed manifests rather than a historical count.
+Delivery also installs the read-only
+`extensions/delivery/scripts/delivery_check.py` helper, retained only for
+project-wide ADR inventory (`sync-adr`) and synchronization reporting.
 
 ### Upgrade the Bundle from catalogs
 
 Released versions pin every catalog to a tag; never mix components from different tags:
 
 ```powershell
-$base = 'https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.12.1/catalogs'
+$base = 'https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.13.0/catalogs'
 specify extension catalog remove speckit-delivery
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
 specify workflow catalog remove 0
@@ -231,64 +248,84 @@ workflow catalog list` shows the old source index; the example assumes all three
 catalogs are named `speckit-delivery` and the Workflow source is index `0`, so
 substitute the actual index and keep unrelated sources. Afterwards verify the
 Bundle version, project configuration, core customizations, and the `/sd` entry.
+If `specify workflow list` still shows `feature-delivery`, `bugfix-delivery`, or
+`lightweight-delivery` from an older install, use `specify workflow disable <id>`
+for each leftover you want to retire. Keep its existing run files and native
+artifacts if you need the history.
 
-## 1.1 Native Workflow run state and read-only checks
+## 1.1 Default delegation, Performance Audit, and ADR inventory
 
-For automated direct Workflow calls, use the installed non-interactive launcher:
+Default `$sd` delivery runs no custom SD Workflow and creates no SD Workflow state,
+`delivery_run`, or Review report. In the current host and session it delegates to
+official Specify → Clarify (when needed) → Plan → Tasks → Implement or official
+Bug Assess → Fix → Test on demand, and applies small bounded edits directly.
+Under the default `ephemeral` policy, official Bug reports remain local during
+work and are not deleted automatically. Optional Ralph can replace Implement on
+real native tasks with Story checks and local commits; Harness init/sync stay
+setup operations. Tests, hooks, Ruff, pre-commit, CI, and PR/MR remain
+project-owned.
+
+The included Performance Audit workflow is standalone and read-only. For
+automated direct calls, use the installed non-interactive launcher:
 
 ```bash
-python .specify/extensions/delivery/scripts/delivery_workflow.py run feature-delivery --input delivery_run=first-feature --input 'spec=Add an audit trail'
+python .specify/extensions/delivery/scripts/delivery_workflow.py run performance-audit --input scope="Analyze CI and SD latency" --input observation_window="current repository records"
 ```
 
 The launcher forwards Workflow options and supplies non-interactive stdin, so
-Spec Kit pauses at an unanswered gate. Use `specify workflow resume <engine-run>`
-in a live operator terminal to review and enter a choice. Keep the native engine
-run ID; do not start another Workflow over a paused or failed run.
-
-Native Workflows use Spec Kit Workflow RunState for progress, gates, and resume.
-Native Spec/Plan/Tasks, official Bug reports, the Review report at
-`.specify/delivery/<delivery_run>/review.md`, Git history, project checks, and
-the actual code own the facts. `delivery_run` is only an explicit local
-scratch/report directory; it is not a phase record or delivery state.
+Spec Kit pauses at an unanswered gate. Use `specify workflow status <engine-run>`
+and `specify workflow resume <engine-run>` in a live operator terminal to review
+and enter a choice. Keep the native engine run ID; do not start another Workflow
+over a paused or failed run. Older Runtime or custom Workflow runs are not
+migrated; leftover installed custom workflows can be retired manually without
+deleting artifacts.
 
 Read-only shell checks live at
 `.specify/extensions/delivery/scripts/delivery_check.py` (Python 3.11+ and Git).
-They validate exact report verdicts/reviewed head, clean committed candidate and
-target, ADR scope, Bug report fields, and review policy; they write no state,
-tickets, approvals, or caches and make no semantic judgment. Actual project
-hooks, Ruff, pre-commit, and CI own mechanical checks; report only executed and
-observed results. This distribution has no Delivery Runtime; older Runtime runs
-cannot be resumed here—start a new native flow without migrating approvals or
-evidence.
+The helper retains only project-wide ADR inventory and synchronization reporting:
 
-`/sd` maps to native workflow inspection and optional PR observation:
-
-```text
-/sd help
-/sd status [run]
-/sd resume <run>
-/sd pr <run>
+```bash
+python .specify/extensions/delivery/scripts/delivery_check.py sync-adr --json
 ```
+
+It reports scanned/healthy/issue/untracked counts and each issue path with its
+reason, writes no state, tickets, approvals, or caches, and makes no semantic
+judgment. Confirmed repairs route through Decision Check or Finalize after actual
+user approval. It does not validate delivery or Review reports, candidates, Bug
+report fields, or review policy. `/sd sync adr [mode=apply]` exposes the same
+inventory; `/sd help` summarizes installed entries and safe next actions.
+
+Actual project hooks, Ruff, pre-commit, and CI own mechanical checks; report only
+executed and observed results. This distribution has no Delivery Runtime; older
+Runtime runs cannot be resumed here—start with official Spec Kit commands without
+migrating approvals or evidence.
 
 ## 2. Initialize project governance
 
 Run `speckit.delivery.init` through the active host, for example
 `$speckit-delivery-init` in Codex Skills mode. Review the proposed changes to
-`AGENTS.md`, the project Constitution, documentation rules and Docs Sync
-configuration, shared Git rules, and Delivery, Decision, Ralph, and Quality
-configuration together. New projects start from the packaged governance and
-docs baselines, including only the language conventions for detected or
-confirmed languages; existing project files and explicit configuration are
-preserved.
-Setup applies approved changes and verifies Git, Quality Profiles, and README
-structure before reporting `PROJECT_SETUP: ready`.
+`AGENTS.md`, the project Constitution, documentation rules, shared Git rules,
+and Delivery, Decision, and Ralph configuration together. New projects start
+from the governance and docs baselines packaged with Delivery, including only
+the language conventions for detected or confirmed languages; existing project
+files and explicit configuration are preserved. Init uses project-owned native
+checks, hooks, and CI directly. Quality and Docs Sync are optional: their
+profiles, configuration, or README structure checks are inspected, proposed, or
+verified only when the extension is installed and explicitly adopted or
+configured. Missing optional extensions do not block setup; an explicitly
+adopted required check stays required and reports a gap when its executable is
+missing.
+Setup applies approved changes and verifies Git, the governing documents, and
+the adopted native or extension checks before reporting `PROJECT_SETUP: ready`.
 Init uses the shared [project reconciliation contract](extensions/delivery/templates/project-sync.md)
 within its single review. For existing governance or after a controlled upgrade,
 invoke `speckit.delivery.sync mode=check target=all` (`/sd sync` in OpenCode).
 Use `mode=apply` for exact reviewed repairs; `target=sdd|harness` narrows scope.
 Sync preserves project choices, separates new tooling/CI/remote-policy proposals,
-and does not create a Run. Shared host commands are not caches; verify required
-files with `delivery_git_policy.py check --artifact-policy <policy>` and repeated
+and does not create a Run; previously installed managed documents reconcile
+idempotently against the preserved template IDs and owner paths. Shared host
+commands are not caches; verify required files with
+`delivery_git_policy.py check --artifact-policy <policy>` and repeated
 `--shared-path <exact existing file>` arguments. See the
 [Sync contract and outputs](extensions/delivery/README.md#project-governance-and-harness-maintenance).
 `DOCUMENTATION_OWNERS` reports existing/equivalent/adopted pages and omitted
@@ -297,7 +334,7 @@ proposed controls from actual execution. Preserve existing paths and required
 checks. New architecture/API/security checks need verified native mechanisms and
 approval; no unadopted default page or proposed tool is an automatic blocker.
 
-README authoring uses one [content contract](extensions/docs-sync/templates/readme-contract.md)
+When Docs Sync is installed and adopted, README authoring uses one [content contract](extensions/docs-sync/templates/readme-contract.md)
 and its [English](extensions/docs-sync/templates/readme.md) /
 [Chinese](extensions/docs-sync/templates/readme.zh-CN.md) template. Keep the
 introduction, background/problem, minimal user path and developer entry useful
@@ -312,13 +349,27 @@ views and real redacted captures for interfaces. Replace/remove template
 placeholders, keep bilingual topology aligned and report `VISUALS`; missing
 optional pictures alone is not a blocker, and rendering is never installed implicitly.
 
-New projects default to `ephemeral`. Request `artifact_policy=tracked` during
-setup to share Spec, Plan, Tasks, and run working files in Git. Existing projects
-retain their configured policy. A later switch requires explicit approval and
-resolution of any historically tracked paths. The `ephemeral` rules target
-`specs/` and specific SD working artifacts, leaving configuration, workflows,
-and ADRs trackable. Both modes ignore workflow ledgers; `delivery_run` scratch
-documents such as `context.md` and `review.md` follow the selected policy.
+New projects default to `ephemeral`; `.specify/bugs/` is ignored like `specs/`,
+and `.specify/delivery/` remains local, while configuration, workflows, and ADRs
+stay trackable. Request `artifact_policy=tracked` during setup to share Spec,
+Plan, Tasks, official Bug reports, and working files in Git. Existing projects
+retain their configured policy; explicit `tracked` remains supported, files
+already tracked are preserved, and applying `ephemeral` rejects paths already
+tracked under a local-only rule instead of untracking them. A later switch
+requires explicit approval and resolution of any historically tracked paths.
+
+Under default `ephemeral`, official Bug `assessment.md`, `fix.md`, and `test.md`
+reports remain local during work and are not deleted automatically; they are not
+required in the PR/MR. Long-term design truth lives in ADRs, with project rules
+in the Constitution, public behavior in docs, regression in tests, and actual
+checks plus the outcome in the same PR/MR; ADRs are not the only evidence, and
+not every defect requires an ADR. Before cleaning up local reports, translate
+any actual impacted ADR explanation or decision through the existing Decision
+lifecycle and project decision authority; proposals and acceptance are not
+automatic. Resume and cross-worktree workers need the same local reports or an
+approved transfer, and durable links must not depend on ignored paths. Old
+`.specify/delivery/<run>/` files from earlier custom workflows remain local and
+are not migrated or deleted automatically.
 
 `method_adapters` in `delivery-config.yml` defaults every phase to `builtin`, so
 no external skill is required. Only select `skill` for a project-reviewed local
@@ -328,7 +379,8 @@ authority. See the [method contract](extensions/delivery/templates/method-adapte
 
 ## 3. Configure Quality Profiles
 
-Create `.specify/extensions/quality/quality-config.yml`:
+When the Quality extension is installed and its profile configuration is
+adopted, create or review `.specify/extensions/quality/quality-config.yml`:
 
 ```yaml
 schema_version: "1.0"
@@ -403,7 +455,6 @@ context_files: [AGENTS.md, docs/README.md, docs/architecture/repository-map.md]
 context_files: [AGENTS.md, .specify/memory/constitution.md, docs/README.md, docs/development/quality-gates.md]
 adr_directories: [docs/decisions]
 docs_sync: auto
-lightweight_review: pr
 pull_request_template: null
 install_pull_request_template: false
 ```
@@ -432,8 +483,9 @@ Conversely, do not rely only on review to find type errors or complexity issues.
 
 ## 5. Configure Hooks: fast feedback, not closure gates
 
-Hooks provide early feedback. Actual project checks, one independent Review
-report, and PR CI own closure; hooks are not a separate ledger.
+Hooks provide early feedback. Actual project checks and PR CI own closure;
+explicit standalone Review and Quality remain opt-in, and hooks are not a separate
+ledger.
 
 ### Node / Husky example
 
@@ -486,34 +538,39 @@ Validate one real small change in this order:
 ```text
 1. specify extension list / specify workflow list
 2. speckit.delivery.init (or sync mode=check) for project governance
-3. Make one real small change and run the affected project checks
-4. Run the lane Workflow (Feature, Bugfix, or Lightweight)
-5. Validate the Review report with delivery_check.py review-pass and candidate with delivery_check.py candidate when applicable
-6. Publish the clean committed candidate through the project's existing PR/MR flow and CI
+3. Use /sd in the current host/session for official Specify/Clarify/Plan/Tasks/Implement,
+   official Bug Assess/Fix/Test on demand, or a direct small bounded edit
+4. Run affected project checks and normal project hooks
+5. Publish the change through the project's existing PR/MR flow and CI
 ```
 
-Delivery `0.4.0` and later install the router alias automatically: use
-`/sd <request>` in OpenCode, `$speckit-sd <request>` in Codex Skills mode, or
-`/speckit-sd <request>` in Claude Code. Older versions need an upgrade; full
-entries and the optional exact `$sd` facade are documented in
-[host entry points](skills/README.md). Feature work passes through native Spec,
-ADR, Tasks, Story commits, and one Review; Bugfix and Lightweight take
-proportional lanes. Run Ralph only after native planning and tasks are current.
+The router alias is installed automatically: use `/sd <request>` in OpenCode,
+`$speckit-sd <request>` in Codex Skills mode, or `/speckit-sd <request>` in Claude
+Code; full entries and the optional exact `$sd` facade are documented in
+[host entry points](skills/README.md). Optional Ralph can replace Implement on real
+native tasks with Story checks and local commits. Standalone Review, Quality,
+Standards, Simplify, Docs Sync, and Diagram remain explicit opt-in capabilities.
+Normal delivery requires no extra SD workflow, report, or ready-for-PR artifact;
+tests, hooks, CI, and PR/MR stay project-owned.
 
 ## 7. New-project checklist
 
-- [ ] Every code language has a Profile or is explicitly blocked.
+- [ ] Every code language has verified native project checks or CI coverage, and
+      a Quality Profile or explicit block when Quality is adopted.
 - [ ] Every Profile command runs from the repository root.
 - [ ] Complexity rules are enabled in native tooling.
 - [ ] DRY, boundaries, comments, and ADRs declare an owner and mechanism in
-      `standards`.
+      project governance and, when Quality is adopted, `standards`.
 - [ ] Hooks provide fast feedback; actual project checks, Review, and CI provide
       closure evidence.
-- [ ] Docs Sync is enabled and its authoritative sources are explicit.
-- [ ] Delivery and Ralph use the same artifact policy, and Git matches it with ADRs
-  remaining trackable.
-- [ ] The Review report is current and read-only `delivery_check.py` checks pass
-  before publication.
+- [ ] If Docs Sync is adopted, its authoritative sources and projections are
+      explicit; missing optional components do not block Harness setup.
+- [ ] Delivery and Ralph use the same artifact policy (`ephemeral` by default:
+  `specs/`, `.specify/bugs/`, and `.specify/delivery/` local; explicit `tracked`
+  supported), Git matches it without untracking existing files, and ADRs remain
+  trackable.
+- [ ] Project checks, hooks, and CI cover the changed scope; standalone Review
+  and Quality are opt-in and not required by normal delivery.
 
 See also: [中文](快速配置.md), [Quality Gate](QUALITY-GATE.md),
 [Architecture](ARCHITECTURE.md), [Lifecycle](LIFECYCLE.md), and

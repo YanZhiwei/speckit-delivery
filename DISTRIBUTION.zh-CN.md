@@ -7,11 +7,15 @@ YAML；Bundle 在 Catalog 引用全部解析后构建。
 
 ```text
 decision  ralph  review  simplify  quality  docs-sync  diagram  delivery
-                         + feature / bugfix / lightweight Workflow
+                         + performance-audit Workflow
                          + speckit-delivery Bundle
 ```
 
 Catalog URL 必须指向与发布版本相同的 Tag，发布不能依赖可变的 `main` 内容。
+
+Delivery 打包 Harness Init／Sync 使用的项目治理模板（`templates/project-docs/`）；
+Docs Sync 保留 README 契约、结构守卫以及 project/package README Profile，Quality 保留
+Profile。需要完整组合时安装 `speckit-delivery` Bundle，也可以单独安装项目采用的扩展。
 
 ## 发布准备 PR
 
@@ -50,8 +54,8 @@ Changelog 段落，或该段落为空，Workflow 会在创建 Tag 前阻止发�
 
 ## 本地验证
 
-在干净的临时 Spec Kit 项目中安装所有本地 Extension 和四个 Workflow，将 Bundle
-复制到该项目后再执行校验；这样 CLI 才会解析临时项目中的已安装组件：
+在干净的临时 Spec Kit 项目中安装所有本地 Extension 和 Performance Audit Workflow，将
+Bundle 复制到该项目后再执行校验；这样 CLI 才会解析临时项目中的已安装组件：
 
 ```bash
 uv run --with pyyaml python scripts/stamp_release.py --version <version> --check
@@ -62,7 +66,6 @@ python scripts/test_docs_readme_structure.py
 python scripts/test_bootstrap_sd.py
 python scripts/test_project_sync.py
 python scripts/test_delivery_check.py
-python scripts/test_workflow_runtime.py
 python scripts/test_smoke_records.py
 python scripts/test_public_release.py
 python scripts/test_bundle_install.py --integration all
@@ -79,17 +82,25 @@ Spec Kit `>=1.2.3`，也是 Bundle 和原生 Workflow 的最低版本；单独 E
 发布前还要在第二个干净项目中验证已发布 Catalog 安装。只有 Manifest、Catalog、
 Workflow requirements、压缩包根布局、README 命令和版本完全一致时，才能认为可发布。
 
-本地 Bundle 测试还检查 Review／Plan 模板、method-adapter、repair-docs、delivery-check 与原生 Workflow 资源是否完整打包／安装、
+本地 Bundle 测试还检查 Review／Plan 模板、method-adapter、delivery-check 与原生 Workflow 资源是否完整打包／安装、
 宿主是否渲染命令，以及已安装 Workflow 是否与源码一致。在可生成别名的宿主上，
-还校验 `sd` 别名与路由共用正文／输入和登记归属；所有宿主均验证重装恢复入口、卸载清理入口并保留项目配置。默认验证
+还校验 `sd` 别名与路由共用正文／输入和登记归属。干净安装会核对 Decision 注册自动
+`before_plan`、`before_bug_fix`、`after_plan` hook，Delivery 注册自动 `after_tasks` hook，
+并验证原生 Plan、Tasks、Bug 命令以及 Decision Context、Decision Suggest 和 Delivery
+tasks-check 入口。所有宿主均验证入口的重装、卸载和项目配置保留。默认验证
 OpenCode，`--integration all` 验证六个原生宿主，包括 Skills 布局与 Gemini TOML 的解析及
-原生输入占位符。各变体均执行已安装的只读交付检查与原生 Workflow 交接；五个支持别名的宿主验证旧别名升级，
+原生输入占位符。各变体均执行已安装的只读 ADR 盘点助手与包含的原生 Workflow 资源；五个支持别名的宿主验证旧别名升级，
 Copilot 因固定版本安装器不生成别名而验证完整路由的更新。结构检查不能证明调研质量或用户实际批准；
 行为验收案例位于 `evals/evals.json`。
+分发校验同时约束 Harness／治理边界：治理模板位于
+`extensions/delivery/templates/project-docs/`，Docs Sync 保留 README 结构守卫与 README
+Profile，干净项目检查验证缺少可选 Quality 或 Docs Sync 时 Init／Sync 仍可用，并能幂等
+校准已有受管文档。
 
-`scripts/test_workflow_handoff.py` 使用 Spec Kit Command／Gate 的真实传输边界、假宿主消费者和
-临时磁盘包，验证新上下文、真实 Gate 选择和缺包失败。在已安装 `specify_cli` 与 PyYAML
-的 Python 环境运行。发布 CI 为这项确定性验证固定使用 `specify-cli==1.2.3`；Bundle 支持的最低版本仍为
+`scripts/test_workflow_handoff.py` 使用假宿主消费者、已安装启动器和临时共享报告，检查
+通用且无模型的 native Workflow 交接与 Gate 行为：断开连接启动时关闭输入、暂停与拒绝的
+区别、新上下文交接以及缺报告失败。在已安装 `specify_cli` 与 PyYAML 的 Python 环境运行。
+发布 CI 为这项确定性验证固定使用 `specify-cli==1.2.3`；Bundle 支持的最低版本仍为
 Spec Kit `>=1.2.3`。它不是实际模型调用、语义评估、性能验证或端到端交付。
 
 可复用的 `Host installation matrix` 从 `test_bundle_install.py --list-integrations` 读取宿主列表，
@@ -98,12 +109,10 @@ Spec Kit `>=1.2.3`。它不是实际模型调用、语义评估、性能验证�
 创建 Tag／Release。制版流程对实际写入版本或复用的工作树在 Linux 上检查全部六宿主。
 安装证据与真实模型执行的区别见[宿主支持说明](skills/README.md#installation-and-execution-coverage)。
 
-随包提供的只读交付检查 Helper 在目标项目根目录运行时需要 Python 3.11 或更高版本
-以及 Git，不写状态、ticket、批准或缓存。`scripts/test_delivery_check.py` 使用临时 Git
-项目检查报告 verdict、reviewed head 绑定、干净候选／目标检查、Bug 报告字段、ADR 范围
-与 Review 策略。`scripts/test_workflow_runtime.py` 使用真实 Shell 传输、假 Consumer 和
-确定性的 Spec Kit `WorkflowEngine`，检查原生 Workflow RunState 与 Gate。这些都是确定性
-的契约探针，不是实际模型或语义质量验证。
+随包提供的只读 `delivery_check.py` Helper 在目标项目根目录运行时需要 Python 3.11 或更高
+版本以及 Git；它仅保留项目级 ADR 盘点与同步报告（`sync-adr`），不写状态、ticket、批准或
+缓存，也不做语义判断。`scripts/test_delivery_check.py` 使用临时 Git 项目检查该只读 ADR
+盘点契约。这些确定性契约探针不是实际模型或语义质量验证。
 
 `scripts/validate_smoke_record.py` 负责真实宿主 Smoke 记录格式。
 `not-executed` 是尚未运行某个宿主／场景时的有效明确状态，不能被报告为通过。
@@ -113,8 +122,9 @@ Smoke 记录都存在时，工具才允许标记对照已执行。仓库内
 `evals/smoke-records/` 的模板故意保持为 `not-executed`。
 
 面向下游项目的收口示例见 [downstream closeout example](examples/downstream-ci/README.md)：
-在项目已有的同一 PR/MR 中交付实现、已批准 ADR、实际检查、Review 和 CI。本地只读检查
-验证报告与候选，但不替代仓库 CI 或合并结果，也不声称执行了模型。
+在项目已有的同一 PR/MR 中交付实现、已批准 ADR、实际检查、显式运行时才有的 Review 和 CI；
+普通交付不要求自定义 ready-for-PR 报告。本地只读助手只盘点 ADR，不替代仓库 CI 或合并
+结果，也不声称执行了模型。
 
 发布后 Workflow 位于 `.github/workflows/post-release-verify.yml`。它会在 Release
 发布事件后运行，也由 **Release distribution** 在发布完成后显式调度，或者手动
