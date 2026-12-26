@@ -78,6 +78,28 @@ def rendered_command(project: Path, integration: str, name: str) -> Path:
     return project / host.root / f"{name}{host.suffix}"
 
 
+def materialize_dev_outputs(project: Path, integration: str, names: tuple[str, ...]) -> None:
+    """Replace expected Spec Kit ``--dev`` symlinks with regular rendered files.
+
+    Spec Kit 1.2.3 links rendered command outputs to the extension's
+    ``.specify-dev`` cache on systems that support symlinks. Released
+    extensions install regular files, and the shared-path policy intentionally
+    rejects symlinks. Materialize only verified in-project dev links so the Git
+    policy probe covers the released layout on every OS.
+    """
+    root = project.resolve()
+    for name in names:
+        path = rendered_command(project, integration, name)
+        if not path.is_symlink():
+            continue
+        target = path.resolve()
+        if not target.is_relative_to(root) or ".specify-dev" not in target.parts:
+            raise RuntimeError(f"Unexpected dev symlink for {name}: {path} -> {target}")
+        content = target.read_bytes()
+        path.unlink()
+        path.write_bytes(content)
+
+
 def read_prompt(path: Path) -> str:
     text = path.read_text(encoding="utf-8")
     if path.suffix == ".toml":
@@ -1154,6 +1176,11 @@ def check_minimal_install(specify: str) -> None:
         if repeated != checked or draft.read_bytes() != draft_bytes:
             raise RuntimeError("Repeated minimal governance check was not read-only and repeatable")
 
+        materialize_dev_outputs(
+            project,
+            "opencode",
+            ("speckit.delivery.route", "speckit.delivery.init", "speckit.delivery.sync"),
+        )
         check_first_setup_git(project, "opencode")
         policy = [
             sys.executable,
