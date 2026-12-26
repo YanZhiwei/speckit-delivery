@@ -6,6 +6,24 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 Changes for the next release will be recorded here.
 
+## [0.13.0] - 2026-12-26
+
+### Added
+
+- Native Spec Kit hooks return applicable ADRs before Plan and, when the assessment warrants it, before Bug Fix. After Plan they suggest durable decisions to record. After Tasks they flag gaps in key acceptance criteria, contracts, or ADR constraints. The hooks report findings inline. ADR proposals and acceptance use the explicit Decision commands.
+- The Constitution and `AGENTS.md` baselines define single sources for project facts, verification through executable checks, structured deployment and topology definitions, and maintainable handoff, replacement, and migration paths. The bilingual README diagrams show how these practices fit into native delivery.
+
+### Changed
+
+- `$sd` delegates to native Spec Kit planning and implementation or official Bug Assess → Fix → Test. Small bounded changes use direct edits. Ralph can execute the native `tasks.md` queue in place of Implement when Story checkpoints are useful. Verification and integration use project tests, Git hooks, CI, and PR/MR.
+- Harness Init and Sync use Delivery's own governance templates and project-native checks. Quality and Docs Sync integrate on adoption. Template IDs and target paths are preserved for existing managed documents.
+- Default `ephemeral` rules include `specs/`, `.specify/bugs/`, and `.specify/delivery/`. Bug reports stay available in the working copy for verification and handoff. Record durable decisions in ADRs and regression evidence in tests and the PR/MR. Projects can opt into `tracked`. Conflicts with already tracked files are reported for separate resolution.
+- `delivery_check.py` now provides read-only ADR inventory through `sync-adr`. New Ralph configuration contains the artifact policy. Existing project configuration is preserved on upgrade.
+
+### Removed
+
+- The Bundle retires the custom Feature, Bugfix, and Lightweight workflows and their intermediate orchestration. Use the retained native artifacts to continue old work through official commands. Existing local files stay in place. The Bundle includes official Bug commands and the explicit Performance Audit workflow.
+
 ## [0.12.1] - 2026-12-26
 
 ### Added

@@ -34,8 +34,8 @@ are inherited from these READMEs.
 
 Inspected on 2026-12-16 at fixed commits. These inform the shared
 [project reconciliation contract](extensions/delivery/templates/project-sync.md)
-and the Docs Sync [testing](extensions/docs-sync/templates/project-docs/development/testing-policy.md)
-and [Harness](extensions/docs-sync/templates/project-docs/development/harness.md)
+and the Delivery [testing](extensions/delivery/templates/project-docs/development/testing-policy.md)
+and [Harness](extensions/delivery/templates/project-docs/development/harness.md)
 baselines. They are references, not bundled dependencies or proof that a target
 project has adopted or executed the checks.
 

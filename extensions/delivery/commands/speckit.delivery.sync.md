@@ -6,8 +6,9 @@ description: "Reconcile existing project SDD governance, host instructions, and 
 
 Read `$ARGUMENTS`. Accept `mode=check|apply` (default `check`) and
 `target=all|sdd|harness` (default `all`). Reject unknown values. Run from the
-project root after Bundle installation. This is project maintenance, not a new
-delivery lane, installation, or runtime action.
+project root with native Spec Kit and Delivery installed. Sync reconciles
+existing project governance and uses optional extensions only where adopted
+under the shared contract.
 
 Read `.specify/extensions/delivery/templates/project-sync.md` in full. It owns
 discovery, rule ownership, approval boundaries, and verification for both Init

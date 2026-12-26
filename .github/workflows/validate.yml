@@ -40,13 +40,12 @@ jobs:
           python scripts/test_bootstrap_sd.py
           python scripts/test_project_sync.py
 
-      - name: Validate native delivery flows and real workflow engine
+      - name: Validate ADR inventory, smoke records, and native workflow handoff
         run: |
           python scripts/test_delivery_check.py
           python scripts/test_smoke_records.py
           python scripts/test_public_release.py
           uv run --with specify-cli==1.2.3 python scripts/test_workflow_handoff.py
-          uv run --with specify-cli==1.2.3 python scripts/test_workflow_runtime.py
 
       - name: Validate workflow syntax
         shell: bash
@@ -72,9 +71,7 @@ jobs:
           for extension in delivery decision ralph review simplify quality docs-sync diagram; do
             specify extension add "$repo_root/extensions/$extension" --dev
           done
-          for workflow in feature-delivery bugfix-delivery lightweight-delivery performance-audit; do
-            specify workflow add "$repo_root/workflows/$workflow/workflow.yml" --dev
-          done
+          specify workflow add "$repo_root/workflows/performance-audit/workflow.yml" --dev
           # bundle validate resolves project-local installed components from the
           # bundle's parent tree. Validate a copy inside the clean project so it
           # cannot accidentally bind to an unrelated .specify directory in the

@@ -1,5 +1,5 @@
 ---
-description: "Create or revise Proposed ADRs after a Spec Kit plan establishes an implementation baseline, and record Delivery's pre-gate design snapshot when requested"
+description: "Create or revise Proposed ADRs from a Spec Kit plan or explicit decision request"
 ---
 
 # Propose Architecture Decision
@@ -10,43 +10,36 @@ description: "Create or revise Proposed ADRs after a Spec Kit plan establishes a
 $ARGUMENTS
 ```
 
-Read the bound Feature's `spec.md` for the problem and acceptance constraints,
+Read the readable Spec Kit `spec.md` for the problem and acceptance constraints,
 `plan.md` for the choice and rationale, and only relevant `research.md`,
-`data-model.md`, or `contracts/` for alternatives and compatibility facts. Use
-Decision Context and same-topic ADRs to avoid duplicating an existing decision.
-Create a separate durable record only for a decision that constrains future
-work: ownership boundaries, public contracts, durable formats, security
-policy, storage/cache consistency, long-lived dependencies, or supersession.
-Do not copy the Spec, Task list, or full Plan. If these inputs do not establish
-a choice or its material trade-offs, return to Plan instead of inventing them.
-When the Plan lists ADR dispositions, use its new and superseding decisions for
+`data-model.md`, or `contracts/` for alternatives and compatibility facts when
+those artifacts exist. For a request without native planning files, use the
+supplied design evidence, including the current Bug reports when applicable,
+and inspect the affected code. Reuse the Plan's ADR references and any relevant
+Decision Context or suggestion for the
+same scope. Check same-topic ADRs when those inputs leave a material gap.
+
+Use the ADR-worthy criteria in the installed ADR template's authoring note.
+Keep the Spec, Tasks, and implementation detail in their native artifacts. If
+available inputs do not establish a choice or its material trade-offs, return to
+the design owner or Plan. Use the Plan's new and superseding decisions for
 this command. Carry references and explanation-only amendments through the
-approved Plan and Story work.
+approved design and implementation work.
 
 For a new ADR, start from `.specify/extensions/decision/templates/adr.md`. Preserve
-its fixed fields, section order and default guidance. Fill the slots from the
-actual decision evidence and use the project's artifact language for headings
-and prose. Save it under the configured ADR root with the configured Proposed
-status. Use `Supersedes` only when the new decision actually replaces the old
-one, and `Depends on` for a governing decision that remains active.
+its fixed fields, section order, and default guidance. Fill the slots from the
+actual decision evidence and use the project's artifact language for headings and
+prose. Save it under the configured ADR root with the configured Proposed status.
+Use `Supersedes` only when the new decision actually replaces the old one, and
+`Depends on` for a governing decision that remains active. A new file is not a
+governing decision until it is Git-tracked; only Git-tracked ADRs are durable
+records. Do not mark the record Accepted or claim decision-owner approval.
 
-For an existing Proposed ADR, update affected facts and fields in place. Keep
-its identifier, links, custom content and established format. Check marked
-records against the template before returning the proposal. Refer accepted
-decisions needing replacement to the existing supersession process.
+For an existing Proposed ADR, update affected facts and fields in place. Keep its
+identifier, links, custom content, and established format. Check marked records
+against the template before returning the proposal. Refer accepted decisions
+needing replacement to the existing supersession process and its decision owner.
 
-Do not promote local implementation details or an index of several ADRs into an ADR.
-With `snapshot_owner=delivery`, establish or reuse only the required Proposed
-ADR baseline for the exact bound Plan. Leave the snapshot and inputs file to
-Delivery's `action=prepare-design`. Reuse existing Proposed records that already
-cover the same current Plan and decisions; do not rewrite them just to repeat
-the dispatch.
-
-For older Feature workflows supplying `delivery_run` and `exploration` without
-`snapshot_owner=delivery`, preserve their combined behavior: follow the installed
-Plan checkpoint to record the presented fingerprint/method/input manifest and
-write the design inputs file before their existing gate.
-
-Finish when each material open decision has a matching Proposed ADR or is
-explicitly classified as not ADR-worthy, and any requested legacy design
-snapshot exists. Report the exact blocker otherwise.
+Return the paths of the Proposed records and any unresolved decisions or blockers.
+A material decision must have a matching proposal or a concrete reason why a
+proposal is unnecessary or cannot yet be written.

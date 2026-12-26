@@ -4,6 +4,15 @@ These records are evidence of real host execution. Installation checks,
 deterministic Workflow tests, and fake consumers do not fill this directory with
 a passing result.
 
+The scenario values `lightweight`, `bugfix`, `feature`, and `resume-repair` are
+stable record labels for the default `$sd` paths described in the
+[live-host smoke protocol](../README.md#live-host-smoke-protocol): a bounded
+direct edit, official Bug Assess/Fix/Test, official Specify/Clarify/Plan/Tasks/
+Implement (optionally with standalone Ralph replacing Implement), and interrupted
+or repaired work resumed in a fresh context. They do not name installed SD
+workflows; only the retained Performance Audit workflow is shipped as a native
+Workflow. `scripts/validate_smoke_record.py` owns the accepted scenario list.
+
 Create a record before a run:
 
 ```text

@@ -1,17 +1,17 @@
 {
   "schema_version": "1.0",
   "updated_at": "2026-11-04T00:00:00Z",
-  "catalog_url": "https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.12.1/catalogs/bundles.json",
+  "catalog_url": "https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.13.0/catalogs/bundles.json",
   "bundles": {
     "speckit-delivery": {
       "name": "Spec Kit Delivery",
       "id": "speckit-delivery",
-      "version": "0.12.1",
+      "version": "0.13.0",
       "role": "developer",
-      "description": "Native Spec Kit delivery with Feature, Bugfix, and Lightweight workflows, ADR memory, Ralph execution, project checks, review, documentation sync, and PR readiness.",
+      "description": "Native Spec Kit and official Bug commands with Delivery routing, project governance, ADR memory, Ralph execution, review, documentation sync, and an optional performance audit.",
       "author": "Yan Zhiwei",
       "license": "MIT",
-      "download_url": "https://github.com/YanZhiwei/speckit-delivery/releases/download/v0.12.1/speckit-delivery-0.12.1.zip",
+      "download_url": "https://github.com/YanZhiwei/speckit-delivery/releases/download/v0.13.0/speckit-delivery-0.13.0.zip",
       "repository": "https://github.com/YanZhiwei/speckit-delivery",
       "requires": {
         "speckit_version": ">=1.2.3"
@@ -20,7 +20,7 @@
         "extensions": 9,
         "presets": 0,
         "steps": 0,
-        "workflows": 4
+        "workflows": 1
       },
       "tags": [
         "sdd",

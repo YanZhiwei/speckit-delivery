@@ -4,86 +4,105 @@
 | --- | --- | --- | --- |
 | Constitution | 项目 | 持久 | 约束所有 Feature，不能重复 ADR |
 | Issue | Tracker | 持久 | 问题、范围、验收和结果 |
-| `.specify/bugs/<bug_slug>/assessment.md`、`fix.md`、`test.md` | Spec Kit Bug | 随 Bug 保留 | 官方 Bugfix 评估、修复与回归记录；保留在 Bug 输出根目录，由只读检查校验并直接引用，不复制进证据账本 |
-| `spec.md` / `plan.md` / `tasks.md` | Core Spec Kit／Feature | 项目配置 | 原生 Feature 行为、方案与唯一任务队列；Story 检查与提交使用实际 Git 历史 |
-| `.specify/delivery/<run>/context.md` | 原生 Feature Workflow | 遵循 `artifact_policy`，默认本地临时 | 原生 Spec／Plan Gate 的 Feature 目录引用、摘要与来源链接；不是第二任务或进度账本 |
-| `.specify/delivery/<run>/review.md` | Reviewer／原生 Workflow | 遵循 `artifact_policy`，默认本地临时 | 默认 Feature、Bugfix 与选中的 PR 前 Lightweight 完整 Review 报告：恰好一个 verdict 与完整 reviewed head SHA；由 `delivery_check.py` 只读校验，不是 ticket 或证据归档 |
-| `.specify/delivery/<run>/exploration.md` | 显式受治理工作流 | 遵循 `artifact_policy` | 显式调用工作流的可选调查／范围包：讨论类型、基线、证据、方案、范围与限制 |
+| `.specify/bugs/<bug_slug>/assessment.md`、`fix.md`、`test.md` | Spec Kit Bug | 遵循 `artifact_policy`（默认 `ephemeral`：本地保留，不自动删除） | 官方 Bug Assess／Fix／Test 工作记录；本地期间直接引用，不复制进证据账本；不要求进入 PR/MR。长期结果归 ADR、文档、测试和 PR/MR 记录 |
+| `spec.md` / `plan.md` / `tasks.md` | Core Spec Kit | 项目配置 | 官方 Specify／Plan／Tasks 的原生行为、方案与唯一任务队列；Story 检查与提交使用实际 Git 历史 |
 | Proposed ADR | 架构 | 跟踪 | 编码前的实现基线 |
 | Accepted ADR | 架构 | 跟踪 | 与 HEAD 对齐的自包含事实 |
-| `.specify/delivery/<run>/reviews/<scope>/review.yml` | Reviewer | 遵循 `artifact_policy` | 显式独立 Review 输出；默认原生流程使用 `.specify/delivery/<run>/review.md` |
-| Quality Verdict | 显式能力 | 默认临时 | 显式 Quality／Standards 输出；不是默认 Feature、Bugfix 或 Lightweight 回执 |
-| Standards Verdict | 显式能力 | 默认临时 | 显式语义规范判定；默认 Review 在单份报告内检查适用规范 |
-| PR/MR | 项目 Git 流程 | 持久 | 同一变更记录承载实现、已批准 ADR、实际检查、CI、评审和合并结果 |
+| `.specify/delivery/<run>/reviews/<scope>/review.yml` | Reviewer | 遵循 `artifact_policy` | 可选的显式独立 Review 输出；普通交付不要求 |
+| 可选的 native 规划证据指南（`extensions/delivery/templates/exploration.md`） | Delivery | 可选 | 指导把 Harness、ADR 与验证上下文带入官方 Spec Kit 工件；不是交付运行产物或必需记录 |
+| `.specify/delivery/<run>/` 下旧自定义 Workflow 文件，如 `context.md`、`review.md` | 旧 SD 自定义 Workflow | 如已存在则保留 | 当前默认不产生、不要求也不迁移；遗留文件可由操作者手动退场且无需删除 |
+| Quality Verdict | 显式能力 | 默认临时 | 可选的 Quality／Standards 输出；不是默认交付回执 |
+| Standards Verdict | 显式能力 | 默认临时 | 可选的语义规范判定；显式 Review 在单份报告内检查适用规范 |
+| PR/MR | 项目 Git 流程 | 持久 | 同一变更记录承载实现、已批准 ADR、实际检查、CI、显式评审和合并结果 |
 | Package README | 包负责人／Docs Sync | 持久 | 面向使用者的安装／API／限制，以及面向维护者的开发／发布契约；内容取自真实包内容 |
 
-显式提供 `delivery_run` 后，Run 级报告只能使用 `.specify/delivery/<run>/`。默认原生流程
-只在那里保留 `context.md`、`review.md` 等忽略临时文档；该路径不是阶段记录。原生 Spec Kit
-Workflow RunState 负责进度、Gate 和恢复。
+新的默认交付不创建 SD `delivery_run`，也不在 `.specify/delivery/` 下生成临时记录。
+旧自定义 Workflow 留下的现有文件在操作者处理前保留在磁盘上，不做迁移。随发行版包含的
+原生 Workflow（如只读 Performance Audit）仍用自身的 Spec Kit Workflow RunState 负责
+进度、Gate 和恢复。
 
-## 默认原生交付记录
+## 默认交付记录
 
-新的默认 Feature、Bugfix 与 Lightweight 流程使用原生 Spec Kit Workflow RunState、原生
-文档、Git 历史、项目 hooks／Ruff／pre-commit／CI 和实际代码。它们不需要单独的交付
-状态或账本。
+新的默认 `$sd` 交付使用官方 Spec Kit 命令、原生文档、Git 历史、项目
+hooks／Ruff／pre-commit／CI、实际代码和项目 PR/MR。它不需要 SD 交付状态、账本、评审报告
+或 ready-for-PR 产物。
 
-- Feature 保持原生 Spec／Plan／Tasks、Story 检查 → Story 提交 → 一份独立 Review 报告 →
-  Review 选择，以及仅在 ADR 变化时的可选 Decision Finalize/Check → PR。
-- Bugfix 保留官方 `assessment.md`、`fix.md`、`test.md` 以及针对干净已提交候选的一份独立
-  Review 报告；不创建默认 exploration 包、slices、decision-context、独立
-  Quality／Standards 判定、修复循环或证据账本。
-- Lightweight 记录定向检查结果，且仅在项目策略或 `review_mode` 要求时记录一份 PR 前
-  Review 报告；否则正式 Review 归 PR。Lightweight 中 ADR 变化失败并转 Bugfix 或 Feature。
+- 行为变更在当前宿主与会话中走官方 Specify → Clarify（按需）→ Plan → Tasks → Implement。
+  真实原生任务中可选 Ralph 替代 Implement，运行 Story 检查与本地提交。长期决策走 ADR
+  生命周期；Harness init／sync 仍是 setup 操作。
+- 缺陷按需走官方 Bug Assess → Fix → Test，并在 `.specify/bugs/<slug>/` 写入官方
+  `assessment.md`、`fix.md` 和 `test.md`；默认 `ephemeral` 策略下这些报告在工作期间
+  保留在本地，不自动删除，也不要求进入 PR/MR；不创建默认 Feature Spec、SD
+  exploration 包、独立 Quality／Standards 判定、修复循环或证据账本。
+- 小而明确的改动直接实施并运行受影响的项目检查，走正常 Git 流程，不创建 SD Workflow
+  或报告。
 
-`delivery_check.py` 是只读 Shell 校验：可解析精确报告 verdict 与 reviewed head、验证干净
-已提交候选与目标、约束 ADR 范围、校验 Bug 报告字段或读取项目 Review 策略。它不写状态、
-ticket、批准或缓存，也不做语义判断。实际执行的检查才是证据；书面声明或 Shell 成功退出
-不能证明未运行的检查已通过。
+独立 Review、Quality、Standards、Simplify、Docs Sync、Diagram、方法适配与 Skill 路由仍是
+显式按需能力。普通交付不要求自定义 Review 报告、ready-for-PR 产物或自动修复循环。
+
+只读 `delivery_check.py` 助手只保留项目级 ADR 盘点与同步报告（`sync-adr`）。它可扫描
+配置的 ADR 根目录并报告统计与问题路径，不写文件、状态、ticket、批准或缓存；确认的
+修复在实际用户批准后通过 Decision owner 处理。它不校验交付或 Review 报告、候选、Bug
+报告字段或 Review 策略，也不做语义判断。实际执行的检查才是证据；书面声明或 Shell 成功
+退出不能证明未运行的检查已通过。
 
 只有 Git 跟踪的 ADR 是有效决策记录；配置决策根目录下的未跟踪文件仍是本地草稿，不能作为
 治理引用，也不能通过最终 ADR 校验。已授权且已接受的 ADR 仅允许解释性修改，并保留已接受
-决策、理由、状态、权限以及此前已授权的未提交改动；生命周期或架构 ADR 变化转 Feature。
+决策、理由、状态、权限以及此前已授权的未提交改动；生命周期或架构 ADR 变化走 ADR 生命周期
+与官方规划。
 
-## 原 Delivery Runtime
+## 原 Delivery Runtime 与自定义 Workflow
 
-本发行版不包含原 Delivery Runtime。旧 Runtime Run 无法在此恢复：请启动新的原生
-Workflow 流程。旧批准与证据不会迁移。
+本发行版不包含原 Delivery Runtime，也不包含自定义 Feature、Bugfix 和 Lightweight
+Workflow。旧 Runtime Run 与旧自定义 Workflow Run 无法在此恢复或迁移：请在当前宿主与
+会话中使用官方 Spec Kit 命令。旧批准与证据不会迁移。遗留的已安装自定义 Workflow 可手动
+退场，无需删除既有产物。
 
-## Spec 临时模式
+## Spec 与 Bug 临时模式
 
-允许忽略 Spec 文件，但恢复依赖原工作区；跨 Worktree Worker 必须注入 Task Packet 或复制
-相关摘录。Issue 和 PR 要保留稳定的需求与验收摘要，ADR 不能链接被忽略的 Feature 路径。
-只有 Review、PR 准备和 ADR 对齐完成后才能清理。对于多人协作，跟踪 Spec 工件仍然更安全。
+`ephemeral` 默认同时忽略 Spec 与官方 Bug 工件，`.specify/bugs/` 与 `specs/` 一样被
+忽略。官方 Bug 报告（`.specify/bugs/<slug>/` 下的 `assessment.md`、`fix.md`、
+`test.md`）在工作期间保留在本地，供官方 Bug Assess／Fix／Test、符合条件的 Decision
+上下文与显式 Review 引用；不要求纳入 PR/MR，也不会自动删除。清理本地报告是操作者在
+项目评审、集成流程和长期知识交接完成后的显式动作。清理前，若实际受到影响的 ADR 解释
+或决策需要调整，通过现有 Decision 生命周期与项目决策权限（按需使用
+`speckit.decision.propose`、`finalize`、`check`）处理；提案与接受都不会自动发生，也
+不新增 hook。
 
-默认原生 Workflow 不要求 exploration 包；它们为 `context.md` 与 Review 报告等忽略临时
-文档保留一个明确 `delivery_run`。显式调用的受治理工作流可在 `artifact_policy` 下使用
-exploration 包；长期 Issue、ADR 和 PR 摘要不能依赖被忽略路径或对话历史。
+此时恢复依赖原工作区及其本地报告；跨 Worktree Worker 需要同一份本地报告或经过批准的
+传输。Issue、PR/MR 记录、文档和 ADR 要保留稳定的需求与验收摘要，不能依赖被忽略的
+`specs/` 或 `.specify/bugs/` 路径或对话历史。长期设计事实记录在 Git 跟踪的 ADR，项目
+规则在 Constitution，公开行为在文档，回归在测试，实际检查与结果在同一 PR/MR。ADR 不是
+唯一证据，也不是每个缺陷都需要 ADR。跟踪 Spec 与 Bug 工件仍是显式 `tracked` 选择，
+也是多人协作更安全的选择。
+
+已跟踪文件会保留，显式 `tracked` 仍受支持；应用 `ephemeral` 时，已被 Git 跟踪且命中
+仅本地规则的路径会被报告为冲突并拒绝应用，而不会取消跟踪。新的默认交付不创建 SD
+exploration 包或临时记录。旧自定义 Workflow 留下的 `.specify/delivery/<run>/` 文件保留
+在本地且不迁移。
 
 ## 交付结果归属
 
-实现、已批准 ADR、验收结果、CI 以及合并或关闭结果通过项目已有的 PR/MR 和仓库变更记录
-交付。默认原生流程以干净的已提交候选收口，并在运行过 PR 前 Review 时附上当前通过的报告。
-`delivery_check.py candidate` 对 Bugfix／Lightweight 的干净候选、目标与可选 Review 报告做
-只读检查，不是 Run 状态。本地检查不声称未运行的仓库 CI 或 PR 评审已通过。仍可通过
-`speckit.delivery.pr-status` 做可选只读 PR 状态观察。发布和合并仍需单独授权，实际结果以
-Provider 或仓库事实为准。
+实现、已批准 ADR、实际检查、CI、显式评审以及合并或关闭结果通过项目已有的 PR/MR 和仓库
+变更记录交付。普通默认交付通过项目自有检查和 Git 流程完成，不要求独立交付检查子命令或
+PR 前 Review 报告。本地检查不声称未运行的仓库 CI 或 PR 评审已通过。仍可通过 `speckit.delivery.pr-status` 做可选只读 PR 状态观察。发布和合并
+仍需单独授权，实际结果以 Provider 或仓库事实为准。
 
-`.specify/delivery/<run>/` 根下文件遵循 `artifact_policy`；默认原生流程通常只应有
-`context.md` 与 Review 报告等忽略临时文档。安装、升级、初始化和手工治理动作是运维性
-一次性记录，不是交付运行。
+旧 Workflow 留下的 `.specify/delivery/<run>/` 文件按原有 `artifact_policy` 记录保留；
+新的默认交付不预期这些文件。安装、升级、初始化和手工治理动作是运维性一次性记录，不是
+交付运行。
 
 ## Review 与修复记录
 
-[Reviewer 契约](extensions/review/templates/reviewer.md) 统一拥有问题和快照规则。
-报告绑定 base／HEAD／merge-base、实际内容和需求，不能只看 HEAD；未提交和相关未跟踪文件
-都计入。只能排除声明的记账内容；ADR／Spec／测试／源码变化会使旧结论失效。所选可选
-方法的配置／资源身份也属于需求与策略身份，切换提供者同样使旧结论失效。问题保留
-`open → fixed-pending-review → resolved` 或有证据的 `dismissed` 状态；遗漏、新快照和
-修复者声明都不能自动关闭问题。
+[Reviewer 契约](extensions/review/templates/reviewer.md) 在显式使用 Review 时统一拥有
+问题和快照规则。报告绑定 base／HEAD／merge-base、实际内容和需求，不能只看 HEAD；未提交
+和相关未跟踪文件都计入。只能排除声明的记账内容；ADR／Spec／测试／源码变化会使旧结论
+失效。所选可选方法的配置／资源身份也属于需求与策略身份，切换提供者同样使旧结论失效。
+问题保留 `open → fixed-pending-review → resolved` 或有证据的 `dismissed` 状态；遗漏、
+新快照和修复者声明都不能自动关闭问题。
 
-默认 Feature 与 Bugfix 对干净已提交候选运行一次独立 Review，并把完整报告写到
-`.specify/delivery/<run>/review.md`，包含恰好一个 verdict 与 reviewed head SHA。Review
-引用官方 Bug 报告与实际项目检查，并在同一报告中检查适用规范，不依赖 Quality／Standards
-回执。选中的 PR 前 Lightweight Review 使用同一报告契约；否则 PR 评审记录在 PR 中。默认
-流程不启动修复循环：Review 阻断或不完整时停止就绪，并回到同一原生 Workflow 修复、复验
-受影响行为、重新提交并重新 Review。候选有变化需重新 Review。遗漏的问题不会变成已解决。
+普通交付不要求 `.specify/delivery/<run>/review.md` 形式的 SD Review 报告、默认 Review
+Gate 或自定义 ready-for-PR 产物；项目 PR 评审记录自身结果。显式调用独立 Review 时，它
+引用可用的官方 Bug 报告与实际项目检查，并在同一报告中检查适用规范，不依赖
+Quality／Standards 回执。显式 Review 阻断或不完整时停止任何就绪声明：修复、复验受影响行为，候选有实质
+变化需重新 Review。遗漏的问题不会变成已解决。

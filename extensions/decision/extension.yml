@@ -3,8 +3,8 @@ schema_version: "1.0"
 extension:
   id: decision
   name: Decision Memory
-  version: "0.12.1"
-  description: "Retrieve, propose, finalize, and validate durable architecture decisions around Spec Kit delivery."
+  version: "0.13.0"
+  description: "Retrieve, propose, finalize, and validate durable architecture decisions."
   category: process
   effect: read-write
   author: Yan Zhiwei
@@ -20,6 +20,9 @@ provides:
     - name: speckit.decision.context
       file: commands/speckit.decision.context.md
       description: "Retrieve decisions and durable project context governing the current work."
+    - name: speckit.decision.suggest
+      file: commands/speckit.decision.suggest.md
+      description: "Flag durable decisions in the current Plan that may need an ADR."
     - name: speckit.decision.propose
       file: commands/speckit.decision.propose.md
       description: "Create or revise Proposed ADRs from the implementation plan."
@@ -34,5 +37,19 @@ provides:
       template: config-template.yml
       description: "Decision and context paths for this project."
       required: false
+
+hooks:
+  before_plan:
+    command: speckit.decision.context
+    optional: false
+    description: "Read applicable Git-tracked ADRs and return design constraints to native Plan."
+  before_bug_fix:
+    command: speckit.decision.context
+    optional: false
+    description: "Read ADR constraints when the assessed repair touches a governing boundary."
+  after_plan:
+    command: speckit.decision.suggest
+    optional: false
+    description: "Flag material design decisions that may need an ADR."
 
 tags: ["adr", "architecture", "governance", "memory"]

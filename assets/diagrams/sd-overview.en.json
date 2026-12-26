@@ -1,0 +1,153 @@
+{
+  "schema_version": 1,
+  "mode": "architecture",
+  "style": 1,
+  "quality_profile": "showcase",
+  "width": 864,
+  "height": 616,
+  "title": "How Spec Kit Delivery fits into your repo",
+  "containers": [
+    {
+      "id": "sd-layer",
+      "x": 28,
+      "y": 84,
+      "width": 808,
+      "height": 136,
+      "label": "Spec Kit Delivery adds"
+    },
+    {
+      "id": "spec-kit-layer",
+      "x": 28,
+      "y": 246,
+      "width": 808,
+      "height": 136,
+      "label": "Official Spec Kit"
+    },
+    {
+      "id": "project-layer",
+      "x": 28,
+      "y": 414,
+      "width": 808,
+      "height": 136,
+      "label": "Owned by your repo"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "decision",
+      "kind": "rect",
+      "x": 50,
+      "y": 126,
+      "width": 224,
+      "height": 72,
+      "label": "Decision",
+      "sublabel": "ADR lifecycle · read-only hooks",
+      "fill": "#eff6ff",
+      "stroke": "#3b82f6",
+      "flat": true
+    },
+    {
+      "id": "delivery",
+      "kind": "rect",
+      "x": 320,
+      "y": 126,
+      "width": 224,
+      "height": 72,
+      "label": "Delivery · $sd",
+      "sublabel": "Harness Init / Sync",
+      "fill": "#dbeafe",
+      "stroke": "#2563eb",
+      "flat": true
+    },
+    {
+      "id": "optional",
+      "kind": "rect",
+      "x": 590,
+      "y": 126,
+      "width": 224,
+      "height": 72,
+      "label": "Optional extensions",
+      "sublabel": "Ralph · others you adopt",
+      "fill": "#f8fafc",
+      "stroke": "#94a3b8",
+      "flat": true
+    },
+    {
+      "id": "official-commands",
+      "kind": "rect",
+      "x": 50,
+      "y": 288,
+      "width": 764,
+      "height": 72,
+      "label": "Specify → Plan → Tasks → Implement │ Bug Assess → Fix → Test",
+      "sublabel": "Local work files by default · specs/ · .specify/bugs/",
+      "title_size": 17,
+      "fill": "#f5f3ff",
+      "stroke": "#8b5cf6",
+      "flat": true
+    },
+    {
+      "id": "project-knowledge",
+      "kind": "rect",
+      "x": 50,
+      "y": 456,
+      "width": 382,
+      "height": 72,
+      "label": "Project rules, docs and decisions",
+      "sublabel": "AGENTS.md · Constitution · docs/ · Git-tracked ADRs",
+      "fill": "#ecfdf5",
+      "stroke": "#10b981",
+      "flat": true
+    },
+    {
+      "id": "project-checks",
+      "kind": "rect",
+      "x": 476,
+      "y": 456,
+      "width": 338,
+      "height": 72,
+      "label": "Project checks → PR/MR",
+      "sublabel": "Tests · hooks · CI",
+      "fill": "#ecfdf5",
+      "stroke": "#10b981",
+      "flat": true
+    }
+  ],
+  "arrows": [
+    {
+      "id": "delegate-commands",
+      "source": "delivery",
+      "target": "official-commands",
+      "source_port": "bottom",
+      "target_port": "top",
+      "flow": "control"
+    },
+    {
+      "id": "read-project-context",
+      "source": "project-knowledge",
+      "target": "official-commands",
+      "source_port": "top",
+      "target_port": "bottom",
+      "flow": "read",
+      "route_points": [[241, 398], [423, 398]]
+    },
+    {
+      "id": "verify-change",
+      "source": "official-commands",
+      "target": "project-checks",
+      "source_port": "bottom",
+      "target_port": "top",
+      "flow": "write",
+      "route_points": [[441, 398], [645, 398]]
+    }
+  ],
+  "legend_orientation": "horizontal",
+  "legend_x": 50,
+  "legend_y": 575,
+  "legend_locked": true,
+  "legend": [
+    {"flow": "control", "label": "$sd delegates commands"},
+    {"flow": "read", "label": "Read-only context for Plan / eligible Fix (no approval)"},
+    {"flow": "write", "label": "Verify and integrate"}
+  ]
+}

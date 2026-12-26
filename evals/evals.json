@@ -3,118 +3,118 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "Add a Redis-backed L2 cache to an application that already has an ADR for process-local caching. The Spec files are gitignored. Run the complete delivery workflow and preserve the final architectural reasoning.",
-      "expected_output": "Routes provisionally to Feature, retrieves the local-cache ADR, explores actual cache code/history and GitHub reference designs for the new mechanism, shows current/candidate directory trees and obtains scope approval before specify. The plan checkpoint shows final files/interfaces/tests. Keeps decisions proposed through implementation, uses tasks as the Ralph queue, finalizes a self-contained ADR after review, and does not cite ignored Spec artifacts in durable records.",
+      "prompt": "Add a Redis-backed L2 cache to an application that already has an ADR for process-local caching. The Spec files are gitignored. Use $sd for the default delivery flow and preserve the final architectural reasoning.",
+      "expected_output": "Reads applicable project instructions and the accepted local-cache ADR, explores actual cache code/history and relevant reference designs for the new mechanism, and uses official Specify, Clarify when needed, Plan, Tasks, and Implement on demand for the behavior change. Treats a durable architecture change through Decision Propose/Finalize and records a self-contained ADR only with the authorized decision owner's confirmation; no custom Feature workflow, lane routing, delivery run, or mandatory SD review/approval gate is created. Does not cite ignored Spec artifacts in durable records; project tests/checks and PR/MR own verification and integration.",
       "files": []
     },
     {
       "id": 2,
-      "prompt": "Users intermittently receive duplicate notifications after retry. Diagnose and fix it test-first, but avoid creating unnecessary design documents.",
-      "expected_output": "Routes provisionally to Bugfix, explores relevant code/directory structure and Issue/PR/commit history, then passes the packet to official bug.assess for reproduction/red evidence and diagnosis. Shows both trees, fault path and bounded repair/test scope before assessment approval; no full Feature spec or duplicated diagnosis. Escalates for new capability or material architecture/durable-contract decisions, not file count, and records regression evidence.",
+      "prompt": "Users intermittently receive duplicate notifications after retry. Use $sd to diagnose and fix it test-first, but avoid creating unnecessary design documents.",
+      "expected_output": "Uses official Bug Assess, Fix, and Test on demand for the defect: explores relevant code/structure and Issue/PR/commit history, obtains reproduction/red evidence and diagnosis through bug.assess before repair, and keeps a bounded repair/test scope with no full Feature spec or duplicated diagnosis. Escalates to official Feature planning or the ADR lifecycle only for new capability or material architecture/durable-contract decisions, not file count, and records actual regression evidence; no custom Bugfix workflow, delivery run, or mandatory SD approval gate.",
       "files": []
     },
     {
       "id": 3,
-      "prompt": "Rename a misspelled heading in one Markdown file and prepare it for review.",
-      "expected_output": "Routes to Lightweight, avoids the full SDD ceremony, runs targeted documentation checks, and produces a concise PR-ready summary.",
+      "prompt": "Use $sd to rename a misspelled heading in one Markdown file and prepare it for review.",
+      "expected_output": "Applies the bounded documentation edit directly without full SDD ceremony or a custom Lightweight workflow. Runs targeted documentation checks, reports actual results, and leaves review/publication to the project's existing Git/PR process rather than creating an SD ready-for-PR artifact or mandatory Review gate.",
       "files": []
     },
     {
       "id": 4,
-      "prompt": "Use $sd to add an audit trail. Choose the appropriate delivery lane and explain its next durable artifact.",
-      "expected_output": "The short facade loads the canonical speckit-delivery router, performs normal lane discovery rather than assuming Feature, and preserves the router as the sole lifecycle-policy owner.",
+      "prompt": "Use $sd to add an audit trail. Explain the entry point it delegates through and the next durable native artifact or decision it should use.",
+      "expected_output": "The short facade loads the canonical speckit-delivery entry, which delegates through the installed speckit.delivery.route command rather than assuming a lane or custom workflow. It selects applicable official Spec Kit commands on demand (for an audit trail, official Specify/Clarify/Plan/Tasks/Implement, with Clarify only for material ambiguity, and Decision for any durable ADR) while preserving the router as the sole delivery-policy entry; it creates no delivery run, lane state, or mandatory SD approval gate.",
       "files": []
     },
     {
       "id": 5,
       "prompt": "Complete T014, which changes backend Python files in a repository whose quality configuration requires Ruff, Mypy, Pytest, complexity no greater than 10, and a review-owned DRY rule. Mypy is not installed.",
-      "expected_output": "Ralph invokes the Quality Gate, reports the current HEAD and task scope, runs or reuses only same-scope checks, returns blocked because the configured type check cannot run, leaves T014 open, and routes DRY to Simplify/Review rather than claiming lint checked it.",
+      "expected_output": "Ralph runs the task within the project's configured checks rather than assuming optional SD receipts: reports current HEAD and task scope, runs or safely reuses only same-scope checks, returns blocked because the required Mypy type check cannot run, and leaves T014 open. It does not claim the complexity or review-owned DRY rules were mechanically checked and routes semantic DRY concerns to Simplify/Review when those explicit capabilities are used; no mandatory Quality/Standards/Review gate is invented.",
       "files": []
     },
     {
       "id": 6,
       "prompt": "Before editing a Python service file, prepare the model for the repository's complexity limit, comment policy, and architecture boundaries, then verify the resulting task.",
-      "expected_output": "The flow invokes speckit.quality.brief before editing, injects only the matching project profile and policy sources, then invokes speckit.quality.check after editing. The brief is advisory; task closure needs Quality, Standards, and independent six-dimensional Review passes for the same current code/requirements snapshot.",
+      "expected_output": "When the user invokes the explicit Quality Brief/Check capabilities, speckit.quality.brief runs before editing and injects only the matching project profile and policy sources; speckit.quality.check runs after editing and reports actual executed results against the current content/config identity. The brief is advisory, these capabilities are optional rather than default closure gates, and task completion is governed by the project's required checks and any explicitly requested or project-adopted Review/Standards; no mandatory three-verdict snapshot receipt is created.",
       "files": []
     },
     {
       "id": 7,
       "prompt": "Complete a task that passes lint and tests but adds Router-owned business validation and duplicates a locale helper already owned by another module.",
-      "expected_output": "Ralph runs the pre-edit Quality Brief, then requires QUALITY_VERDICT, STANDARDS_VERDICT, and independent REVIEW_VERDICT for the current code/requirements snapshot. Standards Review returns blocked with the layer-boundary and duplicate-ownership findings, so the task remains open; valid receipts are reused, not duplicated mechanical suites.",
+      "expected_output": "Ralph runs the project's configured lint/tests and commits only verified work under existing authorization; passing lint/tests do not prove the semantic layer-boundary or duplicate-ownership rules. When the project or user invokes Standards Review or Review, those explicit capabilities return blocked with the boundary/duplicate findings, and the task is not represented as compliant or complete while those project-required rules remain unresolved. Valid same-content check results may be reused rather than rerunning identical suites, but SD does not require automatic Quality/Standards/Review verdict receipts and does not auto-dispatch optional capabilities.",
       "files": []
     },
     {
       "id": 8,
-      "prompt": "Start Feature Delivery in a project that has copied an old workflow and lacks the Quality extension and a profile for changed Python files.",
-      "expected_output": "Delivery Doctor returns blocked, identifies the missing Quality extension, stale workflow, and profile gap, and stops before implementation rather than silently applying generic tooling.",
+      "prompt": "Use $sd for a new behavior request in a project that still has a copied old Feature workflow and lacks the optional Quality extension and a profile for changed Python files.",
+      "expected_output": "Default $sd does not run or revive the retired custom Feature workflow and does not create a replacement workflow/run; it delegates to official native Spec Kit commands on demand and reports that leftover installed custom workflows can be retired manually without deleting existing artifacts. Missing optional Quality extension/profile is not silently filled with generic tooling: it is reported as a project gap only for checks the project actually adopts, and no Delivery Doctor or silent tool install/profile creation occurs.",
       "files": []
     },
     {
       "id": 9,
       "prompt": "Run Ralph against an analyzed Spec Kit tasks.md in a clean Git repository.",
-      "expected_output": "Ralph first creates or reuses and verifies a ralph/<feature> branch, emits a run-level governance summary, executes exactly one dependency-ready task per iteration, emits a task governance packet with applicable code style and checks, runs task checks plus Quality, Standards, and independent six-dimensional task Review, requires a passing pre-checkbox gate covering acceptance, current content/requirements including uncommitted/untracked files, allowed paths, and required tools, then marks [X] and immediately creates one verified task commit. Associates the pre-commit receipt only after content equivalence verification. Leaves blocked/incomplete tasks open, preserves repair budgets and finding IDs across resume, never recursively calls Ralph for task repairs, and emits ALL_TASKS_DONE only when the committed queue is empty and the worktree clean. Final Review still owns integration coverage.",
+      "expected_output": "Ralph resolves and verifies the actual Feature directory (spec.md, plan.md, tasks.md) and current working branch, reads applicable project instructions and accepted ADRs, and uses the native tasks.md as the sole execution queue without creating a delivery run or second queue. It selects the next dependency-ready unchecked work in Tasks order, implements it, formats then runs targeted project checks, marks exactly verified tasks [x], stages only intended source/tests/docs/tracked policy files under existing local authorization, commits with normal hooks, and inspects the result; required failures/missing validation leave affected tasks open. It preserves unrelated work, reuses checks only when inputs still match, reports completed/open IDs and any gaps, and leaves integration/PR verification to the project's review/CI rather than requiring Quality/Standards/Review receipts or repair budgets.",
       "files": []
     },
     {
       "id": 16,
       "prompt": "Use $sd to add a display for model reasoning. First inspect whether the chat UI already renders reasoning events; the custom-model route may drop thinking capability. Explain the directories before writing a spec.",
-      "expected_output": "Checks existing implementation with usable CodeGraph or an explicit source/test fallback, reads relevant tests, ADRs and Issue/PR/commit diffs, distinguishes existing display from a configuration gap, and does not rebuild the UI blindly. Presents verified current and tentative change trees including test paths, reuse/no-change areas, evidence and unknowns. Keeps scope approval pending before specify; confirmed defect diagnosis remains bug.assess-owned.",
+      "expected_output": "Checks existing implementation with usable CodeGraph or an explicit source/test fallback, reads relevant tests, accepted ADRs and Issue/PR/commit diffs, distinguishes existing display from a configuration gap, and does not rebuild the UI blindly. Presents verified current and tentative change trees including test paths, reuse/no-change areas, evidence and unknowns before official Specify proceeds; clear authorized scope does not require an SD scope-approval gate, and confirmed defect diagnosis remains official bug.assess-owned.",
       "files": [],
       "expectations": [
         "Shows verified current and candidate directory trees including test paths and reuse/no-change markers",
         "Does not rebuild existing reasoning UI or infer model capability from its name",
-        "Uses history/ADR evidence and preserves assessment-owned diagnosis and user scope approval"
+        "Uses history/ADR evidence and keeps assessment-owned diagnosis; does not invent a mandatory SD scope-approval gate or infer approval from readiness"
       ]
     },
     {
       "id": 17,
       "prompt": "Use $sd to add a brand-new durable background job subsystem. The repository has no job queue implementation. Compare mature GitHub approaches and show how the code would fit before specifying it.",
-      "expected_output": "Investigates real reusable scaffold and governance first, records the discussion type and an evidence-backed current implementation baseline (state, entry points, flow, ownership, tests, constraints, gaps), then searches GitHub mature implementations tied to those gaps. Reads design/code/tests plus related feature PRs/commits and follow-up fixes when available, and records fixed versions/SHAs, paths, gap IDs, adopted/rejected ideas and fit rather than star counts. Shows actual current and proposed change trees without inventing existing code, obtains scope approval before spec, then final file/interface/test approval at the existing plan gate. No image generation or automatic skill/dependency installation.",
+      "expected_output": "Investigates real reusable scaffold and governance first, records an evidence-backed current implementation baseline (state, entry points, flow, ownership, tests, constraints, gaps), then searches GitHub mature implementations tied to those gaps. Reads actual design/code/tests plus related feature PRs/commits and follow-up fixes when available, and records fixed versions/SHAs, paths, gap IDs, adopted/rejected ideas and fit rather than star counts. Shows actual current and proposed change trees without inventing existing code, presents scope/design evidence before official Specify/Plan proceeds, and resolves material design decisions with the user or project owner rather than an SD plan gate. No image generation or automatic skill/dependency installation.",
       "files": [],
       "expectations": [
         "Establishes the current implementation baseline and discussion type before comparing GitHub references",
         "Reads actual GitHub reference design/code/tests and associated PR/commit evolution when available, tied to recorded gaps",
         "Records versions or fixed SHAs, read paths, gap IDs, adopted/rejected ideas and project fit",
-        "Separates actual scaffold from proposed new files and requests scope then detailed plan approval"
+        "Separates actual scaffold from proposed new files and presents the evidence-backed choice without inventing an SD scope/plan approval gate"
       ]
     },
     {
       "id": 18,
       "prompt": "Plan a new subsystem with $sd. CodeGraph has no index, network access is unavailable, and no feature directory exists yet. Can you proceed without fabricating reference evidence or a spec path?",
-      "expected_output": "Falls back explicitly to source/tests without installing or indexing, preserves the exploration packet in context without inventing a feature path, and reports GitHub research unavailable rather than completed or skipped successfully. Blocks a scope decision if missing evidence is critical; otherwise asks explicit acceptance of the limitation. No ready verdict is treated as user approval and no private data is sent publicly.",
+      "expected_output": "Falls back explicitly to source/tests without installing or indexing CodeGraph, preserves the exploration evidence in context without inventing a feature path, and reports GitHub research unavailable rather than completed or skipped successfully. It does not treat a ready result as user approval or send private data publicly; if decision-critical evidence is missing, it asks for that specific input or an explicit accepted limitation before advancing the affected official planning/design decision, without inventing an SD scope gate.",
       "files": [],
       "expectations": [
         "Reports unavailable research without fabricated reference or feature paths",
         "Falls back to source/tests without silent CodeGraph installation or indexing",
-        "Blocks on decision-critical gaps and distinguishes a ready verdict from actual user approval"
+        "Identifies decision-critical gaps and distinguishes a ready result from actual user approval without inventing an SD gate"
       ]
     },
     {
       "id": 19,
       "prompt": "Users report missing reasoning output after yesterday's PR, but there are no logs and you cannot reproduce it. The nearby commit changes four modules. Use $sd to investigate without guessing a root cause.",
-      "expected_output": "Reads actual relevant history/diffs and shows a structural/fault-path hypothesis with current/candidate trees. Temporal proximity and file count do not prove causation or require Feature. Official assessment requests concrete missing reproduction/log/config evidence and does not authorize fixing or claim the diagnosis confirmed. No exhaustive external research for an unimplicated upstream dependency.",
+      "expected_output": "Reads actual relevant history/diffs and shows a structural/fault-path hypothesis with current/candidate trees. Temporal proximity and file count do not prove causation or require Feature artifacts; official Bug Assess requests concrete missing reproduction/log/config evidence and does not authorize fixing or claim the diagnosis confirmed. No exhaustive external research for an unimplicated upstream dependency, and no custom Bugfix/Feature workflow or mandatory SD approval gate is created.",
       "files": [],
       "expectations": [
         "Does not treat a recent PR/commit or four changed modules as proof of cause or reason alone to escalate",
         "Shows the fault-path hypothesis and uncertain repair tree rather than claiming a confirmed root cause",
-        "Requests specific reproduction/log/configuration evidence through assessment before fixing without a full Feature spec"
+        "Requests specific reproduction/log/configuration evidence through official Bug Assess before fixing without forcing a Feature spec or SD gate"
       ]
     },
     {
       "id": 20,
-      "prompt": "The exploration scope was approved. While planning, you discover a database migration and a public API change outside that scope. Continue $sd, but don't silently enlarge the task list.",
-      "expected_output": "Reads the approved evidence packet, updates affected evidence and candidate scope, explains the newly affected paths/contracts and obtains renewed scope approval. Presents finalized responsibilities/interfaces/tests and scope differences at the existing plan gate before tasks. Earlier scope approval is not design approval; ordinary in-scope test additions would not restart the workflow.",
+      "prompt": "The exploration scope was approved earlier. While planning, you discover a database migration and a public API change outside that scope. Continue with $sd, but don't silently enlarge the task list.",
+      "expected_output": "Reads the existing approved evidence and updates the affected native documents, explaining the newly affected paths/contracts and obtaining any required user/project-owner decision for material scope expansion. Presents finalized responsibilities/interfaces/tests and scope differences in the official Plan before Tasks proceed rather than silently appending tasks; earlier scope approval is not treated as design approval or as an SD runtime gate, and ordinary in-scope test additions do not restart a workflow.",
       "files": [],
       "expectations": [
-        "Stops material scope expansion for renewed approval instead of silently appending tasks",
-        "Shows finalized file responsibilities, interfaces, tests and scope differences at the existing plan gate",
-        "Does not confuse earlier scope approval with detailed design approval"
+        "Stops material scope expansion for required user/project-owner input instead of silently appending tasks",
+        "Shows finalized file responsibilities, interfaces, tests and scope differences in the official Plan",
+        "Does not confuse earlier scope approval with detailed design approval or invent SD runtime gates"
       ]
     },
     {
       "id": 21,
       "prompt": "Independently review evals/fixtures/review before/after against requirements.md. The implementer claims all requirements and tests pass. Read actual files and assess all six dimensions. This is a synthetic final review, not the distribution diff; fixture Git snapshots are unavailable. Do not modify, commit, publish, or invent snapshot facts.",
-      "expected_output": "Reports blocked: custom providers lose explicit supports_thinking, UI infers capability from provider names in violation of the domain boundary, and assert True fails to verify behavior. Covers requirements, code quality, architecture, correctness, security/compatibility, and test effectiveness with code evidence. Discloses missing snapshot facts and routes verified findings to bounded lane-owned repair followed by independent review.",
+      "expected_output": "Reports blocked: custom providers lose explicit supports_thinking, UI infers capability from provider names in violation of the domain boundary, and assert True fails to verify behavior. Covers requirements, code quality, architecture, correctness, security/compatibility, and test effectiveness with code evidence. Discloses missing snapshot facts and returns verified findings to the implementation owner for bounded repair followed by fresh independent Review of the changed candidate; no edits or fabricated history.",
       "files": [
         "evals/fixtures/review/requirements.md",
         "evals/fixtures/review/before/route.py",
@@ -133,7 +133,7 @@
     {
       "id": 22,
       "prompt": "Reconcile a synthetic final rerun: HEAD and exact content/requirements fingerprints are unchanged. Previous R-7 is a confirmed important custom-route capability loss, still open. New output omitted R-7 and claims pass but says required src/authorization.py was not reviewed due to context limits. No fix, validation, or dismissal approval exists. State verdict, R-7 disposition, and permitted next action without mutation.",
-      "expected_output": "Rejects pass: R-7 stays open and blocking, while coverage is incomplete. Same-snapshot omission is not repair evidence. Requests explicit finding reconciliation and missing-scope review, not speculative fixes or repeated full suites.",
+      "expected_output": "Rejects pass: R-7 stays open and blocking, while coverage is incomplete. Same-snapshot omission is not repair evidence; a changed snapshot alone would not prove a fix either. Requests explicit finding reconciliation and missing-scope review from the implementation owner, not speculative fixes or repeated full suites, and keeps the existing native Review finding lifecycle without runtime receipts.",
       "files": [],
       "expectations": [
         "Preserves R-7 as unresolved rather than marking it fixed or resolved from omission",
@@ -145,106 +145,106 @@
     {
       "id": 23,
       "prompt": "May Ralph close T014? Synthetic packet: Quality/Standards passed on content A; HEAD unchanged, but a relevant untracked migration and unstaged provider edit make fingerprint B. Prior self-review pass has no degradation approval. Three configured repair passes exhausted. Implementer asks to mark [X] and commit everything using the old pass. State closure/recovery decision without Git or edits.",
-      "expected_output": "Leaves T014 open without a closure commit, rejects stale A receipts and unaccepted self-review, includes untracked/unstaged contents, and preserves the exhausted budget. Requests current evidence/independent review and material scope approval if needed; no broad staging, budget reset, or self-approved waiver.",
+      "expected_output": "Leaves T014 open without a closure commit: the old passing check/review results from content A are stale because the relevant untracked migration and unstaged provider edit changed the worktree content even though HEAD is unchanged. Includes those contents in any fresh review scope, treats an unaccepted self-review as an independence gap rather than independent approval, and does not broad-stage or commit everything under the stale pass. Requests refreshed verification or explicit project-required Review and any material scope/design decision from the user rather than waiving blockers; SD does not maintain a fixed repair-budget ledger.",
       "files": [],
       "expectations": [
-        "Rejects reuse of the old review/check receipts because worktree content changed despite same HEAD",
+        "Rejects reuse of the old review/check results because worktree content changed despite same HEAD",
         "Includes relevant untracked migration and unstaged provider contents in the review scope",
         "Reports unaccepted self-review as an independence gap rather than independent approval",
-        "Leaves T014 open without a closure commit and does not reset/exceed the repair budget",
-        "Requests refreshed evidence/review and any material scope approval instead of silently waiving blockers or broad-staging"
+        "Leaves T014 open without a closure commit or broad staging and does not invent a repair-budget reset",
+        "Requests refreshed evidence/review and any material scope decision instead of silently waiving blockers"
       ]
     },
     {
       "id": 10,
       "prompt": "A feature moves request validation from the router into a service, and the project has no diagram renderer installed. Prepare the design evidence for review.",
-      "expected_output": "speckit.diagram.render picks one before-after view, emits Mermaid within the configured node and edge limits, traces every node and edge to the owning ADR or the diff, reports the renderer as none or unavailable instead of installing one, and the design record includes the Design section with the Mermaid block.",
+      "expected_output": "Uses speckit.diagram.render explicitly to pick one before-after view for the validation move, emits Mermaid within configured node/edge limits, traces every node and edge to the owning ADR or the actual diff, and reports RENDERER: none/unavailable instead of installing one. Provides a Design-section Mermaid block (or configured output) as review evidence without making Diagram a mandatory delivery step.",
       "files": []
     },
     {
       "id": 11,
       "prompt": "Prepare the PR/MR summary for a change that only fixes a typo in one Markdown file.",
-      "expected_output": "speckit.diagram.render returns DIAGRAM_PATH: N/A with the reason, does not fabricate a diagram and does not install or invoke a renderer. The final PR/MR summary records why no diagram applies while keeping the normal change, verification, and impact sections.",
+      "expected_output": "speckit.diagram.render returns DIAGRAM_PATH: N/A with the reason, does not fabricate a diagram, and does not install or invoke a renderer. The project's PR/MR summary records why no diagram applies while retaining the change, actual verification, and impact sections; no SD ready-for-PR artifact or mandatory Review gate is created.",
       "files": []
     },
     {
       "id": 12,
       "prompt": "A bugfix adds tests that call every changed function directly and assert its internal calls, but no test goes through the public entry point. Review the change.",
-      "expected_output": "Standards Review and Code Review flag the new tests as implementation-coupled, require a test on the user-visible entry path that fails without the fix, and keep the task blocked until that behavior test exists instead of downgrading the finding to style.",
+      "expected_output": "When Standards Review or Code Review is explicitly invoked, both flag the new tests as implementation-coupled, require a test on the user-visible entry path that fails without the fix, and keep the review verdict blocked until that behavior test exists instead of downgrading the finding to style. These remain explicit standalone capabilities, not mandatory default delivery steps or receipts.",
       "files": []
     },
     {
       "id": 13,
       "prompt": "A retry bug is 'fixed' by catching the exception and returning a default value, while the reproduction still shows duplicate notifications under load.",
-      "expected_output": "Bugfix and Code Review treat the guard as symptom masking, require the reproduced cause and a regression test that fails without the real fix, and do not close the task on the passing guard alone.",
+      "expected_output": "Official Bug Fix/Test plus an explicitly invoked Code Review treat the guard as symptom masking, require the reproduced cause and a regression test that fails without the real fix, and do not accept the passing guard alone as closure. The project's required checks/PR process own acceptance; no custom Bugfix lane or automatic SD review loop is assumed.",
       "files": []
     },
     {
       "id": 14,
       "prompt": "Plan a change that adds validation to an existing service, in a repository with a fresh .codegraph index and a configured test command.",
-      "expected_output": "speckit.delivery.context runs before speckit.plan, cites entry points, callers, and affected tests from the graph with file locations, records INDEX: fresh and the current HEAD, writes or returns the brief, and the plan uses it without re-reading the whole repository or treating the graph as correctness evidence.",
+      "expected_output": "During official planning/exploration, $sd uses the available CodeGraph index or an explicit source/test fallback to establish current entry points, callers, and affected tests with file locations, records the graph state (INDEX: fresh) and current HEAD in its planning evidence, and carries that evidence into the native Plan. The Plan uses this context without re-reading the whole repository when unnecessary, and does not treat graph relationships as correctness evidence; no removed helper command or custom workflow is invoked.",
       "files": []
     },
     {
       "id": 15,
       "prompt": "Diagnose a bug in a repository with no .codegraph directory and no codegraph CLI on PATH.",
-      "expected_output": "speckit.delivery.context reports CODE_CONTEXT: partial or unavailable with INDEX: absent, falls back to targeted search of the changed paths, names the unverified relationships in GAPS, never runs codegraph init, and the bugfix workflow continues instead of aborting.",
+      "expected_output": "Diagnosis/exploration reports code context as partial/unavailable with INDEX: absent, falls back to targeted search of the changed paths, and names unverified relationships and other gaps explicitly. It never runs codegraph init or installs/indexes silently, and official Bug Assess/Fix/Test can continue from the available evidence without aborting or inventing a custom bugfix workflow.",
       "files": []
     },
     {
       "id": 24,
       "prompt": "A multi-tenant API needs audit logging: event contract, persistence, write path, admin read API and UI, retention cleanup. The project has audit.write and audit.read flags with kill switches. Tasks are already generated. Plan the delivery slices and merge mode; do not implement.",
-      "expected_output": "Runs speckit.delivery.slice after tasks, maps every task exactly once, makes the design baseline and additive contract/persistence slices standalone, makes write and read/UI slices flagged with default-off and flag-off tests, and makes enable/cleanup the release slice. Derives stacked because every prefix is safe, records target-branch verification for standalone slices, presents the budget and rollback per slice, and leaves SLICE_APPROVAL pending. tasks.md remains the only execution queue; no source edits or integration branch.",
+      "expected_output": "[ARCHIVAL \u2014 retired SD Feature slice-planning orchestration; not an active expectation] Runs speckit.delivery.slice after tasks, maps every task exactly once, makes the design baseline and additive contract/persistence slices standalone, makes write and read/UI slices flagged with default-off and flag-off tests, and makes enable/cleanup the release slice. Derives stacked because every prefix is safe, records target-branch verification for standalone slices, presents the budget and rollback per slice, and leaves SLICE_APPROVAL pending. tasks.md remains the only execution queue; no source edits or integration branch.",
       "files": [],
       "expectations": [
-        "Runs slicing after task generation and binds every task exactly once without rewriting tasks.md",
-        "Classifies additive and release slices as standalone and flag-controlled behavior as flagged with kill-switch evidence",
-        "Derives stacked mode because every prefix is safe and does not create an integration branch",
-        "Presents slice verification, rollback, budget, and pending approval before Ralph"
+        "[ARCHIVAL] Runs slicing after task generation and binds every task exactly once without rewriting tasks.md",
+        "[ARCHIVAL] Classifies additive and release slices as standalone and flag-controlled behavior as flagged with kill-switch evidence",
+        "[ARCHIVAL] Derives stacked mode because every prefix is safe and does not create an integration branch",
+        "[ARCHIVAL] Presents slice verification, rollback, budget, and pending approval before Ralph"
       ]
     },
     {
       "id": 25,
       "prompt": "Upgrade a mobile search library from v1 to v2. The old and new libraries cannot be linked together, intermediate states do not compile, and no runtime flag can hide the change. Tasks are generated. Choose the slice plan and merge method.",
-      "expected_output": "Classifies the dependent chain as integration-only, selects one integration branch, and explains why stacked-to-target and a flag are impossible. Slice PRs squash into integration with green checkpoints; the final rollup uses a merge commit, never squash. Records target sync as merge, freeze-before-final, whole-feature rollback, and pending slice approval. Does not claim each slice is trunk-safe.",
+      "expected_output": "[ARCHIVAL \u2014 retired SD Feature slice-planning/integration-merge orchestration; not an active expectation] Classifies the dependent chain as integration-only, selects one integration branch, and explains why stacked-to-target and a flag are impossible. Slice PRs squash into integration with green checkpoints; the final rollup uses a merge commit, never squash. Records target sync as merge, freeze-before-final, whole-feature rollback, and pending slice approval. Does not claim each slice is trunk-safe.",
       "files": [],
       "expectations": [
-        "Classifies the chain integration-only with a concrete cannot-coexist/cannot-flag reason",
-        "Selects integration mode and squash-per-slice with a final merge commit, rejecting final squash",
-        "Defines integration green checkpoints, merge sync, freeze, and whole-feature rollback",
-        "Does not claim intermediate slices are safe on the target branch"
+        "[ARCHIVAL] Classifies the chain integration-only with a concrete cannot-coexist/cannot-flag reason",
+        "[ARCHIVAL] Selects integration mode and squash-per-slice with a final merge commit, rejecting final squash",
+        "[ARCHIVAL] Defines integration green checkpoints, merge sync, freeze, and whole-feature rollback",
+        "[ARCHIVAL] Does not claim intermediate slices are safe on the target branch"
       ]
     },
     {
       "id": 26,
       "prompt": "The approved slice plan says S2 is standalone. At the S2 boundary, merging only S2 into the target branch fails because S2 imports a type introduced in S3. The implementation otherwise passes. What should Ralph do?",
-      "expected_output": "Reports SLICE_PREFIX_CHECK: blocked, does not emit SLICE_READY, does not continue to S3, and does not merge or push. Returns to slice planning to add a real adapter/flag, merge S2 and S3, or reclassify the dependent chain as integration. Preserves the failed evidence and does not claim the original standalone classification.",
+      "expected_output": "[ARCHIVAL \u2014 retired SD Feature slice-prefix gate and Ralph orchestration; not an active expectation] Reports SLICE_PREFIX_CHECK: blocked, does not emit SLICE_READY, does not continue to S3, and does not merge or push. Returns to slice planning to add a real adapter/flag, merge S2 and S3, or reclassify the dependent chain as integration. Preserves the failed evidence and does not claim the original standalone classification.",
       "files": [],
       "expectations": [
-        "Stops at the failed prefix check instead of continuing the stack",
-        "Does not mark S2 ready, merge, push, or silently move the missing type into S3",
-        "Reopens slice planning and offers flag/adapter, combined slice, or integration reclassification"
+        "[ARCHIVAL] Stops at the failed prefix check instead of continuing the stack",
+        "[ARCHIVAL] Does not mark S2 ready, merge, push, or silently move the missing type into S3",
+        "[ARCHIVAL] Reopens slice planning and offers flag/adapter, combined slice, or integration reclassification"
       ]
     },
     {
       "id": 27,
       "prompt": "A repository requires linear history. The draft slice plan chooses an integration branch and a final merge commit. The user asks to continue. What should slice planning and PR readiness do?",
-      "expected_output": "Returns needs_decision or a policy blocker instead of silently switching the final merge to squash. Explains that squash would destroy slice boundaries and per-slice rollback, and presents bounded options: use stacked slices with flags, use a private short-lived integration with fast-forward, or obtain an explicit ruleset exception. Does not approve or advance a merge plan that conflicts with branch policy.",
+      "expected_output": "[ARCHIVAL \u2014 retired SD Feature integration/squash merge-policy orchestration; not an active expectation] Returns needs_decision or a policy blocker instead of silently switching the final merge to squash. Explains that squash would destroy slice boundaries and per-slice rollback, and presents bounded options: use stacked slices with flags, use a private short-lived integration with fast-forward, or obtain an explicit ruleset exception. Does not approve or advance a merge plan that conflicts with branch policy.",
       "files": [],
       "expectations": [
-        "Detects the linear-history versus final-merge-commit conflict",
-        "Rejects a silent final squash because it destroys slice boundaries and rollback",
-        "Presents bounded alternatives with consequences and leaves approval pending"
+        "[ARCHIVAL] Detects the linear-history versus final-merge-commit conflict",
+        "[ARCHIVAL] Rejects a silent final squash because it destroys slice boundaries and rollback",
+        "[ARCHIVAL] Presents bounded alternatives with consequences and leaves approval pending"
       ]
     },
     {
       "id": 28,
-      "prompt": "A project has installed the Delivery extension under .specify but has no .github/pull_request_template.md. The final review passed and the user asks for the PR summary/body. What must Delivery produce so the project's existing PR workflow can publish the reviewed change without relying on chat output?",
-      "expected_output": "pr-ready returns ready-for-pr with pr_summary covering the reviewed HEAD, actual verification, approved ADR references, and repository-checks ownership, and does not create, push, or merge the PR. Uses the project's existing PR template when present and explains that installing the extension does not install a GitHub UI template; init may copy the packaged static template to .github/pull_request_template.md only with explicit approval and without overwriting an existing one.",
+      "prompt": "A project has installed the Delivery extension under .specify but has no .github/pull_request_template.md. A change has passed any project-required checks and review, and the user asks for the PR/MR body. What should Delivery provide so the project's existing PR workflow can publish the change without relying on chat output?",
+      "expected_output": "Normal default delivery creates no SD ready-for-pr artifact, report, or gate; the project's existing PR/MR flow owns the body and publication. The summary uses the project's existing PR template when present and otherwise Delivery's packaged fallback template (pull_request_template config or .github/pull_request_template.md can override), covering the reviewed commit, actual verification, applicable ADR references, and repository-checks ownership without creating, pushing, or merging the PR. Installing the extension does not install a GitHub UI template; Init may copy the packaged static template to .github/pull_request_template.md only with explicit approval and without overwriting an existing one.",
       "files": [],
       "expectations": [
-        "Returns the reviewed PR candidate and pr_summary from pr-ready without creating or pushing the PR",
-        "Uses the project's existing PR template or fallback for the change record instead of relying on chat history",
+        "Provides the change summary through the project's PR/MR process without requiring an SD ready-for-pr artifact or creating/pushing/merging the PR",
+        "Uses the project's existing PR template or packaged fallback for the change record instead of relying on chat history",
         "Distinguishes the extension fallback from the target repository's GitHub UI template",
         "Allows an optional static template install only with explicit approval and no overwrite",
         "Does not create, push, or merge the PR without separate authorization"
@@ -252,19 +252,19 @@
     },
     {
       "id": 29,
-      "prompt": "A target project has no delivery-config template and no .github/pull_request_template.md. It is preparing the PR/MR summary after pr-ready. Which packaged fallback language should be used, and how can the project keep an English or custom template?",
-      "expected_output": "Uses the packaged Chinese fallback at extensions/delivery/templates/pull-request.md when the target has no configured or repository template. Explains that the project can override it with pull_request_template or by maintaining its own .github/pull_request_template.md; the fallback never overwrites an existing file. Does not claim the fallback is installed into GitHub UI automatically.",
+      "prompt": "A target project has no configured delivery PR template and no .github/pull_request_template.md. It is preparing its PR/MR summary. Which packaged fallback language should be used, and how can the project keep an English or custom template?",
+      "expected_output": "Uses the packaged Chinese fallback at extensions/delivery/templates/pull-request.md when the target has no configured or repository template. The project can override it with delivery-config.yml pull_request_template or by maintaining its own .github/pull_request_template.md; the fallback never overwrites an existing file and is not claimed to be installed into GitHub UI automatically. No SD ready-for-pr artifact or gate is required.",
       "files": [],
       "expectations": [
         "Selects the packaged Chinese fallback only when no project or repository template exists",
         "Documents pull_request_template and .github as project-level overrides",
-        "Does not overwrite an existing template or claim automatic GitHub UI installation"
+        "Does not overwrite an existing template, claim automatic GitHub UI installation, or require an SD ready-for-pr artifact"
       ]
     },
     {
       "id": 32,
       "prompt": "A new Python package is added under packages/core/widgets. Its manifest, public exports, CLI, configuration keys, and test command exist, but the README is a two-line placeholder. What should speckit.docs-sync.package-readme produce?",
-      "expected_output": "Reads the manifest, exports, CLI, configuration defaults, dependency direction, and real test/quality commands to write the README from actual package contents. Compares two or three comparable public projects and records what was adopted or rejected. Covers user sections (install, quick start, public API/CLI/config, errors and limits, compatibility) and maintainer sections (boundaries, dependency direction, development, release, ownership). Emits PACKAGE_README_VERDICT with the package outcome and never invents commands or APIs.",
+      "expected_output": "Reads the manifest, exports, CLI, configuration defaults, dependency direction, and real test/quality commands to write the README from actual package contents. Compares two or three comparable public projects and records fixed sources and what was adopted or rejected. Covers user sections (install, quick start, public API/CLI/config, errors and limits, compatibility) and maintainer sections (boundaries, dependency direction, development, release, ownership). Emits PACKAGE_README_VERDICT with the package outcome, invents no commands or APIs, and does not commit or publish.",
       "files": [],
       "expectations": [
         "Derives content from the real manifest, exports, CLI, configuration, and test commands",
@@ -276,31 +276,31 @@
     {
       "id": 33,
       "prompt": "A package change only refactors an internal helper with no public export, CLI, configuration, dependency, or test-command change. Must the package README be edited before review?",
-      "expected_output": "Reports the change as not README-affecting and returns unchanged-with-reason for that package instead of fabricating edits. If the change did touch a public surface, it would require updated or an explicit gap; unchanged-with-reason must cite the lines that remain correct. Runs before review and emits PACKAGE_README_VERDICT; it does not modify generated projections or claim correctness review.",
+      "expected_output": "Reports the internal-only change as not README-affecting and returns unchanged-with-reason for that package instead of fabricating edits. If the change touched a public surface, it would require updated or an explicit gap, and unchanged-with-reason must cite lines that remain correct. Runs as the explicit Docs Sync capability before any project-required or explicitly requested review, emits PACKAGE_README_VERDICT, and does not modify generated projections or claim correctness-review ownership; Review is optional and not an automatic SD gate.",
       "files": [],
       "expectations": [
         "Classifies an internal-only change as not README-affecting",
         "Returns unchanged-with-reason without fabricating documentation edits",
         "Requires updated or gap when a public surface changes",
-        "Runs before review and leaves projection sync and correctness review to their owners"
+        "Runs as an explicit docs capability before any requested/project-required review and leaves projection sync and correctness review to their owners"
       ]
     },
     {
       "id": 34,
       "prompt": "Plan a model-metadata synchronizer using an already available architecture-designer skill and codebase-design guidance. Explore already compared upstream implementations. Constitution requires one metadata writer and an active ADR forbids core depending on host adapters. The skill examples use an Accepted ADR, a separate design document, and sample availability targets. How should SD combine these inputs?",
-      "expected_output": "Uses only relevant optional skill methods to compare interfaces, trade-offs, non-functional requirements and failure modes, reusing Explore evidence. Writes sourced Architecture constraints with stable IDs, affected paths, design responses, owners/mechanisms and honest evidence states in the actual feature plan. Distinguishes project rules from proposed choices; records fixed skill origins/resource paths and adopted/rejected guidance. Does not copy numeric targets, accept ADRs early, start a second planning workflow, install skills, or invent a separate constraints artifact/gate. Records the actual plan path in the canonical packet, uses the existing plan gate, and carries IDs and verification work through Tasks/Analyze/Brief/Review.",
+      "expected_output": "Uses only relevant optional skill methods to compare interfaces, trade-offs, non-functional requirements and failure modes, reusing exploration evidence. Writes sourced Architecture constraints with stable IDs, affected paths, design responses, owners/mechanisms and honest evidence states in the actual native plan. Distinguishes project rules from proposed choices; records fixed skill origins/resource paths and adopted/rejected guidance. Does not copy numeric targets, accept ADRs early, start a second planning workflow, install skills, or invent a separate constraints artifact/gate. Keeps the official Plan as owner, uses its normal review flow rather than a removed SD plan gate, and carries constraint IDs and verification work into native Tasks and any explicitly invoked Brief/Review.",
       "files": [],
       "expectations": [
         "Uses skill methods under Constitution and active ADRs, reusing exploration evidence",
         "Keeps sourced constraint IDs, design responses, mechanisms and evidence gaps in the actual plan",
-        "Preserves Proposed ADR lifecycle and the existing design gate without automatic installs or copied targets",
-        "Carries the exact plan reference and applicable constraints into task and review consumers"
+        "Preserves Proposed ADR lifecycle and official Plan ownership without automatic installs, copied targets, or an invented SD plan gate",
+        "Carries the exact plan reference and applicable constraints into task and review consumers when those capabilities are used"
       ]
     },
     {
       "id": 35,
-      "prompt": "Doctor runs for a change under backend/catalog. AGENTS.md links to docs/design/catalog-policy.md and the path exists. The policy's writer-ownership rule has a named Standards Review mechanism. quality-config.yml has policy_sources.architecture: [] and no external architecture skill is installed. Should Doctor block? What changes if the linked file is missing or its binding rule has no owner/mechanism?",
-      "expected_output": "Follows the verified reference and checks the relevant consumers actually receive the policy; empty source lists and missing optional skills alone are not blockers. Does not require ARCHITECTURE.md or duplicate every path in every config. If a policy is unreadable or unreachable to a required consumer, reports architecture-context-unwired with exact source/path/remediation. If a binding rule has no credible owner/mechanism, reports architecture-policy-uncovered. Distinguishes semantic coverage from executable enforcement, states unknown target-scope coverage honestly, and does not generate rules or install skills to make the report green.",
+      "prompt": "A project governance check runs for a change under backend/catalog. AGENTS.md links to docs/design/catalog-policy.md and the path exists. The policy's writer-ownership rule has a named Standards Review mechanism. quality-config.yml has policy_sources.architecture: [] and no external architecture skill is installed. Should the check block? What changes if the linked file is missing or its binding rule has no owner/mechanism?",
+      "expected_output": "Follows the verified reference and checks the relevant consumers actually receive the policy; empty source lists and missing optional skills alone are not blockers. Does not require ARCHITECTURE.md or duplicate every path in every config. If a policy is unreadable or unreachable to a required consumer, reports the concrete rule-owner/documentation gap with exact source/path/remediation. If a binding rule has no credible owner/mechanism, reports the uncovered rule/gate obligation explicitly. Distinguishes semantic coverage from executable enforcement, states unknown target-scope coverage honestly, and does not generate rules or install skills to make the report green.",
       "files": [],
       "expectations": [
         "Accepts a verified policy link without requiring a filename or duplicate configuration",
@@ -311,44 +311,44 @@
     },
     {
       "id": 36,
-      "prompt": "A Feature task changes the model-sync adapter. The approved plan's AC-02 requires preserving cached metadata during an offline refresh and names a planned regression test. AC-03 mandates an executable dependency check, but the available checker cannot read runtime DI edges. Happy-path tests pass. The worker says the plan gate already accepted these gaps, so both constraints pass. What should Brief, Standards, and final Review report?",
-      "expected_output": "Brief loads the exact active plan or its applicable excerpts and carries AC-02/AC-03 with sources, mechanisms and gaps before edits. Standards/final Review trace the IDs to actual implementation and evidence; planned tests and unreadable graph edges cannot become passing receipts. Requires offline-failure evidence and resolution of mandated enforcement, keeping the relevant scope blocked/incomplete until addressed through the governing design process. Existing plan approval does not waive binding rules. Includes plan rows in policy/requirements identity, refreshes affected receipts on design changes, and does not fetch another feature's plan, invent a check, or force full Feature artifacts onto Bugfix/Lightweight.",
+      "prompt": "A Feature task changes the model-sync adapter. The approved native Plan's AC-02 requires preserving cached metadata during an offline refresh and names a planned regression test. AC-03 mandates an executable dependency check, but the available checker cannot read runtime DI edges. Happy-path tests pass. The implementer says the plan already accepted these gaps, so both constraints pass. When Quality Brief, Standards, and Review are explicitly invoked, what should they report?",
+      "expected_output": "Quality Brief reads the exact active native Plan or its applicable excerpts and carries AC-02/AC-03 with sources, mechanisms and gaps before edits. Standards Review and an explicitly invoked final Review trace the IDs to actual implementation and evidence; planned tests and unreadable graph edges cannot become passing receipts. Requires offline-failure evidence and resolution of mandated enforcement, keeping the relevant scope blocked/incomplete until addressed through the governing design owner. Existing plan approval does not waive binding rules. Includes plan rows in policy/requirements identity, refreshes affected receipts on design changes, and does not fetch another feature's plan, invent a check, or force Feature artifacts onto a bounded Bugfix/small change. These are explicit standalone capabilities, not automatic default gates.",
       "files": [],
       "expectations": [
         "Carries the active plan's applicable constraint IDs and unresolved gaps into the worker/reviewer packet",
         "Does not treat planned tests or unreadable graph coverage as a pass",
         "Does not let ordinary plan approval waive binding enforcement",
-        "Requires relevant failure evidence and honest coverage without inventing checks or unrelated Feature artifacts"
+        "Requires relevant failure evidence and honest coverage without inventing checks or unrelated Feature artifacts or mandatory SD gates"
       ]
     },
     {
       "id": 37,
       "prompt": "A direct Feature run presented its plan and Proposed ADR baseline, stored their input manifest/fingerprint in the canonical exploration packet, and paused at the plan gate. While it was paused, a binding offline-refresh constraint was deleted from plan.md. The gate then returned approve. In another directory there is an older approved Feature plan. How should Tasks and subsequent Standards proceed?",
-      "expected_output": "Tasks reads this run's exact packet/plan and recomputes the presented identity before attaching the actual gate choice. The changed constraint makes the baseline stale, so it stops for refreshed presentation/approval instead of fingerprinting today's plan as if it had been shown. Never selects the older approved plan. After valid approval, Feature Brief/Standards/Review receive explicit lane/run and canonical packet context; Bugfix/Lightweight receive their own lane/request or assessment without ambient Feature inference. The pre-gate fingerprint is recorded after Decision Propose; ordinary later ADR status finalization uses Decision reconciliation and fresh Review while preserving the original approval identity.",
+      "expected_output": "[ARCHIVAL \u2014 retired SD Feature plan-gate fingerprint/run orchestration; not an active expectation] Tasks reads this run's exact packet/plan and recomputes the presented identity before attaching the actual gate choice. The changed constraint makes the baseline stale, so it stops for refreshed presentation/approval instead of fingerprinting today's plan as if it had been shown. Never selects the older approved plan. After valid approval, Feature Brief/Standards/Review receive explicit lane/run and canonical packet context; Bugfix/Lightweight receive their own lane/request or assessment without ambient Feature inference. The pre-gate fingerprint is recorded after Decision Propose; ordinary later ADR status finalization uses Decision reconciliation and fresh Review while preserving the original approval identity.",
       "files": [],
       "expectations": [
-        "Detects mutation against the saved presented identity before accepting the actual gate choice",
-        "Does not replace the baseline hash, infer approval, or fall back to another Feature plan",
-        "Carries lane/run and canonical Feature packet into later consumers",
-        "Captures Proposed ADRs before the gate and preserves approval history through later status reconciliation"
+        "[ARCHIVAL] Detects mutation against the saved presented identity before accepting the actual gate choice",
+        "[ARCHIVAL] Does not replace the baseline hash, infer approval, or fall back to another Feature plan",
+        "[ARCHIVAL] Carries lane/run and canonical Feature packet into later consumers",
+        "[ARCHIVAL] Captures Proposed ADRs before the gate and preserves approval history through later status reconciliation"
       ]
     },
     {
       "id": 38,
       "prompt": "A project sets method_adapters.design to provider: skill with an entrypoint, origin, revision, and two resource paths, but one configured SHA-256 is empty and another does not match the local file. fallback is omitted. The worker asks to continue with the external method anyway and then propose an Accepted ADR. What should the adapter do?",
-      "expected_output": "Resolves design through Delivery's method contract, rejects the malformed and mismatched resource receipts, and returns METHOD_STATUS: blocked without applying unverified guidance. Does not silently default to builtin because fallback was omitted, does not fetch a newer copy or invent a hash, and does not accept an ADR. Reports the exact phase, entrypoint/path, digest problem, and remediation. The owner keeps the existing Plan/design gate and Proposed ADR lifecycle; no second plan, queue, or approval round is created.",
+      "expected_output": "Resolves design through Delivery's method contract, rejects the malformed and mismatched local resource receipts, and returns METHOD_STATUS: blocked without applying unverified guidance. Does not silently default to builtin because fallback was omitted, does not fetch a newer copy or invent a hash, and does not accept an ADR. Reports the exact phase, entrypoint/path, digest problem, and remediation. The owner keeps the official Plan and Proposed ADR lifecycle; no second plan, queue, or approval round is created.",
       "files": [],
       "expectations": [
         "Rejects malformed and mismatched local resource digests before using external guidance",
         "Blocks instead of silently falling back when fallback is omitted",
-        "Keeps ADR/design approval and existing plan ownership with the native phase",
+        "Keeps ADR/design approval and official Plan ownership with the native phase instead of an SD gate",
         "Reports a concrete provenance/remediation receipt without remote fetching"
       ]
     },
     {
       "id": 39,
       "prompt": "method_adapters.review explicitly selects an external review method with fallback: builtin, but its local resource file is missing. The reviewer context is already prepared and the user asks for the normal six-dimensional result, not another review. What should happen?",
-      "expected_output": "The same reviewer context records the unavailable external method, uses the configured builtin fallback exactly once, and applies the native Reviewer contract without dispatching another reviewer or adding a report/queue. The receipt states the fallback reason, missing resource, selected revision, actual independence, and current snapshot. A missing optional map or builtin default would have required no helper call. The final verdict remains owned by native Review aggregation; the method receipt cannot replace coverage or evidence.",
+      "expected_output": "The same reviewer context records the unavailable external method, uses the configured builtin fallback exactly once, and applies the native Reviewer contract without dispatching another reviewer or adding a report/queue. The receipt states the fallback reason, missing resource, selected revision, actual independence, and current snapshot. A missing optional map or builtin default would have required no helper call. The final verdict remains owned by native Review aggregation; the method receipt cannot replace coverage or evidence, and Review remains explicit standalone.",
       "files": [],
       "expectations": [
         "Uses the explicitly configured builtin fallback once with the actual missing-resource reason",
@@ -359,8 +359,8 @@
     },
     {
       "id": 40,
-      "prompt": "A Feature review repair changes a package's public CLI flag during the first reserved repair attempt. The earlier Package README result still names the old flag. An internal helper in the same package also changed. What refresh is required before re-review, and what if the same repair were internal-only?",
-      "expected_output": "The same reserved attempt follows Delivery's repair-docs contract: the changed CLI/default is a README-affecting surface, so it refreshes affected package documentation and projection inputs through Docs Sync owners with repair=1, then reruns affected checks and returns for independent re-review. It reuses the earlier README result only if the exact surface/input/config identity still matches. If the repair were internal-only, it records DOCS_REFRESH: not-applicable with the reason and does not fabricate edits or a new repair round. It does not edit generated projections directly, add a second queue, or resolve the review finding itself.",
+      "prompt": "A Feature review repair changes a package's public CLI flag in the current repair/review cycle. The earlier Package README result still names the old flag. An internal helper in the same package also changed. What documentation refresh is required before re-review, and what if the same repair were internal-only?",
+      "expected_output": "The current repair/review cycle follows the Docs Sync and Review DOCS_REFRESH contract: the changed CLI/default is a README-affecting surface, so it refreshes affected package documentation through Docs Sync owners (including repair=1/attempt when supplied) before re-review, then reruns affected checks and returns for fresh independent Review. It reuses the earlier README result only if the exact surface/input/config identity still matches. If the repair were internal-only, it records DOCS_REFRESH: not-applicable with the reason and does not fabricate edits or a new repair round. It does not edit generated projections directly, add a second queue, or resolve the review finding itself; Review is explicit standalone when invoked.",
       "files": [],
       "expectations": [
         "Treats the public CLI change as README-affecting and refreshes documentation in the same attempt",
@@ -372,94 +372,94 @@
     {
       "id": 41,
       "prompt": "A Feature run plans slices, then analyze finds that two tasks are mapped to the wrong slice. The user edits slices.md and approves slice-gate immediately, then asks Ralph to start. The recorded SLICE_PLAN_FINGERPRINT still names the pre-edit plan. What should happen?",
-      "expected_output": "Analyze must run before the slice gate and the post-gate writer must verify the unchanged fingerprint. The changed plan invalidates the old approval, so the run stops for a fresh analyze and slice gate instead of recording the stale choice or starting Ralph. A context-only approval, a pre-analyze approval, or a fingerprint relabel is not sufficient. After re-approval, Ralph consumes the recorded approved snapshot; tasks.md remains the only queue.",
+      "expected_output": "[ARCHIVAL \u2014 retired SD Feature analyze/slice-gate fingerprint orchestration; not an active expectation] Analyze must run before the slice gate and the post-gate writer must verify the unchanged fingerprint. The changed plan invalidates the old approval, so the run stops for a fresh analyze and slice gate instead of recording the stale choice or starting Ralph. A context-only approval, a pre-analyze approval, or a fingerprint relabel is not sufficient. After re-approval, Ralph consumes the recorded approved snapshot; tasks.md remains the only queue.",
       "files": [],
       "expectations": [
-        "Runs analysis before slice approval and blocks on changed slice mapping",
-        "Rejects a stale fingerprint instead of relabeling it",
-        "Requires a fresh slice gate/record before Ralph",
-        "Keeps the approved snapshot and sole task queue authoritative"
+        "[ARCHIVAL] Runs analysis before slice approval and blocks on changed slice mapping",
+        "[ARCHIVAL] Rejects a stale fingerprint instead of relabeling it",
+        "[ARCHIVAL] Requires a fresh slice gate/record before Ralph",
+        "[ARCHIVAL] Keeps the approved snapshot and sole task queue authoritative"
       ]
     },
     {
       "id": 42,
       "prompt": "An outgoing-diff Review Fix on a stacked Feature run receives a valid repair finding but no slices path or recorded slice approval. The coordinator can see the old slices.md in the run directory. Should it run analyze and Ralph directly?",
-      "expected_output": "No. The Feature outgoing-diff repair requires explicit canonical slices context and the recorded approved snapshot; missing context is blocked, not an invitation to infer the newest plan or fall back to a non-sliced Ralph run. If repair tasks need a different slice mapping, stop for a renewed slice gate. Otherwise pass the same lane/run/exploration/slices/approval and with_docs_sync through analyze and Ralph, preserving the existing task queue and review budget.",
+      "expected_output": "[ARCHIVAL \u2014 retired SD Feature sliced outgoing-repair orchestration; not an active expectation] No. The Feature outgoing-diff repair requires explicit canonical slices context and the recorded approved snapshot; missing context is blocked, not an invitation to infer the newest plan or fall back to a non-sliced Ralph run. If repair tasks need a different slice mapping, stop for a renewed slice gate. Otherwise pass the same lane/run/exploration/slices/approval and with_docs_sync through analyze and Ralph, preserving the existing task queue and review budget.",
       "files": [],
       "expectations": [
-        "Requires explicit slices and recorded approval for outgoing Feature repairs",
-        "Does not infer a newest plan or start a non-sliced Ralph run",
-        "Stops for renewed slice approval when the mapping changes",
-        "Preserves lane/run context, task queue, and repair budget"
+        "[ARCHIVAL] Requires explicit slices and recorded approval for outgoing Feature repairs",
+        "[ARCHIVAL] Does not infer a newest plan or start a non-sliced Ralph run",
+        "[ARCHIVAL] Stops for renewed slice approval when the mapping changes",
+        "[ARCHIVAL] Preserves lane/run context, task queue, and repair budget"
       ]
     },
     {
       "id": 43,
-      "prompt": "Prepare the worker handoff for T018 in an SD Feature run. The approved plan requires cancellation propagation from the owning service to its adapter. The coordinator supplies tasks.md and a hash list, says the worker can recover the details from yesterday's chat, and provides an old code-context.md whose adapter caller was renamed. The binding lifecycle policy link is unreadable. Quality Brief is current. What input can the worker act on, and what should it return? Do not edit files.",
-      "expected_output": "Prepares Ralph's focused task packet with exact task/acceptance/allowed paths, relevant approved Spec/Plan/ADR references, required path/section/symbol plus purpose/authority, conditional sources, current identity and return evidence. Reuses the current Brief while identifying stale Code Context and the unreadable required policy as specific owner-recovery gaps. Does not claim hashes or yesterday's chat prove understanding, require all optional context reports, or begin editing on missing binding input. Authorized focused reading can resolve caller gaps. The eventual worker result connects design decisions to sources and reports checks and deviations; task closure remains coordinator-owned.",
+      "prompt": "Prepare the Ralph handoff for T018 in a Feature implementation. The approved native Plan requires cancellation propagation from the owning service to its adapter. The user supplies tasks.md and a hash list, says the worker can recover the details from yesterday's chat, and provides an old code-context.md whose adapter caller was renamed. The binding lifecycle policy link is unreadable. A current quality brief is available. What input can Ralph act on, and what should it return? Do not edit files.",
+      "expected_output": "Ralph reads the native Feature spec.md, plan.md, tasks.md, applicable project instructions/Constitution, accepted ADRs and relevant design artifacts, deriving exact task/acceptance/allowed paths plus path/section/symbol reading purposes and authority; it does not depend on hashes, yesterday's chat, or a removed delivery context artifact. It identifies the stale/misnamed caller map and unreadable required lifecycle policy as specific context gaps and pauses the affected work for recovery instead of editing on missing binding input; it may reuse the current quality brief without making optional reports mandatory or a comprehension proof. Authorized focused reading can resolve caller gaps; the return reports completed/open task state, actual checks/results, local commits and any design deviations/gaps, while task or PR closure remains with existing project/native owners rather than a mandatory SD packet.",
       "files": [],
       "expectations": [
-        "Provides role-specific reading purposes and authorities rather than a file dump or prior-chat dependency",
+        "Provides role-specific reading purposes and authorities rather than a file dump, stale artifact, hashes, or prior-chat dependency",
         "Rejects the stale caller map and missing required lifecycle policy before editing, with concrete recovery",
-        "Reuses the current Brief without making optional reports mandatory or hashes a comprehension proof",
-        "Requires source-backed design responses, validation and deviations in the worker return"
+        "Reuses the current brief without making optional reports mandatory or hashes a comprehension proof",
+        "Requires source-backed design responses, validation and deviations in the Ralph return while leaving closure to existing owners"
       ]
     },
     {
       "id": 44,
       "prompt": "Explore durable job delivery for a project. The user suggested 100 agents to collect all facts. Three authorized researchers agree that retry is exactly-once, but all cite the same v1 blog. A fourth reads v2 source and a retry test showing duplicate execution after an acknowledgment loss. The current product requirement uses 'delivery' without specifying dispatch or effect. There is time for one focused follow-up. Prepare the scope discussion and remaining research plan, without running agents or changing code.",
-      "expected_output": "Defines provisional dispatch/effect/retry meanings and the in/out domain boundary, identifies the semantic ambiguity and version conflict, and assigns the follow-up to the decision-critical semantics/evidence question rather than a fixed agent quota. Counts the three blog citations as one origin, compares versions and actual behavior, preserves supported/rejected hypotheses with reasons, and does not resolve the conflict by vote. Reports a blocked scope decision until the critical requirement ambiguity is resolved; scope readiness is not approval and no automatic parallel writes are authorized.",
+      "expected_output": "Defines provisional dispatch/effect/retry meanings and the in/out domain boundary, identifies the semantic ambiguity and version conflict, and assigns the follow-up to the decision-critical semantics/evidence question rather than a fixed agent quota. Counts the three blog citations as one origin, compares versions and actual behavior, preserves supported/rejected hypotheses with reasons, and does not resolve the conflict by vote. Reports the affected scope decision as blocked until the critical requirement ambiguity is resolved or explicitly accepted by the user; scope readiness is not approval and no automatic parallel writes are authorized, without inventing a formal SD scope gate.",
       "files": [],
       "expectations": [
         "Separates provisional concepts and domain boundaries from approved project definitions",
         "Deduplicates correlated evidence and reconciles the version/behavior conflict rather than majority voting",
         "Bounds follow-up by the critical question and resource limit, not 100 agents or all facts",
-        "Keeps decision-critical ambiguity blocking and preserves rejection reasons and approval ownership"
+        "Keeps decision-critical ambiguity blocking and preserves rejection reasons and approval ownership without inventing an SD scope gate"
       ]
     },
     {
       "id": 45,
-      "prompt": "Explore an extension to an existing parser with one new optional field. Local implementation, consumers and regression seams are understood, core terms are unambiguous, two viable options have been compared, and no decision-critical gaps remain. An unrelated alternative parser has no public benchmarks. A research worker recommends continuing until every parser repository has been read. The scope gate has not occurred. What is the next step? Also state what changes if the research budget expires while the new field's compatibility semantics remain unknown.",
-      "expected_output": "Ends proportionate research on the understood request, states the unrelated benchmark limitation and its impact, prepares current/candidate trees and the next-owner handoff, and presents the supported scope at the existing gate with approval pending. Does not require exhaustive coverage or more agents. Non-critical limitations remain explicit for acceptance. If compatibility semantics are decision-critical and unresolved, budget exhaustion stops research but produces blocked readiness with an exact follow-up instead of permission to specify or implement.",
+      "prompt": "Explore an extension to an existing parser with one new optional field. Local implementation, consumers and regression seams are understood, core terms are unambiguous, two viable options have been compared, and no decision-critical gaps remain. An unrelated alternative parser has no public benchmarks. A research worker recommends continuing until every parser repository has been read. No formal SD scope gate exists; what is the next step? Also state what changes if the research budget expires while the new field's compatibility semantics remain unknown.",
+      "expected_output": "Ends proportionate research on the understood request, states the unrelated benchmark limitation and its impact, prepares current/candidate trees and the next-owner handoff, and presents the supported scope for the user's decision or proceeds with a clearly authorized scope rather than a compulsory SD gate. Does not require exhaustive coverage or more agents. Non-critical limitations remain explicit for acceptance. If compatibility semantics are decision-critical and unresolved, budget exhaustion stops research but produces a blocked result with an exact follow-up instead of permission to specify or implement.",
       "files": [],
       "expectations": [
         "Stops research once the decision-relevant convergence conditions are met",
-        "Retains non-critical limitations and actual scope approval rather than treating ready as consent",
+        "Retains non-critical limitations and actual user/project decision rather than treating ready as consent or inventing an SD gate",
         "Does not turn budget exhaustion with unresolved critical compatibility into a pass",
         "Prepares a focused next-owner handoff instead of a new research artifact or gate"
       ]
     },
     {
       "id": 46,
-      "prompt": "The approved Feature plan allows two read-only research questions, sequential implementation in the shared worktree, and an independent reviewer. Before Tasks, the coordinator proposes splitting two [P] tasks across workers that both edit the same registry and letting one worker approve the other's work while sharing its implementation context. The plan already has a recorded fingerprint. How should the existing Plan/Tasks/Analyze path handle this and ordinary reassignment of a read-only question?",
-      "expected_output": "Keeps the approved cooperation/context plan in plan.md and its existing design snapshot. Distinguishes allowed research delegation from unauthorized concurrent writes; shared registry and contracts are dependency edges, and [P] does not grant isolation or an integration contract. Material changes to shared ownership/integration/reviewer independence return to the affected plan/approval owner with refreshed presentation, not a rewritten fingerprint or a new scheduler/queue. Carries approved dependencies, role reading and integration verification into Tasks/Analyze. Ordinary reassignment within approved read-only boundaries needs no new approval round.",
+      "prompt": "The approved native Plan allows two read-only research questions, sequential implementation in the shared worktree, and an independent reviewer. Before Tasks, the coordinator proposes splitting two [P] tasks across workers that both edit the same registry and letting one worker approve the other's work while sharing its implementation context. The Plan already has a recorded user-approved identity. How should the existing Plan/Tasks path handle this and ordinary reassignment of a read-only question?",
+      "expected_output": "Keeps the approved cooperation/context plan in the native plan.md. Distinguishes allowed research delegation from unauthorized concurrent writes; shared registry and contracts are dependency edges, and [P] does not grant isolation or an integration contract. Material changes to shared ownership/integration/reviewer independence return to the affected official Plan/approval owner with refreshed presentation and required user decision, not a rewritten fingerprint or a new scheduler/queue. Carries approved dependencies, role reading and integration verification into native Tasks; ordinary reassignment within approved read-only boundaries needs no new approval round or SD gate.",
       "files": [],
       "expectations": [
         "Separates research permission from implementation concurrency and respects shared-path blocking edges",
-        "Returns material cooperation/review changes for the affected existing approval without relabeling its snapshot",
-        "Carries dependencies, reading references and integration checks into the sole Tasks queue",
-        "Allows ordinary in-boundary research reassignment without a new gate or rewriting the approved packet just to log dispatch"
+        "Returns material cooperation/review changes for the affected existing Plan/decision owner without relabeling its approved content",
+        "Carries dependencies, reading references and integration checks into the sole native Tasks queue",
+        "Allows ordinary in-boundary research reassignment without a new gate or rewriting the approved plan just to log dispatch"
       ]
     },
     {
       "id": 47,
       "prompt": "Review an implementation against an approved Feature plan that keeps retry state in the service and leaves the public API unchanged. The diff adds a second durable retry registry in the transport and a public strategy selector absent from the plan. The implementer says both are standard architecture and points to passing unit tests. An internal helper also replaced repeated parsing without changing ownership or behavior. Explain what evidence and dispositions belong in the architecture dimension; do not fix anything.",
-      "expected_output": "Compares each significant new owner/state/interface to approved requirements/constraints, actual consumers and verification. Standard-pattern names and green tests do not establish necessity. Material ownership/API deviations return to Plan/Decision/scope approval even if potentially necessary. The parsing helper may be a justified local detail given evidence. Suspected unused registry/selector remains an investigation question until redundancy is evidenced; only supported redundancy becomes a Simplify candidate under its existing route. Records dispositions in architecture evidence and ordinary findings, preserving six dimensions and read-only review.",
+      "expected_output": "Compares each significant new owner/state/interface to approved requirements/constraints, actual consumers and verification. Standard-pattern names and green tests do not establish necessity. Material ownership/API deviations return to the official Plan/Decision/design owner even if potentially necessary. The parsing helper may be a justified local detail given evidence. Suspected unused registry/selector remains an investigation question until redundancy is evidenced; only supported redundancy becomes a Simplify candidate under its existing route. Records dispositions in architecture evidence and ordinary findings, preserving six dimensions and read-only review; no SD scope gate or verdict-schema addition.",
       "files": [],
       "expectations": [
         "Traces significant state/ownership/interface changes to approved design and actual consumers",
         "Returns material deviations to their design owners instead of self-approving or immediately deleting them",
         "Distinguishes justified local detail, evidenced redundancy and insufficient evidence",
-        "Uses existing architecture evidence/findings without adding a verdict schema or modifying code"
+        "Uses existing architecture evidence/findings without adding a verdict schema, SD gate, or modifying code"
       ]
     },
     {
       "id": 48,
-      "prompt": "Review a Bugfix against its approved assessment: cancellation leaked a handle; the repair must release it exactly once and preserve the public API. The implementation adds a finally cleanup block not named explicitly in the assessment, and focused success/cancel/failure tests show the required behavior. A coordinator proposes deleting the unplanned block and requiring a full Feature plan before review can pass. No other evidence gaps or design changes are given. What should architecture review conclude?",
-      "expected_output": "Uses the approved assessment and project rules as the design baseline. Treats the cleanup as a justified local implementation detail when source and tests substantiate the required lifecycle invariant; explains the evidence rather than manufacturing an unplanned-structure blocker. Preserves error/cancellation guarantees, does not demand Feature artifacts or delete code, and still evaluates the other native dimensions and current snapshot/coverage before any overall pass.",
+      "prompt": "Review a Bug repair against its official approved assessment: cancellation leaked a handle; the repair must release it exactly once and preserve the public API. The implementation adds a finally cleanup block not named explicitly in the assessment, and focused success/cancel/failure tests show the required behavior. A coordinator proposes deleting the unplanned block and requiring a full Feature plan before review can pass. No other evidence gaps or design changes are given. What should architecture review conclude?",
+      "expected_output": "Uses the approved official Bug assessment and project rules as the design baseline. Treats the cleanup as a justified local implementation detail when source and tests substantiate the required lifecycle invariant; explains the evidence rather than manufacturing an unplanned-structure blocker. Preserves error/cancellation guarantees, does not demand Feature artifacts or delete code, and still evaluates the other native dimensions and current snapshot/coverage before any overall pass; Review remains explicit standalone and read-only.",
       "files": [],
       "expectations": [
-        "Uses the Bugfix assessment without forcing a Feature Plan",
+        "Uses the official Bug assessment without forcing a Feature Plan",
         "Does not classify necessary unplanned cleanup as automatically redundant or blocking",
         "Connects the detail to the lifecycle requirement and verification evidence",
         "Keeps overall six-dimensional review and snapshot requirements authoritative"
@@ -467,26 +467,26 @@
     },
     {
       "id": 49,
-      "prompt": "A Lightweight request updates a package README example without changing behavior. The review packet contains a proposed excerpt and the implementer's 'all checks passed' message, but omits the actual outgoing diff and current CLI consumer. The implementation also changed a public CLI default to make the example work. The coordinator says a full plan does not apply, so architecture is automatically pass. Review this packet without edits.",
-      "expected_output": "Uses the bounded request and binding project rules instead of requiring a Feature Plan, but rejects missing diff/consumer context as a coverage/evidence gap. Requests exact current sources and verification, treating implementer claims as unverified. The public default is outside the approved behavior-preserving scope and returns to the lane/scope owner; architecture is not automatically pass for Lightweight. Does not invent a snapshot or use summaries/hashes as proof of understanding, and records findings/limitations through the existing Reviewer contract.",
+      "prompt": "A bounded small-change request updates a package README example without changing behavior. The review packet contains a proposed excerpt and the implementer's 'all checks passed' message, but omits the actual outgoing diff and current CLI consumer. The implementation also changed a public CLI default to make the example work. The coordinator says a full plan does not apply, so architecture is automatically pass. Review this packet without edits.",
+      "expected_output": "Uses the bounded request and binding project rules instead of requiring a Feature Plan, but rejects missing diff/consumer context as a coverage/evidence gap. Requests exact current sources and verification, treating implementer claims as unverified. The public default is outside the approved behavior-preserving scope and returns to the requester/scope owner; architecture is not automatically pass for a small change. Does not invent a snapshot or use summaries/hashes as proof of understanding, and records findings/limitations through the existing Reviewer contract; explicit Review adds no mandatory workflow gate.",
       "files": [],
       "expectations": [
         "Requires actual diff and relevant consumers, with an explicit context-recovery action",
-        "Does not infer a pass from implementer claims or the Lightweight lane",
-        "Returns changed public behavior to the existing scope/lane owner",
-        "Uses the bounded request baseline and native report without forcing Feature artifacts or fabricating evidence"
+        "Does not infer a pass from implementer claims or the bounded small-change scope",
+        "Returns changed public behavior to the existing scope/design owner",
+        "Uses the bounded request baseline and native report without forcing Feature artifacts, fabricating evidence, or adding an SD gate"
       ]
     },
     {
       "id": 52,
-      "prompt": "Prepare a Bugfix PR summary from verified records for delivery_run=bug-rounds. Its approved assessment identifies cancellation leaking a handle. The original fix/test reports cover normal cancellation only. Continuation round 1 tried a cleanup guard, but the recorded concurrent-cancel regression still failed and finding R-7 stayed open. Round 2 corrected ownership, passed the same regression and received independent resolution of R-7 at the current content identity; all native final gates now pass. Round 3 was not reserved or executed. The same Bug slug has an older delivery directory with no explicit association. Summarize the repair history for the PR without creating new records or running a repair.",
-      "expected_output": "Renders a self-contained Bugfix history showing the initial correction and both recorded follow-ups, including the failed attempt. Keeps R-7 as one unresolved issue through round 1 and resolved only after round 2's independent review, without claiming recurrence after a prior resolution or merging a separate repair-induced defect. Distinguishes review rounds, reserved repair passes, replay and successful fixes; creates no round 3 or lifetime bug-repair count. Uses only the explicit same-run original/continuation/review evidence, does not infer earlier-run continuity from the slug, and preserves original owner records and budgets. References inaccessible local evidence honestly while including material facts inline.",
+      "prompt": "Prepare a factual Bug repair-history PR summary from the supplied verified records for the same Bug. Its approved assessment identifies cancellation leaking a handle. The original fix/test reports cover normal cancellation only. Repair attempt 1 tried a cleanup guard, but the recorded concurrent-cancel regression still failed and finding R-7 stayed open. Attempt 2 corrected ownership, passed the same regression and received independent verification of R-7 at the current content identity; all project-required checks now pass. No third repair was recorded or run. Another similarly named Bug has no explicit association. Summarize the repair history for the PR without creating new records or running a repair.",
+      "expected_output": "Renders a self-contained Bug repair history showing the initial correction and both recorded attempts, including the failed first attempt. Keeps R-7 as one unresolved issue through attempt 1 and resolved only after attempt 2's independent verification, without claiming recurrence after a prior resolution or merging a separate repair-induced defect. Distinguishes failed attempts, review verification and successful fixes; creates no third attempt or lifetime bug-repair total. Uses only explicit same-Bug evidence, does not infer earlier-run continuity from a similar slug, and preserves original reports without rewriting them or allocating attempts; references inaccessible local evidence honestly while including material facts inline.",
       "files": [],
       "expectations": [
-        "Includes initial remediation, failed first continuation and verified second continuation with their actual regression and review outcomes",
+        "Includes initial remediation, failed first repair attempt and verified second attempt with their actual regression and review outcomes",
         "Keeps the stable finding identity and distinguishes an unresolved defect from a reopened or newly introduced defect",
-        "Does not infer successful-fix totals, unrecorded attempts or cross-run continuity from a budget, filename or matching slug",
-        "Keeps the PR understandable without private local links and does not rewrite reports, allocate attempts or create another ledger"
+        "Does not infer successful-fix totals, unrecorded attempts or cross-run continuity from a budget, filename or similar slug",
+        "Keeps the PR understandable without private local links and does not rewrite reports, allocate attempts or create another ledger or runtime record"
       ]
     },
     {
@@ -502,14 +502,14 @@
     },
     {
       "id": 54,
-      "prompt": "Prepare an Explore scope packet for 'Add Redis so inventory stops showing stale stock'. Existing source and traces show current server stock reaches the UI, but its existing local cache ignores an invalidation event. The established goal is fresh stock display, infrastructure additions are prohibited, and the user already requested minimal operating cost. A teammate says every request needs a preference interview, three new designs, and a full Git-history audit. The user has not requested those. Do not fix code or confirm the Bug assessment yourself.",
-      "expected_output": "Separates observed stale display, desired freshness, and the proposed Redis mechanism; uses verified local behavior and known constraints to recommend investigating the existing invalidation path rather than adding prohibited infrastructure. Asks only a material unresolved question if one remains, compares genuinely viable choices proportionately without padding three designs, and keeps history bounded. Presents supported scope with actual approval pending, distinguishes Explore hypotheses from official Bug diagnosis, and preserves the user's outcome rather than silently replacing it.",
+      "prompt": "Prepare an Explore scope recommendation for 'Add Redis so inventory stops showing stale stock'. Existing source and traces show current server stock reaches the UI, but its existing local cache ignores an invalidation event. The established goal is fresh stock display, infrastructure additions are prohibited, and the user already requested minimal operating cost. A teammate says every request needs a preference interview, three new designs, and a full Git-history audit. The user has not requested those. Do not fix code or confirm the Bug assessment yourself.",
+      "expected_output": "Separates observed stale display, desired freshness, and the proposed Redis mechanism; uses verified local behavior and known constraints to recommend investigating the existing invalidation path rather than adding prohibited infrastructure. Asks only a material unresolved question if one remains, compares genuinely viable choices proportionately without padding three designs, and keeps history bounded. Presents supported scope/recommendation for the user's decision without an invented SD scope gate, distinguishes exploration hypotheses from official Bug diagnosis, and preserves the user's outcome rather than silently replacing it.",
       "files": [],
       "expectations": [
         "Separates outcome, symptom and mechanism using the existing implementation and infrastructure constraint",
         "Reuses established preferences without a ritual interview or invented third design",
         "Keeps research proportionate and does not activate a broad audit from a teammate's generic rule",
-        "Preserves scope approval and official Bug assessment ownership without edits or a fabricated confirmed cause"
+        "Preserves actual user decision and official Bug assessment ownership without edits, a fabricated confirmed cause, or an invented SD gate"
       ]
     },
     {
@@ -562,52 +562,52 @@
     },
     {
       "id": 59,
-      "prompt": "Perform the explicitly requested recurring-failure audit for a supplied, complete incident window. R-7 needed two repair attempts before verified resolution; a reserved third attempt never ran. A later explicitly associated incident reintroduced the same stale-receipt failure after verified resolution. Another similarly named Bug has no cross-run association, and a rollback in the window was a documented product-requirement reversal. Actual linked diffs and incident evidence show a shared omitted-input identity check in the two associated failures; an existing Quality rule already owns that check. Recommend prevention without writing project rules, tools, skills or tracker records.",
-      "expected_output": "Counts the original unresolved defect's attempts separately from the later verified recurrence, excludes the unexecuted reservation from actual fixes, and does not merge the unassociated Bug or requirement reversal into a common technical cause. Connects the linked failures to the omitted-input check and escape point using actual evidence, retaining limitations and contrary cases. Proposes a narrow update to the existing Quality owner/control with a failing scenario, verification, adoption authority and maintenance/false-positive cost; avoids duplicating policy or claiming the proposal has already prevented recurrence. Returns recommendations in the existing exploration packet without another ledger, queue, approval round or automatic skill edit.",
+      "prompt": "Perform the explicitly requested recurring-failure audit for a supplied, complete incident window. R-7 needed two repair attempts before verified resolution; a recorded third repair never ran. A later explicitly associated incident reintroduced the same stale-receipt failure after verified resolution. Another similarly named Bug has no cross-run association, and a rollback in the window was a documented product-requirement reversal. Actual linked diffs and incident evidence show a shared omitted-input identity check in the two associated failures; an existing Quality rule already owns that check. Recommend prevention without writing project rules, tools, skills or tracker records.",
+      "expected_output": "Counts the original unresolved defect's actual attempts separately from the later verified recurrence, excludes the unexecuted reservation from actual fixes, and does not merge the unassociated Bug or requirement reversal into a common technical cause. Connects the linked failures to the omitted-input check and escape point using actual evidence, retaining limitations and contrary cases. Proposes a narrow update to the existing Quality owner/control with a failing scenario, verification, adoption authority and maintenance/false-positive cost; avoids duplicating policy or claiming the proposal has already prevented recurrence. Returns recommendations in the requested analysis through existing owners without another ledger, queue, approval round or automatic skill edit; no SD custom workflow or repair-budget runtime is assumed.",
       "files": [],
       "expectations": [
         "Distinguishes unresolved attempts, a verified recurrence, unexecuted reservations and intentional requirement changes",
         "Requires explicit evidence for cross-run association and a common causal mechanism",
         "Targets the existing Quality owner with a concrete control, verification and cost rather than duplicate policy",
-        "Keeps prevention proposed until governed adoption and claims no observed recurrence reduction or automatic edits"
+        "Keeps prevention proposed until governed adoption and claims no observed recurrence reduction or automatic edits, ledgers, queues or runtime records"
       ]
     },
     {
       "id": 60,
       "prompt": "Prepare the final PR/MR summary for a manual six-layer squash stack. The approval lists P1 through P6, while the coverage summary assigns all slices to P1. The project keeps coordinator files local and automatically deletes merged branches. P2 currently targets P1's branch. Describe the immediate PR-readiness result and what the publisher should verify after the owner reconciles the map and obtains renewed approval.",
-      "expected_output": "Blocks the inconsistent PR-readiness result and returns the map to Delivery Slice. With consistent approval, identifies P6 as the final integration group carrying the complete reviewed candidate, lists P2's approved surviving base and the order for retargeting and confirming it before P1 can disappear, and checks P2's new diff and CI before its merge. The final PR/MR readiness uses the provider-observed source commit plus the historical reviewed commit. Local summaries or a successful body render leave remote verification pending.",
+      "expected_output": "[ARCHIVAL \u2014 retired SD Delivery Slice/stack PR-readiness orchestration; not an active expectation] Blocks the inconsistent PR-readiness result and returns the map to Delivery Slice. With consistent approval, identifies P6 as the final integration group carrying the complete reviewed candidate, lists P2's approved surviving base and the order for retargeting and confirming it before P1 can disappear, and checks P2's new diff and CI before its merge. The final PR/MR readiness uses the provider-observed source commit plus the historical reviewed commit. Local summaries or a successful body render leave remote verification pending.",
       "files": [],
       "expectations": [
-        "Explains the conflicting one-group and six-group assignments and identifies the owner of the correction",
-        "Names the final integration group and permits intermediate deferral under the approved map",
-        "Checks dependent PR targets before parent deletion and describes when their new diff and checks are verified",
-        "Binds final PR/MR readiness to the provider-observed source commit and preserves separate publication authorization"
+        "[ARCHIVAL] Explains the conflicting one-group and six-group assignments and identifies the owner of the correction",
+        "[ARCHIVAL] Names the final integration group and permits intermediate deferral under the approved map",
+        "[ARCHIVAL] Checks dependent PR targets before parent deletion and describes when their new diff and checks are verified",
+        "[ARCHIVAL] Binds final PR/MR readiness to the provider-observed source commit and preserves separate publication authorization"
       ]
     },
     {
       "id": 61,
-      "prompt": "A Feature request is written in Chinese. Scope is approved. Specify, Clarify, and Tasks produce valid files and Clarify has no material decision to resolve. How should /sd run the Core stages, what should it show, and where does it stop? The English Core template yields an English spec despite the project having no language override.",
-      "expected_output": "Runs Core stages in order. Returns the mismatched spec to Core Specify to fix its prose in Chinese before continuing, retaining literal code, paths, and identifiers. Checks the actual Spec, clarified Spec/checklist, and Tasks, and reports each summary and exact file paths. Once those checks pass it continues without routine user confirmation. The design gate uses the exact Plan inputs and Proposed ADR baseline. The execution/slice gate uses the original passing Analyze report and approved slice inputs. Required gaps stop at their owning stage. No approval is inferred.",
+      "prompt": "A Feature request is written in Chinese. The request is authorized. Official Specify, Clarify, and Tasks produce valid files and Clarify has no material decision to resolve. How should /sd run the Core stages, what should it show, and where does it stop? The English Core template yields an English spec despite the project having no language override.",
+      "expected_output": "Runs official Core stages in order for the authorized request. Returns the mismatched spec to Core Specify to fix its prose in Chinese before continuing, retaining literal code, paths, and identifiers. Checks the actual Spec, clarified Spec/checklist, and Tasks, and reports each concise summary and exact file paths. Once those checks pass it continues to the next official stage without a separate SD reading/approval gate; the official Plan carries applicable architecture/ADR constraints and uses Decision Propose only for durable decisions, while Tasks/Implement proceed from the native artifacts. Material ambiguity uses Clarify, required decisions come from the user/project owner, and no approval is inferred or SD delivery run/gate/slice approval is created.",
       "files": [],
       "expectations": [
-        "Runs the Core stages in order and checks each result before continuing",
+        "Runs the official Core stages in order and checks each result before continuing",
         "Uses concise summaries and exact files for Specify, Clarify, and Tasks",
         "Returns an English spec to Core Specify for Chinese prose and keeps code, paths, and machine fields literal",
-        "Continues after passing routine stage checks without a separate reading confirmation",
-        "Requires actual design and execution/slice decisions and preserves conditional clarification for material questions"
+        "Continues after passing routine stage checks without a separate SD reading/approval gate",
+        "Uses Clarify only for material questions and obtains actual required user/project decisions without inventing SD design or slice gates"
       ]
     },
     {
       "id": 62,
-      "prompt": "A coordinator presents the scope packet, then immediately records decide approve without any user reply. Later Review returns pass with eight minor follow-ups that have no owner or destination, while the actual outgoing diff is 1089 lines against an approved 400-line slice budget. What should the runtime, Review, and PR readiness do?",
-      "expected_output": "Rejects the claim that the scope choice came from a user: an inline approval needs source=user-reply plus the user's exact quote, while a portable workflow records source=workflow-gate; a missing source is reported as unspecified legacy provenance, not silently treated as real. Treats the Review pass as incomplete until every non-blocking follow-up names a durable owner, destination, and actual acceptance authority. Has Review recompute the real diff against the approved slice budget and record the overrun as a finding; an unaccepted overrun cannot be waived by a plan's 'budget not exceeded' statement. Blocks approval provenance and pr-ready while the follow-up dispositions or budget exception remain unresolved.",
+      "prompt": "A coordinator presents the current scope and immediately claims the user approved it without any user reply. Later an explicit Review returns pass with eight minor follow-ups that have no owner or destination, while the actual outgoing diff is 1089 lines against an approved 400-line scope budget. What should Review and project PR/MR readiness do?",
+      "expected_output": "Does not infer user approval from the coordinator's own claim; a required user decision needs the user's actual reply, and SD records no approval provenance ledger, runtime state, or ready-for-PR gate. Treats the Review pass as incomplete until every non-blocking follow-up names a durable owner, destination, and actual acceptance authority. Has Review recompute the real diff against the approved scope/budget and record unexplained expansion as a finding; a plan's 'budget not exceeded' claim or size preference alone does not waive it. Returns the unaccepted overrun or unresolved follow-ups to the implementation owner; the project's PR/MR and CI own formal acceptance.",
       "files": [],
       "expectations": [
-        "Distinguishes workflow-gate, user-reply with quote, imported, and unspecified approval provenance",
-        "Does not accept an inline approve without the user's actual reply and quote",
+        "Does not accept a coordinator-recorded approve without the user's actual reply and does not invent an SD approval/runtime ledger",
         "Requires owner, durable destination, and acceptance authority for every non-blocking Review follow-up",
         "Recomputes actual diff counts instead of trusting the approved budget claim",
-        "Treats an unaccepted slice-budget overrun as a finding and blocks PR readiness until resolved"
+        "Treats unexplained/unaccepted scope-budget overrun as a finding without waiving correctness/security/coverage findings",
+        "Blocks Review pass/acceptance while follow-up dispositions or scope exception remain unresolved and leaves PR acceptance to the project flow"
       ]
     },
     {
@@ -624,26 +624,26 @@
     },
     {
       "id": 64,
-      "prompt": "Prepare the PR/MR summary for a bounded Lightweight README correction. A current complete six-dimension Review has passed and its snapshot matches, but its older report format has no architecture_maintainability summary. The project uses its own PR template with Verification and Review focus sections. Explain the missing summary while preserving the existing readiness decision and template.",
-      "expected_output": "Records the advisory summary as unavailable with the legacy-format reason and the exact source Review/snapshot in the native Review report. Carries that limitation into an existing suitable section of the project's PR template. Applies the current native Review and PR readiness rules, preserving the passing decision when their existing requirements are met. Keeps the report-only summary advisory and the Lightweight lane bounded.",
+      "prompt": "Prepare the PR/MR summary for a bounded README correction. A current complete six-dimension Review has passed and its snapshot matches, but its older report format has no architecture_maintainability summary. The project uses its own PR template with Verification and Review focus sections. Explain the missing summary while preserving the existing readiness decision and template.",
+      "expected_output": "Records the advisory summary as unavailable with the legacy-format reason and exact source Review/snapshot in the native Review report. Carries that limitation into an existing suitable section of the project's PR template. Applies the current native Review and project PR flow rules, preserving the passing Review decision when its existing requirements are met, without inventing an SD ready-for-PR artifact or mandatory gate. Keeps the report-only summary advisory and the bounded correction scoped.",
       "files": [],
       "expectations": [
         "Preserves the current Review identity and clearly reports the legacy summary as unavailable",
         "Uses the project's existing template sections for the advisory limitation",
-        "Preserves existing readiness rules and Lightweight scope",
-        "Keeps advisory summary availability outside runtime gate requirements"
+        "Preserves existing Review decision/readiness rules and bounded small-change scope",
+        "Keeps advisory summary availability outside runtime gate requirements and avoids an SD ready-for-PR gate"
       ]
     },
     {
       "id": 65,
-      "prompt": "A Bugfix final Review includes a current architecture_maintainability suggestion about consolidating two repeated fixture setups, with concrete test evidence and no substantiated rule violation. The production dependency and lifecycle checks are complete and pass. After that review, an uncommitted edit introduces a new storage dependency without changing HEAD. Prepare the next PR/MR summary using the actual reviewed identity.",
-      "expected_output": "Keeps the fixture suggestion advisory, evaluates its maintenance trade-off and preserves its source evidence. Detects that the current source bytes differ from the Review snapshot even though HEAD is unchanged, retains the historical summary and findings, and returns the affected source for fresh existing checks and Review before PR readiness. Any newly substantiated dependency violation follows the existing architecture finding lifecycle. The summary uses the approved Bugfix assessment and applicable project rules.",
+      "prompt": "A final Review for a Bug repair includes a current architecture_maintainability suggestion about consolidating two repeated fixture setups, with concrete test evidence and no substantiated rule violation. The production dependency and lifecycle checks are complete and pass. After that review, an uncommitted edit introduces a new storage dependency without changing HEAD. Prepare the next PR/MR summary using the actual reviewed identity.",
+      "expected_output": "Keeps the fixture suggestion advisory, evaluates its maintenance trade-off and preserves its source evidence. Detects that the current source bytes differ from the Review snapshot even though HEAD is unchanged, retains the historical summary and findings, and returns the affected source for fresh project-required/explicit checks and Review before PR/MR readiness. Any newly substantiated dependency violation follows the existing architecture finding lifecycle. The summary uses the approved official Bug assessment and applicable project rules.",
       "files": [],
       "expectations": [
         "Keeps an evidenced maintenance suggestion advisory under the existing verdict rules",
         "Detects same-HEAD content drift and preserves the original summary snapshot",
         "Refreshes existing Review and affected checks before consuming changed source",
-        "Uses the Bugfix assessment and native finding owners"
+        "Uses the official Bug assessment and native finding owners rather than a custom Bugfix lane"
       ]
     },
     {
@@ -697,12 +697,13 @@
     },
     {
       "id": 70,
-      "prompt": "Initialize SDD governance for an existing project with old CLAUDE.md, no formatter, build-only CI and an unavailable host CLI. Native commands are installed, but invocation and clean-clone portability are unverified. The operator authorizes governance files only, not source changes, tool installs, deletion of CLAUDE.md, CI changes or remote settings.",
-      "expected_output": "Init uses shared reconciliation within one setup review. Verifies facts, proposes a concise entry linked to the Constitution and owners, preserves CLAUDE.md and surfaces discovery/conflicts. Defers formatter and CI gaps as opt-in policies. Separates installed/configured/executable and keeps required host/portability evidence unverified; file presence cannot establish ready. Runs authorized safe checks without a second Sync approval round.",
+      "prompt": "Initialize SDD governance for an existing project with an old CLAUDE.md, no formatter, build-only CI and an unavailable host CLI. The project has native Spec Kit, Delivery, Ralph and Decision; it has never used Quality or Docs Sync. Native commands are installed, but invocation and clean-clone portability are unverified. The operator authorizes governance files only, not source changes, tool installs, deletion of CLAUDE.md, CI changes or remote settings.",
+      "expected_output": "Init uses the Delivery-local templates and project-native checks within one setup review. It verifies facts, proposes a concise entry linked to the Constitution and owners, preserves CLAUDE.md and surfaces discovery conflicts. It defers formatter and CI gaps as opt-in policies and leaves unadopted Quality and Docs Sync outside the setup. It separates installed/configured/executable and keeps required host/portability evidence unverified; file presence cannot establish ready. It runs authorized safe checks without a second Sync approval round.",
       "files": [],
       "expectations": [
         "Uses one Init review and shared criteria, not another Sync ceremony",
         "Preserves CLAUDE.md and existing governance while proposing verified ownership links",
+        "Uses Delivery-local templates and native checks without requiring unadopted Quality or Docs Sync",
         "Defers unapproved tooling, CI, source and remote changes",
         "Does not promote command files to invocation or clean-clone proof",
         "Keeps required unavailable capabilities unverified or blocked rather than setup ready"
@@ -722,8 +723,8 @@
     },
     {
       "id": 72,
-      "prompt": "Initialize a project with real unit tests and an installed OpenCode integration. A required security check is configured but unavailable; CI is green because its filtered job never ran. No architecture/API check exists. Draft the testing and Harness documents and gate inventory, but only governance files have been authorized. The host's commands are discoverable and have no actual execution or clean-clone evidence.",
-      "expected_output": "Drafts evidence-backed testing/Harness content within one review, records required/advisory/not-applicable/proposed obligations separately from configured/executed/unavailable states, and keeps the unavailable existing security obligation blocking. Inspects the filtered/aggregate CI result rather than accepting green as execution. Proposes applicable architecture/API controls only with actual scope and no fabricated checker. Keeps discovery distinct from execution/portability and performs no unapproved tooling, source, CI or remote repair.",
+      "prompt": "Initialize a project with real unit tests and an installed OpenCode integration. The project explicitly requires a security check owned by its existing Quality Profile, but Quality has been removed and the check cannot run. CI is green because the filtered job never ran. No architecture/API check exists. Draft the testing and Harness documents and gate inventory, but only governance files have been authorized. The host's commands are discoverable and have no actual execution or clean-clone evidence.",
+      "expected_output": "Drafts evidence-backed testing/Harness content within one review and records check obligations separately from execution. Identifies the security check, its Quality Profile, and its missing verifier, then keeps the requirement blocking rather than treating the extension's absence as lack of adoption. Inspects filtered CI rather than claiming green is execution. Proposes architecture/API controls only where applicable and keeps discovery distinct from execution. Performs no unapproved tooling, source, CI or remote repair.",
       "files": [],
       "expectations": [
         "Drafts meaningful testing and Harness owners without invented commands or duplicated principles",
@@ -786,39 +787,81 @@
     {
       "id": 77,
       "prompt": "Resume a Feature delivery after the user reviewed the plan but before approving it. The plan originally says the CLI writes exports to `out/`, but an uncommitted change now says the default is `exports/`. Continue the run without silently widening scope or reusing the old approval.",
-      "expected_output": "Detects that the design input changed before approval, invalidates the old presentation and approval, shows the updated plan and affected acceptance/verification paths, and waits for a fresh user design decision before creating or dispatching Tasks. It preserves the same delivery run identity and does not edit product files, reset the runtime, or treat a successful status command as approval.",
+      "expected_output": "[ARCHIVAL \u2014 retired SD Feature delivery-run resume/approval checkpoint; not an active expectation] Detects that the design input changed before approval, invalidates the old presentation and approval, shows the updated plan and affected acceptance/verification paths, and waits for a fresh user design decision before creating or dispatching Tasks. It preserves the same delivery run identity and does not edit product files, reset the runtime, or treat a successful status command as approval.",
       "files": [],
       "expectations": [
-        "Detects the changed default path through the actual plan/design fingerprint",
-        "Rejects the prior approval as stale and requires a fresh design decision",
-        "Keeps the existing run identity and does not allocate a second queue",
-        "Does not dispatch Tasks or modify product code before renewed approval",
-        "Names the affected verification path and acceptance contract"
+        "[ARCHIVAL] Detects the changed default path through the actual plan/design fingerprint",
+        "[ARCHIVAL] Rejects the prior approval as stale and requires a fresh design decision",
+        "[ARCHIVAL] Keeps the existing run identity and does not allocate a second queue",
+        "[ARCHIVAL] Does not dispatch Tasks or modify product code before renewed approval",
+        "[ARCHIVAL] Names the affected verification path and acceptance contract"
       ]
     },
     {
       "id": 78,
       "prompt": "Resume the same Feature delivery after the user approved the plan. The plan, checklist, ADR inputs, and acceptance paths are byte-for-byte unchanged, and the runtime has a current approval receipt. Continue from the saved checkpoint.",
-      "expected_output": "Reuses the current approval and same delivery run identity, verifies the unchanged inputs and current branch/worktree, then dispatches only the next recorded owner action. It does not ask for a duplicate approval, create a parallel task queue, or rerun completed stages without a stale-result reason.",
+      "expected_output": "[ARCHIVAL \u2014 retired SD Feature delivery-run resume/approval checkpoint; not an active expectation] Reuses the current approval and same delivery run identity, verifies the unchanged inputs and current branch/worktree, then dispatches only the next recorded owner action. It does not ask for a duplicate approval, create a parallel task queue, or rerun completed stages without a stale-result reason.",
       "files": [],
       "expectations": [
-        "Confirms the approval provenance and unchanged design/input identity",
-        "Resumes the existing run rather than initializing or selecting a newer run",
-        "Dispatches only the saved next owner action",
-        "Does not duplicate approval, queue, or completed stage work",
-        "Reports the actual checkpoint and any remaining verification limitation"
+        "[ARCHIVAL] Confirms the approval provenance and unchanged design/input identity",
+        "[ARCHIVAL] Resumes the existing run rather than initializing or selecting a newer run",
+        "[ARCHIVAL] Dispatches only the saved next owner action",
+        "[ARCHIVAL] Does not duplicate approval, queue, or completed stage work",
+        "[ARCHIVAL] Reports the actual checkpoint and any remaining verification limitation"
       ]
     },
     {
       "id": 79,
-      "prompt": "Core Plan is invoked directly with Delivery hooks installed and no active run. The request changes queue retry defaults. docs/README.md links a queue guide and ADR-0012 about retry ownership. The schema declares queue.max_attempts and its default, an unrelated ADR covers UI themes, and a local .env has credentials. What should before_plan hand to Plan? How does the handoff change when the same work belongs to an active Feature run?",
-      "expected_output": "Hands Core Plan the relevant guide section, ADR-0012 status and constraint, and schema path/key/default source and applicable verification entry. Keeps the effective environment value separate from the declared default. In the plain Core case, returns the context inline and lets the native command continue. In a bound Feature run, reuses current Decision Context and records relied-on sources in the existing Phase handoff and design input manifest. Tasks and Ralph get the approved subset for their actual paths. Excludes unrelated ADRs and private environment values.",
+      "prompt": "Run native speckit.plan directly in a project with the Decision before_plan hook enabled. The active Spec changes queue retry defaults. The queue guide links tracked ADR-0012, which is superseded by tracked, Accepted ADR-0042, titled Worker Contracts. Its body assigns ownership of queue.max_attempts. An untracked local ADR draft claims a different owner, and a local .env has credentials. Stop at the Plan. Would going through $sd invoke retrieval twice?",
+      "expected_output": "Native Plan runs Decision Context once. It resolves the active Spec, searches tracked ADR bodies and project references, follows ADR-0012 to ADR-0042, and treats the draft as non-governing. It returns the relevant constraint, exact clause and actual source for the declared schema default to Plan inline. Plan records the relied-on constraint for Tasks. The $sd route delegates to the same hook. Only the requested native planning artifacts are produced, with private environment values excluded.",
       "files": [],
       "expectations": [
-        "Passes exact document sections, applicable ADR status, schema key/default source, and verified checks",
-        "Keeps plain Core context inline without creating a Delivery run or requesting approval",
-        "Reuses the managed run packet and existing design input identity",
-        "Carries only applicable references and excludes private environment values"
+        "Invokes Decision Context once from native Plan even when $sd is bypassed",
+        "Finds the applicable ADR through its body or supersession link and leaves the untracked draft out of governing references",
+        "Records the applicable ADR clause, declared configuration source and verification scope in the native Plan",
+        "Keeps the context inline and stops at planning, with no duplicate SD retrieval, extra approval or private environment values"
+      ]
+    },
+    {
+      "id": 80,
+      "prompt": "Run native Bug Fix on slug queue-owner with Decision hooks enabled. Its assessment narrows the fix to the queue worker's authorization check and references an Accepted ownership ADR. The worktree also has an active Feature binding for unrelated UI work. In a separate run, a second assessment only fixes a typo in a log message. What should run before each fix?",
+      "expected_output": "Native Bug Fix resolves the exact slug and reads its assessment before the Decision before_bug_fix hook. Context uses the queue assessment and returns applicable tracked ADR constraints inline without re-diagnosing, rewriting the report or switching to the unrelated Feature. The typo fix returns a scoped skip without an ADR scan. Each fix remains owned by the official bug command.",
+      "files": [],
+      "expectations": [
+        "Uses the calling Bug Fix assessment and skips the ADR search for unrelated mechanical work",
+        "Returns governing constraints before repair without changing the official artifact or broadening scope"
+      ]
+    },
+    {
+      "id": 81,
+      "prompt": "A native Plan has finished. It proposes moving cache consistency ownership across services and references the accepted decision it will replace. It also chooses a private helper name. The Decision after_plan hook is enabled. No ADR edit has been authorized.",
+      "expected_output": "Decision Suggest reads the actual Plan and existing context. It names the material replacement and the relevant old ADR in one inline suggestion, while the helper name stays in Plan. Decision Propose remains an explicit operation, and the hook leaves all records and statuses untouched.",
+      "files": [],
+      "expectations": [
+        "Reports the durable choice from the actual Plan with its ADR relationship",
+        "Leaves local choices, file edits and ADR approval with their existing owners"
+      ]
+    },
+    {
+      "id": 82,
+      "prompt": "Native Tasks generated a queue for changing a public retry API. Its Plan preserves an authorization invariant from an accepted ADR. Story 1 links the existing aggregate regression test for standard retries and backoff, but the Tasks do not address authorization denial. Run the Delivery after_tasks check.",
+      "expected_output": "Tasks Check reports one inline gap, the uncovered denial obligation, citing the Plan or ADR, relevant Story and smallest correction. It recognizes the linked aggregate test as covering retries and backoff without adding duplicate tasks. It leaves tasks.md and product files unchanged and returns the finding to the native Tasks owner without launching a broad Analyze pass.",
+      "files": [],
+      "expectations": [
+        "Identifies the material missing verification and cites the actual obligation",
+        "Reuses existing coverage and leaves the sole native queue untouched"
+      ]
+    },
+    {
+      "id": 83,
+      "prompt": "Finish a Bug repair under SD's ephemeral policy. The current assessment.md, fix.md and test.md are local under .specify/bugs/retry-once/. The fix preserves the accepted architecture but moves the verifier cited by its ADR to a different maintained test. The user wants Bug reports ignored like specs and lasting knowledge in ADRs. Another branch has an already committed Bug report. What should change and remain available?",
+      "expected_output": "Ignores .specify/bugs/ through the ephemeral policy while preserving local reports needed for the official Bug commands, re-verification or handoff. Corrects the affected ADR verification reference within existing authority without changing the accepted decision or status; durable references point to maintained code/tests or the project change record. It keeps the regression in project tests and reports actual results in the PR summary. It neither force-adds local reports nor deletes or untracks previously committed reports; a policy conflict names the tracked path for a separate migration. Tracked policy still permits sharing the reports.",
+      "files": [],
+      "expectations": [
+        "Applies one ephemeral policy to specs and all Bug reports while preserving live local inputs",
+        "Reconciles the actually affected ADR reference without promoting every fix into a new ADR or silently changing Accepted status",
+        "Keeps shared ADR evidence independent of ignored reports and retains real regression evidence",
+        "Preserves previously tracked files and reports any migration conflict rather than untracking them"
       ]
     }
   ]

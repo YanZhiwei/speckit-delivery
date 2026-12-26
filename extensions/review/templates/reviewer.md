@@ -13,10 +13,10 @@ packaging, persistence, repair dispatch, and closure; the reviewer owns analysis
   including staged/unstaged changes and contents of relevant untracked files.
 - Related callers/consumers and pertinent Issue/PR/commit history.
 - Actual project checks and exact-scope test commands/results. Quality/Standards
-  receipts are required only by the governed profile. Lean Bugfix uses native
-  assessment/regression and one Review of the committed candidate; lean
-  Lightweight calls Review only when explicitly requested or project-required.
-  The implementer report contains claims to verify, not authority.
+  receipts are required only when the project's governed profile explicitly
+  requires them. An explicit Review receives official Bug
+  assessment/regression, approved Spec/Plan/Tasks, or a bounded change request
+  as applicable. The implementer report contains claims to verify, not authority.
 - Previous report, unresolved finding IDs, fixes and their validation evidence.
 
 The coordinator supplies a reviewer-specific reading map: required paths and
@@ -195,10 +195,10 @@ not permission to push or create a PR.
 For Bugfix, check that the assessment's reproduction evidence and the post-fix
 regression result support the outgoing diff. For Lightweight, record what the
 targeted checks covered and any remaining gap; do not demand a Feature queue or
-require duplicating a check already proven by a current result. When Delivery
-supplies `adr_review` in the pending input, verify every listed ADR. Treat only
-Git-tracked records as governing decisions; an untracked draft cannot pass
-verification. Read the current decision and its implementation and verification record.
+require duplicating a check already proven by a current result. When the caller
+supplies an explicit `adr_review` in the pending input, verify every listed ADR.
+Treat only Git-tracked records as governing decisions; an untracked draft cannot
+pass verification. Read the current decision and its implementation and verification record.
 For the clauses affected by the diff, trace the production behavior through its
 entry points and check what its tests actually assert against the same inputs.
 Compare implementation-only ADR edits with the underlying code and evidence.
@@ -293,8 +293,8 @@ exact evidence gap, or `not-applicable` with the inspected scope and reason.
 Task passes and green tests supply verification context alongside this analysis.
 Bind each conclusion to the integrated change and its actual consumers.
 
-This summary is advisory, with its availability outside runtime readiness
-requirements. Existing six-dimension verdicts and finding rules
+This summary is advisory, with its availability outside the review's blocking
+readiness requirements. Existing six-dimension verdicts and finding rules
 govern substantiated defects, material design decisions, and required coverage.
 Record improvement suggestions here and route accepted work through existing
 Simplify, lane repair, or Plan/ADR owners. Preserve their finding identities and
@@ -324,7 +324,7 @@ reviewed snapshot. A skipped case remains `skipped`. Use `verified` only when a
 relevant case passed against the current reviewed snapshot. Record `failed`,
 `not-run`, or `not-applicable` with a concise note when they apply.
 
-The runtime validates every row's shape, evidence references, test decision,
+The coordinator validates every row's shape, evidence references, test decision,
 result/relevance/snapshot relationship, and stable criterion identity. A
 Feature Review may pass only when every identified acceptance criterion is
 `verified` or explicitly `not-applicable`; `skipped`, `unrelated-pass`,

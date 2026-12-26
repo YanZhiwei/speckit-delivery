@@ -1,20 +1,21 @@
 # Delivery Review
 
-`speckit.review.run scope=task task=<id>` reviews one explicit task in governed
-flows; `scope=outgoing-diff` reviews integrated changes. Default native Feature
-and Bugfix runs use one independent `outgoing-diff` Review on the clean committed
-candidate, checking applicable semantic standards in the same Review without
-Quality or Standards receipt dependencies. Default Lightweight leaves formal
-Review to the PR; when project policy or `review_mode` requires a pre-PR Review,
-it runs once on the clean committed candidate with one final human Review choice.
+`speckit.review.run` is an explicit standalone optional review command; default
+SD commands do not dispatch it automatically. `scope=task task=<id>` reviews one
+explicit task; `scope=outgoing-diff` reviews integrated changes. It checks
+applicable semantic standards in the same Review without Quality or Standards
+receipt dependencies. Formal Review for a pull request remains owned by the
+project's Git/PR process unless a pre-PR Review is explicitly requested.
 
-Default pre-PR Review writes the full report at
-`.specify/delivery/<delivery_run>/review.md` with exactly one `REVIEW_VERDICT`
-and the full reviewed head SHA. Read-only
-`delivery_check.py review-pass --file ...` rejects blocked, incomplete, or stale
-reports; it creates no state, tickets, approvals, or caches and makes no semantic
-judgment. Both scopes use the shipped
-[Reviewer contract](templates/reviewer.md), the single policy owner for:
+The full report records exactly one `REVIEW_VERDICT` and the full reviewed head
+SHA. `review=<path>` selects an exact report path; an explicit
+`delivery_run=<id>` uses `.specify/delivery/<delivery_run>/review.md` as a
+legacy-compatible workspace; standalone runs without either use
+`reviews/<scope>/review.yml` under artifact policy or return the report inline.
+Review creates no run state, tickets, approvals, or caches and makes no semantic
+judgment on its own; the independent reviewer owns the judgment. Both scopes use
+the shipped [Reviewer contract](templates/reviewer.md), the single policy owner
+for:
 
 - Requirements, code quality, architecture/design standards, correctness,
   security/compatibility, and test effectiveness.
@@ -33,11 +34,10 @@ judgment. Both scopes use the shipped
   complete acceptance matrix; a task-scoped Review checks its task requirements
   rather than every Feature criterion. The table is advisory and does not add
   a hard gate in the current release.
-- An advisory architecture and maintainability closeout for every native final
-  review (Feature, Bugfix, and selected pre-PR Lightweight), covering boundaries,
-  ownership, complexity, test maintenance, and integrated behavior. It records
-  evidence and references native finding IDs.
-  The same native Review report carries the summary and reviewed snapshot.
+- An advisory architecture and maintainability closeout for every outgoing-diff
+  review, covering boundaries, ownership, complexity, test maintenance, and
+  integrated behavior. It records evidence and references native finding IDs
+  within the same native Review report.
 - Stable finding IDs and `open/fixed-pending-review/resolved/dismissed` states.
   Omitted findings do not become resolved; fixers cannot approve their own fixes.
 - Reviewer-specific reading inputs with purpose/authority and required/conditional
@@ -48,30 +48,23 @@ judgment. Both scopes use the shipped
   Unplanned structure alone is not a defect, and necessary lifecycle/error handling
   cannot be deleted merely because the plan omitted a local detail.
 
-Review is read-only. For default native flows, the coordinator writes the report
-to `.specify/delivery/<delivery_run>/review.md`; for explicit standalone flows,
-Review honors artifact policy for `reviews/<scope>/` when a run is supplied.
-Review references official Bug assessment/fix/test results or actual project
-checks instead of duplicating them into an evidence ledger. If independent review
-is unavailable, disclose self-review; without the user's explicit acceptance it is
-incomplete, not pass. Default Feature and Bugfix run one independent Review
-without a default repair loop; a blocked or incomplete report stops readiness and
-returns to the same native Workflow for repair, affected verification, a fresh
-commit, and fresh Review. Selected pre-PR Lightweight Review behaves the same;
-otherwise formal Review belongs to the PR. Missing findings never count as
-resolved.
+Review is read-only. Write the report to the exact path supplied by the caller,
+or return it inline when no workspace is requested. Review references official
+Bug assessment/fix/test results or actual project checks instead of duplicating
+them into an evidence ledger. If independent review is unavailable, disclose
+self-review; without the user's explicit acceptance it is incomplete, not pass.
+Review does not repair or close tasks itself: a blocked or incomplete report
+returns to the implementation owner for repair, affected verification, a fresh
+commit, and fresh Review. Missing findings never count as resolved.
 
-`speckit.review.standards` is an explicit task-or-batch closure review capability,
-not a default Feature, Bugfix, or Lightweight step. It reads applicable
-`AGENTS.md`, Constitution principles, configured policy sources, relevant ADRs,
-and owning-module documentation, returns `STANDARDS_VERDICT: pass | blocked`, and
-does not repeat mechanical quality commands. It makes DRY, ownership, layer
-direction, public surface, comment intent, and ADR impact explicit when invoked.
-Default native Review checks applicable standards inside its single report; no
-separate Standards receipt or Quality/Standards dependency is required.
-
-Default flows rely on project hooks, Ruff, pre-commit, and CI, and report only
-checks actually executed and observed; green checks cannot replace the
+`speckit.review.standards` is an explicit optional standalone task-or-batch
+closure review capability, not an automatically dispatched step. It reads
+applicable `AGENTS.md`, Constitution principles, configured policy sources,
+relevant ADRs, and owning-module documentation, returns
+`STANDARDS_VERDICT: pass | blocked`, and does not repeat mechanical quality
+commands. It makes DRY, ownership, layer direction, public surface, comment
+intent, and ADR impact explicit when invoked. Project hooks, Ruff, pre-commit,
+and CI remain the owners of mechanical checks; green checks cannot replace the
 six-dimensional analysis or excuse a concrete Plan-mandated defect. An optional
 configured review method runs inside the same reviewer context and returns the
 native report plus provenance; it cannot dispatch a second reviewer or replace

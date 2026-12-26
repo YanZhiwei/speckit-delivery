@@ -105,7 +105,7 @@ class GuardTest(unittest.TestCase):
             "extensions/docs-sync/templates/package-readme.md",
             "extensions/docs-sync/templates/readme.md",
             "extensions/docs-sync/templates/readme.zh-CN.md",
-            "extensions/docs-sync/templates/project-docs/README.md",
+            "extensions/delivery/templates/project-docs/README.md",
         ):
             with self.subTest(relative=relative):
                 result = self.run_guard(relative, cwd=ROOT)

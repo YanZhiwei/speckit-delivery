@@ -58,13 +58,12 @@ not provider availability. Missing optional configuration alone is not a blocker
 
 ## 2. Bind the phase packet
 
-Require the actual lane, run (when assigned), scope, allowed/excluded paths,
-requirements/constraints, and exact owner artifact references or supplied excerpts.
-Do not choose the latest plan/assessment/report from disk or infer Feature from a
-branch. Feature uses its approved exploration/plan; Bugfix uses its actual
-assessment identity and approved repair scope when available; Lightweight uses
-the bounded request. Diagnosis before assessment approval remains read-only and
-cannot infer permission to fix.
+Require the actual scope, allowed paths, requirements, constraints, and exact
+native artifact references or supplied excerpts. Reuse a run identity when the
+caller already has one. For design use the actual Plan or supplied draft. For
+diagnosis use the defect report and assessment if available. For small changes
+use the bounded request and relevant diff. Do not select the latest document
+from disk or infer authorization to edit from an analysis request.
 
 Bind the result to the owner's current content/requirements identity and the
 selected configuration plus manifested method bytes. Recheck relevant identity
