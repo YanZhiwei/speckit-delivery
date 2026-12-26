@@ -53,6 +53,18 @@ These additions use Spec Kit's Extension, Hook, Workflow, and Bundle mechanisms.
 > [!NOTE]
 > Run these commands in the **target project**. You need Python 3.11+, Git, uv, and the project's own tools; Spec Kit CLI requires `>=1.2.3`.
 
+### One prompt for a coding agent
+
+To onboard a repository, paste this prompt into its coding agent to install SD, initialize the Harness, and set up the PR template. Use the manual steps below when you want step-by-step control.
+
+```text
+Install Spec Kit Delivery (SD) from https://github.com/YanZhiwei/speckit-delivery/releases/tag/v0.13.0 for the active host; reuse the existing setup when Spec Kit or SD components are already installed instead of re-initializing.
+First inspect the repository's actual state (languages and layout, existing rules and docs, build/test/lint/typecheck commands, Git hooks, CI, and PR process), then use the SD templates to initialize and calibrate the SDD Harness: add or update AGENTS.md, the Constitution, the ADR index, architecture and development docs, shared Git rules, and host entries, and connect the existing tests, checks, hooks, and CI to the project configuration to reach the engineering governance and verification baseline for long-term product development.
+Preserve existing conventions and paths, report gaps honestly, and do not invent commands.
+Use the PR template packaged with SD: if the repository already has a PR template, ask for confirmation before updating or replacing it (never overwrite silently; keep the existing template if declined); if none exists, set the SD PR template as the repository PR template.
+After initialization, re-check whether the SD-based Harness and SDD initialization can support the current repository at a long-term maintainable product level, and whether the engineering documents have clear boundaries without redundant content; report any unmet requirements and remaining gaps.
+```
+
 ### 1. Prepare the target repository
 
 ```bash

@@ -139,7 +139,9 @@ class ReleaseStampTest(unittest.TestCase):
         for name in ("README.md", "README.en.md"):
             text = (root / name).read_text(encoding="utf-8")
             self.assertIn(f"/v{self.target}/", text)
+            self.assertIn(f"releases/tag/v{self.target}", text)
             self.assertNotIn(f"/v{current}/", text)
+            self.assertNotIn(f"releases/tag/v{current}", text)
 
     def test_stamp_updates_quick_config_catalog_urls(self) -> None:
         root = self.fixture()

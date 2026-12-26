@@ -310,6 +310,21 @@ class DistributionContractTest(unittest.TestCase):
         errors = validator.validate(root)
         self.assertTrue(any("release URL" in error for error in errors), errors)
 
+    def test_readme_release_tag_urls_must_match_version(self) -> None:
+        root = self.fixture()
+        version = yaml.safe_load(
+            (root / "bundle" / "bundle.yml").read_text(encoding="utf-8")
+        )["bundle"]["version"]
+        path = root / "README.md"
+        path.write_text(
+            path.read_text(encoding="utf-8").replace(
+                f"releases/tag/v{version}", "releases/tag/v999.999.999"
+            ),
+            encoding="utf-8",
+        )
+        errors = validator.validate(root)
+        self.assertTrue(any("release URL" in error for error in errors), errors)
+
     def test_bilingual_readme_pair_must_ship(self) -> None:
         for name in ("README.md", "README.en.md"):
             with self.subTest(name=name):
