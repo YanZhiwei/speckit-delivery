@@ -39,6 +39,7 @@ jobs:
           python scripts/test_docs_readme_structure.py
           python scripts/test_bootstrap_sd.py
           python scripts/test_project_sync.py
+          uv run --with pyyaml python scripts/test_delivery_harness.py
 
       - name: Validate ADR inventory, smoke records, and native workflow handoff
         run: |

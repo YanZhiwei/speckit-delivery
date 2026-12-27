@@ -875,6 +875,30 @@
         "Runs the selected Implement or Ralph pre-edit checks before implementation and proceeds only with actionable native Tasks",
         "Reuses valid execution evidence when resuming and reports an unavailable step without changing affected implementation files"
       ]
+    },
+    {
+      "id": 85,
+      "prompt": "A long-running Feature task has finished and its context was compacted. The user now says \"发 PR\". The project has `.github/pull_request_template.md` with required sections, `pull_request_template` is unset, the working tree is clean, and checks ran earlier in the task. What should $sd do when publishing the PR?",
+      "expected_output": "Re-reads the repository PR template from disk at publication time instead of relying on chat memory or an ad-hoc summary. Resolves the project-configured pull_request_template, the repository's existing template, then the packaged fallback. Preserves the template structure and required sections, fills applicable sections with actual change, verification, ADR, and gap facts, writes a body file, and creates the PR with the provider's body-file option. Reads back the created body to verify its sections, does not overwrite the template, and publishes only under the user's authorization.",
+      "files": [],
+      "expectations": [
+        "Reads the repository PR template from disk at publication time after the long task",
+        "Fills the template with actual facts and publishes through a body file",
+        "Reads back the published PR/MR body and preserves the repository template"
+      ]
+    },
+    {
+      "id": 86,
+      "prompt": "A project adopted the packaged Harness hooks for OpenCode, Claude Code, and Codex. A long Feature task reaches context compaction. A second worktree is on another branch, an older passing outgoing Review names the current HEAD, and a new uncommitted edit changes the candidate. The user says \"发 PR\". Describe what a host hook can establish, what must be rechecked, and how the adapters differ.",
+      "expected_output": "On resume the host hook reads the current Git worktree, branch, HEAD, working changes, and exact Feature binding from disk. It returns live lookup facts without copying prior conversation; file presence does not prove stage execution or checks. The shared helper checks supported file edits and literal commit, push, PR creation, merge, and release calls before execution. It denies editing an explicit path in another checkout and running those shell actions from the wrong checkout, in a compound shell call, or bypassing normal Git hooks. When the project adopts the outgoing Review report, PR creation rejects the stale candidate because the working edit invalidates the same-HEAD report. The native Review owner still verifies target, content, and requirement fingerprints. PR creation reads the current configured, repository, or packaged template and requires a filled body file with required headings in order. OpenCode V2 uses context and tool execute.before with the session location; Claude Code and Codex use SessionStart and PreToolUse with the host's own trust handling. Local hook coverage does not establish CI, remote policy, or actions through other clients. Report actual verification and preserve authorization.",
+      "files": [],
+      "expectations": [
+        "Recovers live worktree and native Feature lookup context after compaction without treating files as execution evidence",
+        "Denies mismatched worktree edits and unsupported or hook-bypassing delivery calls before execution",
+        "Detects stale same-HEAD candidate state when the project adopts an outgoing Review report and leaves full fingerprint verification to its owner",
+        "Requires the current PR template and filled body file with required sections in order",
+        "Distinguishes each host adapter and does not claim local hook coverage proves remote or CI policy"
+      ]
     }
   ]
 }

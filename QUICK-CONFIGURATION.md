@@ -236,7 +236,7 @@ SD repository root. The bootstrap confirms changes to the three pinned catalogs
 and updates the installed Bundle. To update manually from the target project root:
 
 ```powershell
-$base = 'https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.13.1/catalogs'
+$base = 'https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.13.2/catalogs'
 specify extension catalog remove speckit-delivery
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
 specify workflow catalog remove 0
@@ -265,6 +265,13 @@ Start a fresh host session to load the refreshed route. To resume an existing
 Feature, use its bound Spec, Plan, and Tasks in the original worktree and start
 at the earliest unverified native stage. See [project governance](#2-initialize-project-governance)
 for reconciliation of existing rules.
+
+Updating the Bundle installs the optional Harness adapters under
+`.specify/extensions/delivery/harness/` but does not register them automatically.
+To adopt them, provision the helper once with `uv` and follow
+[the host Harness hook guide](extensions/delivery/harness/README.md) for the
+active host; existing hook entries are preserved. Init or
+`speckit.delivery.sync` can propose and verify the exact entries with approval.
 If `specify workflow list` still shows `feature-delivery`, `bugfix-delivery`, or
 `lightweight-delivery` from an older install, use `specify workflow disable <id>`
 for each leftover you want to retire. Keep its existing run files and native

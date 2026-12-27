@@ -65,6 +65,7 @@ uv run --with pyyaml python scripts/test_stamp_release.py
 python scripts/test_docs_readme_structure.py
 python scripts/test_bootstrap_sd.py
 python scripts/test_project_sync.py
+uv run --with pyyaml python scripts/test_delivery_harness.py
 python scripts/test_delivery_check.py
 python scripts/test_smoke_records.py
 python scripts/test_public_release.py

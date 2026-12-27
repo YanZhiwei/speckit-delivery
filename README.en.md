@@ -58,7 +58,7 @@ These additions use Spec Kit's Extension, Hook, Workflow, and Bundle mechanisms.
 To onboard a repository, paste this prompt into its coding agent to install SD, initialize the Harness, and set up the PR template. Use the manual steps below when you want step-by-step control.
 
 ```text
-Install Spec Kit Delivery (SD) from https://github.com/YanZhiwei/speckit-delivery/releases/tag/v0.13.1 for the active host; reuse the existing setup when Spec Kit or SD components are already installed instead of re-initializing.
+Install Spec Kit Delivery (SD) from https://github.com/YanZhiwei/speckit-delivery/releases/tag/v0.13.2 for the active host; reuse the existing setup when Spec Kit or SD components are already installed instead of re-initializing.
 First inspect the repository's actual state (languages and layout, existing rules and docs, build/test/lint/typecheck commands, Git hooks, CI, and PR process), then use the SD templates to initialize and calibrate the SDD Harness: add or update AGENTS.md, the Constitution, the ADR index, architecture and development docs, shared Git rules, and host entries, and connect the existing tests, checks, hooks, and CI to the project configuration to reach the engineering governance and verification baseline for long-term product development.
 Preserve existing conventions and paths, report gaps honestly, and do not invent commands.
 Use the PR template packaged with SD: if the repository already has a PR template, ask for confirmation before updating or replacing it (never overwrite silently; keep the existing template if declined); if none exists, set the SD PR template as the repository PR template.
@@ -92,7 +92,7 @@ specify extension add bug
 Or install the release-pinned full Bundle:
 
 ```bash
-base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.13.1/catalogs
+base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.13.2/catalogs
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
 specify workflow catalog add "$base/workflows.json" --name speckit-delivery
 specify bundle catalog add "$base/bundles.json" --id speckit-delivery --policy install-allowed
@@ -134,7 +134,7 @@ For existing governance or after an upgrade, run `speckit.delivery.sync mode=che
 
 - **Harness and governance maintenance:** Delivery provides `init`, `sync`, `tasks-check`, and the `$sd` entry.
 - **Shared decisions:** Decision returns applicable ADR constraints through `before_plan` and `before_bug_fix`, and suggests long-lived decisions after `after_plan`. `propose`, `finalize`, `check`, and the project decision owner control writes and state transitions.
-- **Optional execution and engineering capabilities:** Ralph handles Story execution and local commits; Review, Quality, Docs Sync, Simplify, Diagram, method adapters, and Skill routes participate only when adopted. Existing tests, hooks, CI, and PR/MR remain the verification and delivery record.
+- **Optional execution and engineering capabilities:** Ralph handles Story execution and local commits; Review, Quality, Docs Sync, Simplify, Diagram, method adapters, Skill routes, and host context/action hooks participate only when adopted. Existing tests, hooks, CI, and PR/MR remain the verification and delivery record.
 
 ### Third-party and optional composition
 
