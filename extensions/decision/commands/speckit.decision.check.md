@@ -28,3 +28,8 @@ approval is pending. Read legacy records using their established project format.
 Return `pass` only when all active decision relationships resolve and the records
 describe repository HEAD. Otherwise return structured findings with severity,
 record, evidence, impact, and remediation.
+
+Callers should run this check before creating or updating a PR/MR that adds or
+changes ADR records, and record its actual result or unresolved owner-confirmed
+gaps in the project change record. If it did not run, do not claim ADR
+consistency.

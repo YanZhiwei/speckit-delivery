@@ -25,6 +25,8 @@ $ARGUMENTS
    applicable candidate, return `ADR_SUGGESTION: none`. If evidence is missing,
    identify the gap rather than treating it as absence of an ADR.
 
-Return inline to the calling Plan. The project can explicitly use
-`speckit.decision.propose` to write a Proposed ADR. This hook does not create or
-edit files, decide ADR status, require approval, or rerun the planning search.
+Return inline to the calling Plan. A `consider` result is an open closeout
+item: the caller must record a matching Proposed ADR with
+`speckit.decision.propose` or state why the decision is not ADR-worthy before
+concluding. This hook does not create or edit files, decide ADR status, require
+approval, or rerun the planning search.

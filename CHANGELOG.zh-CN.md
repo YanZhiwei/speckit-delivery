@@ -7,6 +7,17 @@
 
 下一版本的变化将在这里记录。
 
+## [0.13.3] - 2026-12-27
+
+### 变更
+
+- `$sd` 收尾现在按实际 Plan、Research 或 Bugfix Assessment 核对 ADR 处置：`ADR_SUGGESTION: consider` 作为待处理项，必须用 `speckit.decision.propose` 记录，或给出证据说明无需 ADR。ADR 索引和生命周期状态规则更明确，ADR 治理模板要求填写明确的决策负责人或批准角色；ADR 记录变化后创建或更新 PR/MR 前需运行 `speckit.decision.check`，并在 PR 模板记录实际结果与负责人确认；宿主跳过 Hook 分发时由独立 Decision 检索兜底。
+
+### 升级说明
+
+- ADR 治理基线 `decisions@4` 要求填写明确的 `[ADR_DECISION_AUTHORITY_OR_ROLE]`。已有项目先运行 `speckit.delivery.sync mode=check`，再运行 `mode=apply`，填写实际决策负责人或批准角色，并保留已有 ADR 记录和状态。
+- ADR 记录新增或变更时，在创建或更新 PR/MR 前运行 `speckit.decision.check`，并将实际结果与决策负责人确认记入 PR 模板；未运行该检查不得声称 ADR 与实现一致。
+
 ## [0.13.2] - 2026-12-27
 
 ### 新增

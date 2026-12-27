@@ -1,0 +1,124 @@
+{
+  "schema_version": 1,
+  "mode": "flowchart",
+  "style": 1,
+  "quality_profile": "showcase",
+  "width": 1240,
+  "height": 430,
+  "title": "ADR decision and lifecycle",
+  "subtitle": "Ordinary features or local fixes need no ADR; read-only hooks suggest, explicit propose records Proposed, the decision owner confirms before finalize, and decision.check runs before PR/MR",
+  "nodes": [
+    {
+      "id": "assess",
+      "kind": "rect",
+      "x": 60,
+      "y": 170,
+      "width": 180,
+      "height": 84,
+      "label": "Assess task",
+      "sublabel": "Plan / Bugfix Assessment",
+      "fill": "#eff6ff",
+      "stroke": "#3b82f6",
+      "flat": true
+    },
+    {
+      "id": "propose",
+      "kind": "rect",
+      "x": 300,
+      "y": 170,
+      "width": 180,
+      "height": 84,
+      "label": "propose",
+      "sublabel": "Write Proposed · update index",
+      "fill": "#f5f3ff",
+      "stroke": "#8b5cf6",
+      "flat": true
+    },
+    {
+      "id": "review",
+      "kind": "rect",
+      "x": 540,
+      "y": 170,
+      "width": 180,
+      "height": 84,
+      "label": "Implement & Review",
+      "sublabel": "Keep Proposed · record evidence",
+      "fill": "#faf5ff",
+      "stroke": "#a855f7",
+      "flat": true
+    },
+    {
+      "id": "finalize",
+      "kind": "rect",
+      "x": 780,
+      "y": 170,
+      "width": 180,
+      "height": 84,
+      "label": "finalize",
+      "sublabel": "Owner confirms → Accepted",
+      "fill": "#ecfdf5",
+      "stroke": "#10b981",
+      "flat": true
+    },
+    {
+      "id": "check",
+      "kind": "double_rect",
+      "x": 1020,
+      "y": 170,
+      "width": 180,
+      "height": 84,
+      "label": "decision.check",
+      "sublabel": "Verify and record before PR/MR",
+      "fill": "#fffbeb",
+      "stroke": "#f59e0b",
+      "flat": true
+    }
+  ],
+  "arrows": [
+    {
+      "id": "assess-propose",
+      "source": "assess",
+      "target": "propose",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "control"
+    },
+    {
+      "id": "propose-review",
+      "source": "propose",
+      "target": "review",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "control"
+    },
+    {
+      "id": "review-finalize",
+      "source": "review",
+      "target": "finalize",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "control"
+    },
+    {
+      "id": "finalize-check",
+      "source": "finalize",
+      "target": "check",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "control"
+    }
+  ],
+  "legend_orientation": "horizontal",
+  "legend_x": 60,
+  "legend_y": 340,
+  "legend_locked": true,
+  "legend": [
+    {
+      "flow": "control",
+      "label": "Explicit commands and responsibility boundaries; hooks are read-only and merge/CI is not approval"
+    }
+  ],
+  "footer": "fireworks-tech-graph · Style 1",
+  "footer_position": "bottom-right",
+  "footer_y": 410
+}

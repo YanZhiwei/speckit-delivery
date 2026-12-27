@@ -1419,6 +1419,7 @@ def main() -> int:
         facts = project.parent / "governance-facts.json"
         facts.write_text(json.dumps({
             "PROJECT_NAME": "Bundle installation probe",
+            "ADR_DECISION_AUTHORITY_OR_ROLE": "Architecture Review Board",
             "ADR_INDEX_ENTRIES_OR_NONE": "No ADRs have been recorded.",
         }), encoding="utf-8")
         rendered_index = run(
@@ -1428,6 +1429,8 @@ def main() -> int:
         rendered_index = json.loads(rendered_index.stdout)
         if "No ADRs have been recorded." not in rendered_index["content"]:
             raise RuntimeError("Installed governance rendering lost the project ADR inventory")
+        if "Architecture Review Board" not in rendered_index["content"]:
+            raise RuntimeError("Installed governance rendering lost the ADR decision authority")
         router, alias = check_router_entry(project, args.integration)
         config_path = project / ".specify/extensions/delivery/delivery-config.yml"
         ralph_config = project / ".specify/extensions/ralph/ralph-config.yml"

@@ -39,6 +39,21 @@ Runtime are not part of this path: old custom Workflow runs and artifacts are
 not migrated, and leftover installed custom workflows can be retired manually
 without deleting existing files.
 
+## ADR decision flow
+
+These flowcharts summarize the ADR lifecycle in the root READMEs: an ordinary
+feature or local fix needs no ADR; read-only hooks suggest candidates, explicit
+`speckit.decision.propose` records `Proposed`, the named decision owner confirms
+before `speckit.decision.finalize` changes lifecycle status, and
+`speckit.decision.check` runs before creating or updating a PR/MR that changes
+ADR records.
+
+- [adr-flow.zh-CN.json](adr-flow.zh-CN.json) → [adr-flow.zh-CN.svg](adr-flow.zh-CN.svg) ([report](adr-flow.zh-CN.report.json))
+- [adr-flow.en.json](adr-flow.en.json) → [adr-flow.en.svg](adr-flow.en.svg) ([report](adr-flow.en.report.json))
+
+Both source files keep the same node IDs, coordinates, arrows, and legend; only
+labels and the subtitle are localized.
+
 ## Regenerate
 
 Run from the repository root. The overview uses the same Style 1 and `showcase`
@@ -60,6 +75,15 @@ python skills/fireworks-tech-graph/scripts/fireworks.py render flowchart assets/
 python skills/fireworks-tech-graph/scripts/fireworks.py render flowchart assets/diagrams/delivery-loop.en.json assets/diagrams/delivery-loop.en.svg --report assets/diagrams/delivery-loop.en.report.json
 python skills/fireworks-tech-graph/scripts/fireworks.py check assets/diagrams/delivery-loop.zh-CN.svg --check xml --check markers --check collisions --check geometry --check composition
 python skills/fireworks-tech-graph/scripts/fireworks.py check assets/diagrams/delivery-loop.en.svg --check xml --check markers --check collisions --check geometry --check composition
+```
+
+```bash
+python skills/fireworks-tech-graph/scripts/fireworks.py validate flowchart assets/diagrams/adr-flow.zh-CN.json
+python skills/fireworks-tech-graph/scripts/fireworks.py validate flowchart assets/diagrams/adr-flow.en.json
+python skills/fireworks-tech-graph/scripts/fireworks.py render flowchart assets/diagrams/adr-flow.zh-CN.json assets/diagrams/adr-flow.zh-CN.svg --report assets/diagrams/adr-flow.zh-CN.report.json
+python skills/fireworks-tech-graph/scripts/fireworks.py render flowchart assets/diagrams/adr-flow.en.json assets/diagrams/adr-flow.en.svg --report assets/diagrams/adr-flow.en.report.json
+python skills/fireworks-tech-graph/scripts/fireworks.py check assets/diagrams/adr-flow.zh-CN.svg --check xml --check markers --check collisions --check geometry --check composition
+python skills/fireworks-tech-graph/scripts/fireworks.py check assets/diagrams/adr-flow.en.svg --check xml --check markers --check collisions --check geometry --check composition
 ```
 
 The generated report files record route geometry, placements, and the showcase

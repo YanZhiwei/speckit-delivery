@@ -37,7 +37,16 @@ ADR and let the project's normal Git/PR flow commit it.
 For a record using `.specify/extensions/decision/templates/adr.md`, fill the
 decision date and authority from the confirmed disposition and retain the
 template's structure, identifiers, and custom content. Preserve the established
-format of historical records while applying the confirmed changes.
+format of historical records while applying the confirmed changes. Use only the
+project's configured status vocabulary and lifecycle rules; do not invent a new
+status or set `Rejected`, `Superseded`, `Deprecated`, or `Withdrawn` without the
+decision owner's recorded confirmation.
+
+When the confirmed disposition changes a record's lifecycle or supersession,
+update the project ADR index and affected architecture or development references
+in the same change; preserve old record history and links. For explanation-only
+updates to an Accepted ADR, preserve its decision, rationale, status, date, and
+decision authority.
 
 Preserve durable rationale, alternatives, consequences, compatibility obligations,
 and conditions for reconsideration. Use maintained code, contracts, tests or the
