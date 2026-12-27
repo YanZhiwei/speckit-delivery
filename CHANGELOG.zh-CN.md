@@ -7,6 +7,22 @@
 
 下一版本的变化将在这里记录。
 
+## [0.13.2] - 2026-12-27
+
+### 新增
+
+- OpenCode V2、Claude Code 和 Codex 可选用项目级 Harness Hook，从当前 Git 工作区和原生 Feature 绑定恢复上下文。共享助手在受支持的编辑和交付操作前核对工作区、PR 正文模板，以及项目已采纳的原生 outgoing Review 对应的候选状态。
+
+### 升级说明
+
+- 将固定版本 Catalog URL 更新到 `v0.13.2` 并运行 `specify bundle update speckit-delivery`，或直接升级 Delivery 扩展。项目现有配置与 Hook 条目会保留。
+- 升级会随扩展提供 `.specify/extensions/delivery/harness/` 下的适配器，但**不会自动启用或合并 Hook**。先在项目根目录完成一次助手环境准备：PowerShell 运行 `Write-Output '{"hook_event_name":"SessionStart"}' | uv run --quiet --script .specify/extensions/delivery/scripts/delivery_harness.py`（POSIX Shell 用 `printf '%s\n' ...`）。然后只注册当前宿主：
+  - **OpenCode V2：**将 `.specify/extensions/delivery/harness/opencode/index.js` 复制到 `.opencode/plugins/sd-harness/index.js`。
+  - **Claude Code：**将 `.specify/extensions/delivery/harness/claude-settings.json` 中的 `hooks` 对象合并到 `.claude/settings.json`。
+  - **Codex：**将 `.specify/extensions/delivery/harness/codex-hooks.json` 中的 `hooks` 对象合并到 `.codex/hooks.json`，再通过 `/hooks` 审阅并信任。
+  现有设置和 Hook 条目会保留。Init 或 `speckit.delivery.sync` 可在用户批准后提议并核对这些精确条目。详见 `harness/README.md`。
+- 已要求 outgoing Review 的项目可在 `.specify/extensions/delivery/delivery-config.yml` 设置 `harness_hooks.pr_review_report`，指向精确的工作区相对原生 Review 报告路径。
+
 ## [0.13.1] - 2026-12-27
 
 ### 修复

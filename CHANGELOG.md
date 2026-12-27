@@ -6,6 +6,22 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 Changes for the next release will be recorded here.
 
+## [0.13.2] - 2026-12-27
+
+### Added
+
+- Optional project-local Harness hooks for OpenCode V2, Claude Code, and Codex recover live Git and native Feature context and check supported edits and delivery actions. The shared helper catches mismatched worktrees, PR body template drift, and stale candidate state when the project adopts a native outgoing Review check.
+
+### Upgrade notes
+
+- Update the pinned Catalog URL to `v0.13.2` and run `specify bundle update speckit-delivery`, or upgrade the Delivery extension directly. Existing project configuration and hook entries are preserved.
+- Upgrading ships the adapters under `.specify/extensions/delivery/harness/`; it does **not** enable or merge hooks automatically. Provision the helper once in the project root with `Write-Output '{"hook_event_name":"SessionStart"}' | uv run --quiet --script .specify/extensions/delivery/scripts/delivery_harness.py` on PowerShell (use `printf '%s\n' ...` on POSIX shells). Then register only the active host:
+  - **OpenCode V2:** copy `.specify/extensions/delivery/harness/opencode/index.js` to `.opencode/plugins/sd-harness/index.js`.
+  - **Claude Code:** merge the `hooks` object from `.specify/extensions/delivery/harness/claude-settings.json` into `.claude/settings.json`.
+  - **Codex:** merge the `hooks` object from `.specify/extensions/delivery/harness/codex-hooks.json` into `.codex/hooks.json`, then review and trust it through `/hooks`.
+  Existing settings and hook entries are preserved. Init or `speckit.delivery.sync` can propose and verify the exact entries with approval. See `harness/README.md` for details.
+- Projects that already require outgoing Review may set `harness_hooks.pr_review_report` in `.specify/extensions/delivery/delivery-config.yml` to the exact worktree-relative native Review report path.
+
 ## [0.13.1] - 2026-12-27
 
 ### Fixed

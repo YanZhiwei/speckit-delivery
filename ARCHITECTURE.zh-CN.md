@@ -17,6 +17,7 @@ Spec Kit Delivery 是 Spec Kit 之上的分发层，不是 Spec Kit 的 Fork，�
 | Direct Skill Route | 在现有实现、测试、简化或观察 owner 内运行固定成熟 Skill | Spec／Plan／Tasks、交付记录、批准、ADR 状态、提交、分支、PR 或发布 |
 | Delivery Check | 只读 Shell ADR 盘点与报告同步（`sync-adr`） | 语义判断、写文件、ticket、批准、Run 状态或交付／报告校验 |
 | Delivery Harness Init／Sync | 打包的项目治理模板、Harness 初始化，以及基于原生检查对项目规则、宿主入口与本地／Quality／CI 覆盖做证据化校准 | 编写文档与 README 维护、Quality Profile、Docs Sync 投影、安装、产品修改、Run 状态、原生 Verdict 或远端变更 |
+| 宿主 Harness Hook | 可选的项目级适配器：重载当前工作区与 Feature 查找上下文，并依据项目自有证据检查受支持的编辑和交付操作 | 授权、项目检查、远端策略、原生 Verdict，或对其他客户端与 Shell 路径的完整拦截 |
 | Docs Sync | 编写文档、双语 README 内容契约与结构守卫、源自真实包内容的 Package README 契约以及生成投影 | 项目治理模板、Quality Profile、代码行为或发布动作 |
 | Ralph | 在真实原生任务中可选替代官方 Implement：Story 检查与本地提交 | 规划、自行关闭任务或强制交付步骤 |
 | Diagram | 每次变更一张有证据的视图，默认 Mermaid | 测试证据、评审判断或安装器行为 |

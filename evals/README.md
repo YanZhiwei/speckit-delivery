@@ -26,9 +26,10 @@ not mandatory default gates.
   architecture/maintainability closeout, and non-blocking follow-up ownership.
   Cases 66–67 cover project-declared rule precedence, unavailable governance
   sources, and MUST violations that green mechanical checks do not waive.
-- Cases 28–29 cover project PR/MR templates, the packaged Chinese fallback,
-  optional Init template installation, and the absence of an SD ready-for-PR
-  artifact.
+- Cases 28–29, 85, and 86 cover project PR/MR templates, the packaged Chinese
+  fallback, optional Init template installation, the absence of an SD
+  ready-for-PR artifact, publication-time template re-read after a long task,
+  and opt-in host hooks for resumed context, stale candidates, and action checks.
 - Cases 32–33 and 73–76 cover Docs Sync: package-readme truthfulness, comparable
   project research, independent projection/package/project policies, unified
   bilingual reader coverage, structure guards, optional visuals, and factual
