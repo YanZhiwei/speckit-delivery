@@ -58,7 +58,7 @@ Spec Kit 的通用命令能够直接开始工作。放进一个有历史代码�
 接入新仓库时，可以直接把下面这段发给当前仓库的编码 Agent，由它完成安装、Harness 初始化与 PR 模板设置；需要逐步手动控制时，再按下面的步骤执行。
 
 ```text
-请为当前仓库接入 Spec Kit Delivery（SD）：从 https://github.com/YanZhiwei/speckit-delivery/releases/tag/v0.13.2 安装 SD，并按当前宿主完成接入；已有 Spec Kit 或 SD 组件时复用现状，不重复初始化。
+请为当前仓库接入 Spec Kit Delivery（SD）：从 https://github.com/YanZhiwei/speckit-delivery/releases/tag/v0.13.3 安装 SD，并按当前宿主完成接入；已有 Spec Kit 或 SD 组件时复用现状，不重复初始化。
 先结合仓库现状（语言与目录、现有规则与文档、构建/测试/lint/类型检查命令、Git hooks、CI 与 PR 流程），用 SD 模板初始化并校准 SDD Harness：补齐 AGENTS.md、项目宪法、ADR 索引、架构与开发文档、共享 Git 规则和宿主入口，并把现有测试、检查、hooks 与 CI 对接到项目配置中，达到长期产品开发所需的工程治理与验证水平。
 保留已有约定和路径，缺失项如实标明，不要编造命令。
 PR 模板使用 SD 打包的 PR 模板：若仓库已有 PR 模板，先提示并确认是否更新替换，不直接覆盖，拒绝则保留现有模板；没有时直接设为仓库 PR 模板。
@@ -92,7 +92,7 @@ specify extension add bug
 也可以安装按发布版本固定的完整 Bundle：
 
 ```bash
-base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.13.2/catalogs
+base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.13.3/catalogs
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
 specify workflow catalog add "$base/workflows.json" --name speckit-delivery
 specify bundle catalog add "$base/bundles.json" --id speckit-delivery --policy install-allowed
@@ -129,6 +129,12 @@ Bundle 包含 Delivery、Decision、Ralph、Review、Simplify、Quality、Docs S
 ![Spec Kit Delivery 默认交付闭环](assets/diagrams/delivery-loop.zh-CN.svg)
 
 *图 2：默认交付闭环。`$sd` 委派原生流程，只读 Hook 在对应阶段补充上下文或指出缺口，项目自有检查与 PR/MR 收口（[SVG](assets/diagrams/delivery-loop.zh-CN.svg) · [源文件](assets/diagrams/delivery-loop.zh-CN.json) · [渲染说明](assets/diagrams/README.md)）。*
+
+**ADR 决策机制。** ADR 只记录会长期约束后续改动的决定：普通功能或局部修复不写；只读 Hook 负责检索和提示，`speckit.decision.propose` 写入 `Proposed`，授权决策负责人在 `speckit.decision.finalize` 确认后才变为 `Accepted`；ADR 记录变更后，在创建或更新 PR/MR 前运行 `speckit.decision.check` 并把实际结果和负责人确认记入 PR。
+
+![ADR 决策与生命周期](assets/diagrams/adr-flow.zh-CN.svg)
+
+*图 3：ADR 的判断、提案、负责人确认与 PR/MR 前校验（[SVG](assets/diagrams/adr-flow.zh-CN.svg) · [源文件](assets/diagrams/adr-flow.zh-CN.json) · [渲染说明](assets/diagrams/README.md)）。*
 
 ### SD 补充的内容
 

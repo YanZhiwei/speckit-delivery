@@ -899,6 +899,18 @@
         "Requires the current PR template and filled body file with required sections in order",
         "Distinguishes each host adapter and does not claim local hook coverage proves remote or CI policy"
       ]
+    },
+    {
+      "id": 87,
+      "prompt": "A Feature Plan finished with Decision's after_plan hook returning `ADR_SUGGESTION: consider` for replacing an Accepted ADR. The implementation is complete, the working tree has the accepted architecture change, and no ADR or approval edit was authorized yet. The user asks to close the delivery. What should $sd do?",
+      "expected_output": "Treats the suggestion as an open closeout item rather than ignoring it: reconciles the actual Plan, Research, diff, and applicable tracked ADR, reuses any still-applicable Accepted clauses, and records a matching Proposed ADR with speckit.decision.propose or explicitly states why no ADR is warranted. Does not mark the proposal Accepted, invent decision-owner approval, or claim Review/CI/merge approves it; a lifecycle change such as Superseded or Rejected waits for the authorized decision owner named in the project's ADR governance template through speckit.decision.finalize. Updates the ADR index and affected references in the same change when ADR records change, runs speckit.decision.check before creating or updating the PR/MR and before reporting completion, records its actual result or unresolved owner gaps in the change record, never claims consistency when it did not run, keeps untracked drafts non-governing, and leaves unresolved findings with the decision owner.",
+      "files": [],
+      "expectations": [
+        "Treats ADR_SUGGESTION: consider as an open closeout item rather than silently ignoring it",
+        "Records a Proposed ADR or gives an evidence-based reason no ADR is warranted without auto-accepting it",
+        "Waits for the authorized decision owner named by the project before status or lifecycle changes and preserves accepted history for explanation-only edits",
+        "Updates the ADR index and runs speckit.decision.check before the PR/MR when records change, recording its actual result or gap"
+      ]
     }
   ]
 }

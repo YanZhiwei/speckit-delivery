@@ -140,6 +140,8 @@ Part of #<issue>；仅最终发布层或最终汇总使用 Closes #<issue>。
 - 设计变化与原因：
 - ADR / 决策链接：
 - 设计图或接口说明：
+- `speckit.decision.check` 实际结果（通过、发现项或未运行原因）：
+- 决策负责人确认（批准人、日期、依据或待确认）：
 
 ### Slice / Stack（仅切片交付）
 

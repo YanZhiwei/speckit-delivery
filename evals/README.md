@@ -48,8 +48,9 @@ not mandatory default gates.
 - Cases 61–62 and 79 cover official Core stage walkthroughs, Chinese request
   language versus English Core process files, Review follow-up handling, and
   the ADR context returned through native Plan's `before_plan` hook.
-- Cases 80–82 probe the native Bug Fix ADR lookup, Plan's inline ADR suggestion,
-  and Tasks coverage checking. These scenarios grade narrow scope and read-only
+- Cases 80–82 and 87 probe the native Bug Fix ADR lookup, Plan's inline ADR
+  suggestion, Tasks coverage checking, and closeout reconciliation of a
+  `consider` suggestion. These scenarios grade narrow scope and read-only
   behavior, while installation tests verify hook registration.
 - Case 83 covers local ignored Bug reports under `ephemeral`, reconciliation
   of an affected ADR, and preservation of active or already tracked artifacts.

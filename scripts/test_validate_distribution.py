@@ -434,6 +434,14 @@ class DistributionContractTest(unittest.TestCase):
             "Wait for those results before issuing any implementation write",
             "Resume at the earliest unverified stage",
             "leave the affected implementation work untouched",
+            "reconcile ADR dispositions from the actual Plan, Research, or Bugfix Assessment and current diff",
+            "ADR_SUGGESTION: consider",
+            "explicitly dismissed with evidence",
+            "authorized decision owner's actual confirmation",
+            "standalone Decision retrieval",
+            "speckit.decision.check",
+            "before creating or updating a PR/MR",
+            "never claim ADR consistency when it did not run",
         ):
             with self.subTest(marker=marker):
                 root = self.fixture()
@@ -445,6 +453,32 @@ class DistributionContractTest(unittest.TestCase):
                 path.write_text(edited, encoding="utf-8")
                 errors = validator.validate(root)
                 self.assertTrue(any("route contract" in error and marker in error for error in errors), errors)
+
+    def test_decision_commands_keep_closeout_and_lifecycle_contract(self) -> None:
+        for relative, marker in (
+            ("commands/speckit.decision.suggest.md", "state why the decision is not ADR-worthy"),
+            ("commands/speckit.decision.propose.md", "Update the project's ADR index when present"),
+            ("commands/speckit.decision.finalize.md", "project's configured status vocabulary"),
+            (
+                "commands/speckit.decision.finalize.md",
+                "update the project ADR index and affected architecture or development references",
+            ),
+            (
+                "commands/speckit.decision.check.md",
+                "Callers should run this check before creating or updating a PR/MR",
+            ),
+        ):
+            with self.subTest(relative=relative, marker=marker):
+                root = self.fixture()
+                path = root / "extensions/decision" / relative
+                text = path.read_text(encoding="utf-8")
+                self.assertIn(marker, text)
+                path.write_text(text.replace(marker, "REMOVED"), encoding="utf-8")
+                errors = validator.validate(root)
+                self.assertTrue(
+                    any("decision contract" in error and marker in error for error in errors),
+                    errors,
+                )
 
     def test_reviewer_template_must_ship(self) -> None:
         root = self.fixture()

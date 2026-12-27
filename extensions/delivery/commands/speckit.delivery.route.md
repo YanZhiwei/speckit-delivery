@@ -74,11 +74,25 @@ their native stages.
      issue, and leave the affected implementation work untouched. Once the
      checks succeed, use the selected owner to execute the native task queue.
 4. Follow the project's ADR policy and decision authority for durable changes.
-   Reconcile affected ADRs and other durable owners under the project's document
-   handoff rules before concluding work. Use the Decision commands on demand for
-   ADR writes. Keep ignored Spec and Bug reports available for ongoing work;
-   summarize verification in the project change record. Report actual changes,
-   checks and gaps. Use the project's tests, Git hooks,
+   Before concluding, reconcile ADR dispositions from the actual Plan, Research,
+   or Bugfix Assessment and current diff: reuse applicable Accepted ADRs; when a
+   new or superseding long-term decision is present, use `speckit.decision.propose`
+   to record a Proposed ADR or state why no ADR is warranted; do not create an
+   ADR for implementation-only detail. Treat an `ADR_SUGGESTION: consider` result
+   as an open item that must be recorded or explicitly dismissed with evidence.
+   Use `speckit.decision.finalize` for status or lifecycle changes only with the
+   authorized decision owner's actual confirmation; preserve an Accepted ADR's
+   decision, rationale, status, authority, and date for explanation-only edits.
+   If an enabled ADR hook was not dispatched by the active host or prompt, report
+   the gap and use the installed standalone Decision retrieval once for the same
+   scope instead of silently skipping it. Reconcile affected durable owners under
+   the project's document handoff rules. When ADR records change, run
+   `speckit.decision.check` before creating or updating a PR/MR (and before
+   reporting completion), include its actual result or unresolved owner gaps in
+   the project change record, and never claim ADR consistency when it did not run.
+   Leave unresolved findings with the decision owner. Keep ignored Spec and Bug reports available for ongoing
+   work; summarize verification in the project change record. Report actual
+   changes, checks and gaps. Use the project's tests, Git hooks,
    CI, and PR/MR review. Commit, publish, or merge only under existing
    authorization. SD adds no review, quality receipt, or readiness gate. Honor
    any required checks and reviews already adopted by the project.

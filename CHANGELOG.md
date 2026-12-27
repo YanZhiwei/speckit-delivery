@@ -6,6 +6,17 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 Changes for the next release will be recorded here.
 
+## [0.13.3] - 2026-12-27
+
+### Changed
+
+- `$sd` closeout now reconciles ADR dispositions from the actual Plan, Research, or Bugfix Assessment: an `ADR_SUGGESTION: consider` result remains an open item until recorded with `speckit.decision.propose` or explicitly dismissed with evidence. ADR index and lifecycle-status rules are explicit, the ADR governance template requires a named decision owner or approval role, changed ADR records require `speckit.decision.check` before creating or updating a PR/MR (recorded in the PR template with owner confirmation), and standalone Decision retrieval covers skipped host hook dispatch.
+
+### Upgrade notes
+
+- The ADR governance baseline `decisions@4` requires a named `[ADR_DECISION_AUTHORITY_OR_ROLE]`. Existing projects run `speckit.delivery.sync mode=check`, then `mode=apply`, and fill the actual decision owner or approval role while preserving existing ADR records and statuses.
+- When an ADR record is added or changed, run `speckit.decision.check` before creating or updating a PR/MR and record its actual result and decision-owner confirmation in the PR template. A missing check is not a claim of ADR consistency.
+
 ## [0.13.2] - 2026-12-27
 
 ### Added

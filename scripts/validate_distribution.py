@@ -752,6 +752,49 @@ def validate(root: Path, expected_version: str | None = None) -> list[str]:
             errors.append(f"catalogs/extensions.json:{extension_id}: hook count differs from manifest")
         if extension_id in REQUIRED_HOOKS:
             _check_required_hooks(manifest_path, manifest, extension_id, errors)
+        if extension_id == "decision":
+            for relative, needles in (
+                (
+                    "commands/speckit.decision.suggest.md",
+                    (
+                        "A `consider` result is an open closeout item",
+                        "state why the decision is not ADR-worthy",
+                        "does not create or edit files",
+                    ),
+                ),
+                (
+                    "commands/speckit.decision.propose.md",
+                    (
+                        "Update the project's ADR index when present",
+                        "Do not mark the record Accepted",
+                    ),
+                ),
+                (
+                    "commands/speckit.decision.finalize.md",
+                    (
+                        "authorized decision owner's actual confirmation",
+                        "project's configured status vocabulary",
+                        "update the project ADR index and affected architecture or development references",
+                        "preserve its decision, rationale, status, date, and decision authority",
+                    ),
+                ),
+                (
+                    "commands/speckit.decision.check.md",
+                    (
+                        "Callers should run this check before creating or updating a PR/MR",
+                        "do not claim ADR consistency",
+                    ),
+                ),
+            ):
+                path = manifest_path.parent / relative
+                if not path.is_file():
+                    errors.append(f"{path}: missing decision command contract")
+                    continue
+                text = " ".join(path.read_text(encoding="utf-8").split())
+                for needle in needles:
+                    normalized = " ".join(needle.split())
+                    if normalized not in text:
+                        errors.append(f"{path}: decision contract missing {needle!r}")
         if extension_id == "delivery":
             _check_project_sync_contract(manifest_path.parent, errors)
             route = next(
@@ -804,6 +847,15 @@ def validate(root: Path, expected_version: str | None = None) -> list[str]:
                     "Wait for those results before issuing any implementation write",
                     "Resume at the earliest unverified stage",
                     "leave the affected implementation work untouched",
+                    "reconcile ADR dispositions from the actual Plan, Research, or Bugfix Assessment and current diff",
+                    "ADR_SUGGESTION: consider",
+                    "explicitly dismissed with evidence",
+                    "speckit.decision.finalize",
+                    "authorized decision owner's actual confirmation",
+                    "standalone Decision retrieval",
+                    "speckit.decision.check",
+                    "before creating or updating a PR/MR",
+                    "never claim ADR consistency when it did not run",
                 ):
                     if needle not in route_text:
                         errors.append(f"{route_command}: missing {needle!r} route contract")
@@ -927,6 +979,14 @@ def validate(root: Path, expected_version: str | None = None) -> list[str]:
                         "Accepted",
                         "Supersedes",
                         "Superseded by",
+                        "Rejected",
+                        "Deprecated",
+                        "Withdrawn",
+                        "决策负责人或批准角色",
+                        "[ADR_DECISION_AUTHORITY_OR_ROLE]",
+                        "speckit.decision.check",
+                        "创建或更新 PR/MR 前",
+                        "解释性",
                         "decision-config.yml",
                         "NNNN-<slug>.md",
                         "[ADR_INDEX_ENTRIES_OR_NONE]",

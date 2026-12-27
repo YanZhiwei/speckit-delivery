@@ -40,6 +40,11 @@ identifier, links, custom content, and established format. Check marked records
 against the template before returning the proposal. Refer accepted decisions
 needing replacement to the existing supersession process and its decision owner.
 
+Update the project's ADR index when present (for example
+`docs/decisions/README.md`) in the same change: keep one entry per ADR with its
+number, title link, current status, and date or approval basis when available;
+preserve existing format and unrelated entries, and leave no stale links.
+
 Return the paths of the Proposed records and any unresolved decisions or blockers.
 A material decision must have a matching proposal or a concrete reason why a
 proposal is unnecessary or cannot yet be written.
