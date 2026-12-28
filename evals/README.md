@@ -55,7 +55,11 @@ not mandatory default gates.
 - Case 83 covers local ignored Bug reports under `ephemeral`, reconciliation
   of an affected ADR, and preservation of active or already tracked artifacts.
 - Case 84 covers the Feature-to-implementation handoff when planning files
-  exist and evidence of native execution is missing.
+  exist and evidence of native execution is missing. Cases 88–90 cover Ralph
+  selection from Story checkpoints, missing prerequisites, and owner continuity
+  on resume.
+- Case 91 covers architecture-first outgoing Review and explicit interactive
+  confirmation between layers.
 - Cases 68–72 cover Init and Sync governance: read-only drift detection,
   reviewed narrow repairs and idempotence, shared ownership/host/CI checks,
   equivalent documentation owners, conditional documentation, proposed versus

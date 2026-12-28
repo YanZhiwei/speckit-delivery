@@ -217,10 +217,44 @@ separate runtime receipt is needed.
 ## Review method and calibration
 
 Task review starts at its diff and broadens only for a named risk (e.g. changed
-API consumers, lock ordering, shared state). Final review checks integrated
-behavior and cross-task interactions. Use CodeGraph when available to trace
-consumers, with source verification/fallback; do not restrict findings to what is
-provable from an isolated hunk or browse the entire repository without cause.
+API consumers, lock ordering, shared state). Use CodeGraph when available to
+trace consumers, with source verification/fallback. Follow affected paths beyond
+an isolated hunk when the evidence requires it.
+
+### Architecture-first outgoing review
+
+For `scope: outgoing-diff`, start with the approved outcome, applicable Plan or
+assessment, project architecture and ADRs, and changed-path metadata. Bind the
+snapshot as usual. Use these inputs to plan a reading order for the actual
+change before examining implementation hunks. Cover the applicable levels in
+this order:
+
+1. **Design intent and trade-offs.** Establish the expected behavior, design
+   rationale, constraints, and the assumptions the review must verify.
+2. **Boundaries and contracts.** Check which components own decisions, state,
+   and interfaces. Trace dependency direction and verify whether existing
+   boundaries and callers support the design.
+3. **Integrated behavior.** Follow the affected entry points, cross-task
+   interactions, state and data flows, authorization, and failure paths.
+4. **Implementation and tests.** Inspect the complete scoped diff, relevant
+   callers, and test assertions. Verify concrete risks such as hardcoded values
+   bypassing a configured policy, duplication splitting a rule across owners,
+   apparently dead code with no live consumer, or new dependencies eroding an
+   established boundary.
+
+Focus on one level at a time. Record its conclusions and any evidence gaps
+before advancing. When planning sources leave a material question open, read
+only the source or tests needed to verify that question at the current level.
+Ground findings in actual consumers, effects, or binding rules. Return material
+changes in design or authority to the existing Plan or Decision owner.
+
+In a standard outgoing review, continue when the available evidence supports
+it and carry unresolved questions into the existing coverage and verdict rules.
+When the user explicitly requests an interactive layer-by-layer review, return
+only the current level's conclusions and evidence gaps in the interim response.
+Advance after the user's confirmation. Verify the snapshot on resume. Use one
+reviewer and the same finding IDs throughout. Issue the final structured verdict
+once the review is complete or a concrete blocker prevents completion.
 
 Prioritize concrete defects, not a quota of findings. A finding needs location,
 triggering scenario, observed/traceable failure, impact, evidence, and a proposed

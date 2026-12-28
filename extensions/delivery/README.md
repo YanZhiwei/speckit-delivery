@@ -35,10 +35,11 @@ for routing and explicit `sd` operations.
 
 Use the current Spec Kit artifacts and apply feedback to the affected documents.
 Use native Specify, Plan and Tasks for work that needs design, Clarify for a
-material ambiguity, and Implement for ordinary execution. For complex work
-that benefits from Story checkpoints, [Ralph](../ralph/README.md) can execute
-the same `tasks.md` in place of Implement. For defect diagnosis and repair, use
-the official Bug extension's Assess, Fix and Test. Under the default `ephemeral`
+material ambiguity, and Implement for ordinary execution. The
+[route](commands/speckit.delivery.route.md#delivery) selects the implementation
+owner before pre-edit checks and explains the choice. [Ralph](../ralph/README.md)
+can execute the same `tasks.md` with Story checkpoints. For defect diagnosis
+and repair, use the official Bug extension's Assess, Fix and Test. Under the default `ephemeral`
 policy, its reports stay local during work; see
 [Delivery record lifecycle](#delivery-record-lifecycle). Make bounded mechanical and
 documentation changes directly.

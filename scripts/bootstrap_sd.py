@@ -26,7 +26,7 @@ import tempfile
 import tomllib
 from typing import Any
 
-DEFAULT_VERSION = "0.13.3"
+DEFAULT_VERSION = "0.13.4"
 MIN_SPECIFY = (1, 2, 3)
 REPOSITORY = "YanZhiwei/speckit-delivery"
 INTEGRATIONS = (
