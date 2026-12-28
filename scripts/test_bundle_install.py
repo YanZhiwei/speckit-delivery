@@ -420,6 +420,7 @@ def check_delivery_install(
     reviewer_text = reviewer_template.read_text(encoding="utf-8")
     for marker in (
         "acceptance_traceability", "test_decision", "unrelated-pass", "stale-snapshot",
+        "Architecture-first outgoing review",
         "Architecture and maintainability closeout", "architecture_maintainability",
         "Project governance baseline", "governance_traceability", "exception-approved",
     ):
@@ -546,6 +547,9 @@ def check_router_entry(project: Path, integration: str) -> tuple[Path, Path | No
         "Do not dispatch a separate ADR search around Plan",
         "Keep implementation files read-only until",
         "Wait for results of enabled mandatory hooks",
+        "Make the choice before running either owner's pre-edit checks",
+        "independently verifiable checkpoints",
+        "existing authorization for local Story commits",
         "Before the first implementation edit",
         "run the selected implementation owner's pre-edit checks",
         "Wait for those results before issuing any implementation write",

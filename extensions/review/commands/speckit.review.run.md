@@ -104,7 +104,10 @@ an implementer's self-review or a checklist of test successes.
    report `independence: self-review`; it is incomplete unless the user
    explicitly accepted that degradation for this scope. Do not silently equate
    self-review with independent review.
-4. The reviewer reads and returns the structured report from the template.
+4. The reviewer follows the template's reading order and returns its structured
+   report. For the template's explicitly requested interactive variant, relay
+   each interim response to the user, wait for their confirmation, and resume
+   the same reviewer. Validate and persist only the final report.
    Review is read-only: do not edit source, task state, index, branches, commits,
    or tracker resources. Do not dispatch additional reviewers from the reviewer.
    Do not create, update, or reference `observations/result.md`; a focused browser

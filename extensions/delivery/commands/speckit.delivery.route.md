@@ -59,15 +59,30 @@ their native stages.
    - For a bounded documentation, mechanical, or behavior-preserving change,
      make the scoped edit directly and run the applicable project checks.
 3. If the user requested planning only, stop at the requested planning output.
-   For Feature implementation, use `speckit.implement` for ordinary execution
-   of native Tasks. For complex work that benefits from Story checkpoints,
-   dependency-ordered verification, and authorized local commits, use
-   `speckit.ralph.run` with the real Feature directory and its existing
-   `tasks.md`. Pick one implementation owner for each task.
+   For Feature implementation, choose one implementation owner for the bound
+   Feature's existing `tasks.md` after Tasks and its required hooks finish.
+   Make the choice before running either owner's pre-edit checks.
+   - Honor the user's requested owner and applicable project rules. For work
+     already underway, keep the established owner unless an authorized handoff
+     reconciles Git and the verified task progress in `tasks.md`.
+   - When the owner is undecided, inspect the actual queue. Prefer
+     `speckit.ralph.run` when multiple Stories have independently verifiable
+     checkpoints or the scope calls for resumable Story commits. Use
+     `speckit.implement` for ordinary execution.
+   - For Ralph, find its rendered command or skill in the active host, confirm
+     the Feature's working branch and existing authorization for local Story
+     commits, and pass the verified Feature directory. Set up the working
+     branch through the project's usual process when already authorized and
+     recheck the Feature binding. If Ralph is unavailable or a branch or
+     authorization prerequisite is missing, name the specific gap. Use
+     `speckit.implement` when Ralph was only preferred and ordinary execution
+     is authorized. If Ralph was requested or required, leave the affected
+     implementation untouched until the gap is resolved.
    - Before the first implementation edit or resuming implementation, confirm
      the bound Feature directory and summarize the completed native stages and
-     applicable mandatory hook results inline. Then run the selected
-     implementation owner's pre-edit checks.
+     applicable mandatory hook results inline. State the selected owner and
+     the queue evidence or constraint that determined the choice. Then run the
+     selected implementation owner's pre-edit checks.
    - Wait for those results before issuing any implementation write. Keep those
      checks and implementation writes in separate tool calls. Report an
      unsuccessful or unavailable required check, or any remaining material

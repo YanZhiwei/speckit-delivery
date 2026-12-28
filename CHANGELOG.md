@@ -6,6 +6,17 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 Changes for the next release will be recorded here.
 
+## [0.13.4] - 2026-12-28
+
+### Changed
+
+- `$sd` explains its choice of Ralph or Implement after Tasks and before implementation checks. It prefers Ralph for independently verifiable Story checkpoints, verifies the active host entry, Feature branch, and local commit authorization, and explains any fallback to Implement. Resumed work keeps its established implementation owner unless an authorized handoff reconciles Git and verified task progress.
+- Outgoing Review starts with design intent and boundaries, then traces integrated behavior before inspecting implementation and tests. An explicitly requested interactive review pauses after each layer for user confirmation and produces one final Review report.
+
+### Upgrade notes
+
+- Update the pinned Catalog URLs to `v0.13.4` and run `specify bundle update speckit-delivery`. In multi-host projects, refresh each installed host with `specify integration use <host>`, leaving the original default host until last.
+
 ## [0.13.3] - 2026-12-27
 
 ### Changed

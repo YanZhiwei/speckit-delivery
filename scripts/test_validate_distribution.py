@@ -448,8 +448,8 @@ class DistributionContractTest(unittest.TestCase):
                 path = root / "extensions/delivery/commands/speckit.delivery.route.md"
                 text = path.read_text(encoding="utf-8")
                 pattern = r"\s+".join(re.escape(word) for word in marker.split())
-                edited, replacements = re.subn(pattern, "REMOVED", text, count=1)
-                self.assertEqual(replacements, 1, marker)
+                edited, replacements = re.subn(pattern, "REMOVED", text)
+                self.assertGreater(replacements, 0, marker)
                 path.write_text(edited, encoding="utf-8")
                 errors = validator.validate(root)
                 self.assertTrue(any("route contract" in error and marker in error for error in errors), errors)
