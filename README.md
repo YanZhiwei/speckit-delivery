@@ -31,10 +31,6 @@
 
 官方 [Spec Kit](https://github.com/github/spec-kit) 已经覆盖 `Specify → Plan → Tasks → Implement` 和 `Bug Assess → Fix → Test`，并通过 Extension、Hook、Bundle 和 Catalog 连接不同编码宿主。SD 不重写这些流程，而是围绕它们补齐项目 Harness：把规则、架构决定、已有检查与交付记录连起来，让通用流程在具体仓库中可用、可验证，也能被新的维护者接续。
 
-![SD 与官方 Spec Kit 的分工](assets/diagrams/sd-overview.zh-CN.svg)
-
-*图 1：SD 补充 Harness 与决策入口，官方 Spec Kit 执行流程，项目自有系统负责验证与交付（[SVG](assets/diagrams/sd-overview.zh-CN.svg) · [源文件](assets/diagrams/sd-overview.zh-CN.json) · [渲染说明](assets/diagrams/README.md)）。*
-
 ## 背景与问题
 
 Spec Kit 的通用命令能够直接开始工作。放进一个有历史代码、文档、测试和 CI 的第三方仓库后，还需要回答这些问题：
@@ -44,7 +40,7 @@ Spec Kit 的通用命令能够直接开始工作。放进一个有历史代码�
 | 规则散落在既有文档和约定里，Agent 需要重新发现；从模板新建又容易留下占位符。 | `speckit.delivery.init` 从仓库证据创建或校准 `AGENTS.md`、项目宪法、ADR 索引和适用的架构、测试、质量、Harness 文档。已有等价文件和路径保留，缺失事实如实报告。 |
 | 命令、测试入口和 CI 会变，权威文档与代码可能悄悄失配。 | `speckit.delivery.sync mode=check` 只读找出失效引用、命令和规则冲突；`mode=apply` 审核后做精确增量修改。受管模板可校验结构、预览三方合并，并幂等校准。 |
 | Plan 和 Bug Fix 不知道本仓库有哪些长期决定、授权或数据边界。 | 只读 Hook 在原生 Plan / Bug Fix 前返回适用 ADR 与约束，Plan 完成后提示可能需要记录的长期决定，Tasks 完成后指出关键验收、契约或 ADR 约束的缺口。检索结果回传当前会话，不额外批准状态。 |
-| 团队已有测试、hooks、CI 和评审方式，不想再维护另一套交付状态。 | 测试、Git hooks、Ruff/pre-commit、CI 和 PR/MR 继续负责验证与集成。`$sd` 只委派适用的原生步骤；复杂工作可选 Ralph 在同一份 `tasks.md` 上按 Story 验证与本地提交。 |
+| 团队已有测试、hooks、CI 和评审方式，不想再维护另一套交付状态。 | 测试、Git hooks、Ruff/pre-commit、CI 和 PR/MR 继续负责验证与集成。直接调用原生命令。复杂工作可选 Ralph 在同一份 `tasks.md` 上按 Story 验证与本地提交。 |
 
 这些补充建立在 Spec Kit 的 Extension、Hook、Workflow 和 Bundle 之上，**不替换官方流程，也不绑定模型或宿主**。辅助能力按项目是否需要选择；缺少可选扩展不会阻断初始化或普通原生交付。
 
@@ -58,7 +54,7 @@ Spec Kit 的通用命令能够直接开始工作。放进一个有历史代码�
 接入新仓库时，可以直接把下面这段发给当前仓库的编码 Agent，由它完成安装、Harness 初始化与 PR 模板设置；需要逐步手动控制时，再按下面的步骤执行。
 
 ```text
-请为当前仓库接入 Spec Kit Delivery（SD）：从 https://github.com/YanZhiwei/speckit-delivery/releases/tag/v0.13.4 安装 SD，并按当前宿主完成接入；已有 Spec Kit 或 SD 组件时复用现状，不重复初始化。
+请为当前仓库接入 Spec Kit Delivery（SD）：从 https://github.com/YanZhiwei/speckit-delivery/releases/tag/v0.13.5 安装 SD，并按当前宿主完成接入；已有 Spec Kit 或 SD 组件时复用现状，不重复初始化。
 先结合仓库现状（语言与目录、现有规则与文档、构建/测试/lint/类型检查命令、Git hooks、CI 与 PR 流程），用 SD 模板初始化并校准 SDD Harness：补齐 AGENTS.md、项目宪法、ADR 索引、架构与开发文档、共享 Git 规则和宿主入口，并把现有测试、检查、hooks 与 CI 对接到项目配置中，达到长期产品开发所需的工程治理与验证水平。
 保留已有约定和路径，缺失项如实标明，不要编造命令。
 PR 模板使用 SD 打包的 PR 模板：若仓库已有 PR 模板，先提示并确认是否更新替换，不直接覆盖，拒绝则保留现有模板；没有时直接设为仓库 PR 模板。
@@ -92,7 +88,7 @@ specify extension add bug
 也可以安装按发布版本固定的完整 Bundle：
 
 ```bash
-base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.13.4/catalogs
+base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.13.5/catalogs
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
 specify workflow catalog add "$base/workflows.json" --name speckit-delivery
 specify bundle catalog add "$base/bundles.json" --id speckit-delivery --policy install-allowed
@@ -110,10 +106,10 @@ Bundle 包含 Delivery、Decision、Ralph、Review、Simplify、Quality、Docs S
 ### 4. 开始第一次交付
 
 ```text
-/sd 为特权配置变更增加审计轨迹。
+/speckit.specify 为特权配置变更增加审计轨迹。
 ```
 
-`$sd` 在当前宿主选择适用的官方命令：行为变更走原生规划实现，缺陷按需走官方 Bug 流程，小而明确的改动用受影响的检查收口。也可以直接输入 `/speckit.specify`、`/speckit.plan`、`/speckit-bug-assess` 等原生命令，Hook 同样生效。
+以上是 OpenCode 示例。使用当前宿主的原生入口，接着调用 Plan、Tasks 和 Implement，遇到影响需求的歧义时先用 Clarify。已启用的 Hook 在对应原生阶段生效。
 
 ## 使用指南
 
@@ -121,24 +117,20 @@ Bundle 包含 Delivery、Decision、Ralph、Review、Simplify、Quality、Docs S
 
 | 请求 | 默认路径 |
 | --- | --- |
-| 新增或下线行为、重要契约或架构变化 | 官方 Specify → Clarify（按需）→ Plan → Tasks。`$sd` 在实施前检查前说明选择 Implement 或 Ralph 的依据，并在首次写入前核对原生阶段、适用的必选 Hook 和实施前置检查结果。 |
+| 新增或下线行为、重要契约或架构变化 | 官方 Specify → Clarify（按需）→ Plan → Tasks → Implement。需要按 Story 检查与提交时，可用 Ralph 执行同一份原生任务列表。 |
 | 缺陷 | 官方 Bug Assess → Fix → Test；工作区本地保存 `.specify/bugs/<slug>/` 报告 |
 | 文档、机械或行为不变的小改动 | 直接修改 + 受影响项目检查 + 正常 Git 流程 |
 | 长期决策 | Decision 检索、提案、定稿与一致性检查；使用约束由 Hook 回传原生命令 |
-
-![Spec Kit Delivery 默认交付闭环](assets/diagrams/delivery-loop.zh-CN.svg)
-
-*图 2：默认交付闭环。`$sd` 委派原生流程，只读 Hook 在对应阶段补充上下文或指出缺口，项目自有检查与 PR/MR 收口（[SVG](assets/diagrams/delivery-loop.zh-CN.svg) · [源文件](assets/diagrams/delivery-loop.zh-CN.json) · [渲染说明](assets/diagrams/README.md)）。*
 
 **ADR 决策机制。** ADR 只记录会长期约束后续改动的决定：普通功能或局部修复不写；只读 Hook 负责检索和提示，`speckit.decision.propose` 写入 `Proposed`，授权决策负责人在 `speckit.decision.finalize` 确认后才变为 `Accepted`；ADR 记录变更后，在创建或更新 PR/MR 前运行 `speckit.decision.check` 并把实际结果和负责人确认记入 PR。
 
 ![ADR 决策与生命周期](assets/diagrams/adr-flow.zh-CN.svg)
 
-*图 3：ADR 的判断、提案、负责人确认与 PR/MR 前校验（[SVG](assets/diagrams/adr-flow.zh-CN.svg) · [源文件](assets/diagrams/adr-flow.zh-CN.json) · [渲染说明](assets/diagrams/README.md)）。*
+[ADR 流程源文件](assets/diagrams/adr-flow.zh-CN.json) · [渲染说明](assets/diagrams/README.md)
 
 ### SD 补充的内容
 
-- **Harness 与治理维护**：Delivery 提供 `init`、`sync`、`tasks-check`，以及 `$sd` 路由入口。
+- **Harness 与治理维护**。Delivery 提供 `init`、`sync` 和 `tasks-check`。
 - **共享决策**：Decision 通过 `before_plan`、`before_bug_fix` 回传适用 ADR 约束，`after_plan` 给出长期决策提示；写入和状态变化仍由 `propose`、`finalize`、`check` 以及项目决策负责人控制。
 - **可选执行与工程能力**：Ralph 负责 Story 执行和本地提交；Review、Quality、Docs Sync、Simplify、Diagram、方法适配、Skill 路由以及宿主上下文与操作 Hook 只在项目采用后参与。项目已有测试、hooks、CI 与 PR/MR 仍是最终验证与交付记录。
 
@@ -147,7 +139,7 @@ Bundle 包含 Delivery、Decision、Ralph、Review、Simplify、Quality、Docs S
 | 来源 | 提供什么 | 何时加入 |
 | --- | --- | --- |
 | 官方 Spec Kit | 原生命令、Bug 扩展、Extension/Hook/Bundle 机制和宿主接入 | 基础 |
-| SD Delivery + Decision | Harness 初始化/校准、只读阶段 Hook、ADR 生命周期与 `$sd` 入口 | 推荐核心 |
+| SD Delivery + Decision | Harness 初始化与校准、只读阶段 Hook、ADR 生命周期 | 推荐核心 |
 | SD Ralph | 在原生 `tasks.md` 上按 Story 检查、提交并支持恢复 | 多 Story、需要检查点时 |
 | SD 可选扩展 | Review、Quality、Docs Sync、Simplify、Diagram、Performance Audit | 项目明确采用时 |
 | 项目现有系统 | Git、测试、lint/类型检查、hooks、CI、PR/MR、已有 `AGENTS.md`/ADR | 始终复用，不替代 |
@@ -160,7 +152,9 @@ Bundle 包含 Delivery、Decision、Ralph、Review、Simplify、Quality、Docs S
 
 ## 兼容性与限制
 
-| 宿主 | 初始化集成 | 安装后入口 |
+过渡期内，`speckit.delivery.route` 和别名 `sd` 用于查找命令和显式操作。输入交付需求会得到适用的原生命令提示，随后结束。详见 [Delivery Route 兼容入口](extensions/delivery/README.md#delivery-route-compatibility)。
+
+| 宿主 | 初始化集成 | 兼容入口 |
 | --- | --- | --- |
 | Claude Code | `claude` | `/speckit-sd`，完整 `/speckit-delivery-route` |
 | Codex | `codex`（Skills 模式） | `$speckit-sd`，完整 `$speckit-delivery-route` |

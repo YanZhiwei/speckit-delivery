@@ -7,6 +7,22 @@
 
 下一版本的变化将在这里记录。
 
+## [0.13.5] - 2026-12-29
+
+### 变更
+
+- 直接从原生 Spec Kit 命令开始交付。过渡期间，`sd` 和 `speckit.delivery.route` 共用帮助入口，保留 `init`、`sync`、`audit` 等显式操作。输入普通交付需求时，入口返回适用的原生命令，随后结束。
+- `agents@8` 基线要求在分析转入实施或范围变化时重新确认 Feature。本地 Feature 指针用于定位工件，独立的新工作从原生 Specify 开始。
+
+### 修复
+
+- 已启用的宿主 Harness 会拦截受支持工具对已完成 `specs/<feature>/` 目录的写入，即使本地指针仍指向该 Feature。操作者可以把已批准的修订限定到一个确切目录。
+
+### 升级说明
+
+- 将固定版本 Catalog URL 更新到 `v0.13.5`，运行 `specify bundle update speckit-delivery`。多宿主项目用 `specify integration use <host>` 依次刷新各入口，最后恢复原默认宿主。
+- 运行 `speckit.delivery.sync mode=check` 核对 `agents@8` 基线变更，再应用确认的调整。宿主写入保护在已启用 [Harness hooks](https://github.com/YanZhiwei/speckit-delivery/blob/v0.13.5/extensions/delivery/harness/README.md) 的项目里生效。
+
 ## [0.13.4] - 2026-12-28
 
 ### 变更

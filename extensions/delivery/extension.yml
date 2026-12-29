@@ -3,8 +3,8 @@ schema_version: "1.0"
 extension:
   id: delivery
   name: Spec Kit Delivery Core
-  version: "0.13.4"
-  description: "Guide native Spec Kit commands, initialize and maintain project Harness rules, and expose optional delivery tools."
+  version: "0.13.5"
+  description: "Discover native Spec Kit commands, initialize and maintain project Harness rules, and expose optional delivery tools."
   category: process
   effect: read-write
   author: Yan Zhiwei
@@ -20,7 +20,7 @@ provides:
     - name: speckit.delivery.route
       file: commands/speckit.delivery.route.md
       aliases: [sd]
-      description: "Use applicable official Spec Kit commands and existing project checks in the active host."
+      description: "Find native Spec Kit commands and run explicit Delivery utilities."
     - name: speckit.delivery.audit
       file: commands/speckit.delivery.audit.md
       description: "Measure delivery and CI bottlenecks without creating a delivery run or changing project files."

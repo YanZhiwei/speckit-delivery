@@ -1,7 +1,7 @@
 # Spec Kit Delivery Core
 
-Delivery establishes and maintains a project Harness and provides `sd` as a
-shortcut for using the official Spec Kit commands through the active host.
+Delivery establishes and maintains a project Harness. Run native Spec Kit
+commands directly in the active host for feature delivery.
 Git, native Spec Kit artifacts, and the project's tests, hooks, CI, and PR/MR
 review carry the work from planning through integration.
 
@@ -9,16 +9,15 @@ review carry the work from planning through integration.
 
 Install with the version-pinned Bundle or add this extension root using
 `specify extension add --dev /absolute/path/to/extensions/delivery` in a target
-Spec Kit project. The core Harness setup uses official Spec Kit plus Delivery,
-Decision, and Ralph; Spec Kit's official Bug extension is relevant when the
-project uses Bug Assess/Fix/Test, while Review, Simplify, Quality, Docs Sync,
-and Diagram remain optional. The version-pinned Bundle remains the full
-composition; it is not split into a separate core Bundle. Invoke extension
-commands through the active host.
+Spec Kit project. The core Harness setup uses official Spec Kit plus Delivery
+and Decision. Add Ralph for Story execution or the official Bug extension for
+Bug Assess/Fix/Test. Review, Simplify, Quality, Docs Sync, and Diagram are
+optional. The version-pinned Bundle includes the full composition. Invoke
+extension commands through the active host.
 
 | Command | Purpose |
 | --- | --- |
-| `speckit.delivery.route` (`sd`) | Use applicable native Spec Kit commands and project checks. |
+| `speckit.delivery.route` (`sd`) | Find the next native command or request an explicit compatibility operation. |
 | `speckit.delivery.init` | Set up missing project rules, Constitution, Harness, native project checks, and shared Git rules from verified project facts; optional extension settings only when adopted. |
 | `speckit.delivery.sync` | Reconcile existing governance, host entries, native checks, and adopted optional extension settings. |
 | `speckit.delivery.audit` | Measure CI and workflow bottlenecks without changing the project. |
@@ -27,20 +26,27 @@ commands through the active host.
 | `speckit.delivery.skill` | Run a pinned external Skill within a named implementation or verification scope. |
 | `speckit.delivery.tasks-check` | Read-only check for explicit critical acceptance, contract, or ADR gaps in native Plan, Spec, and Tasks. |
 
-See [host entries](../../skills/README.md#installed-router-and-shortcut) for
-shortcut spellings and the [installed prompt](commands/speckit.delivery.route.md)
-for routing and explicit `sd` operations.
+## Delivery Route compatibility
+
+For one transition, `speckit.delivery.route` and its alias `sd` share the same
+[installed prompt](commands/speckit.delivery.route.md). Use the [host's command
+spelling](../../README.en.md#compatibility-and-limits).
+
+The compatibility entry retains the explicit `help`, `init`, `sync`, `sync adr`,
+`audit`, `status`, `resume`, and `pr` operations. Use `help` to find available
+commands. For a free-form `<request>`, the entry points to the applicable native
+command or project guidance and stops before running any command or writing
+project files.
 
 ## Native delivery
 
 Use the current Spec Kit artifacts and apply feedback to the affected documents.
-Use native Specify, Plan and Tasks for work that needs design, Clarify for a
-material ambiguity, and Implement for ordinary execution. The
-[route](commands/speckit.delivery.route.md#delivery) selects the implementation
-owner before pre-edit checks and explains the choice. [Ralph](../ralph/README.md)
-can execute the same `tasks.md` with Story checkpoints. For defect diagnosis
-and repair, use the official Bug extension's Assess, Fix and Test. Under the default `ephemeral`
-policy, its reports stay local during work; see
+Invoke native Specify, Plan, and Tasks directly for work that needs design. Use
+Clarify when ambiguity affects the requirements and Implement for ordinary
+execution. Optional [Ralph](../ralph/README.md) can execute the same `tasks.md`
+with Story checkpoints. For defect diagnosis and repair, use the official Bug
+extension's Assess, Fix, and Test. Under the default `ephemeral` policy, its
+reports stay local during work. See
 [Delivery record lifecycle](#delivery-record-lifecycle). Make bounded mechanical and
 documentation changes directly.
 

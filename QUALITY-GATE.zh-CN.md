@@ -83,8 +83,7 @@ profiles:
 目录边界也是如此，除非项目提供了范围明确、可信的结构 checker；测试目录 checker 就是
 一个合适例子。原生配置与 Profile 配对示例见[质量闸门示例](examples/quality-gate/)。
 
-默认 `$sd` 交付依靠实际项目检查以及项目自己的测试、hooks、CI 和 PR/MR 流程；不要求自定义
-SD Workflow 或默认 SD Review 报告。可选 Ralph 在真实原生任务中替代 Implement 时，仅在
+通过原生命令交付的变更由项目测试、hooks、CI 和 PR/MR 流程验证。可选 Ralph 执行原生任务时，仅在
 Story 检查通过且允许范围已验证后标记 `[X]`。独立 Quality Brief、Quality Check、Standards、
 Simplify 与 Review 在显式调用时仍可用，但不是默认回执或强制步骤。显式调用独立 Review 时，
 它记录 `REVIEW_VERDICT: pass` 与完整 reviewed head SHA，例如：

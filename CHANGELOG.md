@@ -6,6 +6,22 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 Changes for the next release will be recorded here.
 
+## [0.13.5] - 2026-12-29
+
+### Changed
+
+- Start delivery with native Spec Kit commands. During the transition, `sd` and `speckit.delivery.route` provide command discovery and run explicit utilities such as `init`, `sync`, and `audit`. A free-form delivery request returns the applicable native command and stops.
+- The `agents@8` baseline rechecks the Feature when analysis turns into implementation or the scope changes. It treats the local Feature pointer as a lookup aid and starts independent new work with native Specify.
+
+### Fixed
+
+- Adopted host Harness hooks reject supported file writes under completed `specs/<feature>/` directories even when the local pointer still names that Feature. An operator can scope an approved amendment to one exact directory.
+
+### Upgrade notes
+
+- Update the pinned Catalog URLs to `v0.13.5` and run `specify bundle update speckit-delivery`. In multi-host projects, refresh each installed host with `specify integration use <host>`, leaving the original default host until last.
+- Run `speckit.delivery.sync mode=check` to review the `agents@8` baseline changes before applying them. The host write guard runs in projects that have adopted the [Harness hooks](https://github.com/YanZhiwei/speckit-delivery/blob/v0.13.5/extensions/delivery/harness/README.md).
+
 ## [0.13.4] - 2026-12-28
 
 ### Changed

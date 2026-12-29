@@ -4,7 +4,7 @@
 不要把模板中的目录、命令或规则当成项目已存在的事实。
 -->
 
-<!-- sd-governance: agents@7 -->
+<!-- sd-governance: agents@8 -->
 # [PROJECT_NAME] 项目协作与工程规则
 
 本文件是 Agent 在 [PROJECT_NAME] 仓库的工作入口。`.specify/memory/constitution.md`
@@ -59,11 +59,18 @@ Constitution 和适用的安全规则，不在本文件另建一套定义。
 <!-- sd-section: planning-and-evidence -->
 ### 0.2 规划、执行与证据
 
-- 从实际的 Spec Kit Feature 目录或官方 Bug 评估继续。反馈影响范围或设计时，修改对应
-  的原生文档，更新受影响的工作。涉及长期架构决策时，沿用适用 ADR，或按项目规则提出新决定。
-- 原生 `tasks.md` 是规划后唯一的任务队列。复杂工作可以将实现交给 `speckit.ralph.run`，
-  由它在当前工作分支按依赖执行、验证并在已有授权下提交。普通任务使用
-  `speckit.implement`。同一任务只交给一个实现命令。
+- 分析阶段保持只读。从分析转入实施或需求范围变化时，重新按 0.1 节判断入口。当前
+  `.specify/feature.json` 只用于定位。续做前核对本次请求与现有 Feature 的 Story、验收
+  条件或明确授权的修订范围。已完成 Feature 之外新增的独立验收能力，从原生
+  `speckit.specify` 建立新工件。发现范围不一致时先解决绑定，再写入工件。
+- 从已核实的 Feature 目录或官方 Bug 评估继续，按序完成原生阶段及已启用的必需 hook。
+  阶段结果只有在对同一 Feature 和相关输入仍适用时才能复用。按最早未核实的阶段恢复。
+  计划或任务变动时更新受影响的原生工件。长期架构决策按项目 ADR 规则处理。
+- 原生 `tasks.md` 是规划后唯一的任务队列。尊重明确指定或已接手的实现入口，授权交接
+  前先核对 Git 与已验证的任务进度。普通任务用 `speckit.implement`。有独立验收检查点的
+  Story 可以交给 `speckit.ralph.run`，前提是实际宿主入口、Feature 工作分支与本地提交
+  授权齐备。缺少前提时说明缺口，按已有授权决定是否使用 Implement。
+- 在写入实现文件或测试前，确认所选入口的前置检查有实际通过结果。
 - 并行 Agent 工作仅在用户或适用规则明确要求时使用；先解决路径重叠和共享契约。
   项目实际支持的隔离和恢复方式见 `[PROJECT_HARNESS_DOC]`。
 - 工件策略、长期记录与例外按 Constitution 和项目配置执行；文档与 ADR 按各自

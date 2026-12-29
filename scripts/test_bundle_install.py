@@ -33,7 +33,6 @@ ASSET_URL = re.compile(
 CORE_COMMANDS = ("speckit.specify", "speckit.plan", "speckit.tasks", "speckit.implement")
 BUG_COMMANDS = ("speckit.bug.assess", "speckit.bug.fix", "speckit.bug.test")
 RETIRED_WORKFLOWS = {"feature-delivery", "bugfix-delivery", "lightweight-delivery"}
-DECISION_CONTEXT_COMMAND = "speckit.decision.context"
 EXPECTED_HOOKS = {
     "decision": {
         "before_plan": "speckit.decision.context",
@@ -531,39 +530,24 @@ def check_router_entry(project: Path, integration: str) -> tuple[Path, Path | No
         raise RuntimeError(f"{integration} delivery entry missing: route={router}, alias={alias}")
     router_text = read_prompt(router)
     alias_text = read_prompt(alias) if alias is not None else router_text
-    heading = "# Spec Kit Delivery Route\n"
+    heading = "# Spec Kit Delivery Help\n"
     if heading not in router_text or heading not in alias_text:
-        raise RuntimeError(f"{integration} entry does not contain the installed router")
+        raise RuntimeError(f"{integration} entry does not contain the installed help")
     if router_text.split(heading, 1)[1].strip() != alias_text.split(heading, 1)[1].strip():
-        raise RuntimeError(f"{integration} sd alias differs from the installed router")
+        raise RuntimeError(f"{integration} sd alias differs from the installed help")
     if host.arguments not in alias_text:
         raise RuntimeError(f"{integration} entry lost its native request argument")
     markers = (
-        "Use the applicable native commands in the active host", "Do not launch a Workflow",
+        "SD no longer starts delivery", "stop without invoking it or changing project files",
         *CORE_COMMANDS, *BUG_COMMANDS, "speckit.ralph.run",
-        "speckit.delivery.init", "speckit.delivery.sync",
+        "speckit.delivery.init", "speckit.delivery.sync", "speckit.delivery.audit",
         ".specify/extensions/delivery/scripts/delivery_check.py sync-adr --json",
-        "Let native Plan run any enabled Decision `before_plan` hook",
-        "Do not dispatch a separate ADR search around Plan",
-        "Keep implementation files read-only until",
-        "Wait for results of enabled mandatory hooks",
-        "Make the choice before running either owner's pre-edit checks",
-        "independently verifiable checkpoints",
-        "existing authorization for local Story commits",
-        "Before the first implementation edit",
-        "run the selected implementation owner's pre-edit checks",
-        "Wait for those results before issuing any implementation write",
-        "Resume at the earliest unverified stage",
-        "leave the affected implementation work untouched",
+        "specify workflow status", "specify workflow resume", "speckit.delivery.pr-status",
     )
     prompt = " ".join(router_text.split())
     for marker in markers:
         if marker not in prompt:
-            raise RuntimeError(f"{integration} route/alias lost the native delegation contract: {marker}")
-    if DECISION_CONTEXT_COMMAND in prompt:
-        raise RuntimeError(
-            f"{integration} route/alias duplicates the native Plan Decision hook call"
-        )
+            raise RuntimeError(f"{integration} compatibility entry lost the help contract: {marker}")
     if host.skills:
         for entry in (router, alias):
             if entry is not None and not re.search(

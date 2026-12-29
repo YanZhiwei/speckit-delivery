@@ -50,8 +50,15 @@ the project's Harness owner through the usual Init or Sync review.
   reading transcripts. Native files identify where to recover actual results.
   They do not establish approved scope, completed stages, or verified checks.
 - Supported file-edit tools reject an explicit path belonging to another Git
-  checkout. Local scratch paths outside a repository remain subject to the host's
-  usual permissions. The guard checks literal `git commit`, `git push`,
+  checkout. They also reject writes under `specs/<feature>/` when its `spec.md`
+  header declares `Implemented`, `Completed`, `已实施`, `已实现`, or `已完成`.
+  The current Feature pointer can remain stale without reopening that directory.
+  Start independent work in a new native Specify directory. For an approved
+  amendment, the operator sets `SPECKIT_DELIVERY_AMEND_FEATURE` in the process
+  that runs the host hook to the absolute path of that single Feature directory
+  and removes it after the amendment. This also covers ignored local specs.
+  Local scratch paths outside a repository remain subject to the host's usual
+  permissions. The guard checks literal `git commit`, `git push`,
   `gh pr create`, `gh pr merge`, and `gh release create` calls in the active
   worktree. Run these as individual shell calls with the correct tool working
   directory. Commit and push retain the project's normal Git hooks.

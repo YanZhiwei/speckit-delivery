@@ -24,6 +24,11 @@ FEATURE_BINDING = Path(".specify/feature.json")
 OPERATORS = frozenset("\n;&|<>()")
 TOOL_HINT = re.compile(r"\b(?:git|gh)(?:\.exe)?\b", re.IGNORECASE)
 OPTIONAL_HEADING = "<!-- sd-pr: optional -->"
+COMPLETED_FEATURE_STATUS = re.compile(
+    r"^\*\*(?:Status|状态)\*\*\s*[:：]\s*(?:Implemented|Completed|已实施|已实现|已完成)\s*$",
+    re.IGNORECASE,
+)
+AMEND_FEATURE_ENV = "SPECKIT_DELIVERY_AMEND_FEATURE"
 
 
 class HarnessError(ValueError):
@@ -70,7 +75,8 @@ def feature_context(root: Path) -> str:
     if path == root or not path.is_relative_to(root):
         return f"{FEATURE_BINDING.as_posix()} points outside this worktree. Resolve the binding before implementation."
     existing = [name for name in ("spec.md", "plan.md", "tasks.md") if (path / name).is_file()]
-    return f"Bound Feature {path.relative_to(root).as_posix()}. Native files present: {', '.join(existing) or 'none'}."
+    return (f"Bound Feature {path.relative_to(root).as_posix()} for lookup. "
+            f"Native files present: {', '.join(existing) or 'none'}.")
 
 
 def context(cwd: Path) -> str:
@@ -246,6 +252,28 @@ def edit_paths(tool_name: str, tool: dict) -> list[str]:
     return []
 
 
+def check_feature_write(root: Path, path: Path) -> None:
+    parts = path.relative_to(root).parts if path.is_relative_to(root) else ()
+    if len(parts) < 3 or parts[0].casefold() != "specs":
+        return
+    feature = root.joinpath(*parts[:2])
+    spec = feature / "spec.md"
+    if not spec.is_file():
+        return
+    for line in read_text(spec).splitlines():
+        if line.startswith("## "):
+            break
+        if COMPLETED_FEATURE_STATUS.fullmatch(line):
+            allowed = Path(os.environ.get(AMEND_FEATURE_ENV, ""))
+            if allowed.is_absolute() and allowed.resolve() == feature.resolve():
+                return
+            raise HarnessError(
+                f"{feature.relative_to(root).as_posix()} is complete. Start independent new work with "
+                f"native speckit.specify. To amend this Feature, have the operator set {AMEND_FEATURE_ENV} "
+                "in the host process to this exact Feature directory."
+            )
+
+
 def check_tool(payload: dict) -> None:
     tool = payload.get("tool_input")
     if not isinstance(tool, dict):
@@ -270,6 +298,7 @@ def check_tool(payload: dict) -> None:
             target_root = git_root(directory) if directory is not None else None
             if target_root is not None and target_root != root:
                 raise HarnessError(f"{path} belongs to Git worktree {target_root}. Switch the session to that worktree before editing.")
+            check_feature_write(root, path)
         return
     verb, args, target, compound = call
     working_directory = cwd / (tool.get("workdir") or ".")

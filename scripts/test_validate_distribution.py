@@ -421,27 +421,16 @@ class DistributionContractTest(unittest.TestCase):
         errors = validator.validate(root)
         self.assertTrue(any("missing scripts/delivery_check.py" in error for error in errors), errors)
 
-    def test_router_must_preserve_native_delegation_and_adr_sync(self) -> None:
+    def test_sd_help_preserves_native_discovery_and_explicit_utilities(self) -> None:
         for marker in (
-            "Do not launch a Workflow",
+            "stop without invoking it or changing project files",
+            "current Feature pointer is only a lookup aid",
             "speckit.implement",
             "speckit.bug.assess",
-            "sync-adr --json",
-            "Keep implementation files read-only until",
-            "Wait for results of enabled mandatory hooks",
-            "Before the first implementation edit",
-            "run the selected implementation owner's pre-edit checks",
-            "Wait for those results before issuing any implementation write",
-            "Resume at the earliest unverified stage",
-            "leave the affected implementation work untouched",
-            "reconcile ADR dispositions from the actual Plan, Research, or Bugfix Assessment and current diff",
-            "ADR_SUGGESTION: consider",
-            "explicitly dismissed with evidence",
-            "authorized decision owner's actual confirmation",
-            "standalone Decision retrieval",
-            "speckit.decision.check",
-            "before creating or updating a PR/MR",
-            "never claim ADR consistency when it did not run",
+            "Execute only the named operation",
+            "speckit.delivery.audit",
+            "specify workflow resume",
+            "Stop without resuming the retired run",
         ):
             with self.subTest(marker=marker):
                 root = self.fixture()
@@ -452,7 +441,7 @@ class DistributionContractTest(unittest.TestCase):
                 self.assertGreater(replacements, 0, marker)
                 path.write_text(edited, encoding="utf-8")
                 errors = validator.validate(root)
-                self.assertTrue(any("route contract" in error and marker in error for error in errors), errors)
+                self.assertTrue(any("help contract" in error and marker in error for error in errors), errors)
 
     def test_decision_commands_keep_closeout_and_lifecycle_contract(self) -> None:
         for relative, marker in (
@@ -719,34 +708,6 @@ class DistributionContractTest(unittest.TestCase):
                             (errors,),
                         )
 
-    def test_router_delegates_adr_discovery_to_native_plan_hook(self) -> None:
-        for marker in (
-            "Let native Plan run any enabled Decision",
-            "Do not dispatch a separate",
-        ):
-            with self.subTest(removed=marker):
-                root = self.fixture()
-                path = root / "extensions/delivery/commands/speckit.delivery.route.md"
-                text = path.read_text(encoding="utf-8")
-                self.assertIn(marker, text)
-                path.write_text(text.replace(marker, "REMOVED"), encoding="utf-8")
-                errors = validator.validate(root)
-                self.assertTrue(
-                    any("route contract" in error for error in errors),
-                    errors,
-                )
-        root = self.fixture()
-        path = root / "extensions/delivery/commands/speckit.delivery.route.md"
-        path.write_text(
-            path.read_text(encoding="utf-8")
-            + "\nAlways run `speckit.decision.context` before planning.\n",
-            encoding="utf-8",
-        )
-        errors = validator.validate(root)
-        self.assertTrue(
-            any("duplicate context call" in error for error in errors),
-            errors,
-        )
 
 
 if __name__ == "__main__":

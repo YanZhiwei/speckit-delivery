@@ -1,34 +1,35 @@
 # Agent-native entry points
 
-## Installed router and shortcut
+## Installed compatibility commands
 
-Starting with Delivery `0.4.0`, the extension declares `sd` as an alias of
-`speckit.delivery.route`. Installing the Bundle or Delivery extension renders
-the native entries below; no facade skill or manual command copy is required.
-Copilot's pinned Skills installer provides the full entry only:
+For one transition, Delivery keeps `speckit.delivery.route` and its alias `sd`
+for command discovery and explicit Delivery utilities. Installing the Bundle or
+Delivery extension renders these host commands. Copilot's pinned Skills
+installer provides the full entry.
 
-| Host | Installed shortcut | Full entry |
+| Host | Shortcut example | Full help example |
 | --- | --- | --- |
-| OpenCode | `/sd <request>` | `/speckit.delivery.route <request>` |
-| Codex Skills mode | `$speckit-sd <request>` | `$speckit-delivery-route <request>` |
-| Claude Code | `/speckit-sd <request>` | `/speckit-delivery-route <request>` |
-| GitHub Copilot (default Skills mode) | Use the full entry | `/speckit-delivery-route <request>` |
-| Gemini CLI | `/sd <request>` | `/speckit.delivery.route <request>` |
-| Cursor (`cursor-agent`) | `/speckit-sd <request>` | `/speckit-delivery-route <request>` |
+| OpenCode | `/sd help` | `/speckit.delivery.route help` |
+| Codex Skills mode | `$speckit-sd help` | `$speckit-delivery-route help` |
+| Claude Code | `/speckit-sd help` | `/speckit-delivery-route help` |
+| GitHub Copilot (default Skills mode) | Use the full entry | `/speckit-delivery-route help` |
+| Gemini CLI | `/sd help` | `/speckit.delivery.route help` |
+| Cursor (`cursor-agent`) | `/speckit-sd help` | `/speckit-delivery-route help` |
 
 Spec Kit `>=1.2.3` prefixes skill names with `speckit-`, including aliases. OpenCode
-keeps the declared command name and creates `.opencode/commands/sd.md`; Gemini
+keeps the declared command name and creates `.opencode/commands/sd.md`. Gemini
 creates `.gemini/commands/sd.toml` and uses the native `{{args}}` placeholder.
-Where an alias is rendered, it and the full command share the same router source and belong
-to Delivery in the installation registry. Refreshing or removing the extension
-refreshes or removes both entries; there is no second lifecycle prompt to
-maintain. The installed route delegates to applicable official Spec Kit commands
-and the project's own flow in the current host/session; it starts no custom
-Feature, Bugfix, or Lightweight delivery Workflow.
+Where both entries render, they share the same prompt and Delivery owns both in
+the installation registry. An extension upgrade or removal applies to both.
 
-Versions through `0.3.2` do not declare this alias. Follow the
-[existing-Bundle upgrade steps](../README.en.md#upgrade-an-existing-bundle) to
-replace the version-pinned catalogs and run `specify bundle update speckit-delivery`.
+Invoke native commands directly for delivery. A free-form request sent to
+compatibility help returns the next native command or project guidance and
+stops before execution or writes. See [Delivery Route compatibility](../extensions/delivery/README.md#delivery-route-compatibility)
+for the explicit operations.
+
+Delivery added the alias in `0.4.0`. Versions through `0.3.2` omit it. Follow the
+[Bundle upgrade steps](../QUICK-CONFIGURATION.md#upgrade-the-bundle-from-catalogs)
+to replace the version-pinned catalogs and update the Bundle.
 OpenCode reloads command files automatically; if an open command list is stale,
 close and reopen it or run `/reload`.
 
@@ -106,8 +107,8 @@ before enabling a route.
 For Codex users who specifically want `$sd` instead of the automatically
 installed `$speckit-sd`, the existing facade skills remain optional.
 
-Copy both router skill directories into a skill-discovery root without renaming
-them:
+Copy both help skill directories into a skill-discovery root using their
+original names.
 
 ```text
 <skills-root>/
@@ -115,11 +116,10 @@ them:
 └── speckit-delivery/
 ```
 
-Invoke `$sd <request>`. The `sd` facade reads its sibling
-`speckit-delivery/SKILL.md`, which delegates to the installed
-`speckit-delivery-route` skill in the active skills root. Install both facade
-directories together, plus the Delivery extension; the facade adds no lifecycle
-policy.
+Invoke `$sd help` or provide one of the explicit operations. The `sd` facade
+reads its sibling `speckit-delivery/SKILL.md`, which uses the installed
+`speckit-delivery-route` help skill in the active skills root. Install both
+facade directories together with the Delivery extension.
 
 ## Optional diagram renderers
 

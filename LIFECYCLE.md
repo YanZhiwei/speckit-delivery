@@ -24,10 +24,9 @@ Workflow RunState for progress, gates, and resume.
 
 ## Default delivery records
 
-New default `$sd` delivery uses official Spec Kit commands, native documents, Git
-history, project hooks/Ruff/pre-commit/CI, the actual code, and the project's
-PR/MR. It requires no SD delivery state, ledger, review report, or ready-for-PR
-artifact.
+Invoke official Spec Kit commands directly in the active host. Native documents,
+code, Git history, project checks, and the PR/MR record carry the work through
+integration.
 
 - Behavior changes use official Specify → Clarify (when needed) → Plan → Tasks →
   Implement in the current host/session. Optional Ralph can replace Implement on
@@ -70,6 +69,13 @@ Workflow runs cannot be resumed or migrated here: use official Spec Kit commands
 in the current host/session. Approvals and evidence are not migrated. Leftover
 installed custom workflows can be retired manually without deleting existing
 artifacts.
+
+## Completed Feature planning files
+
+For projects that adopt host Harness hooks, supported edits to completed Feature
+planning files under `specs/` are denied even if the active pointer still selects
+that Feature. The [host Harness guide](extensions/delivery/harness/README.md#behavior-at-the-action-boundary)
+covers the operator-controlled exception for one exact Feature directory.
 
 ## Ephemeral Spec and Bug mode
 

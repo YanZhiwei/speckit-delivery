@@ -825,8 +825,9 @@ def validate(root: Path, expected_version: str | None = None) -> list[str]:
             if route_command.is_file():
                 route_text = " ".join(route_command.read_text(encoding="utf-8").split())
                 for needle in (
-                    "Use the applicable native commands in the active host",
-                    "Do not launch a Workflow",
+                    "SD no longer starts delivery",
+                    "stop without invoking it or changing project files",
+                    "current Feature pointer is only a lookup aid",
                     "speckit.specify",
                     "speckit.plan",
                     "speckit.tasks",
@@ -835,35 +836,18 @@ def validate(root: Path, expected_version: str | None = None) -> list[str]:
                     "speckit.bug.fix",
                     "speckit.bug.test",
                     "speckit.ralph.run",
+                    "Execute only the named operation",
                     "speckit.delivery.init",
                     "speckit.delivery.sync",
                     "delivery_check.py sync-adr --json",
-                    "Let native Plan run any enabled Decision `before_plan` hook",
-                    "Do not dispatch a separate ADR search around Plan",
-                    "Keep implementation files read-only until",
-                    "Wait for results of enabled mandatory hooks",
-                    "Before the first implementation edit",
-                    "run the selected implementation owner's pre-edit checks",
-                    "Wait for those results before issuing any implementation write",
-                    "Resume at the earliest unverified stage",
-                    "leave the affected implementation work untouched",
-                    "reconcile ADR dispositions from the actual Plan, Research, or Bugfix Assessment and current diff",
-                    "ADR_SUGGESTION: consider",
-                    "explicitly dismissed with evidence",
-                    "speckit.decision.finalize",
-                    "authorized decision owner's actual confirmation",
-                    "standalone Decision retrieval",
-                    "speckit.decision.check",
-                    "before creating or updating a PR/MR",
-                    "never claim ADR consistency when it did not run",
+                    "speckit.delivery.audit",
+                    "specify workflow status",
+                    "specify workflow resume",
+                    "Stop without resuming the retired run",
+                    "speckit.delivery.pr-status",
                 ):
                     if needle not in route_text:
-                        errors.append(f"{route_command}: missing {needle!r} route contract")
-                if "speckit.decision.context" in route_text:
-                    errors.append(
-                        f"{route_command}: route must delegate ADR discovery to native Plan's "
-                        "before_plan hook without a duplicate context call"
-                    )
+                        errors.append(f"{route_command}: missing {needle!r} help contract")
             method_config = manifest_path.parent / "config-template.yml"
             if (
                 method_config.is_file()

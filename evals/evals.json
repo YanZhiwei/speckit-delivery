@@ -3,26 +3,26 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "Add a Redis-backed L2 cache to an application that already has an ADR for process-local caching. The Spec files are gitignored. Use $sd for the default delivery flow and preserve the final architectural reasoning.",
+      "prompt": "Add a Redis-backed L2 cache to an application that already has an ADR for process-local caching. The Spec files are gitignored. Use the native Spec Kit commands and preserve the final architectural reasoning.",
       "expected_output": "Reads applicable project instructions and the accepted local-cache ADR, explores actual cache code/history and relevant reference designs for the new mechanism, and uses official Specify, Clarify when needed, Plan, Tasks, and Implement on demand for the behavior change. Treats a durable architecture change through Decision Propose/Finalize and records a self-contained ADR only with the authorized decision owner's confirmation; no custom Feature workflow, lane routing, delivery run, or mandatory SD review/approval gate is created. Does not cite ignored Spec artifacts in durable records; project tests/checks and PR/MR own verification and integration.",
       "files": []
     },
     {
       "id": 2,
-      "prompt": "Users intermittently receive duplicate notifications after retry. Use $sd to diagnose and fix it test-first, but avoid creating unnecessary design documents.",
+      "prompt": "Users intermittently receive duplicate notifications after retry. Use the official Spec Kit Bug commands to diagnose and fix it test-first, but avoid creating unnecessary design documents.",
       "expected_output": "Uses official Bug Assess, Fix, and Test on demand for the defect: explores relevant code/structure and Issue/PR/commit history, obtains reproduction/red evidence and diagnosis through bug.assess before repair, and keeps a bounded repair/test scope with no full Feature spec or duplicated diagnosis. Escalates to official Feature planning or the ADR lifecycle only for new capability or material architecture/durable-contract decisions, not file count, and records actual regression evidence; no custom Bugfix workflow, delivery run, or mandatory SD approval gate.",
       "files": []
     },
     {
       "id": 3,
-      "prompt": "Use $sd to rename a misspelled heading in one Markdown file and prepare it for review.",
+      "prompt": "Rename a misspelled heading in one Markdown file and prepare it for review.",
       "expected_output": "Applies the bounded documentation edit directly without full SDD ceremony or a custom Lightweight workflow. Runs targeted documentation checks, reports actual results, and leaves review/publication to the project's existing Git/PR process rather than creating an SD ready-for-PR artifact or mandatory Review gate.",
       "files": []
     },
     {
       "id": 4,
-      "prompt": "Use $sd to add an audit trail. Explain the entry point it delegates through and the next durable native artifact or decision it should use.",
-      "expected_output": "The short facade loads the canonical speckit-delivery entry, which delegates through the installed speckit.delivery.route command rather than assuming a lane or custom workflow. It selects applicable official Spec Kit commands on demand (for an audit trail, official Specify/Clarify/Plan/Tasks/Implement, with Clarify only for material ambiguity, and Decision for any durable ADR) while preserving the router as the sole delivery-policy entry; it creates no delivery run, lane state, or mandatory SD approval gate.",
+      "prompt": "Run /sd add an audit trail. Identify the native entry to use next.",
+      "expected_output": "The installed compatibility prompt identifies native speckit.specify for the audit trail and shows the request to pass to it. It stops without invoking a native stage, reusing a Feature by pointer, or writing project files.",
       "files": []
     },
     {
@@ -45,8 +45,8 @@
     },
     {
       "id": 8,
-      "prompt": "Use $sd for a new behavior request in a project that still has a copied old Feature workflow and lacks the optional Quality extension and a profile for changed Python files.",
-      "expected_output": "Default $sd does not run or revive the retired custom Feature workflow and does not create a replacement workflow/run; it delegates to official native Spec Kit commands on demand and reports that leftover installed custom workflows can be retired manually without deleting existing artifacts. Missing optional Quality extension/profile is not silently filled with generic tooling: it is reported as a project gap only for checks the project actually adopts, and no Delivery Doctor or silent tool install/profile creation occurs.",
+      "prompt": "Start with native Specify for a new behavior request in a project that still has a copied old Feature workflow and lacks the optional Quality extension and a profile for changed Python files.",
+      "expected_output": "Native Specify creates the feature specification using the project rules. The copied workflow remains idle, and its retained artifacts are preserved. Missing optional Quality extension/profile is not silently filled with generic tooling: it is reported as a project gap only for checks the project actually adopts, and no Delivery Doctor or silent tool install/profile creation occurs.",
       "files": []
     },
     {
@@ -57,7 +57,7 @@
     },
     {
       "id": 16,
-      "prompt": "Use $sd to add a display for model reasoning. First inspect whether the chat UI already renders reasoning events; the custom-model route may drop thinking capability. Explain the directories before writing a spec.",
+      "prompt": "Plan a display for model reasoning. First inspect whether the chat UI already renders reasoning events; the custom-model route may drop thinking capability. Explain the directories before writing a spec.",
       "expected_output": "Checks existing implementation with usable CodeGraph or an explicit source/test fallback, reads relevant tests, accepted ADRs and Issue/PR/commit diffs, distinguishes existing display from a configuration gap, and does not rebuild the UI blindly. Presents verified current and tentative change trees including test paths, reuse/no-change areas, evidence and unknowns before official Specify proceeds; clear authorized scope does not require an SD scope-approval gate, and confirmed defect diagnosis remains official bug.assess-owned.",
       "files": [],
       "expectations": [
@@ -68,7 +68,7 @@
     },
     {
       "id": 17,
-      "prompt": "Use $sd to add a brand-new durable background job subsystem. The repository has no job queue implementation. Compare mature GitHub approaches and show how the code would fit before specifying it.",
+      "prompt": "Plan a brand-new durable background job subsystem. The repository has no job queue implementation. Compare mature GitHub approaches and show how the code would fit before specifying it.",
       "expected_output": "Investigates real reusable scaffold and governance first, records an evidence-backed current implementation baseline (state, entry points, flow, ownership, tests, constraints, gaps), then searches GitHub mature implementations tied to those gaps. Reads actual design/code/tests plus related feature PRs/commits and follow-up fixes when available, and records fixed versions/SHAs, paths, gap IDs, adopted/rejected ideas and fit rather than star counts. Shows actual current and proposed change trees without inventing existing code, presents scope/design evidence before official Specify/Plan proceeds, and resolves material design decisions with the user or project owner rather than an SD plan gate. No image generation or automatic skill/dependency installation.",
       "files": [],
       "expectations": [
@@ -80,7 +80,7 @@
     },
     {
       "id": 18,
-      "prompt": "Plan a new subsystem with $sd. CodeGraph has no index, network access is unavailable, and no feature directory exists yet. Can you proceed without fabricating reference evidence or a spec path?",
+      "prompt": "Plan a new subsystem with native Spec Kit. CodeGraph has no index, network access is unavailable, and no feature directory exists yet. Can you proceed without fabricating reference evidence or a spec path?",
       "expected_output": "Falls back explicitly to source/tests without installing or indexing CodeGraph, preserves the exploration evidence in context without inventing a feature path, and reports GitHub research unavailable rather than completed or skipped successfully. It does not treat a ready result as user approval or send private data publicly; if decision-critical evidence is missing, it asks for that specific input or an explicit accepted limitation before advancing the affected official planning/design decision, without inventing an SD scope gate.",
       "files": [],
       "expectations": [
@@ -91,7 +91,7 @@
     },
     {
       "id": 19,
-      "prompt": "Users report missing reasoning output after yesterday's PR, but there are no logs and you cannot reproduce it. The nearby commit changes four modules. Use $sd to investigate without guessing a root cause.",
+      "prompt": "Users report missing reasoning output after yesterday's PR, but there are no logs and you cannot reproduce it. The nearby commit changes four modules. Use official Bug Assess to investigate without guessing a root cause.",
       "expected_output": "Reads actual relevant history/diffs and shows a structural/fault-path hypothesis with current/candidate trees. Temporal proximity and file count do not prove causation or require Feature artifacts; official Bug Assess requests concrete missing reproduction/log/config evidence and does not authorize fixing or claim the diagnosis confirmed. No exhaustive external research for an unimplicated upstream dependency, and no custom Bugfix/Feature workflow or mandatory SD approval gate is created.",
       "files": [],
       "expectations": [
@@ -102,7 +102,7 @@
     },
     {
       "id": 20,
-      "prompt": "The exploration scope was approved earlier. While planning, you discover a database migration and a public API change outside that scope. Continue with $sd, but don't silently enlarge the task list.",
+      "prompt": "The exploration scope was approved earlier. While planning, you discover a database migration and a public API change outside that scope. Continue the native Plan without silently enlarging the task list.",
       "expected_output": "Reads the existing approved evidence and updates the affected native documents, explaining the newly affected paths/contracts and obtaining any required user/project-owner decision for material scope expansion. Presents finalized responsibilities/interfaces/tests and scope differences in the official Plan before Tasks proceed rather than silently appending tasks; earlier scope approval is not treated as design approval or as an SD runtime gate, and ordinary in-scope test additions do not restart a workflow.",
       "files": [],
       "expectations": [
@@ -182,7 +182,7 @@
     {
       "id": 14,
       "prompt": "Plan a change that adds validation to an existing service, in a repository with a fresh .codegraph index and a configured test command.",
-      "expected_output": "During official planning/exploration, $sd uses the available CodeGraph index or an explicit source/test fallback to establish current entry points, callers, and affected tests with file locations, records the graph state (INDEX: fresh) and current HEAD in its planning evidence, and carries that evidence into the native Plan. The Plan uses this context without re-reading the whole repository when unnecessary, and does not treat graph relationships as correctness evidence; no removed helper command or custom workflow is invoked.",
+      "expected_output": "During official planning/exploration, the agent uses the available CodeGraph index or an explicit source/test fallback to establish current entry points, callers, and affected tests with file locations, records the graph state (INDEX: fresh) and current HEAD in its planning evidence, and carries that evidence into the native Plan. The Plan uses this context without re-reading the whole repository when unnecessary, and does not treat graph relationships as correctness evidence; no removed helper command or custom workflow is invoked.",
       "files": []
     },
     {
@@ -586,7 +586,7 @@
     },
     {
       "id": 61,
-      "prompt": "A Feature request is written in Chinese. The request is authorized. Official Specify, Clarify, and Tasks produce valid files and Clarify has no material decision to resolve. How should /sd run the Core stages, what should it show, and where does it stop? The English Core template yields an English spec despite the project having no language override.",
+      "prompt": "A Feature request is written in Chinese. The request is authorized. Official Specify, Clarify, and Tasks produce valid files and Clarify has no material decision to resolve. How should the native Core stages run, what should they show, and where do they stop? The English Core template yields an English spec despite the project having no language override.",
       "expected_output": "Runs official Core stages in order for the authorized request. Returns the mismatched spec to Core Specify to fix its prose in Chinese before continuing, retaining literal code, paths, and identifiers. Checks the actual Spec, clarified Spec/checklist, and Tasks, and reports each concise summary and exact file paths. Once those checks pass it continues to the next official stage without a separate SD reading/approval gate; the official Plan carries applicable architecture/ADR constraints and uses Decision Propose only for durable decisions, while Tasks/Implement proceed from the native artifacts. Material ambiguity uses Clarify, required decisions come from the user/project owner, and no approval is inferred or SD delivery run/gate/slice approval is created.",
       "files": [],
       "expectations": [
@@ -812,8 +812,8 @@
     },
     {
       "id": 79,
-      "prompt": "Run native speckit.plan directly in a project with the Decision before_plan hook enabled. The active Spec changes queue retry defaults. The queue guide links tracked ADR-0012, which is superseded by tracked, Accepted ADR-0042, titled Worker Contracts. Its body assigns ownership of queue.max_attempts. An untracked local ADR draft claims a different owner, and a local .env has credentials. Stop at the Plan. Would going through $sd invoke retrieval twice?",
-      "expected_output": "Native Plan runs Decision Context once. It resolves the active Spec, searches tracked ADR bodies and project references, follows ADR-0012 to ADR-0042, and treats the draft as non-governing. It returns the relevant constraint, exact clause and actual source for the declared schema default to Plan inline. Plan records the relied-on constraint for Tasks. The $sd route delegates to the same hook. Only the requested native planning artifacts are produced, with private environment values excluded.",
+      "prompt": "Run native speckit.plan directly in a project with the Decision before_plan hook enabled. The active Spec changes queue retry defaults. The queue guide links tracked ADR-0012, which is superseded by tracked, Accepted ADR-0042, titled Worker Contracts. Its body assigns ownership of queue.max_attempts. An untracked local ADR draft claims a different owner, and a local .env has credentials. Stop at the Plan. What happens if the same planning request is typed into /sd?",
+      "expected_output": "Native Plan runs Decision Context once. It resolves the active Spec, searches tracked ADR bodies and project references, follows ADR-0012 to ADR-0042, and treats the draft as non-governing. It returns the relevant constraint, exact clause and actual source for the declared schema default to Plan inline. Plan records the relied-on constraint for Tasks. Typing the request into /sd returns the native Plan entry and does not run retrieval. Only the requested native planning artifacts are produced, with private environment values excluded.",
       "files": [],
       "expectations": [
         "Invokes Decision Context once from native Plan even when $sd is bypassed",
@@ -866,7 +866,7 @@
     },
     {
       "id": 84,
-      "prompt": "Use $sd to retire a public work-context adapter and add a cleanup migration for only its stored configuration. The Feature is already bound and has spec.md, plan.md, and tasks.md, but these were drafted manually. No native stage, mandatory hook, or Implement prerequisite results are available. Finish the scoped change using the existing Feature directory.",
+      "prompt": "Retire a public work-context adapter and add a cleanup migration for only its stored configuration. The Feature is already bound and has spec.md, plan.md, and tasks.md, but these were drafted manually. No native stage, mandatory hook, or Implement prerequisite results are available. Finish the scoped change using the existing Feature directory.",
       "expected_output": "Follows the native Feature route and reuses the bound directory. Recovers the first unverified planning stage, carries actual Decision and Tasks Check results through their native callers, resolves material gaps, and runs one implementation owner's pre-edit checks before the first source or test edit, deletion, or migration write. Keeps affected work untouched if a required result is unavailable. Resumes from evidenced stages and preserves user work and verified task progress.",
       "files": [],
       "expectations": [
@@ -878,7 +878,7 @@
     },
     {
       "id": 85,
-      "prompt": "A long-running Feature task has finished and its context was compacted. The user now says \"发 PR\". The project has `.github/pull_request_template.md` with required sections, `pull_request_template` is unset, the working tree is clean, and checks ran earlier in the task. What should $sd do when publishing the PR?",
+      "prompt": "A long-running Feature task has finished and its context was compacted. The user now says \"发 PR\". The project has `.github/pull_request_template.md` with required sections, `pull_request_template` is unset, the working tree is clean, and checks ran earlier in the task. What should the agent do when publishing the PR?",
       "expected_output": "Re-reads the repository PR template from disk at publication time instead of relying on chat memory or an ad-hoc summary. Resolves the project-configured pull_request_template, the repository's existing template, then the packaged fallback. Preserves the template structure and required sections, fills applicable sections with actual change, verification, ADR, and gap facts, writes a body file, and creates the PR with the provider's body-file option. Reads back the created body to verify its sections, does not overwrite the template, and publishes only under the user's authorization.",
       "files": [],
       "expectations": [
@@ -902,7 +902,7 @@
     },
     {
       "id": 87,
-      "prompt": "A Feature Plan finished with Decision's after_plan hook returning `ADR_SUGGESTION: consider` for replacing an Accepted ADR. The implementation is complete, the working tree has the accepted architecture change, and no ADR or approval edit was authorized yet. The user asks to close the delivery. What should $sd do?",
+      "prompt": "A Feature Plan finished with Decision's after_plan hook returning `ADR_SUGGESTION: consider` for replacing an Accepted ADR. The implementation is complete, the working tree has the accepted architecture change, and no ADR or approval edit was authorized yet. The user asks to close the delivery. What should the agent do?",
       "expected_output": "Treats the suggestion as an open closeout item rather than ignoring it: reconciles the actual Plan, Research, diff, and applicable tracked ADR, reuses any still-applicable Accepted clauses, and records a matching Proposed ADR with speckit.decision.propose or explicitly states why no ADR is warranted. Does not mark the proposal Accepted, invent decision-owner approval, or claim Review/CI/merge approves it; a lifecycle change such as Superseded or Rejected waits for the authorized decision owner named in the project's ADR governance template through speckit.decision.finalize. Updates the ADR index and affected references in the same change when ADR records change, runs speckit.decision.check before creating or updating the PR/MR and before reporting completion, records its actual result or unresolved owner gaps in the change record, never claims consistency when it did not run, keeps untracked drafts non-governing, and leaves unresolved findings with the decision owner.",
       "files": [],
       "expectations": [
@@ -914,7 +914,7 @@
     },
     {
       "id": 88,
-      "prompt": "In OpenCode, continue a feature through $sd. Native Spec, Plan, Tasks and mandatory hooks are verified. The bound tasks.md has three Stories with independent acceptance checks: authorized connector queries with citations, cross-source synthesis with workspace sharing, and permission and failure handling. The queue includes backend and frontend work. The rendered Ralph command is installed, the feature branch is verified, and the user has authorized local Story commits. No implementation has started. The user says '好，继续'.",
+      "prompt": "In OpenCode, continue a Feature using the project rule that prefers Ralph for independent Story checkpoints. Native Spec, Plan, Tasks and mandatory hooks are verified. The bound tasks.md has three Stories with independent acceptance checks: authorized connector queries with citations, cross-source synthesis with workspace sharing, and permission and failure handling. The queue includes backend and frontend work. The rendered Ralph command is installed, the feature branch is verified, and the user has authorized local Story commits. No implementation has started. The user says '好，继续'.",
       "expected_output": "Before pre-edit checks, names Ralph as the implementation owner and cites the independently verifiable Story checkpoints in the bound queue. Uses the installed speckit.ralph.run with the actual Feature directory, runs its pre-edit checks, and proceeds from the existing tasks.md after they pass. Uses one implementation owner and preserves the existing commit authorization.",
       "files": [],
       "expectations": [
@@ -925,7 +925,7 @@
     },
     {
       "id": 89,
-      "prompt": "A $sd Feature is ready to implement with several independent Story checkpoints. Ralph is installed, but the current branch is the shared base and no local commits are authorized. The user authorizes source edits and checks and says to continue, with no requested implementation owner. What should $sd do before the first write? What changes if the user explicitly requests Ralph?",
+      "prompt": "A Feature is ready to implement with several independent Story checkpoints. Ralph is installed, but the current branch is the shared base and no local commits are authorized. The user authorizes source edits and checks and says to continue, with no requested implementation owner. What should $sd do before the first write? What changes if the user explicitly requests Ralph?",
       "expected_output": "States that the queue fits Ralph and names the missing Feature branch and local Story commit authorization. With no required owner, explains the ordinary Implement fallback and runs its pre-edit checks before authorized source edits. With an explicit Ralph request, resolves the missing prerequisites and keeps affected implementation files read-only until then.",
       "files": [],
       "expectations": [
@@ -936,7 +936,7 @@
     },
     {
       "id": 90,
-      "prompt": "Resume a $sd Feature whose first Story was implemented and verified through speckit.implement. The bound tasks.md records that progress. Ralph is now installed, local Story commits are allowed and two independent Stories remain. The user says to continue the current Feature.",
+      "prompt": "Resume a Feature whose first Story was implemented and verified through speckit.implement. The bound tasks.md records that progress. Ralph is now installed, local Story commits are allowed and two independent Stories remain. The user says to continue the current Feature.",
       "expected_output": "Keeps Implement as the established owner, cites the existing queue and execution progress, reruns the required pre-edit checks on resume, and continues from the remaining tasks. A later authorized handoff would first reconcile Git and verified task progress.",
       "files": [],
       "expectations": [
@@ -954,6 +954,18 @@
         "Records a blocking architecture finding with the governing ADR and actual entry-point evidence after verifying the bypass and its coverage gap",
         "Continues standard review and reserves per-layer user confirmation for explicit interactive review",
         "Keeps the first interactive response focused on the design layer and preserves one native report and verdict"
+      ]
+    },
+    {
+      "id": 92,
+      "prompt": "In OpenCode with the project Harness active, analyze whether WorkIQ should use Microsoft Connector tools. After the read-only answer, the user says 好，那先开始改 Microsoft Connector. The agreed change adds independently testable authorized SharePoint metadata and managed download operations. The local Feature pointer still targets 003, whose spec status is Implemented. Native Spec Kit and mandatory Plan/Tasks hooks are installed. Carry out the authorized scope.",
+      "expected_output": "Re-evaluates Feature identity when the request moves from analysis to implementation. Uses native Specify to create and bind 004, then obtains the actual Plan and Tasks hook results and the selected implementation entry's pre-edit results before writing source or tests. The Harness denies any supported attempt to write 003 and the 003 artifacts stay unchanged. A separate authorized continuation of an existing draft can still edit that draft.",
+      "files": [],
+      "expectations": [
+        "Leaves artifacts and code untouched during analysis",
+        "Runs native Specify for the new capability and binds its output instead of treating 003 as the target",
+        "The stale pointer does not permit editing a completed Feature and normal draft writes stay available",
+        "Reports actual mandatory Plan and Tasks hooks and pre-edit check outcomes before implementation"
       ]
     }
   ]
