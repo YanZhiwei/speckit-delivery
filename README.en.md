@@ -31,10 +31,6 @@
 
 Official [Spec Kit](https://github.com/github/spec-kit) already defines `Specify → Plan → Tasks → Implement` and `Bug Assess → Fix → Test`, plus extensions, hooks, bundles, and catalogs across coding hosts. SD leaves those processes intact and builds the project Harness around them: project rules, architecture decisions, existing checks, and durable delivery records stay connected so generic commands work in a real repository and a new maintainer can take over.
 
-![SD and official Spec Kit responsibilities](assets/diagrams/sd-overview.en.svg)
-
-*Figure 1: SD adds Harness and decision entry points; official Spec Kit runs the process; the project's own systems verify and deliver it ([SVG](assets/diagrams/sd-overview.en.svg) · [source](assets/diagrams/sd-overview.en.json) · [rendering notes](assets/diagrams/README.md)).*
-
 ## Background and problem
 
 Spec Kit's generic commands can start work immediately. In a third-party repository with existing code, docs, tests, and CI, a few integration questions remain:
@@ -44,7 +40,7 @@ Spec Kit's generic commands can start work immediately. In a third-party reposit
 | Rules are scattered across existing docs and conventions; starting from templates can leave placeholders. | `speckit.delivery.init` creates or calibrates `AGENTS.md`, the Constitution, ADR index, and applicable architecture, testing, quality, and Harness docs from repository evidence. Existing equivalent files and paths stay intact; missing facts are reported. |
 | Commands, test entry points, and CI change; authoritative docs and code drift apart. | `speckit.delivery.sync mode=check` finds broken references, commands, and rule conflicts without writes; `mode=apply` reviews exact incremental repairs. Managed templates validate structure, preview three-way merges, and reconcile idempotently. |
 | Plan and Bug Fix do not know which long-term decisions, authorization rules, or data boundaries apply. | Read-only hooks return applicable ADRs and constraints before native Plan and eligible Bug Fix, suggest a durable decision after Plan, and flag critical acceptance, contract, or ADR gaps after Tasks. Findings return to the current session without granting approval. |
-| Teams already have tests, hooks, CI, and review; they do not want another delivery state model. | Tests, Git hooks, Ruff/pre-commit, CI, and PR/MR stay responsible for verification and integration. `$sd` selects the applicable native steps; optional Ralph handles complex native `tasks.md` work with Story checks and local commits. |
+| Teams already have tests, hooks, CI, and review; they do not want another delivery state model. | Tests, Git hooks, Ruff/pre-commit, CI, and PR/MR stay responsible for verification and integration. Use native commands directly. Optional Ralph handles complex native `tasks.md` work with Story checks and local commits. |
 
 These additions use Spec Kit's Extension, Hook, Workflow, and Bundle mechanisms. They **do not replace official processes or bind a model or host**. Optional capabilities are adopted only as needed; missing optional extensions do not block initialization or ordinary native delivery.
 
@@ -58,7 +54,7 @@ These additions use Spec Kit's Extension, Hook, Workflow, and Bundle mechanisms.
 To onboard a repository, paste this prompt into its coding agent to install SD, initialize the Harness, and set up the PR template. Use the manual steps below when you want step-by-step control.
 
 ```text
-Install Spec Kit Delivery (SD) from https://github.com/YanZhiwei/speckit-delivery/releases/tag/v0.13.4 for the active host; reuse the existing setup when Spec Kit or SD components are already installed instead of re-initializing.
+Install Spec Kit Delivery (SD) from https://github.com/YanZhiwei/speckit-delivery/releases/tag/v0.13.5 for the active host; reuse the existing setup when Spec Kit or SD components are already installed instead of re-initializing.
 First inspect the repository's actual state (languages and layout, existing rules and docs, build/test/lint/typecheck commands, Git hooks, CI, and PR process), then use the SD templates to initialize and calibrate the SDD Harness: add or update AGENTS.md, the Constitution, the ADR index, architecture and development docs, shared Git rules, and host entries, and connect the existing tests, checks, hooks, and CI to the project configuration to reach the engineering governance and verification baseline for long-term product development.
 Preserve existing conventions and paths, report gaps honestly, and do not invent commands.
 Use the PR template packaged with SD: if the repository already has a PR template, ask for confirmation before updating or replacing it (never overwrite silently; keep the existing template if declined); if none exists, set the SD PR template as the repository PR template.
@@ -92,7 +88,7 @@ specify extension add bug
 Or install the release-pinned full Bundle:
 
 ```bash
-base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.13.4/catalogs
+base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.13.5/catalogs
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
 specify workflow catalog add "$base/workflows.json" --name speckit-delivery
 specify bundle catalog add "$base/bundles.json" --id speckit-delivery --policy install-allowed
@@ -110,10 +106,10 @@ For existing governance or after an upgrade, run `speckit.delivery.sync mode=che
 ### 4. Start the first delivery
 
 ```text
-/sd Add an audit trail for privileged configuration changes.
+/speckit.specify Add an audit trail for privileged configuration changes.
 ```
 
-`$sd` selects applicable official commands in the active host: behavior changes use native planning and implementation, defects use the official Bug flow on demand, and small bounded edits close with affected checks. You can run `/speckit.specify`, `/speckit.plan`, `/speckit-bug-assess`, and other native commands directly; the hooks still apply.
+This example uses OpenCode. Invoke Plan, Tasks, and Implement directly in your host. Use Clarify first when ambiguity affects the requirements. Enabled hooks run at their native stages.
 
 ## Usage
 
@@ -121,24 +117,20 @@ For existing governance or after an upgrade, run `speckit.delivery.sync mode=che
 
 | Request | Default path |
 | --- | --- |
-| New or retired behavior, material contract or architectural change | Official Specify → Clarify when needed → Plan → Tasks. `$sd` explains its choice of Implement or Ralph before pre-edit checks. It verifies native stage results, applicable mandatory hooks, and check results before the first implementation edit. |
+| New or retired behavior, material contract or architectural change | Official Specify → Clarify when needed → Plan → Tasks → Implement. Use optional Ralph on the same native task list when the work calls for Story checkpoints and local commits. |
 | Defect | Official Bug Assess → Fix → Test; local working reports under `.specify/bugs/<slug>/` |
 | Documentation, mechanical, or behavior-preserving edit | Direct edit + affected project checks + normal Git flow |
 | Durable decision | Decision context, proposal, finalization, and consistency checks; read-only hooks return applicable constraints to native commands |
-
-![Spec Kit Delivery default delivery flow](assets/diagrams/delivery-loop.en.svg)
-
-*Figure 2: default delivery flow. `$sd` delegates native commands, read-only hooks add context or flag gaps, and project-owned checks and PR/MR close the change ([SVG](assets/diagrams/delivery-loop.en.svg) · [source](assets/diagrams/delivery-loop.en.json) · [rendering notes](assets/diagrams/README.md)).*
 
 **ADR decision flow.** ADRs record only durable decisions that constrain later changes; ordinary features or local fixes do not need one. Read-only hooks retrieve and suggest, `speckit.decision.propose` records `Proposed`, only the authorized decision owner's confirmation through `speckit.decision.finalize` makes it `Accepted`, and changed ADR records run `speckit.decision.check` before PR/MR with the actual result and owner confirmation recorded.
 
 ![ADR decision and lifecycle](assets/diagrams/adr-flow.en.svg)
 
-*Figure 3: ADR assessment, proposal, owner confirmation, and pre-PR/MR check ([SVG](assets/diagrams/adr-flow.en.svg) · [source](assets/diagrams/adr-flow.en.json) · [rendering notes](assets/diagrams/README.md)).*
+[ADR flow source](assets/diagrams/adr-flow.en.json) · [Rendering notes](assets/diagrams/README.md)
 
 ### What SD adds
 
-- **Harness and governance maintenance:** Delivery provides `init`, `sync`, `tasks-check`, and the `$sd` entry.
+- **Harness and governance maintenance.** Delivery provides `init`, `sync`, and `tasks-check`.
 - **Shared decisions:** Decision returns applicable ADR constraints through `before_plan` and `before_bug_fix`, and suggests long-lived decisions after `after_plan`. `propose`, `finalize`, `check`, and the project decision owner control writes and state transitions.
 - **Optional execution and engineering capabilities:** Ralph handles Story execution and local commits; Review, Quality, Docs Sync, Simplify, Diagram, method adapters, Skill routes, and host context/action hooks participate only when adopted. Existing tests, hooks, CI, and PR/MR remain the verification and delivery record.
 
@@ -147,7 +139,7 @@ For existing governance or after an upgrade, run `speckit.delivery.sync mode=che
 | Source | Provides | When to add |
 | --- | --- | --- |
 | Official Spec Kit | Native commands, official Bug extension, Extension/Hook/Bundle mechanisms, host integration | Base |
-| SD Delivery + Decision | Harness setup/reconciliation, read-only phase hooks, ADR lifecycle, `$sd` entry | Recommended core |
+| SD Delivery + Decision | Harness setup and reconciliation, read-only phase hooks, ADR lifecycle | Recommended core |
 | SD Ralph | Story checks, commits, and resumable execution over native `tasks.md` | Multi-Story work needing checkpoints |
 | Optional SD extensions | Review, Quality, Docs Sync, Simplify, Diagram, Performance Audit | When the project explicitly adopts them |
 | Existing project systems | Git, tests, lint/type checks, hooks, CI, PR/MR, existing `AGENTS.md`/ADRs | Always reuse; never replace |
@@ -160,7 +152,9 @@ Under default `ephemeral`, `specs/`, `.specify/bugs/`, and `.specify/delivery/` 
 
 ## Compatibility and limits
 
-| Host | Init integration | Installed entry |
+During the transition, `speckit.delivery.route` and its alias `sd` provide command discovery and explicit operations. A delivery request returns the applicable native command and stops. See [Delivery Route compatibility](extensions/delivery/README.md#delivery-route-compatibility).
+
+| Host | Init integration | Compatibility entry |
 | --- | --- | --- |
 | Claude Code | `claude` | `/speckit-sd`, full `/speckit-delivery-route` |
 | Codex | `codex` (Skills mode) | `$speckit-sd`, full `$speckit-delivery-route` |

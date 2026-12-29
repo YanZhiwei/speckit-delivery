@@ -23,9 +23,8 @@
 
 ## 默认交付记录
 
-新的默认 `$sd` 交付使用官方 Spec Kit 命令、原生文档、Git 历史、项目
-hooks／Ruff／pre-commit／CI、实际代码和项目 PR/MR。它不需要 SD 交付状态、账本、评审报告
-或 ready-for-PR 产物。
+在当前宿主直接调用官方 Spec Kit 命令。原生文档、代码、Git 历史、项目检查和 PR/MR 记录
+承载从规划到集成的交付过程。
 
 - 行为变更在当前宿主与会话中走官方 Specify → Clarify（按需）→ Plan → Tasks → Implement。
   真实原生任务中可选 Ralph 替代 Implement，运行 Story 检查与本地提交。长期决策走 ADR
@@ -57,6 +56,13 @@ hooks／Ruff／pre-commit／CI、实际代码和项目 PR/MR。它不需要 SD �
 Workflow。旧 Runtime Run 与旧自定义 Workflow Run 无法在此恢复或迁移：请在当前宿主与
 会话中使用官方 Spec Kit 命令。旧批准与证据不会迁移。遗留的已安装自定义 Workflow 可手动
 退场，无需删除既有产物。
+
+## 已完成 Feature 的规划文件
+
+项目启用宿主 Harness Hook 后，受支持的编辑工具会拒绝写入 `specs/` 中已完成的 Feature
+规划文件，即使当前指针仍选中该 Feature。需要修改时，由操作者按
+[宿主 Harness 指南](extensions/delivery/harness/README.md#behavior-at-the-action-boundary)
+为单个确切的 Feature 目录设置例外。
 
 ## Spec 与 Bug 临时模式
 

@@ -84,14 +84,16 @@ Spec Kit `>=1.2.3`，也是 Bundle 和原生 Workflow 的最低版本；单独 E
 Workflow requirements、压缩包根布局、README 命令和版本完全一致时，才能认为可发布。
 
 本地 Bundle 测试还检查 Review／Plan 模板、method-adapter、delivery-check 与原生 Workflow 资源是否完整打包／安装、
-宿主是否渲染命令，以及已安装 Workflow 是否与源码一致。在可生成别名的宿主上，
-还校验 `sd` 别名与路由共用正文／输入和登记归属。干净安装会核对 Decision 注册自动
+宿主是否渲染命令，以及已安装 Workflow 是否与源码一致。测试核对标准命令
+`speckit.delivery.route` 的提示词是否要求对普通交付请求给出原生命令指引，随后结束，
+不运行命令或写入文件。在可生成别名的宿主上，还核对 `sd` 是否与标准命令共用帮助正文、
+原生参数输入和登记归属。干净安装会核对 Decision 注册自动
 `before_plan`、`before_bug_fix`、`after_plan` hook，Delivery 注册自动 `after_tasks` hook，
 并验证原生 Plan、Tasks、Bug 命令以及 Decision Context、Decision Suggest 和 Delivery
 tasks-check 入口。所有宿主均验证入口的重装、卸载和项目配置保留。默认验证
 OpenCode，`--integration all` 验证六个原生宿主，包括 Skills 布局与 Gemini TOML 的解析及
 原生输入占位符。各变体均执行已安装的只读 ADR 盘点助手与包含的原生 Workflow 资源；五个支持别名的宿主验证旧别名升级，
-Copilot 因固定版本安装器不生成别名而验证完整路由的更新。结构检查不能证明调研质量或用户实际批准；
+Copilot 的固定版本安装器不生成别名，因此验证标准帮助入口的更新。结构检查不能证明调研质量或用户实际批准；
 行为验收案例位于 `evals/evals.json`。
 分发校验同时约束 Harness／治理边界：治理模板位于
 `extensions/delivery/templates/project-docs/`，Docs Sync 保留 README 结构守卫与 README

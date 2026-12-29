@@ -1,43 +1,32 @@
 # README diagrams
 
-## Repository composition
+## Historical repository overview
 
-The overview shows how Spec Kit Delivery delegates to official Spec Kit and how
-project rules, Git-tracked ADRs, and the repository's checks and PR/MR fit into
-that work. The language versions share the same layout and arrow routes.
+These diagrams show the former architecture in which `$sd` automatically
+selected and ran official Spec Kit commands. The current architecture uses
+native commands directly. See [Architecture](../../ARCHITECTURE.md) and
+[架构说明](../../ARCHITECTURE.zh-CN.md).
 
 - [sd-overview.zh-CN.json](sd-overview.zh-CN.json) → [sd-overview.zh-CN.svg](sd-overview.zh-CN.svg) ([report](sd-overview.zh-CN.report.json))
 - [sd-overview.en.json](sd-overview.en.json) → [sd-overview.en.svg](sd-overview.en.svg) ([report](sd-overview.en.report.json))
 
-## Default delivery loop
+## Historical delivery loop
 
-These SVG overviews illustrate the default delivery loop described in
-[README.md](../../README.md) and [README.en.md](../../README.en.md). They are
-generated with the bundled [fireworks-tech-graph](../../skills/fireworks-tech-graph/SKILL.md)
-Skill using Style 1 (Flat Icon) and the `showcase` composition profile.
+These diagrams document the former `$sd` request entry and its automatic
+routing. For current usage, see [README.md](../../README.md) and
+[README.en.md](../../README.en.md). The assets use the
+[fireworks-tech-graph](../../skills/fireworks-tech-graph/SKILL.md) Skill with
+Style 1 (Flat Icon) and the `showcase` composition profile.
 
 - [delivery-loop.zh-CN.json](delivery-loop.zh-CN.json) → [delivery-loop.zh-CN.svg](delivery-loop.zh-CN.svg) ([report](delivery-loop.zh-CN.report.json))
 - [delivery-loop.en.json](delivery-loop.en.json) → [delivery-loop.en.svg](delivery-loop.en.svg) ([report](delivery-loop.en.report.json))
 
-Both source files keep the same node IDs, coordinates, containers, arrows, and
-flows; only labels, legends, and captions are localized. Each overview shows
-the target repository's `Init / Sync` setup for the shared Harness
-(`AGENTS / Constitution`, shared ADRs and docs) and its later drift
-reconciliation, `$sd` as the request entry, and the three default routes:
-official Specify → Plan → Tasks → Implement (Ralph is optional and runs Story
-checks with local commits), official Bug Assess → Fix → Test, and a direct
-bounded edit. The read-only hooks
-`before_plan` and `after_plan` annotate Plan, `after_tasks` annotates Tasks,
-and `before_bug_fix` annotates Fix; they return context or findings only and
-grant no approval or extra review gate. All three routes converge through
-project-owned checks, tests, and CI into the existing PR/MR flow. Durable ADRs,
-docs, and tests are tracked in Git, while `specs/` and `.specify/bugs/` stay
-local by default (`ephemeral`).
-
-The former custom Feature, Bugfix, and Lightweight workflows and the Delivery
-Runtime are not part of this path: old custom Workflow runs and artifacts are
-not migrated, and leftover installed custom workflows can be retired manually
-without deleting existing files.
+The localized sources share node IDs, coordinates, containers, arrows, and
+flows. They show Harness Init/Sync setup and the former `$sd` dispatch to three
+paths, official feature commands with optional Ralph, official Bug commands,
+and direct bounded edits. This depicts the period after the custom Feature,
+Bugfix, and Lightweight workflows and the Delivery Runtime were retired, when
+`$sd` still started work.
 
 ## ADR decision flow
 
@@ -56,8 +45,8 @@ labels and the subtitle are localized.
 
 ## Regenerate
 
-Run from the repository root. The overview uses the same Style 1 and `showcase`
-profile as the delivery loop.
+Run from the repository root to reproduce the checked-in assets. The historical
+repository overview and delivery loop both use Style 1 and the `showcase` profile.
 
 ```bash
 for lang in zh-CN en; do

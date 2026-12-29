@@ -2,10 +2,8 @@
 
 ## Default closeout in your repository
 
-Use this path with any Git host or your existing Git integration process. Default
-`$sd` delivery delegates in the current host and session to official Spec Kit
-commands. It creates no separate SD delivery state, custom Workflow run, approval
-ledger, mandated review report, ready-for-PR artifact, or evidence archive.
+Invoke official Spec Kit commands directly in the active host and close out the
+change through your repository's existing Git integration process.
 
 1. Use the official path matching the request: official Specify → Clarify (when
    needed) → Plan → Tasks → Implement for new behavior; official Bug Assess → Fix

@@ -41,8 +41,8 @@ Installing Decision registers automatic read-only hooks for native Spec Kit:
   evidence. It does not create, approve, or change ADR status;
   `speckit.decision.propose` remains explicit.
 
-Hooks run whether the native command is reached through `$sd` or invoked
-directly. Set `enabled: false` on a specific entry under its hook event in the
+Invoke native Plan and Bug Fix directly in the active host to use the enabled
+Decision hooks. Set `enabled: false` on a specific entry under its hook event in the
 project's `.specify/extensions.yml` to disable it for that installation. A
 replacement command that omits native hook dispatch, such as the Spec Kit 1.2.3
 Lean Plan preset, skips the affected hooks; use the standalone command when

@@ -6,7 +6,7 @@ Spec Kit Delivery 是 Spec Kit 之上的分发层，不是 Spec Kit 的 Fork，�
 | 组件 | 负责 | 不负责 |
 | --- | --- | --- |
 | Core Spec Kit | 官方 Specify、Clarify、Plan、Tasks、Implement 与 Bug Assess／Fix／Test | ADR 生命周期、交付证据、自定义 Workflow 编排 |
-| 默认 `$sd` 委派 | 在当前宿主与会话中把请求委派给官方 Spec Kit 或 Bug 命令、直接实施小范围改动、ADR 决策或 Harness 初始化 | 自定义 Feature／Bugfix／Lightweight Workflow、Lane 路由、中间编排、额外报告或 Run 状态 |
+| Delivery Route（`speckit.delivery.route`，别名 `sd`） | 兼容入口共用提示词，用于查找命令和处理显式操作 | 执行交付、编排阶段或维护运行状态 |
 | Workflow | 已包含 Workflow（如只读 Performance Audit）的原生阶段顺序、Gate 和恢复 | 隐藏在 Agent 文本中的语义判断、自定义交付编排 |
 | Extension | 一个窄命令族及其产物契约 | 整体交付编排 |
 | Bundle | 固定版本的组件组合 | 组件实现和宿主 Integration |
@@ -22,24 +22,18 @@ Spec Kit Delivery 是 Spec Kit 之上的分发层，不是 Spec Kit 的 Fork，�
 | Ralph | 在真实原生任务中可选替代官方 Implement：Story 检查与本地提交 | 规划、自行关闭任务或强制交付步骤 |
 | Diagram | 每次变更一张有证据的视图，默认 Mermaid | 测试证据、评审判断或安装器行为 |
 
-系统把默认委派路径与项目自有事实分开：
+在当前宿主直接调用 Spec Kit 原生命令。功能交付依次使用官方 Specify、按需 Clarify、Plan、
+Tasks 和 Implement。可选 Ralph 可接手原生任务列表，按 Story 检查并在本地提交。缺陷走
+官方 Bug 扩展。小而明确的改动直接实施，长期决策走 Decision，项目治理初始化与校准使用
+Harness Init／Sync。项目测试、hooks、Ruff、pre-commit、CI 和 PR/MR 负责验证与集成。
 
-```text
-Agent Skill／$sd   在当前宿主与会话中执行语义工作并委派
-Spec Kit 核心       官方 Specify／Clarify／Plan／Tasks／Implement 与 Bug Assess／Fix／Test
-项目系统            Git 历史、测试、hooks、CI 和 PR/MR 承载实际事实与结果
-```
+过渡期内保留标准命令 `speckit.delivery.route` 和别名 `sd`，两者共用同一兼容提示词。
+收到交付请求时，提示适用的原生命令，随后结束，不执行命令或写入文件。详见
+[Delivery Route 兼容入口](extensions/delivery/README.md#delivery-route-compatibility)。
 
-默认 `$sd` 在当前宿主与会话中委派官方 Specify、Clarify（按需）、Plan、Tasks 和
-Implement，或按需委派官方 Bug Assess、Fix 和 Test。小而明确的改动直接实施。真实原生
-任务中可选 Ralph 替代 Implement，按 Story 检查并在本地提交。长期决策走 ADR 生命周期；
-Harness 初始化与同步仍是 setup 操作。测试、hooks、Ruff、pre-commit、CI 与 PR/MR 归项目
-所有。本发行版不包含自定义 Feature、Bugfix 或 Lightweight Workflow，也不包含中间 Lane
-编排器；普通交付不创建自定义 ready-for-PR 产物，也不强制要求 SD 评审报告。独立 Review、
-Quality、Standards、Simplify、Docs Sync、Diagram、方法适配与 Skill 路由仍是显式按需
-能力，官方 Bug 扩展与只读 Performance Audit Workflow 继续包含在发行版中。本发行版不含
-Delivery Runtime；旧 Runtime Run 与旧自定义 Workflow Run 不会迁移，遗留的已安装自定义
-Workflow 可手动退场且无需删除既有产物。
+独立 Review、Quality、Standards、Simplify、Docs Sync、Diagram、方法适配与 Skill 路由
+按需显式采用。Bundle 包含官方 Bug 扩展与独立只读 Performance Audit Workflow。仍安装的
+旧自定义 Workflow 可手动停用，既有产物可保留备查。
 
 Harness Init／Sync 与项目治理模板已与可选的 Quality 和 Docs Sync 扩展解耦。Delivery
 打包项目治理基线，并保持模板 ID 与目标 owner 路径稳定；Init／Sync 使用项目自有原生检查
@@ -47,6 +41,10 @@ Harness Init／Sync 与项目治理模板已与可选的 Quality 和 Docs Sync �
 或 README 结构守卫。缺失可选组件不阻断 setup；显式采纳的必需检查仍为必需，其可执行文件
 缺失时报告缺口。已有受管文档可幂等校准。Docs Sync 继续负责编写文档、README 结构守卫、
 包文档与投影；Quality 继续负责 Profile。
+
+宿主 Harness 拒绝编辑 `specs/` 中已完成 Feature 的规划文件，即使当前指针选中了该 Feature。
+需要针对确切 Feature 目录由人工授权例外时，参见
+[宿主 Harness Hook 指南](extensions/delivery/harness/README.md)。
 
 ## 决策与关闭生命周期
 
@@ -59,7 +57,7 @@ ADR 是主题级、长期的记录；Spec 是 Feature 级记录；Constitution �
 治理规则。Accepted ADR 必须脱离被忽略的 Spec 文件、Task ID、Review 轮次和对话记录
 独立成立。
 
-对于新行为，`$sd` 委派官方 Spec Kit 的 Specify、按需 Clarify、Plan、Tasks 和 Implement。
+实现新行为时，直接调用官方 Spec Kit 的 Specify、按需 Clarify、Plan、Tasks 和 Implement。
 Decision 的 `before_plan` hook 启用时，会在当前会话中将适用的 ADR 和约束返回给原生 Plan。
 Plan 记录引用，供 Tasks 和实现沿用。Plan 完成后，Decision 的只读 `after_plan` hook 会以
 简短内联提示指出未记录或被替代的长期决策，但不创建、批准或修改 ADR。原生 Tasks 会运行
@@ -68,8 +66,8 @@ Analyze 也不写状态。新增或变更长期决策时按项目 ADR 规则处�
 Implement，按 Story 检查并在已有 Git 授权下本地提交。项目测试、hooks、CI 和 PR/MR 负责
 验证与集成。
 
-对于缺陷，`$sd` 按需委派官方 Bug Assess、Fix 和 Test；官方 `.specify/bugs/<slug>/`
-报告仍归 Bug 扩展所有。默认 `ephemeral` 策略下，这些报告在工作期间保留在本地，不自动
+修复缺陷时按需调用官方 Bug Assess、Fix 和 Test。`.specify/bugs/<slug>/` 报告由 Bug
+扩展管理。默认 `ephemeral` 策略下，这些报告在工作期间保留在本地，不自动
 删除，也不要求纳入 PR/MR。普通缺陷不要求 Feature 产物。Decision 的只读
 `before_bug_fix` hook 仅在缺陷明确影响架构、数据、认证、持久化／公开契约或既有 ADR 时，
 复用 Context 并使用调用方确切的 Assessment。改变长期架构或生命周期决策的变更走 ADR
@@ -100,8 +98,8 @@ Diagram 仍是显式能力，不构成另一套编排、ADR 决策来源、必�
 显式 Review 和合并结果，不要求独立归档阶段、自定义 ready-for-PR 报告或普通交付中的
 Docs Sync 派发。Package README 仍作为显式 Docs Sync 能力按需提供。
 
-普通 `$sd` 交付不创建 SD `delivery_run` 或临时记录。旧自定义 Workflow 留下的
-`.specify/delivery/<run>/` 产物保留在磁盘上，既不迁移也不自动删除。
+旧自定义 Workflow 留下的 `.specify/delivery/<run>/` 产物保留在磁盘上供查阅。续做时，
+使用保留的原生产物，直接调用适用的原生命令。
 
 质量与机械检查归项目 hooks、Ruff、pre-commit 和 CI；实际执行的检查才是证据，书面声明或
 Shell 成功退出不能证明未运行的检查已通过。`speckit.quality.check` 与

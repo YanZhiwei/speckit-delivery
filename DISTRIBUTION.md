@@ -98,8 +98,11 @@ in a second clean project. A release is ready only when catalogs, manifests,
 workflow requirements, packaged roots, README commands, and versions agree.
 
 The local Bundle test also checks that Review/Plan, method-adapter, delivery-check, and native workflow resources survive packaging/installation, the active host renders the commands, and all installed workflows match source.
-Where supported, it checks that the `sd` alias shares the router body/input and
-registry owner. Clean installs verify that Decision registers automatic
+It verifies that the canonical `speckit.delivery.route` prompt directs
+free-form requests to native commands and instructs the agent to stop before
+execution or writes. On hosts that render aliases, it checks that `sd` shares
+the canonical help body, native argument input, and registry owner. Clean
+installs verify that Decision registers automatic
 `before_plan`, `before_bug_fix`, and `after_plan` hooks and that Delivery
 registers the automatic `after_tasks` hook; they also verify that the upstream
 Plan, Tasks, and Bug commands and the Decision Context, Decision Suggest, and
@@ -123,8 +126,9 @@ The probe checks that first-time setup and policy-aware Ralph staging render,
 that the installed Git policy helper handles both modes, and that upgrading
 preserves the project's tracked Delivery/Ralph settings and shared Git rules.
 Every variant exercises the installed read-only ADR inventory helper and included
-native Workflow resources, then exercises an older forwarding-alias upgrade where aliases are rendered. Copilot's pinned
-Skills path tests the canonical route because its upstream installer omits aliases.
+native Workflow resources, then exercises an older forwarding-alias upgrade
+where aliases are rendered. Copilot's pinned Skills installer omits aliases, so
+that check uses the canonical help entry.
 Structural and fake-owner behavioral checks do not prove semantic
 research quality or user approval; behavioral prompts live in `evals/evals.json`.
 

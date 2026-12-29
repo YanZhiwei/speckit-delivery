@@ -97,9 +97,8 @@ narrow, credible structural checker; a test-layout checker is a useful example.
 See [examples](examples/quality-gate/) for native configuration plus matching
 Profile fragments.
 
-Default `$sd` delivery relies on actual project checks and the project's own
-tests, hooks, CI, and PR/MR flow; no custom SD Workflow or default SD Review
-report is required. When optional Ralph replaces Implement on real native tasks,
+The project's tests, hooks, CI, and PR/MR flow verify changes made through
+native commands. When optional Ralph executes the native task queue,
 it marks `[X]` only after the Story checks pass and the allowed scope is
 verified. Standalone Quality Brief, Quality Check, Standards, Simplify, and
 Review remain available when explicitly invoked, but are not default receipts

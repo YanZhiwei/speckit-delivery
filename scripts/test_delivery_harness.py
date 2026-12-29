@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -56,9 +57,13 @@ class HarnessTest(unittest.TestCase):
         path.write_text(content, encoding="utf-8")
         return path
 
-    def event(self, event_name: str, **fields) -> dict:
+    def event(self, event_name: str, *, amend_feature: Path | None = None, **fields) -> dict:
         payload = {"hook_event_name": event_name, "cwd": str(self.root), **fields}
-        result = subprocess.run([sys.executable, str(self.helper)], cwd=self.root,
+        env = os.environ.copy()
+        env.pop("SPECKIT_DELIVERY_AMEND_FEATURE", None)
+        if amend_feature is not None:
+            env["SPECKIT_DELIVERY_AMEND_FEATURE"] = str(amend_feature)
+        result = subprocess.run([sys.executable, str(self.helper)], cwd=self.root, env=env,
                                 input=json.dumps(payload, ensure_ascii=False), text=True,
                                 encoding="utf-8", errors="replace", capture_output=True)
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -120,6 +125,38 @@ class HarnessTest(unittest.TestCase):
         }), "before editing")
         self.assertEqual(self.event("PreToolUse", tool_name="write",
                                     tool_input={"path": str(self.temp / "scratch.md")}), {})
+
+    def test_stale_pointer_cannot_reopen_completed_feature(self) -> None:
+        feature = "specs/003-microsoft-connector-tools"
+        self.write(".gitignore", "/.specify/\n/specs/\n")
+        spec = self.write(f"{feature}/spec.md", "# Connector\n\n**Status**: Implemented\n\n## Stories\n")
+        before = spec.read_bytes()
+        self.write(FEATURE_BINDING, json.dumps({"feature_directory": feature}))
+        for tool, arguments in (
+            ("edit", {"path": str(spec), "oldString": "Implemented", "newString": "Draft"}),
+            ("Write", {"file_path": f"{feature}/checklists/requirements.md"}),
+            ("apply_patch", {"command": f"*** Begin Patch\n*** Delete File: {feature}/spec.md\n*** End Patch\n"}),
+        ):
+            with self.subTest(tool=tool):
+                self.assert_denied(self.event("PreToolUse", tool_name=tool, tool_input=arguments), "speckit.specify")
+        new_spec = "specs/004-connector-sharepoint-host-tools/spec.md"
+        self.assertEqual(self.event("PreToolUse", tool_name="write", tool_input={"path": new_spec}), {})
+        self.write(new_spec, "# SharePoint host tools\n\n**Status**: Draft\n\n## Stories\n")
+        self.write(FEATURE_BINDING, '{"feature_directory":"specs/004-connector-sharepoint-host-tools"}')
+        self.assertEqual(self.event("PreToolUse", tool_name="edit", tool_input={"path": new_spec}), {})
+        self.assert_denied(self.event("PreToolUse", tool_name="edit", tool_input={"path": str(spec)}), feature)
+        self.assertEqual(spec.read_bytes(), before)
+
+    def test_completed_feature_amendment_is_limited_to_the_operator_selected_directory(self) -> None:
+        spec = self.write("specs/003-old/spec.md", "# Old\n\n**Status**: Completed\n")
+        other = self.write("specs/001-other/spec.md", "# Other\n\n**状态**：已完成\n")
+        for approved in (None, other.parent, Path("specs/003-old")):
+            self.assert_denied(self.event("PreToolUse", tool_name="edit", tool_input={"path": str(spec)},
+                                          amend_feature=approved), "SPECKIT_DELIVERY_AMEND_FEATURE")
+        self.assertEqual(self.event("PreToolUse", tool_name="edit", tool_input={"path": str(spec)},
+                                    amend_feature=spec.parent), {})
+        self.assert_denied(self.event("PreToolUse", tool_name="edit", tool_input={"path": str(other)},
+                                      amend_feature=spec.parent), "specs/001-other")
 
     def test_long_task_publication_reads_the_template_again(self) -> None:
         self.event("SessionStart", source="compact")

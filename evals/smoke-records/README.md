@@ -5,7 +5,7 @@ deterministic Workflow tests, and fake consumers do not fill this directory with
 a passing result.
 
 The scenario values `lightweight`, `bugfix`, `feature`, and `resume-repair` are
-stable record labels for the default `$sd` paths described in the
+stable record labels for the project and native command paths in the
 [live-host smoke protocol](../README.md#live-host-smoke-protocol): a bounded
 direct edit, official Bug Assess/Fix/Test, official Specify/Clarify/Plan/Tasks/
 Implement (optionally with standalone Ralph replacing Implement), and interrupted

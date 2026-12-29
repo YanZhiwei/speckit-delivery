@@ -1,21 +1,19 @@
 # Behavioral evaluations
 
 `evals.json` contains delivery scenarios and expected behavior, not a test runner
-or a claim that every scenario has been executed end to end. Active cases describe
-the current default `$sd` path: official Spec Kit Specify/Clarify/Plan/Tasks/
-Implement or Bug Assess/Fix/Test on demand, bounded direct edits, optional
-standalone Ralph over real native Tasks, explicit Decision ADRs, setup-only Init
-and Sync, and project-owned tests, hooks, CI, and PR/MR review. Optional Review,
+or a claim that every scenario has been executed end to end. Active cases cover
+native Spec Kit Feature and Bug commands, bounded direct edits, optional Ralph
+over native Tasks, Decision ADRs, Init and Sync, and project-owned checks and
+PR/MR review. Case 4 covers `/sd` compatibility help for a delivery request. Optional Review,
 Standards, Quality, Simplify, Docs Sync, Diagram, method adapters, and Skill
 routes appear only when explicitly requested or adopted by the project; they are
 not mandatory default gates.
 
 ## Case map
 
-- Cases 1–9 and 14–20 cover default delegation for new behavior, defects, small
-  direct edits, standalone Ralph execution, CodeGraph/source fallback, and
-  evidence-backed exploration without retired lanes, delivery runs, or approval
-  loops. Cases 1 and 38–39 also cover the Decision lifecycle and method-adapter
+- Cases 1–9 and 14–20 cover new behavior, defects, small direct edits, standalone
+  Ralph execution, command discovery, CodeGraph/source fallback, and
+  evidence-backed exploration. Cases 1 and 38–39 also cover the Decision lifecycle and method-adapter
   provenance, including exact resource hashes and explicit fallback.
 - Cases 10–13 cover explicit Diagram output and Review/Standards discipline for
   behavior-coupled tests, symptom masking, and verifying evidence instead of
@@ -60,6 +58,9 @@ not mandatory default gates.
   on resume.
 - Case 91 covers architecture-first outgoing Review and explicit interactive
   confirmation between layers.
+- Case 92 replays the analysis-to-implementation turn with a stale Feature
+  pointer. It checks new native Specify, the completed Feature write guard,
+  and the actual planning and pre-edit results.
 - Cases 68–72 cover Init and Sync governance: read-only drift detection,
   reviewed narrow repairs and idempotence, shared ownership/host/CI checks,
   equivalent documentation owners, conditional documentation, proposed versus
@@ -163,7 +164,7 @@ record the operator's actual choice where one occurs. Use the portable sequentia
 path unless isolated parallel execution has its own provider contract.
 
 Scenario tokens accepted by the smoke-record validator are stable record labels
-for the default `$sd` paths; they do not name installed custom workflows:
+for the following project and native command paths:
 
 | Scenario | Concrete change | Required observations |
 | --- | --- | --- |

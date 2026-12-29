@@ -7,7 +7,7 @@ existing workflow.
 | Component | Owns | Does not own |
 | --- | --- | --- |
 | Core Spec Kit | Official Specify, Clarify, Plan, Tasks, Implement, and Bug Assess/Fix/Test | ADR lifecycle, delivery evidence, custom workflow orchestration |
-| Default `$sd` delegation | Delegating the current host/session request to official Spec Kit or Bug commands, direct small bounded edits, ADR decisions, or Harness setup | Custom Feature/Bugfix/Lightweight workflows, lane routing, intermediate orchestration, extra reports or run state |
+| Delivery Route (`speckit.delivery.route`, alias `sd`) | Compatibility entry points with the same prompt for command discovery and explicit operations | Delivery execution, phase orchestration, or run state |
 | Workflow | Native phase order, gates, and resume for included workflows such as read-only Performance Audit | Semantic judgment hidden in prose, custom delivery orchestration |
 | Extension | One narrow command family and artifact contract | Whole delivery orchestration |
 | Bundle | Pinned component composition | Component implementation or host integration |
@@ -23,29 +23,23 @@ existing workflow.
 | Ralph | Optional Story execution replacing official Implement on real native tasks: Story checks and local commits | Planning, self-authorized closure, or a mandatory delivery step |
 | Diagram | One evidence-backed view per change, in Mermaid by default | Test evidence, review judgment, or installer behavior |
 
-The system separates the default delegation path from project-owned facts:
+Use native Spec Kit commands directly in the active host. Official Specify,
+Clarify when needed, Plan, Tasks, and Implement handle feature delivery. The
+optional Ralph extension can take over execution of the native task list for
+Story checks and local commits. The official Bug extension handles defects.
+Apply small bounded edits directly and use Decision for durable choices and
+Harness Init/Sync for project setup. The project's tests, hooks, Ruff,
+pre-commit, CI, and PR/MR provide verification and integration.
 
-```text
-Agent skills / $sd   Semantic work and delegation in the current host and session
-Spec Kit core        Official Specify/Clarify/Plan/Tasks/Implement and Bug Assess/Fix/Test
-Project system       Git history, tests, hooks, CI, and PR/MR own actual facts and outcome
-```
+For one transition, the canonical `speckit.delivery.route` and alias `sd` share
+one compatibility prompt. A delivery request receives the appropriate native
+command to invoke and stops before execution or writes. See [Delivery Route
+compatibility](extensions/delivery/README.md#delivery-route-compatibility).
 
-Default `$sd` delegates within the current host and session to official Specify,
-Clarify (when needed), Plan, Tasks, and Implement, or to official Bug Assess, Fix,
-and Test on demand. Small bounded edits are applied directly. On real native
-tasks, optional Ralph replaces Implement for Story checks and local commits.
-Durable decisions use the ADR lifecycle; Harness initialization and sync stay
-setup operations. Tests, hooks, Ruff, pre-commit, CI, and PR/MR remain
-project-owned. This distribution ships no custom Feature, Bugfix, or Lightweight
-workflow and no intermediate lane orchestrator; normal delivery creates no
-custom ready-for-PR artifact or mandated review report. Standalone Review,
-Quality, Standards, Simplify, Docs Sync, Diagram, method adapters, and Skill
-routes remain explicit opt-in capabilities, while the official Bug extension
-and read-only Performance Audit workflow remain included. This distribution has
-no Delivery Runtime; older Runtime or custom Workflow runs are not migrated, and
-leftover installed custom workflows can be retired manually without deleting
-existing artifacts.
+Standalone Review, Quality, Standards, Simplify, Docs Sync, Diagram, method
+adapters, and Skill routes are explicit opt-in capabilities. The Bundle includes
+the official Bug extension and standalone read-only Performance Audit workflow.
+Retire leftover custom workflows manually and keep their artifacts for reference.
 
 Harness Init/Sync and project-governance templates are decoupled from the
 optional Quality and Docs Sync extensions. Delivery packages the project
@@ -59,6 +53,11 @@ managed documents reconcile idempotently. Docs Sync continues to own authored
 documentation, the README structure guard, package docs, and projections;
 Quality owns profiles.
 
+The host Harness denies edits to completed Feature planning files under `specs/`
+even when the active pointer selects that Feature. See the human-controlled
+exception for an exact Feature directory in the
+[host Harness hook guide](extensions/delivery/harness/README.md).
+
 ## Decision and closure lifecycle
 
 ```text
@@ -70,9 +69,9 @@ An ADR is thematic and durable; a Spec is feature-scoped; a Constitution is
 cross-feature governance. Accepted ADRs must stand alone without ignored Spec
 files, task identifiers, review rounds, or conversation history.
 
-For new behavior, `$sd` delegates to official Core Spec Kit Specify, Clarify when
-material ambiguity requires it, Plan, Tasks, and Implement. The enabled Decision
-`before_plan` hook returns applicable ADRs and constraints to native Plan in the
+For new behavior, invoke official Specify, Clarify when material ambiguity
+requires it, Plan, Tasks, and Implement. The enabled Decision `before_plan` hook
+returns applicable ADRs and constraints to native Plan in the
 current session. Plan records the relevant references for Tasks and implementation.
 After Plan, Decision's read-only `after_plan` hook briefly flags a material
 long-term decision that appears unrecorded or replaced without creating,
@@ -83,8 +82,8 @@ project ADR lifecycle. Optional Ralph replaces Implement on native Tasks and
 executes Story checks with authorized local commits. Project tests, hooks, CI,
 and PR/MR verify and integrate the change.
 
-For defects, `$sd` delegates to official Bug Assess, Fix, and Test on demand;
-official `.specify/bugs/<slug>/` reports remain owned by the Bug extension.
+For defects, run official Bug Assess, Fix, and Test as needed. The Bug extension
+owns reports under `.specify/bugs/<slug>/`.
 Under the default `ephemeral` policy those reports stay local during work, are
 not deleted automatically, and are not required in the PR/MR. Routine defects do
 not require Feature artifacts. The enabled Decision `before_bug_fix` hook reuses
@@ -131,9 +130,9 @@ Review, and merge outcome. No separate archive phase, custom ready-for-PR report
 or Docs Sync dispatch is required in normal delivery. Package README remains
 available as an explicit Docs Sync capability when requested.
 
-Normal `$sd` delivery creates no SD `delivery_run` or scratch record. Old
-`.specify/delivery/<run>/` artifacts from earlier custom workflows remain
-untouched on disk and are neither migrated nor deleted automatically.
+Existing `.specify/delivery/<run>/` artifacts from earlier custom workflows
+remain on disk for reference. Resume the work through the applicable native
+command using the retained native artifacts.
 
 Quality and mechanical checks belong to project hooks, Ruff, pre-commit, and CI;
 actual executed checks are evidence, and a written claim or successful shell exit

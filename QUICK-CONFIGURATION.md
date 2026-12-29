@@ -13,9 +13,8 @@ the project.
 ## Guided bootstrap
 
 Both new and initialized Spec Kit projects can install SD with the guided
-bootstrap. `specify init` installs Core Spec Kit; the `speckit-delivery` Bundle
-is still required for the SD entry. The optional `$sd` facade skill does not
-install the Bundle. The bootstrap checks
+bootstrap. `specify init` installs Core Spec Kit. The `speckit-delivery` Bundle
+adds Delivery, Decision, and the other packaged components. The bootstrap checks
 `uv` and `specify`; when either is missing or too old, it prints the install
 command and runs it only after an explicit `y`. It then initializes the project
 from the existing integration or an explicit argument, adds the version-pinned
@@ -106,7 +105,7 @@ executable = '~/.local/share/specify-uv/tools/specify-cli/Scripts/python.exe'
 - Executable selection uses command-line arguments, then `SPECKIT_DELIVERY_POWERSHELL` / `SPECKIT_DELIVERY_UV` / `SPECKIT_DELIVERY_SPECIFY` / `SPECKIT_DELIVERY_PYTHON`, then TOML, then discovery. `UV_TOOL_DIR` and `UV_TOOL_BIN_DIR` override the corresponding TOML settings. Bootstrap passes those directories to its child processes. Each project owns its own `.venv`.
 - `powershell.executable` selects the shell checked by doctor and used for the Windows uv installer. The `.ps1` launcher runs in the shell used to start it. A launcher needs Python before it can read TOML. If neither Python nor uv is on `PATH`, use `-Uv` / `--uv` or `SPECKIT_DELIVERY_UV` to find an existing uv.
 - Doctor probes current tool versions. `-SaveEnvironment` / `--save-environment` writes the report to `cache/environment.json` next to the selected config file for later inspection or comparison.
-- The validated `python.executable` is reported under `checks.runtime_python`. Pass that path as `runtime_python` when invoking a Workflow directly, quoting paths with spaces for the Workflow's execution shell. `$sd` continues to use the host's installed entry.
+- The validated `python.executable` is reported under `checks.runtime_python`. Pass that path as `runtime_python` when invoking a Workflow directly, quoting paths with spaces for the Workflow's execution shell.
 
 ```powershell
 pwsh -NoProfile -File .\scripts\bootstrap-sd.ps1 -Doctor -Json -SaveEnvironment
@@ -236,7 +235,7 @@ SD repository root. The bootstrap confirms changes to the three pinned catalogs
 and updates the installed Bundle. To update manually from the target project root:
 
 ```powershell
-$base = 'https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.13.4/catalogs'
+$base = 'https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.13.5/catalogs'
 specify extension catalog remove speckit-delivery
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
 specify workflow catalog remove 0
@@ -261,9 +260,9 @@ A single-host project can verify the updated entry directly.
 
 Run `specify integration status` to check rendered host files. Verify the Bundle version, project
 configuration, core customizations, and the SD help entry in each host you use.
-Start a fresh host session to load the refreshed route. To resume an existing
-Feature, use its bound Spec, Plan, and Tasks in the original worktree and start
-at the earliest unverified native stage. See [project governance](#2-initialize-project-governance)
+Start a fresh host session to load the refreshed compatibility entry. To resume
+an existing Feature, use its bound Spec, Plan, and Tasks in the original
+worktree and start at the earliest unverified native stage. See [project governance](#2-initialize-project-governance)
 for reconciliation of existing rules.
 
 Updating the Bundle installs the optional Harness adapters under
@@ -277,17 +276,15 @@ If `specify workflow list` still shows `feature-delivery`, `bugfix-delivery`, or
 for each leftover you want to retire. Keep its existing run files and native
 artifacts if you need the history.
 
-## 1.1 Default delegation, Performance Audit, and ADR inventory
+## 1.1 Native delivery, Performance Audit, and ADR inventory
 
-Default `$sd` delivery runs no custom SD Workflow and creates no SD Workflow state,
-`delivery_run`, or Review report. In the current host and session it delegates to
-official Specify → Clarify (when needed) → Plan → Tasks → Implement or official
-Bug Assess → Fix → Test on demand, and applies small bounded edits directly.
-Under the default `ephemeral` policy, official Bug reports remain local during
-work and are not deleted automatically. Optional Ralph can replace Implement on
-real native tasks with Story checks and local commits; Harness init/sync stay
-setup operations. Tests, hooks, Ruff, pre-commit, CI, and PR/MR remain
-project-owned.
+Run official Specify → Clarify (when needed) → Plan → Tasks → Implement for
+features and official Bug Assess → Fix → Test as needed for defects. Apply small
+bounded edits directly. Under the default `ephemeral` policy, official Bug
+reports stay local during work. Optional Ralph can run native tasks with Story
+checks and local commits. Use Harness Init/Sync for project governance. The
+project's tests, hooks, Ruff, pre-commit, CI, and PR/MR verify and integrate
+changes.
 
 The included Performance Audit workflow is standalone and read-only. For
 automated direct calls, use the installed non-interactive launcher:
@@ -562,20 +559,18 @@ Validate one real small change in this order:
 ```text
 1. specify extension list / specify workflow list
 2. speckit.delivery.init (or sync mode=check) for project governance
-3. Use /sd in the current host/session for official Specify/Clarify/Plan/Tasks/Implement,
-   official Bug Assess/Fix/Test on demand, or a direct small bounded edit
+3. Run official Specify/Clarify/Plan/Tasks/Implement or official Bug Assess/Fix/Test
+   directly in the active host as applicable, or make a small bounded edit directly
 4. Run affected project checks and normal project hooks
 5. Publish the change through the project's existing PR/MR flow and CI
 ```
 
-The router alias is installed automatically: use `/sd <request>` in OpenCode,
-`$speckit-sd <request>` in Codex Skills mode, or `/speckit-sd <request>` in Claude
-Code; full entries and the optional exact `$sd` facade are documented in
-[host entry points](skills/README.md). Optional Ralph can replace Implement on real
-native tasks with Story checks and local commits. Standalone Review, Quality,
-Standards, Simplify, Docs Sync, and Diagram remain explicit opt-in capabilities.
-Normal delivery requires no extra SD workflow, report, or ready-for-PR artifact;
-tests, hooks, CI, and PR/MR stay project-owned.
+During the transition, use `sd help` to find commands. A delivery request sent
+to the compatibility entry returns the next native command and stops before
+starting work. See [host command spellings](README.en.md#compatibility-and-limits).
+Optional Ralph can run native tasks with Story checks and local commits. Invoke
+standalone Review, Quality, Standards, Simplify, Docs Sync, and Diagram when the
+project adopts them. Tests, hooks, CI, and PR/MR stay project-owned.
 
 ## 7. New-project checklist
 

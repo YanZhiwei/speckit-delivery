@@ -1,6 +1,9 @@
 # Spec Kit Delivery Bundle
 
-Installs the official Spec Kit `bug` extension plus the Spec Kit Delivery extensions and the read-only Performance Audit workflow. Default `/sd` delegates to official Spec Kit commands in the current host and session; the bundle no longer installs custom Feature, Bugfix, or Lightweight workflows.
+Installs the official Spec Kit `bug` extension, the Spec Kit Delivery extensions,
+and the standalone read-only Performance Audit workflow. Run official Spec Kit
+commands directly for delivery. The `speckit.delivery.route` and `sd`
+compatibility entries help you find commands and run explicit Delivery utilities.
 
 Before release installation, add the versioned Extension and Workflow catalogs documented in the repository README. The bundle intentionally declares no integration and inherits the integration initialized in the target project.
 
