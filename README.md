@@ -54,7 +54,7 @@ Spec Kit 的通用命令能够直接开始工作。放进一个有历史代码�
 接入新仓库时，可以直接把下面这段发给当前仓库的编码 Agent，由它完成安装、Harness 初始化与 PR 模板设置；需要逐步手动控制时，再按下面的步骤执行。
 
 ```text
-请为当前仓库接入 Spec Kit Delivery（SD）：从 https://github.com/YanZhiwei/speckit-delivery/releases/tag/v0.13.5 安装 SD，并按当前宿主完成接入；已有 Spec Kit 或 SD 组件时复用现状，不重复初始化。
+请为当前仓库接入 Spec Kit Delivery（SD）：从 https://github.com/YanZhiwei/speckit-delivery/releases/tag/v0.13.6 安装 SD，并按当前宿主完成接入；已有 Spec Kit 或 SD 组件时复用现状，不重复初始化。
 先结合仓库现状（语言与目录、现有规则与文档、构建/测试/lint/类型检查命令、Git hooks、CI 与 PR 流程），用 SD 模板初始化并校准 SDD Harness：补齐 AGENTS.md、项目宪法、ADR 索引、架构与开发文档、共享 Git 规则和宿主入口，并把现有测试、检查、hooks 与 CI 对接到项目配置中，达到长期产品开发所需的工程治理与验证水平。
 保留已有约定和路径，缺失项如实标明，不要编造命令。
 PR 模板使用 SD 打包的 PR 模板：若仓库已有 PR 模板，先提示并确认是否更新替换，不直接覆盖，拒绝则保留现有模板；没有时直接设为仓库 PR 模板。
@@ -88,7 +88,7 @@ specify extension add bug
 也可以安装按发布版本固定的完整 Bundle：
 
 ```bash
-base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.13.5/catalogs
+base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.13.6/catalogs
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
 specify workflow catalog add "$base/workflows.json" --name speckit-delivery
 specify bundle catalog add "$base/bundles.json" --id speckit-delivery --policy install-allowed

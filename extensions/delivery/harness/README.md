@@ -44,6 +44,11 @@ the project's Harness owner through the usual Init or Sync review.
 
 ## Behavior at the action boundary
 
+Use the project's web review interface for the
+[ADR approval process](../../../LIFECYCLE.md#adr-approval-in-a-prmr). The PR
+template check below applies to supported shell calls in hosts that have adopted
+these hooks.
+
 - Context is rebuilt from the current Git root, branch, HEAD, working changes,
   project entry points, and an exact native Feature binding when present. The
   helper prints paths and live facts without copying project documents or

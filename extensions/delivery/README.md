@@ -21,6 +21,7 @@ extension commands through the active host.
 | `speckit.delivery.init` | Set up missing project rules, Constitution, Harness, native project checks, and shared Git rules from verified project facts; optional extension settings only when adopted. |
 | `speckit.delivery.sync` | Reconcile existing governance, host entries, native checks, and adopted optional extension settings. |
 | `speckit.delivery.audit` | Measure CI and workflow bottlenecks without changing the project. |
+| `speckit.delivery.pr-preflight` | Check the outgoing candidate against Accepted ADRs, check ADR record changes, and report unresolved proposals for the PR/MR template. |
 | `speckit.delivery.pr-status` | Read the head, checks, review threads, merge status and blockers for an explicit GitHub PR. |
 | `speckit.delivery.method` | Apply an explicitly configured design, diagnosis, or review method inside its owning phase. |
 | `speckit.delivery.skill` | Run a pinned external Skill within a named implementation or verification scope. |
@@ -33,8 +34,8 @@ For one transition, `speckit.delivery.route` and its alias `sd` share the same
 spelling](../../README.en.md#compatibility-and-limits).
 
 The compatibility entry retains the explicit `help`, `init`, `sync`, `sync adr`,
-`audit`, `status`, `resume`, and `pr` operations. Use `help` to find available
-commands. For a free-form `<request>`, the entry points to the applicable native
+`audit`, `status`, `resume`, `pr-preflight`, and `pr` operations. Use `help` to find
+available commands. For a free-form `<request>`, the entry points to the applicable native
 command or project guidance and stops before running any command or writing
 project files.
 
@@ -170,8 +171,8 @@ Before cleaning up local reports, translate any actual impacted ADR explanation
 or decision through the existing [Decision](../decision/README.md) lifecycle and
 project decision authority; proposals and acceptance are not automatic. Upgrade
 preserves project-owned settings. Native planning artifacts, Git commits and
-actual check results remain with their existing owners. See the
-[artifact lifecycle](../../LIFECYCLE.md).
+actual check results remain with their existing owners. The artifact lifecycle
+explains [ADR approval in the project's PR/MR review interface](../../LIFECYCLE.md#adr-approval-in-a-prmr).
 
 ### Sync ADR status
 

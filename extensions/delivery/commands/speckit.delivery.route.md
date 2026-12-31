@@ -50,5 +50,8 @@ Execute only the named operation when the input matches one of these forms.
   a gate on the user's behalf. For retired `feature-delivery`, `bugfix-delivery`,
   and `lightweight-delivery` runs, report their retained artifacts and the
   applicable native entry. Stop without resuming the retired run.
+- `pr-preflight base=<local-ref-or-sha> [plan=<path>|assessment=<path>]` invokes
+  `speckit.delivery.pr-preflight` for ADR consistency and outstanding proposals
+  before drafting the PR/MR body.
 - `pr <number|GitHub URL>` invokes the read-only `speckit.delivery.pr-status`
   with the explicit PR and reports observed remote facts.

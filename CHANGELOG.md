@@ -6,6 +6,21 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 Changes for the next release will be recorded here.
 
+## [0.13.6] - 2026-12-31
+
+### Added
+
+- `speckit.delivery.pr-preflight` checks outgoing changes against Accepted ADRs, covers ADR record and index changes, and surfaces unresolved proposals in the PR/MR template. It uses local Git and supports opening or updating the PR/MR in the browser.
+
+### Changed
+
+- The repository and Delivery PR/MR templates record proposed ADR state changes separately from confirmation evidence. The lifecycle flow documents how a named decision owner confirms a transition in the project's review interface, then `speckit.decision.finalize` records the disposition before a final check.
+
+### Upgrade notes
+
+- Update the pinned Catalog URLs to `v0.13.6` and run `specify bundle update speckit-delivery`. In multi-host projects, refresh each installed host with `specify integration use <host>`, leaving the original default host until last.
+- New and changed projects can use `speckit.delivery.pr-preflight` before drafting a PR/MR. Existing projects keep their own PR/MR template; update it to adopt the provided ADR handoff fields. Existing ADR records and Decision behavior are unchanged.
+
 ## [0.13.5] - 2026-12-29
 
 ### Changed
