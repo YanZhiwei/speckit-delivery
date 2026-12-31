@@ -124,6 +124,40 @@ and provider or repository facts own the actual outcome.
 Installation, upgrade, bootstrap, and manual governance actions are operational
 one-offs, not delivery runs.
 
+## ADR approval in a PR/MR
+
+Use the project's PR/MR template and review interface. On GitHub, open or edit
+the PR and request review in the browser. The same flow works in a project's
+MR review interface. Git and the installed Decision commands handle the local
+steps.
+
+1. **Prepare the review.** Before drafting the PR/MR body, run
+   `speckit.delivery.pr-preflight base=<local-ref-or-sha>` with the verified
+   target, for example `base=origin/main`. Preflight invokes
+   `speckit.decision.check` for ADR or index changes and for any outgoing diff
+   with a tracked Accepted ADR, including implementation-only changes. It
+   also surfaces unresolved ADR suggestions from the verified Plan or Bug
+   Assessment. Pass `plan=<path>` or `assessment=<path>` when supplying that
+   artifact explicitly. Record the checked commit, actual result, and any
+   unresolved suggestions in the template's ADR section. For state changes,
+   link the ADRs and name the authorized owner and current and requested states.
+   While approval is pending, keep new proposals `Proposed` and existing records
+   at their current status. For an explanation-only edit, record that the status
+   stays the same.
+2. **Confirm the disposition.** Ask the authorized decision owner to identify
+   the ADRs and explicitly confirm the requested status changes in the review.
+   Capture the approver, date, and link to that review. If the owner already
+   confirmed the disposition in a durable project record, cite that record
+   and finalize before opening the PR/MR once the implementation evidence
+   supports it. Decision authority comes from the named owner's explicit
+   confirmation of the requested transition.
+3. **Finalize and recheck.** With recorded confirmation and review evidence
+   for the implementation at `HEAD`, run `speckit.decision.finalize`. Commit the
+   ADR changes, including any affected index and supersession links. Rerun
+   preflight on the resulting candidate `HEAD` before opening the PR/MR or
+   pushing an update to it. Record the approval evidence and check result in
+   the same PR/MR. If the decision changes materially, obtain fresh confirmation.
+
 ## Review and repair records
 
 The [Reviewer contract](extensions/review/templates/reviewer.md) owns finding and

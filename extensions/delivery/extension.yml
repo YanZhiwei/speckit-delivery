@@ -3,7 +3,7 @@ schema_version: "1.0"
 extension:
   id: delivery
   name: Spec Kit Delivery Core
-  version: "0.13.5"
+  version: "0.13.6"
   description: "Discover native Spec Kit commands, initialize and maintain project Harness rules, and expose optional delivery tools."
   category: process
   effect: read-write
@@ -39,6 +39,9 @@ provides:
     - name: speckit.delivery.pr-status
       file: commands/speckit.delivery.pr-status.md
       description: "Read the current GitHub pull-request state, checks, review threads, and blockers without remote mutation."
+    - name: speckit.delivery.pr-preflight
+      file: commands/speckit.delivery.pr-preflight.md
+      description: "Check the outgoing candidate against ADRs and surface outstanding proposals before drafting a PR or MR."
     - name: speckit.delivery.tasks-check
       file: commands/speckit.delivery.tasks-check.md
       description: "Flag material acceptance and design coverage gaps in native Tasks."

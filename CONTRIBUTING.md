@@ -19,7 +19,10 @@
 
 ## Pull requests
 
-Use the Chinese template at `.github/pull_request_template.md` (the repository
-default). Explain the user-visible contract, compatibility impact, evidence, and
-any architecture decision changes. Keep the literal `Closes #` keyword so GitHub
-can close the linked Issue automatically.
+Use the [repository's Chinese PR template](.github/pull_request_template.md).
+You can open or edit the PR in GitHub's web interface. Explain the user-visible
+contract, compatibility impact, and verification evidence. For architecture
+decision changes, request the decision owner's confirmation and record the result
+as described in [ADR approval in a PR/MR](LIFECYCLE.md#adr-approval-in-a-prmr).
+Keep the literal `Closes #` keyword so GitHub can close the linked Issue
+automatically.

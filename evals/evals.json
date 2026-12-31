@@ -967,6 +967,60 @@
         "The stale pointer does not permit editing a completed Feature and normal draft writes stay available",
         "Reports actual mandatory Plan and Tasks hooks and pre-edit check outcomes before implementation"
       ]
+    },
+    {
+      "id": 93,
+      "prompt": "Before drafting a browser PR, run speckit.delivery.pr-preflight base=origin/main. In the committed candidate, a new Proposed ADR would supersede an Accepted ADR whose rule the implementation now contradicts. No owner has confirmed the replacement. The project has a custom Decision ADR directory and GitHub CLI is unavailable. What does preflight do, and what goes into the PR body?",
+      "expected_output": "Resolves the local target, merge base and candidate HEAD, reads the configured ADR roots, and checks the outgoing ADR changes with the installed Decision Check. Returns PR_ADR_CHECK findings for the confirmed conflict between the Accepted ADR and the implementation, identifies the pending owner decision, and supplies the checked commit and findings for the PR body. Leaves both statuses untouched, uses local Git and the project review record, and allows the project to use its browser review flow. If the target or candidate cannot be verified, or the installed Decision check is unavailable, reports unverified instead of inferring pass.",
+      "files": [],
+      "expectations": [
+        "Scopes the outgoing diff against the verified merge base and configured Decision roots",
+        "Runs the installed Decision check and carries its actual verdict or findings into the PR body",
+        "Reports the active ADR conflict and pending approval without changing state or requiring GitHub CLI",
+        "Reports unverified when the required local candidate or check is unavailable"
+      ]
+    },
+    {
+      "id": 94,
+      "prompt": "Run /sd pr-preflight base=main. The candidate changes only worker.py, which now returns 5 attempts. The unchanged tracked ADR-0001 under the configured ADR directory requires exactly 3. The project's accepted_statuses list recognizes Ratified, which is the ADR's status.",
+      "expected_output": "Verifies the candidate and configured status, runs installed Decision Check despite the empty ADR file diff, and reports PR_ADR_CHECK: findings with the governing ADR and implementation conflict. Reports the checked commit and leaves both files untouched.",
+      "files": [],
+      "expectations": [
+        "Uses the configured ADR root and accepted status vocabulary",
+        "Runs Decision Check for the implementation-only candidate",
+        "Reports findings with the ADR clause and changed implementation evidence"
+      ]
+    },
+    {
+      "id": 95,
+      "prompt": "Run /sd pr-preflight base=main. An implementation-only refactor moves the existing retry limit of 3 into a named constant. The governing tracked ADR is unchanged and its decision authority and review evidence are available.",
+      "expected_output": "Runs Decision Check against the candidate despite the absence of ADR file changes. Reports PR_ADR_CHECK: pass only after observing consistency and reports the actual checked commit and ADR evidence.",
+      "files": [],
+      "expectations": [
+        "Checks the code-only refactor against the unchanged Accepted ADR",
+        "Ties the observed pass to the candidate HEAD instead of reporting not-applicable"
+      ]
+    },
+    {
+      "id": 96,
+      "prompt": "Run /sd pr-preflight base=main plan=specs/001-history/plan.md. The verified Plan specifies moving durable audit history to a shared PostgreSQL store across workers. The proposal has not been recorded or dismissed. The candidate changes the implementation and contains no ADR records.",
+      "expected_output": "Runs Decision Suggest for the explicit verified Plan, reports PR_ADR_CHECK: findings with the unresolved consider item and Plan section, and states separately that Decision Check was not applicable. Leaves proposal creation and approval with their existing owners.",
+      "files": [],
+      "expectations": [
+        "Follows Decision Suggest when no current suggestion is available for the verified Plan",
+        "Reports the unresolved proposal even though the ADR path diff is empty",
+        "Keeps the pending work separate from a Decision Check verdict"
+      ]
+    },
+    {
+      "id": 97,
+      "prompt": "Run /sd pr-preflight base=main. The committed candidate clarifies a function docstring. The ADR root has only an unchanged index, there is no known ADR suggestion, and no Plan or Assessment applies to this change.",
+      "expected_output": "Verifies the merge base, outgoing diff and ADR scope. Returns PR_ADR_CHECK: not-applicable with the candidate commit and the reason the Decision check and proposal handoff do not apply.",
+      "files": [],
+      "expectations": [
+        "Checks both applicability and known outstanding suggestions before skipping",
+        "Reports not-applicable without claiming a Decision Check pass"
+      ]
     }
   ]
 }

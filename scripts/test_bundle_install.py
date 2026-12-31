@@ -241,6 +241,7 @@ def check_delivery_install(
             "commands/speckit.delivery.sync.md",
             "commands/speckit.delivery.route.md",
             "commands/speckit.delivery.method.md",
+            "commands/speckit.delivery.pr-preflight.md",
             "commands/speckit.delivery.pr-status.md",
             "commands/speckit.delivery.audit.md",
             "commands/speckit.delivery.skill.md",
@@ -372,6 +373,10 @@ def check_delivery_install(
         ("speckit.delivery.skill", "only owner that may create or change"),
         ("speckit.delivery.audit", "SD_AUDIT_NEXT"),
         ("speckit.delivery.pr-status", "PR_STATUS:"),
+        ("speckit.delivery.pr-preflight", "PR_ADR_CHECK:"),
+        ("speckit.delivery.pr-preflight", "speckit.decision.check"),
+        ("speckit.delivery.pr-preflight", "accepted_statuses"),
+        ("speckit.delivery.pr-preflight", "speckit.decision.suggest"),
         ("speckit.docs-sync.package-readme", "PACKAGE_README_VERDICT"),
         ("speckit.docs-sync.package-readme", "README_STRUCTURE"),
         ("speckit.docs-sync.package-readme", "READER_COVERAGE:"),
@@ -543,6 +548,7 @@ def check_router_entry(project: Path, integration: str) -> tuple[Path, Path | No
         "speckit.delivery.init", "speckit.delivery.sync", "speckit.delivery.audit",
         ".specify/extensions/delivery/scripts/delivery_check.py sync-adr --json",
         "specify workflow status", "specify workflow resume", "speckit.delivery.pr-status",
+        "speckit.delivery.pr-preflight",
     )
     prompt = " ".join(router_text.split())
     for marker in markers:

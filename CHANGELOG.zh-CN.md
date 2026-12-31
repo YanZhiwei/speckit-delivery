@@ -7,6 +7,21 @@
 
 下一版本的变化将在这里记录。
 
+## [0.13.6] - 2026-12-31
+
+### 新增
+
+- `speckit.delivery.pr-preflight` 检查待提交改动是否符合现有 Accepted ADR，同时覆盖 ADR 及索引改动，并在 PR/MR 模板列出未处理的提案。预检使用本地 Git，支持在网页上创建或更新 PR/MR。
+
+### 变更
+
+- 仓库和 Delivery 的 PR/MR 模板分别记录拟变更的 ADR 状态与确认证据。流程文档说明指定决策负责人如何在项目评审界面确认状态变更，再由 `speckit.decision.finalize` 记录处置结果并进行最终检查。
+
+### 升级说明
+
+- 将固定版本 Catalog URL 更新到 `v0.13.6`，运行 `specify bundle update speckit-delivery`。多宿主项目用 `specify integration use <host>` 依次刷新各入口，最后恢复原默认宿主。
+- 新项目和需要更新的项目可以在起草 PR/MR 前使用 `speckit.delivery.pr-preflight`。已有项目保留自己的 PR/MR 模板，可按需更新为提供的 ADR 交接字段。现有 ADR 记录和 Decision 行为不变。
+
 ## [0.13.5] - 2026-12-29
 
 ### 变更

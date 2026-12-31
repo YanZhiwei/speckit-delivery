@@ -845,6 +845,7 @@ def validate(root: Path, expected_version: str | None = None) -> list[str]:
                     "specify workflow resume",
                     "Stop without resuming the retired run",
                     "speckit.delivery.pr-status",
+                    "speckit.delivery.pr-preflight",
                 ):
                     if needle not in route_text:
                         errors.append(f"{route_command}: missing {needle!r} help contract")

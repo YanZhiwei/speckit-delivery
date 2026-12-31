@@ -61,6 +61,9 @@ not mandatory default gates.
 - Case 92 replays the analysis-to-implementation turn with a stale Feature
   pointer. It checks new native Specify, the completed Feature write guard,
   and the actual planning and pre-edit results.
+- Cases 93–97 cover PR ADR preflight for a pending supersession, code-only
+  conflicts and compliant refactors, unrecorded suggestions in a verified Plan,
+  and the case with no applicable check or pending suggestion.
 - Cases 68–72 cover Init and Sync governance: read-only drift detection,
   reviewed narrow repairs and idempotence, shared ownership/host/CI checks,
   equivalent documentation owners, conditional documentation, proposed versus
