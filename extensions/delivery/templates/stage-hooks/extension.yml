@@ -15,23 +15,9 @@ provides:
     - name: speckit.project-stage-skills.architecture-design
       file: commands/architecture-design.md
       description: "Offer a Skill for a design decision in the active Spec."
-    - name: speckit.project-stage-skills.development-start
-      file: commands/development-start.md
-      description: "Resolve Skills when a bounded Story or fix starts development."
-    - name: speckit.project-stage-skills.ready-for-review
-      file: commands/ready-for-review.md
-      description: "Resolve Skills for a completed, verified review candidate."
 
 hooks:
   before_plan:
     command: speckit.project-stage-skills.architecture-design
     optional: false
     description: "Check whether the current Spec needs architecture design guidance."
-  before_implement:
-    command: speckit.project-stage-skills.development-start
-    optional: false
-    description: "Check whether the current work has reached development start."
-  after_implement:
-    command: speckit.project-stage-skills.ready-for-review
-    optional: false
-    description: "Check whether the current work is ready for review."

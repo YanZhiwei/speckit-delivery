@@ -5,23 +5,8 @@ artifact_policy: ephemeral
 issue_tracker: github
 context_files: [AGENTS.md]
 adr_directories: [docs/decisions]
-docs_sync: auto
-# Optional methods inside existing phases. Builtin requires no external skills or
-# extra model round. Explicit skill providers use reviewed local resources only.
-method_adapters:
-  design: {provider: builtin}
-  diagnose: {provider: builtin}
-  review: {provider: builtin}
-# Native owners are the default. Optional external bindings use skill-routes.opt-in.yml.
-skill_routes:
-  implement:
-    provider: builtin
-  test:
-    provider: builtin
-  simplify:
-    provider: builtin
-  observe:
-    provider: builtin
+# Optional Skill profiles belong in the project-owned .specify/skill-config.yml.
+# Docs Sync policies belong in docs-sync-config.yml only when that extension is adopted.
 # Optional project-relative or absolute path. Leave null to use the repository's
 # existing pull-request template.
 pull_request_template: null

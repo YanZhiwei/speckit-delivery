@@ -79,7 +79,7 @@ python scripts/test_project_sync.py
 uv run --with pyyaml python scripts/test_delivery_harness.py
 python scripts/test_delivery_check.py
 python scripts/test_delivery_pr_status.py
-python scripts/test_quality_profile_contract.py
+uv run --with pyyaml python scripts/test_quality_profile_contract.py
 python scripts/test_smoke_records.py
 python scripts/test_public_release.py
 python scripts/test_bundle_install.py --integration all
@@ -97,16 +97,25 @@ Bundle's minimum. Individual extension commands remain installable on
 in a second clean project. A release is ready only when catalogs, manifests,
 workflow requirements, packaged roots, README commands, and versions agree.
 
-The local Bundle test also checks that Review/Plan, method-adapter, delivery-check, and native workflow resources survive packaging/installation, the active host renders the commands, and all installed workflows match source.
-It verifies that the canonical `speckit.delivery.route` prompt directs
-free-form requests to native commands and instructs the agent to stop before
-execution or writes. On hosts that render aliases, it checks that `sd` shares
+The local Bundle test checks that Review/Plan, Skill profiles, delivery-check,
+and native workflow resources survive packaging and installation. It verifies
+that hosts render the unified Skill command and the Delivery checkpoint commands
+and that installed workflows match source. The OpenCode probe also exercises
+installed profile selection, local resource digests, and the optional project
+`before_plan` hook without a model.
+It verifies that the canonical `speckit.delivery.route` prompt keeps free-form
+requests read-only, gates explicit `start` and `continue` stage entry on verified
+scope, the earliest applicable stage, and prerequisites, and instructs the agent
+to stop or return side-effect-free before execution or writes for invalid input
+or wrong stages. On hosts that render aliases, it checks that `sd` shares
 the canonical help body, native argument input, and registry owner. Clean
 installs verify that Decision registers automatic
 `before_plan`, `before_bug_fix`, and `after_plan` hooks and that Delivery
-registers the automatic `after_tasks` hook; they also verify that the upstream
-Plan, Tasks, and Bug commands and the Decision Context, Decision Suggest, and
-Delivery tasks-check entries are available. All hosts check entry
+registers the automatic `after_specify`, `after_clarify`, `after_tasks`,
+`before_implement`, and `after_implement` hooks; they also verify that the
+upstream Plan, Tasks, and Bug commands and the Decision Context, Decision
+Suggest, and Delivery clarify-check, tasks-check, implement-check, and
+review-ready entries are available. All hosts check entry
 restoration/removal and configuration preservation.
 Distribution validation also enforces the Harness/governance boundary: the
 governance templates live under `extensions/delivery/templates/project-docs/`,
@@ -156,6 +165,21 @@ inventory and synchronization reporting (`sync-adr`), writes no state, tickets,
 approvals, or caches, and makes no semantic judgment. `scripts/test_delivery_check.py`
 uses temporary Git projects to check the read-only ADR inventory contract.
 These deterministic contract probes are not live model or semantic-quality validation.
+
+The packaged read-only `hook_check.py` helper requires Python 3.11 or later and
+PyYAML (or `uv run --no-project --script`) when run from the target project
+root. It compares rendered per-host known SD commands and critical hook handlers
+with installed source, verifies upstream native Hook declaration and dispatch,
+and checks required hook registration, enabled and mandatory status, and
+executable condition in `.specify/extensions.yml`. It checks Delivery and
+installed, enabled Decision; the official Bug hook is not applicable when Bug is
+disabled or absent. It reports `status: verified|blocked` and always
+`execution: unverified`, makes no edits or model calls, and leaves unrelated or
+custom Git Hooks, CI, host adapters, and opt-in Skill hooks unchanged. Bootstrap
+invokes it automatically after install, update, and multi-host refresh; legacy
+pinned packages without the helper report hook-check wiring as `unverified`
+while previous behavior remains. `speckit.delivery.sync mode=check target=harness`
+reads the same report and links findings without making files.
 
 `scripts/validate_smoke_record.py` owns the recorded live-host Smoke format.
 `not-executed` is a valid explicit state for a host/scenario that has not run,

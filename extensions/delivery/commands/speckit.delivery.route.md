@@ -1,35 +1,53 @@
 ---
-description: "Find native Spec Kit commands and run explicit Delivery utilities"
+description: "Find the native delivery entry or run one explicitly selected stage"
 ---
 
-# Spec Kit Delivery Help
+# Spec Kit Delivery Entry
 
 ```text
 $ARGUMENTS
 ```
 
-`sd` and `speckit.delivery.route` are compatibility entry points for help and
-the explicit operations below. Read the active host's rendered command or
-Skill entries when reporting an invocation. Report a missing entry by name.
+`sd` and `speckit.delivery.route` share the same entry. Show actual rendered
+command or Skill names for the active host. Report a missing entry by name.
 
-## Help and migration
+## Choose a native stage
 
-For empty input or `help`, list the available entries and the current project
-context. For a free-form request, explain that SD no longer starts delivery,
-show the applicable native entry with the request or known artifact path, and
-stop without invoking it or changing project files. Use the project's
-instructions to identify the appropriate command. A current Feature pointer
-is only a lookup aid. If the Feature is uncertain, do not pick one.
+For empty input or `help`, show the available forms and current project context.
+For a free-form request, show the applicable native entry with the request or
+known artifact path. Then stop without invoking it or changing project files.
+A current Feature pointer is only a lookup aid. If the verified work is unclear,
+ask for its exact reference.
+
+| Explicit input | Action |
+| --- | --- |
+| `start <request>` | Run only native Specify for an unambiguous new Feature, or official Bug Assess for an unambiguous defect. |
+| `continue feature=<dir> [stage=<stage>]` | Find the next entry for the exact Feature. Run it only with its explicit, matching stage. |
+| `continue assessment=<path> [stage=<stage>]` | Find the next entry for the exact official Bug report. Run it only with its explicit, matching stage. |
+
+Read `.specify/extensions/delivery/templates/native-stage-routing.md` for
+`start` and `continue`, including allowed stages and Ralph commit authorization.
+Finish the selected stage and its applicable hooks, report the next entry, and
+stop before any second native stage. Keep read-only Hook suggestions pending;
+`stage=plan` leaves an ADR proposal and index changes with the Decision owner.
+A recognized form with missing or invalid arguments stops with its required input.
 
 | Work | Native entry |
 | --- | --- |
-| New behavior or a material contract change | `speckit.specify`, `speckit.clarify` when needed, `speckit.plan`, `speckit.tasks`, `speckit.implement` |
-| Continue a known Feature | Its earliest unverified native stage. Where adopted, `speckit.ralph.run` can execute its native task queue. |
+| New behavior or a material contract change | `speckit.specify`, clarification check (`speckit.clarify` when needed), `speckit.plan`, `speckit.tasks`, then the confirmed `speckit.implement` or `speckit.ralph.run` entry |
+| Continue a known Feature | Its earliest unverified native stage. Where adopted, `speckit.ralph.run` can execute its native task queue after the implementation handoff. |
 | Defect | `speckit.bug.assess`, `speckit.bug.fix`, `speckit.bug.test` as applicable |
 | Read-only analysis or a bounded behavior-preserving change | The project's instructions and checks |
 
 A leading `action=...` belongs to a retired workflow handoff. Report it as
 unsupported and stop without changing project files.
+
+At stage boundaries, follow
+`.specify/extensions/delivery/templates/delivery-checkpoints.md`: report
+`CLARIFY_CHECK` after Specify or Clarify and `IMPLEMENTATION_HANDOFF` after Tasks.
+Native Implement and Ralph use `speckit.delivery.implement-check` before writes
+and `speckit.delivery.review-ready` after implementation. A completed Specify
+or Tasks stage does not authorize the next stage or source edits.
 
 ## Explicit operations
 
@@ -42,14 +60,10 @@ Execute only the named operation when the input matches one of these forms.
   Report counts and each issue with its path and reason. Apply only confirmed
   corrections through the Decision owner and recheck before reporting them fixed.
 - `audit <request>` invokes the read-only `speckit.delivery.audit`.
-- `handoff node=<delivery-node> <work context>` invokes `speckit.delivery.handoff`
-  to offer the configured Skill for that scope.
-- `handoff return node=<delivery-node> work=<work-reference> [result=<local-report-path>]`
-  invokes `speckit.delivery.handoff` to return the result to the existing owner.
-  Forward the supplied handoff context and any pasted result.
 - `status [run]` uses `specify workflow status <run>` or, without a run ID,
   `specify workflow list`.
-- `resume <run>` inspects the named run first. For supported runs, use
+- `resume <run>` is for a named native Workflow run. Use `continue` with an
+  exact Feature or Bug artifact for ordinary delivery. For supported runs, use
   `specify workflow resume <run>` and preserve its ID. Honor actual gate
   choices, resolve the cause of a failed step before resuming, and never answer
   a gate on the user's behalf. For retired `feature-delivery`, `bugfix-delivery`,

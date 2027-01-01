@@ -1,10 +1,13 @@
+schema_version: "1.0"
 profiles:
   # Omit match to offer this Skill whenever architectural design is applicable.
   - id: matt-architecture
+    mode: handoff
     node: architecture-design
-    skill: .agents/skills/improve-codebase-architecture/SKILL.md
+    entrypoint: .agents/skills/improve-codebase-architecture/SKILL.md
 
   - id: backend-ocr
+    mode: handoff
     node: ready-for-review
     match: ["services/orders/**", "services/ai-worker/**"]
-    skill: .agents/skills/open-code-review/SKILL.md
+    entrypoint: .agents/skills/open-code-review/SKILL.md

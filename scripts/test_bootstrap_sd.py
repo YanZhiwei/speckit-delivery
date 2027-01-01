@@ -54,9 +54,55 @@ class BootstrapTest(unittest.TestCase):
         )
         return root
 
+    def install_hook_helper(self, root: Path) -> None:
+        helper = root / ".specify/extensions/delivery/scripts/hook_check.py"
+        helper.parent.mkdir(parents=True, exist_ok=True)
+        helper.write_text("# mock read-only hook checker\n", encoding="utf-8")
+
+    def multi_host_project(self) -> Path:
+        root = self.project()
+        state = root / ".specify/integration.json"
+        data = json.loads(state.read_text(encoding="utf-8"))
+        data.update({"installed_integrations": ["codex", "opencode", "gemini"], "default_integration": "codex"})
+        state.write_text(json.dumps(data), encoding="utf-8")
+        sources = root / ".specify/extensions/delivery/commands"
+        sources.mkdir(parents=True)
+        for name in ("route", "init", "sync", "skill"):
+            (sources / f"speckit.delivery.{name}.md").write_text(
+                f"---\ndescription: {name}\n---\n# SD {name}\n\n$ARGUMENTS\n", encoding="utf-8",
+            )
+        self.install_hook_helper(root)
+        return root
+
+    def use_integration(self, root: Path, integration: str, *, render: bool) -> None:
+        layouts = {
+            "codex": (".agents/skills", "-", "/SKILL.md"),
+            "opencode": (".opencode/commands", ".", ".md"),
+            "gemini": (".gemini/commands", ".", ".toml"),
+        }
+        directory, separator, suffix = layouts[integration]
+        state = root / ".specify/integration.json"
+        data = json.loads(state.read_text(encoding="utf-8"))
+        data.update({"integration": integration, "default_integration": integration})
+        state.write_text(json.dumps(data), encoding="utf-8")
+        manifest = root / ".specify/integrations" / f"{integration}.manifest.json"
+        manifest.parent.mkdir(exist_ok=True)
+        native = f"{directory}/speckit{separator}plan{suffix}"
+        manifest.write_text(json.dumps({"files": {native: "hash"}}), encoding="utf-8")
+        for command in (root / ".specify/extensions/delivery/commands").glob("*.md"):
+            target = root / directory / (command.stem.replace(".", separator) + suffix)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            body = command.read_text(encoding="utf-8") if render else "# Stale prompt\n"
+            if suffix == ".toml":
+                body = "prompt = " + json.dumps(body.replace("$ARGUMENTS", "{{args}}")) + "\n"
+            target.write_text(body, encoding="utf-8")
+
     def execute(self, root: Path, *, current: str | None = None,
-                persist: bool = True, dry_run: bool = False,
-                answer: str | None = None) -> tuple[int, str, list[list[str]]]:
+                persist: bool = True, dry_run: bool = False, answer: str | None = None,
+                stale_integration: str | None = None,
+                fail_integration: str | None = None,
+                with_hook_check: bool = True,
+                hook_check: str = "verified") -> tuple[int, str, list[list[str]]]:
         calls: list[list[str]] = []
         installed = current
 
@@ -64,6 +110,34 @@ class BootstrapTest(unittest.TestCase):
             nonlocal installed
             calls.append(command)
             output = ""
+            returncode = 0
+            stderr = ""
+            if "hook_check.py" in " ".join(command) and "run" in command[1:]:
+                if hook_check == "blocked":
+                    returncode = 1
+                    output = json.dumps({
+                        "status": "blocked",
+                        "execution": "unverified",
+                        "hosts": [{"integration": "codex"}],
+                        "findings": [{
+                            "integration": "codex",
+                            "event": "after_tasks",
+                            "path": ".specify/extensions.yml",
+                            "reason": "fixture Hook wiring blocked",
+                        }],
+                    })
+                else:
+                    output = json.dumps({
+                        "status": "verified",
+                        "execution": "unverified",
+                        "hosts": [{"integration": "codex"}],
+                        "findings": [],
+                    })
+                if returncode and kwargs.get("check"):
+                    raise subprocess.CalledProcessError(
+                        returncode, command, output=output, stderr=stderr
+                    )
+                return subprocess.CompletedProcess(command, returncode, stdout=output, stderr=stderr)
             if command[1:] == ["--version"]:
                 output = "specify 1.4.5"
             elif command[1:] == ["bundle", "list", "--json"]:
@@ -74,7 +148,17 @@ class BootstrapTest(unittest.TestCase):
             elif command[1:3] in (["bundle", "install"], ["bundle", "update"]):
                 if persist:
                     installed = bootstrap.DEFAULT_VERSION
-            return subprocess.CompletedProcess(command, 0, stdout=output, stderr="")
+                    helper = root / ".specify/extensions/delivery/scripts/hook_check.py"
+                    if with_hook_check:
+                        self.install_hook_helper(root)
+                    elif helper.exists():
+                        helper.unlink()
+            elif command[1:3] == ["integration", "use"]:
+                integration = command[3]
+                self.use_integration(root, integration, render=integration != stale_integration)
+                if integration == fail_integration:
+                    raise subprocess.CalledProcessError(2, command)
+            return subprocess.CompletedProcess(command, returncode, stdout=output, stderr=stderr)
 
         arguments = ["--root", str(root), "--specify", "specify", "--uv", "uv"]
         arguments += ["--dry-run"] if dry_run else []
@@ -289,7 +373,7 @@ class BootstrapTest(unittest.TestCase):
         )
         self.assertTrue(all("/v0.6.0/" in value for value in urls.values()))
 
-    def test_existing_project_integration_and_script_are_reused(self) -> None:
+    def test_legacy_single_host_configuration_is_recognized(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / ".specify").mkdir()
@@ -300,7 +384,7 @@ class BootstrapTest(unittest.TestCase):
                 }),
                 encoding="utf-8",
             )
-            self.assertEqual(bootstrap.read_integration(root), ("opencode", "ps"))
+            self.assertEqual(bootstrap.read_integration(root), ("opencode", ["opencode"]))
 
     def test_catalog_presence_checks_the_exact_url(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -362,6 +446,153 @@ class BootstrapTest(unittest.TestCase):
         self.assertEqual(code, 1, output)
         self.assertIn("version is 0.1.0", output)
         self.assertNotIn("bootstrap complete", output)
+
+    def test_existing_project_accepts_an_installed_non_default_integration(self) -> None:
+        root = self.multi_host_project()
+        args = bootstrap.parse_args(["--integration", "opencode"])
+        self.assertEqual(bootstrap.ensure_project(args, root, {}, "specify"), ("codex", ["codex", "opencode", "gemini"]))
+        args = bootstrap.parse_args(["--integration", "claude"])
+        with self.assertRaisesRegex(SystemExit, "'claude' is not installed"):
+            bootstrap.ensure_project(args, root, {}, "specify")
+
+    def test_multi_host_update_and_retry_refresh_all_hosts_and_restore_default(self) -> None:
+        root = self.multi_host_project()
+        for current in ("0.13.6", bootstrap.DEFAULT_VERSION):
+            with self.subTest(current=current):
+                code, output, calls = self.execute(root, current=current)
+                self.assertEqual(code, 0, output)
+                self.assertEqual(
+                    [call[1:] for call in calls if call[1:3] == ["integration", "use"]],
+                    [["integration", "use", host] for host in ("opencode", "gemini", "codex")],
+                )
+                if current != bootstrap.DEFAULT_VERSION:
+                    self.assertLess(
+                        calls.index(["specify", "bundle", "update", "speckit-delivery"]),
+                        calls.index(["specify", "integration", "use", "opencode"]),
+                    )
+                else:
+                    self.assertFalse(any(call[1:3] == ["bundle", "update"] for call in calls))
+                self.assertIn("Default integration restored: codex", output)
+                self.assertIn("bootstrap complete", output)
+                self.assertEqual(bootstrap.read_integration(root)[0], "codex")
+
+    def test_multi_host_refresh_fails_for_a_stale_entry_and_restores_default(self) -> None:
+        root = self.multi_host_project()
+        code, output, _ = self.execute(root, current=bootstrap.DEFAULT_VERSION, stale_integration="gemini")
+        self.assertEqual(code, 1, output)
+        self.assertIn("cannot verify gemini entry", output)
+        self.assertNotIn("bootstrap complete", output)
+        self.assertEqual(bootstrap.read_integration(root)[0], "codex")
+
+    def test_multi_host_refresh_restores_default_after_switch_failure(self) -> None:
+        root = self.multi_host_project()
+        code, output, calls = self.execute(root, current="0.13.6", fail_integration="gemini")
+        self.assertEqual(code, 2, output)
+        self.assertIn("integration use gemini", output)
+        self.assertEqual(calls[-1], ["specify", "integration", "use", "codex"])
+        self.assertEqual(bootstrap.read_integration(root)[0], "codex")
+        self.assertNotIn("bootstrap complete", output)
+
+    def test_multi_host_preview_and_refusal_preserve_existing_state(self) -> None:
+        for options in ({"answer": "n"}, {"dry_run": True}):
+            with self.subTest(options=options):
+                root = self.multi_host_project()
+                self.catalog_fixture(root)
+                original = {path: path.read_bytes() for path in root.rglob("*") if path.is_file()}
+                code, output, calls = self.execute(root, current="0.13.6", **options)
+                self.assertEqual(code, 0, output)
+                self.assertLess(output.index("integration use opencode"), output.index("integration use codex"))
+                self.assertFalse(any(call[1] in {"extension", "workflow", "bundle", "integration"} for call in calls))
+                self.assertFalse(any("hook_check.py" in " ".join(call) for call in calls))
+                self.assertEqual({path: path.read_bytes() for path in root.rglob("*") if path.is_file()}, original)
+
+    def test_bootstrap_invokes_installed_hook_checker_for_each_install_path(self) -> None:
+        scenarios = (
+            ("fresh", False, None),
+            ("current", False, bootstrap.DEFAULT_VERSION),
+            ("upgrade", False, "0.13.6"),
+            ("multi-host", True, "0.13.6"),
+        )
+        for label, multi, current in scenarios:
+            with self.subTest(scenario=label):
+                root = self.multi_host_project() if multi else self.project()
+                if label == "current":
+                    self.install_hook_helper(root)
+                code, output, calls = self.execute(root, current=current)
+                self.assertEqual(code, 0, output)
+                self.assertIn("bootstrap complete", output)
+                helper_indices = [
+                    index for index, call in enumerate(calls)
+                    if "hook_check.py" in " ".join(call)
+                ]
+                self.assertEqual(len(helper_indices), 1, calls)
+                helper_call = calls[helper_indices[0]]
+                self.assertEqual(
+                    helper_call[1:5],
+                    ["run", "--quiet", "--no-project", "--script"],
+                )
+                self.assertEqual(Path(helper_call[0]).stem.casefold(), "uv", helper_call)
+                expected_helper = (
+                    root / ".specify/extensions/delivery/scripts/hook_check.py"
+                ).resolve().as_posix()
+                self.assertEqual(helper_call[5].replace("\\", "/"), expected_helper, helper_call)
+                if label == "upgrade":
+                    self.assertLess(
+                        calls.index(["specify", "bundle", "update", "speckit-delivery"]),
+                        helper_indices[0],
+                    )
+                if label == "multi-host":
+                    use_indices = [
+                        index for index, call in enumerate(calls)
+                        if call[1:3] == ["integration", "use"]
+                    ]
+                    self.assertTrue(use_indices)
+                    self.assertLess(max(use_indices), helper_indices[0])
+
+    def test_bootstrap_stops_before_complete_when_hook_checker_is_blocked(self) -> None:
+        for multi in (False, True):
+            with self.subTest(multi=multi):
+                root = self.multi_host_project() if multi else self.project()
+                code, output, calls = self.execute(
+                    root,
+                    current="0.13.6" if multi else None,
+                    hook_check="blocked",
+                )
+                self.assertEqual(code, 1, output)
+                self.assertNotIn("bootstrap complete", output)
+                self.assertTrue(any("hook_check.py" in " ".join(call) for call in calls))
+                self.assertIn("hook_check.py", output)
+
+    def test_legacy_bundle_without_hook_checker_completes_with_unverified_wiring(self) -> None:
+        for multi in (False, True):
+            with self.subTest(multi=multi):
+                root = self.multi_host_project() if multi else self.project()
+                helper = root / ".specify/extensions/delivery/scripts/hook_check.py"
+                if helper.exists():
+                    helper.unlink()
+                code, output, calls = self.execute(
+                    root, current="0.13.6", with_hook_check=False
+                )
+                self.assertEqual(code, 0, output)
+                self.assertIn("unverified", output.lower())
+                self.assertIn("bootstrap complete", output)
+                self.assertFalse(any("hook_check.py" in " ".join(call) for call in calls))
+                if multi:
+                    self.assertIn("Verified SD entries for codex", output)
+                    self.assertIn("Default integration restored: codex", output)
+
+    def test_dry_run_with_installed_hook_checker_does_not_execute_or_write(self) -> None:
+        root = self.multi_host_project()
+        self.catalog_fixture(root)
+        original = {path: path.read_bytes() for path in root.rglob("*") if path.is_file()}
+        code, output, calls = self.execute(root, current="0.13.6", dry_run=True)
+        self.assertEqual(code, 0, output)
+        self.assertFalse(any("hook_check.py" in " ".join(call) for call in calls))
+        self.assertNotIn("unverified", output.lower())
+        self.assertEqual(
+            {path: path.read_bytes() for path in root.rglob("*") if path.is_file()},
+            original,
+        )
 
     def test_catalog_refusal_stops_before_bundle_installation(self) -> None:
         code, output, calls = self.execute(self.project(), answer="n")

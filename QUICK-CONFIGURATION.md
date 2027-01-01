@@ -46,7 +46,23 @@ prints the `uv` launch command and never downloads Python. After installation,
 the bootstrap verifies the recorded Bundle version; a missing or mismatched
 version cannot report success.
 On upgrade, only this distribution's pinned catalog URLs are replaced; other
-catalogs and existing source settings are preserved.
+catalogs and existing source settings are preserved. In a project with multiple
+installed integrations, bootstrap previews an additional refresh using `specify
+integration use`, with the original default last. It verifies the rendered SD
+entries at their project paths before reporting success. Rerun the same bootstrap
+to repair an incomplete refresh even if the Bundle version is already current.
+After install, update, or multi-host refresh, bootstrap automatically runs the
+packaged read-only Hook self-check and reports its result. If a legacy pinned
+package lacks the helper, bootstrap reports Hook-check wiring as `unverified`
+while retaining its previous checks.
+
+To add another coding tool, run `specify integration install <host>` in the target
+project with that host's native options. For example, in an OpenCode project
+install `claude` for Claude Code or run `specify integration install codex
+--integration-options="--skills"` for Codex. Spec Kit applies its co-installation
+rules. Bundle users can rerun bootstrap with `--no-init` (PowerShell `-NoInit`).
+If you installed Delivery and Decision individually, run `specify integration
+use <new-host>`, then run it for the original default to restore it.
 
 Run the read-only environment check before installing. It reports the bootstrap
 Python, the PowerShell executable on Windows (preferring PowerShell 7), the `uv`
@@ -188,7 +204,27 @@ are not removed automatically.
 
 ## 1. Install extensions and workflows
 
-Run this in the target repository root after official Spec Kit initialization.
+The [quick start](README.en.md#quick-start) installs the core Harness from the
+release-pinned Catalog. In PowerShell, run the following from an initialized
+Spec Kit project:
+
+```powershell
+$base = 'https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.14.1/catalogs'
+$version = $base.Split('/')[-2].Substring(1)
+specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
+specify extension add delivery --version $version
+specify extension add decision --version $version
+specify extension list
+```
+
+Reuse components already at the target version. To upgrade individually
+installed Catalog extensions, replace the project's previous SD extension
+Catalog entry with the target URL and run each applicable `extension add`
+command above with `--force`. Follow the manual host refresh sequence below
+for multiple integrations. Use the Bundle upgrade path for Bundle installations.
+
+### Local-source development
+
 Replace `$delivery` with the local path to this repository. Install Delivery
 and Decision for the core Harness.
 
@@ -227,16 +263,24 @@ Delivery also installs the read-only
 `extensions/delivery/scripts/delivery_check.py` helper, retained only for
 project-wide ADR inventory (`sync-adr`) and synchronization reporting.
 
+### Install the full Bundle
+
+Use [guided bootstrap](#guided-bootstrap) to install the pinned Bundle. For a
+manual first install, use the three Catalog `add` commands below, then run
+`specify bundle install speckit-delivery` and verify with `specify bundle list --json`.
+
 ### Upgrade the Bundle from catalogs
 
 Use the project's existing integration. Check out the published SD tag and run
 `pwsh -NoProfile -File scripts/bootstrap-sd.ps1 -Root C:\src\my-project -NoInit`
 or `bash scripts/bootstrap-sd.sh --root /path/to/my-project --no-init` from the
 SD repository root. The bootstrap confirms changes to the three pinned catalogs
-and updates the installed Bundle. To update manually from the target project root:
+and updates the installed Bundle. For multiple installed integrations, it also
+previews and verifies their entry refresh and restores the original default.
+To update manually from the target project root:
 
 ```powershell
-$base = 'https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.14.0/catalogs'
+$base = 'https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.14.1/catalogs'
 specify extension catalog remove speckit-delivery
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
 specify workflow catalog remove 0
@@ -250,7 +294,7 @@ specify bundle list --json
 Back up project configuration and core template customizations first. `specify
 workflow catalog list` shows the old source index; the example assumes all three
 catalogs are named `speckit-delivery` and the Workflow source is index `0`, so
-substitute the actual index and keep unrelated sources. For a multi-host project,
+substitute the actual index and keep unrelated sources. For a manual multi-host upgrade,
 record the installed integrations and the default from `specify integration status`
 before updating. After the Bundle update, run `specify integration use <host>`
 for each installed integration, with the original default last, to regenerate
@@ -283,9 +327,22 @@ Run official Specify → Clarify (when needed) → Plan → Tasks → Implement 
 features and official Bug Assess → Fix → Test as needed for defects. Apply small
 bounded edits directly. Under the default `ephemeral` policy, official Bug
 reports stay local during work. Optional Ralph can run native tasks with Story
-checks and local commits. Use Harness Init/Sync for project governance. The
-project's tests, hooks, Ruff, pre-commit, CI, and PR/MR verify and integrate
-changes.
+checks and local commits, using the same `implement-check` and `review-ready`
+entry when Delivery is available and staying standalone otherwise. Use Harness
+Init/Sync for project governance. The project's tests, hooks, Ruff, pre-commit,
+CI, and PR/MR verify and integrate changes.
+
+Follow the [stage handoffs](extensions/delivery/templates/delivery-checkpoints.md):
+`clarify-check` after Specify/Clarify, `tasks-check` after Tasks,
+`implement-check` before any edit, and `review-ready` after implementation. The
+checks require an actual same-scope user choice plus current coverage and
+prerequisites before edits; `tasks-check` reports `gaps` or `unverified` with
+`blocked`. The shared closeout applies optional adopted Docs Sync only when
+already authorized, then affected checks and the final candidate before any
+configured `ready-for-review` Skill offer, closing with `REVIEW_READY` and
+`DOCS_SYNC_CHECKPOINT`. A missing required adopted Docs Sync input blocks ready;
+absent or unadopted stays `not-applicable`. No workflow, sandbox, or Git
+publication is created.
 
 The included Performance Audit workflow is standalone and read-only. For
 automated direct calls, use the installed non-interactive launcher:
@@ -316,6 +373,28 @@ judgment. Confirmed repairs route through Decision Check or Finalize after actua
 user approval. It does not validate delivery or Review reports, candidates, Bug
 report fields, or review policy. `/sd sync adr [mode=apply]` exposes the same
 inventory; `/sd help` summarizes installed entries and safe next actions.
+
+### Critical Hook self-check
+
+The packaged read-only Hook self-check verifies critical native Hook wiring
+without a model run or file edits. Run it from the project root with `uv`, or
+with Python 3.11+ and PyYAML:
+
+```bash
+uv run --no-project --script .specify/extensions/delivery/scripts/hook_check.py --json
+```
+
+It compares rendered per-host known SD commands and critical hook handlers with
+installed source, verifies that the upstream rendered native caller declares the
+relevant Hook and dispatch, and checks required hook registration, enabled and
+mandatory status, and executable condition in `.specify/extensions.yml`.
+Delivery and installed, enabled Decision are checked; the official Bug hook is
+not applicable when Bug is disabled or absent. It reports
+`status: verified|blocked` and always `execution: unverified`; it requires no
+optional adoption and makes no repair or edits. `--root <path>` and `--json` are
+optional. Unrelated or custom Git Hooks, CI, host adapters, and opt-in Skill
+hooks are unchanged and outside this check. See the
+[critical Hook self-check](extensions/delivery/README.md#critical-hook-self-check).
 
 Actual project hooks, Ruff, pre-commit, and CI own mechanical checks; report only
 executed and observed results. This distribution has no Delivery Runtime; older
@@ -355,7 +434,12 @@ commands are not caches; verify required files with
 `DOCUMENTATION_OWNERS` reports existing/equivalent/adopted pages and omitted
 conditional topics; `GATE_COVERAGE` separates required/advisory/not-applicable/
 proposed controls from actual execution. Preserve existing paths and required
-checks. New architecture/API/security checks need verified native mechanisms and
+checks. `mode=check target=harness` also reads the packaged
+[Hook self-check](extensions/delivery/README.md#critical-hook-self-check) report
+and links its findings without writing files; use verified Python or
+`uv run --offline --no-project --script .specify/extensions/delivery/scripts/hook_check.py --json`
+during Sync so the check installs nothing, and report an unavailable result
+separately. New architecture/API/security checks need verified native mechanisms and
 approval; no unadopted default page or proposed tool is an automatic blocker.
 
 When Docs Sync is installed and adopted, README authoring uses one [content contract](extensions/docs-sync/templates/readme-contract.md)
@@ -395,11 +479,25 @@ approved transfer, and durable links must not depend on ignored paths. Old
 `.specify/delivery/<run>/` files from earlier custom workflows remain local and
 are not migrated or deleted automatically.
 
-`method_adapters` in `delivery-config.yml` defaults every phase to `builtin`, so
-no external skill is required. Only select `skill` for a project-reviewed local
-method; record its entrypoint, fixed revision, resource list, and SHA-256 digests.
-It returns analysis only and gains no plan, queue, commit, or review-closure
-authority. See the [method contract](extensions/delivery/templates/method-adapter.md).
+Skill profiles live only in `.specify/skill-config.yml` with root
+`schema_version: "1.0"` and a `profiles` list. Each profile has `id`, `mode`,
+exactly one selector (`node`, `phase`, or `purpose`), `entrypoint`, and optional
+`match` native repository-relative globs. Handoff profiles use `mode: handoff`
+with `node: architecture-design|ready-for-review` and only a project-local
+`SKILL.md`; no profile means no offer. Method profiles use `mode: method` with
+`phase: design|diagnose|review`; delegate profiles use `mode: delegate` with
+`purpose: implement|test|simplify|observe`. Method and delegate profiles require
+`origin`, exact `revision`, and `resources` entries `{path, sha256}` including
+`entrypoint`; optional `fallback: block|builtin` defaults to `block`. Without a
+matching profile, method and delegate use the native builtin. Only explicit
+owner authorization starts a delegate; Core Implement does not invoke delegates
+automatically. Optional project Skill hooks cover only `before_plan`
+(`architecture-design`); the retained `ready-for-review` profile is invoked by
+the `review-ready` closeout for configured projects and an exact matching final
+candidate. See the
+[Skill configuration](extensions/delivery/templates/stage-hooks/README.md),
+[method contract](extensions/delivery/templates/method-adapter.md), and
+[delegation contract](extensions/delivery/templates/skill-execution.md).
 
 ## 3. Configure Quality Profiles
 
@@ -467,8 +565,10 @@ reuse_passing_hooks: true
 
 `policy_sources` are read by Quality Brief and Standards Review;
 `profiles.match` maps files to real commands; `standards` maps DRY, boundaries,
-comments, and ADRs to Review, Simplify, or the ADR lifecycle. Also keep the
-following project-local files consistent:
+comments, and ADRs to Review, Simplify, or the ADR lifecycle. Docs Sync policies
+belong only in `.specify/extensions/docs-sync/docs-sync-config.yml` when that
+extension is adopted; Delivery configuration has no separate docs-sync switch.
+Also keep the following project-local files consistent:
 
 ```yaml
 # .specify/extensions/decision/decision-config.yml
@@ -478,7 +578,6 @@ context_files: [AGENTS.md, docs/README.md, docs/architecture/repository-map.md]
 # .specify/extensions/delivery/delivery-config.yml
 context_files: [AGENTS.md, .specify/memory/constitution.md, docs/README.md, docs/development/quality-gates.md]
 adr_directories: [docs/decisions]
-docs_sync: auto
 pull_request_template: null
 install_pull_request_template: false
 ```
@@ -513,9 +612,26 @@ ledger.
 
 ### Node / Husky example
 
+For a login module with a cyclomatic complexity limit of 10 and a ban on
+explicit `any`, record the rules and check command in
+`docs/development/quality-gates.md`. Enable the rules in the project's existing
+TypeScript ESLint configuration block. The project chooses its rules and limits.
+
+```js
+rules: {
+  complexity: ["error", 10],
+  "@typescript-eslint/no-explicit-any": "error",
+}
+```
+
+Call `pnpm precommit:quality` from `.husky/pre-commit` to run ESLint on staged
+files. Git rejects a commit when the check fails. Run `pnpm lint:ci` in CI so
+the checked-out code is verified with the same ESLint configuration.
+
 ```json
 {
   "scripts": {
+    "lint:ci": "eslint . --max-warnings 0",
     "precommit:quality": "lint-staged",
     "prepush:quality": "pnpm lint:ci && pnpm typecheck && pnpm test"
   },
@@ -557,20 +673,36 @@ and Quality Profile commands.
 
 ## 6. First acceptance and daily usage
 
-Validate one real small change in this order:
+1. Verify Delivery and Decision and their expected versions with `specify extension list`.
+   In the active host, run `speckit.delivery.init` for first-time governance and
+   review the artifact policy, or start with `speckit.delivery.sync mode=check`
+   for existing governance. Resolve applicable setup gaps before reporting
+   readiness.
+2. Take one real small change through the appropriate native Spec Kit path, or
+   do a bounded edit directly. Follow the [stage handoffs](extensions/delivery/templates/delivery-checkpoints.md)
+   through Specify/Clarify, Tasks, implementation entry, and the `review-ready`
+   closeout, reporting `REVIEW_READY` and `DOCS_SYNC_CHECKPOINT` with adopted
+   Docs Sync only when authorized. Record each actual command, working directory
+   and result in the project's existing change record. Follow its normal PR/MR
+   and CI process when publishing.
+3. Make a clean checkout of the committed setup. Verify that the active host
+   discovers the SD entry from tracked files or after following the project's
+   version-pinned restoration steps. Use the documented project toolchain and
+   rerun one applicable native check. With `tracked`, verify that the committed
+   Spec or Bug files needed for handoff are present. With `ephemeral`, confirm
+   that the original worktree or an approved transfer supplies the local files
+   needed to resume. Report any missing entry, artifact or check as an observed gap.
 
-```text
-1. specify extension list / specify workflow list
-2. speckit.delivery.init (or sync mode=check) for project governance
-3. Run official Specify/Clarify/Plan/Tasks/Implement or official Bug Assess/Fix/Test
-   directly in the active host as applicable, or make a small bounded edit directly
-4. Run affected project checks and normal project hooks
-5. Publish the change through the project's existing PR/MR flow and CI
-```
+Use the [runnable downstream example](examples/downstream-ci/README.md) to rehearse
+Git Hook checks, CI configuration, and recovery in a second worktree before
+applying the steps to a product repository.
 
-During the transition, use `sd help` to find commands. A delivery request sent
-to the compatibility entry returns the next native command and stops before
-starting work. See [host command spellings](README.en.md#compatibility-and-limits).
+Use `sd help` to find commands. Free-form input discovers the next command
+read-only. `/sd start <request>` runs only Specify or official Bug Assess for
+unambiguous new work. `/sd continue feature=<dir>` or
+`/sd continue assessment=<path>` previews a bound work item's next stage. Add its
+explicit `stage=...` to run that one stage after its checks. Use `resume <run>`
+for an existing native Workflow run. See the [single-stage routing contract](extensions/delivery/templates/native-stage-routing.md).
 Optional Ralph can run native tasks with Story checks and local commits. Invoke
 standalone Review, Quality, Standards, Simplify, Docs Sync, and Diagram when the
 project adopts them. Tests, hooks, CI, and PR/MR stay project-owned.

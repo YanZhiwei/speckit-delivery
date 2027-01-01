@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from copy import deepcopy
 import importlib.util
 import json
 from pathlib import Path
@@ -208,6 +209,129 @@ class DistributionContractTest(unittest.TestCase):
                     errors,
                 )
 
+    def test_delivery_stage_handoffs_cover_clarify_implementation_and_docs_sync(self) -> None:
+        root = self.fixture()
+        delivery = root / "extensions/delivery"
+        for relative, markers, expected in (
+            ("templates/delivery-checkpoints.md", (
+                "CLARIFY_CHECK: needed | not-needed | blocked",
+                "IMPLEMENTATION_HANDOFF: awaiting-user | blocked",
+                "authorizes that entry only",
+                "An agent's invocation cannot stand in for that choice",
+                "Installation alone is not adoption",
+                "If an adopted required check is unavailable, report its blocker",
+                "`off` or no applicable scope is `not-applicable`",
+            ), "delivery stage handoff contract missing"),
+            ("commands/speckit.delivery.tasks-check.md", (
+                "delivery-checkpoints.md",
+                "`mode=coverage-only`",
+            ), "delivery stage handoff consumer missing"),
+            ("commands/speckit.delivery.implement-check.md", (
+                "actual user\n   selection",
+                "IMPLEMENTATION_CHECK: ready | blocked",
+            ), "delivery stage handoff consumer missing"),
+            ("templates/stage-hooks/routing.md", (
+                "exact current candidate after applicable checks, including adopted Docs Sync",
+            ), "delivery stage handoff consumer missing"),
+        ):
+            path = delivery / relative
+            original = path.read_text(encoding="utf-8")
+            for marker in markers:
+                with self.subTest(relative=relative, marker=marker):
+                    self.assertIn(marker, original)
+                    path.write_text(original.replace(marker, "REMOVED"), encoding="utf-8")
+                    errors = validator.validate(root)
+                    self.assertTrue(any(expected in error for error in errors), errors)
+            path.write_text(original, encoding="utf-8")
+
+    def test_delivery_checkpoint_resources_must_ship(self) -> None:
+        root = self.fixture()
+        for name in ("clarify-check", "implement-check", "review-ready"):
+            with self.subTest(name=name):
+                path = root / "extensions/delivery/commands" / f"speckit.delivery.{name}.md"
+                original = path.read_bytes()
+                path.unlink()
+                errors = validator.validate(root)
+                self.assertTrue(
+                    any("missing command file" in error and path.name in error for error in errors),
+                    errors,
+                )
+                path.write_bytes(original)
+
+    def test_tasks_check_blocks_handoff_on_missing_planning_inputs(self) -> None:
+        root = self.fixture()
+        path = root / "extensions/delivery/commands/speckit.delivery.tasks-check.md"
+        original = path.read_text(encoding="utf-8")
+        source, separator, remaining = original.partition("2. Look only")
+        self.assertTrue(separator)
+        self.assertIn("IMPLEMENTATION_HANDOFF: blocked", remaining)
+        path.write_text(
+            source.replace("IMPLEMENTATION_HANDOFF: blocked", "IMPLEMENTATION_HANDOFF: awaiting-user")
+            + separator + remaining,
+            encoding="utf-8",
+        )
+        errors = validator.validate(root)
+        self.assertTrue(
+            any("delivery checkpoint order missing 'Stop without choosing'" in error for error in errors),
+            errors,
+        )
+
+    def test_closeout_binds_the_candidate_after_docs_sync_and_before_skill_handoff(self) -> None:
+        root = self.fixture()
+        path = root / "extensions/delivery/commands/speckit.delivery.review-ready.md"
+        original = path.read_text(encoding="utf-8")
+        handoff = "`speckit.delivery.skill mode=handoff node=ready-for-review`"
+        self.assertIn(handoff, original)
+        path.write_text(handoff + "\n" + original.replace(handoff, "REMOVED"), encoding="utf-8")
+        errors = validator.validate(root)
+        self.assertTrue(
+            any("delivery checkpoint order" in error and handoff in error for error in errors),
+            errors,
+        )
+
+    def test_ralph_uses_both_shared_checkpoints_and_installed_fallbacks(self) -> None:
+        root = self.fixture()
+        path = root / "extensions/ralph/commands/speckit.ralph.run.md"
+        original = path.read_text(encoding="utf-8")
+        for command in ("implement-check", "review-ready"):
+            with self.subTest(command=command):
+                fallback = f".specify/extensions/delivery/commands/speckit.delivery.{command}.md"
+                self.assertIn(fallback, original)
+                path.write_text(original.replace(fallback, "REMOVED"), encoding="utf-8")
+                errors = validator.validate(root)
+                self.assertTrue(any("delivery checkpoint order" in error and fallback in error for error in errors), errors)
+        path.write_text(original + "\nRetired `node=ready-for-review` bridge\n", encoding="utf-8")
+        errors = validator.validate(root)
+        self.assertTrue(any("Ralph must use the shared closeout" in error for error in errors), errors)
+
+    def test_delivery_config_has_no_dangling_docs_sync_policy(self) -> None:
+        root = self.fixture()
+        config_path = root / "extensions/delivery/config-template.yml"
+        config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+        self.assertNotIn("docs_sync", config)
+        config_path.write_text(
+            config_path.read_text(encoding="utf-8") + "\ndocs_sync: auto\n", encoding="utf-8"
+        )
+        errors = validator.validate(root)
+        self.assertTrue(any("legacy docs_sync" in error for error in errors), errors)
+
+    def test_docs_sync_cannot_register_a_hook_or_default_to_required(self) -> None:
+        root = self.fixture()
+        docs = root / "extensions/docs-sync"
+        manifest_path = docs / "extension.yml"
+        manifest = yaml.safe_load(manifest_path.read_text(encoding="utf-8"))
+        manifest["hooks"] = {"after_implement": {
+            "command": "speckit.docs-sync.run", "optional": False,
+        }}
+        manifest_path.write_text(yaml.safe_dump(manifest), encoding="utf-8")
+        config_path = docs / "config-template.yml"
+        config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+        config["package_readme"] = "required"
+        config_path.write_text(yaml.safe_dump(config), encoding="utf-8")
+        errors = validator.validate(root)
+        self.assertTrue(any("Docs Sync must not register native hooks" in error for error in errors), errors)
+        self.assertTrue(any("Docs Sync defaults must remain opt-in" in error for error in errors), errors)
+
     def test_new_project_defaults_align_governance_and_decision_paths(self) -> None:
         delivery = yaml.safe_load(
             (ROOT / "extensions/delivery/config-template.yml").read_text(
@@ -223,32 +347,59 @@ class DistributionContractTest(unittest.TestCase):
         self.assertEqual(decision["adr_directories"], ["docs/decisions"])
         self.assertEqual(decision["context_files"], ["AGENTS.md"])
 
-    def test_method_defaults_and_opt_in_skill_routes(self) -> None:
+    def test_skill_profile_examples_and_no_legacy_delivery_config(self) -> None:
         root = self.fixture()
         path = root / "extensions/delivery/config-template.yml"
         config = yaml.safe_load(path.read_text(encoding="utf-8"))
+        self.assertNotIn("method_adapters", config)
+        self.assertNotIn("skill_routes", config)
         self.assertEqual(
-            config["method_adapters"],
+            path.read_text(encoding="utf-8").count("skill-config.yml"), 1
+        )
+
+        opt_in_path = path.parent / "skill-routes.opt-in.yml"
+        opt_in = yaml.safe_load(opt_in_path.read_text(encoding="utf-8"))
+        self.assertEqual(set(opt_in), {"schema_version", "profiles"})
+        self.assertEqual(opt_in["schema_version"], "1.0")
+        expected = {
+            profile["id"]: profile
+            for profile in validator.PINNED_SKILL_ROUTES.values()
+        }
+        actual = {profile["id"]: profile for profile in opt_in["profiles"]}
+        self.assertEqual(actual, expected)
+        for profile in opt_in["profiles"]:
+            self.assertNotIn("provider", profile)
+            self.assertEqual(profile["mode"], "delegate")
+            self.assertEqual(profile["purpose"], profile["id"])
+
+        stage_path = (
+            path.parent / "templates" / "stage-hooks" / "skill-config.example.yml"
+        )
+        stage = yaml.safe_load(stage_path.read_text(encoding="utf-8"))
+        self.assertEqual(stage["schema_version"], "1.0")
+        self.assertEqual(
+            {profile["id"]: profile for profile in stage["profiles"]},
             {
-                "design": {"provider": "builtin"},
-                "diagnose": {"provider": "builtin"},
-                "review": {"provider": "builtin"},
+                profile["id"]: profile
+                for profile in validator.STAGE_HANDOFF_PROFILES.values()
             },
         )
-        self.assertEqual(
-            config["skill_routes"],
-            {purpose: {"provider": "builtin"} for purpose in validator.PINNED_SKILL_ROUTES},
-        )
-        opt_in = yaml.safe_load((path.parent / "skill-routes.opt-in.yml").read_text(encoding="utf-8"))
-        self.assertEqual(opt_in["skill_routes"], validator.PINNED_SKILL_ROUTES)
+        for profile in stage["profiles"]:
+            self.assertEqual(profile["mode"], "handoff")
+            self.assertIn("entrypoint", profile)
+            self.assertNotIn("skill", profile)
+
         path.write_text(
-            path.read_text(encoding="utf-8").replace("method_adapters:", "methods:"),
+            path.read_text(encoding="utf-8")
+            + "\nmethod_adapters:\n  design: {provider: builtin}\n",
             encoding="utf-8",
         )
         errors = validator.validate(root)
-        self.assertTrue(any("method_adapters" in error for error in errors), errors)
+        self.assertTrue(
+            any("legacy method_adapters" in error for error in errors), errors
+        )
 
-    def test_pinned_skill_route_digest_or_revision_cannot_drift(self) -> None:
+    def test_pinned_skill_profile_digest_or_revision_cannot_drift(self) -> None:
         for mutation, needle, replacement in (
             ("revision", "4ae2317ddb22b046e26455e4f9c9b3aaaf62212d", "main"),
             (
@@ -256,6 +407,7 @@ class DistributionContractTest(unittest.TestCase):
                 "5505d25bbaa8fc14a79e4d20163936958992a2995b7f1dd1d6197edc9ed722e0",
                 "0" * 64,
             ),
+            ("provider", "mode: delegate", "mode: delegate\n    provider: skill"),
         ):
             with self.subTest(mutation=mutation):
                 root = self.fixture()
@@ -264,9 +416,27 @@ class DistributionContractTest(unittest.TestCase):
                 path.write_text(text, encoding="utf-8")
                 errors = validator.validate(root)
                 self.assertTrue(
-                    any("skill_routes.implement" in error for error in errors),
+                    any("profile implement" in error for error in errors),
                     errors,
                 )
+
+    def test_retired_skill_commands_and_stage_bridges_are_rejected(self) -> None:
+        root = self.fixture()
+        stage_path = root / "extensions/delivery/templates/stage-hooks/extension.yml"
+        stage = yaml.safe_load(stage_path.read_text(encoding="utf-8"))
+        command_name = "speckit.project-stage-skills.ready-for-review"
+        stage["hooks"]["after_implement"] = {"command": command_name, "optional": False}
+        command_path = "commands/ready-for-review.md"
+        stage["provides"]["commands"].append({"name": command_name, "file": command_path})
+        (stage_path.parent / command_path).write_text("# Retired bridge\n", encoding="utf-8")
+        stage_path.write_text(yaml.safe_dump(stage), encoding="utf-8")
+        errors = validator.validate(root)
+        self.assertTrue(
+            any("project-stage-skills hook: must declare only ['before_plan']" in error for error in errors),
+            errors,
+        )
+        self.assertTrue(any("stage commands must provide only" in error for error in errors), errors)
+        self.assertTrue(any("retired Delivery resource" in error for error in errors), errors)
 
     def test_reviewer_report_must_carry_governance_traceability(self) -> None:
         root = self.fixture()
@@ -421,6 +591,40 @@ class DistributionContractTest(unittest.TestCase):
         errors = validator.validate(root)
         self.assertTrue(any("missing scripts/delivery_check.py" in error for error in errors), errors)
 
+    def test_hook_checker_and_sync_contract_must_ship(self) -> None:
+        root = self.fixture()
+        helper = root / "extensions/delivery/scripts/hook_check.py"
+        original = helper.read_text(encoding="utf-8")
+        helper.unlink()
+        errors = validator.validate(root)
+        self.assertTrue(any("missing scripts/hook_check.py" in error for error in errors), errors)
+        helper.write_text(
+            original.replace('"execution": "unverified"', '"execution": "verified"'),
+            encoding="utf-8",
+        )
+        errors = validator.validate(root)
+        self.assertTrue(any("hook checker contract missing" in error for error in errors), errors)
+        for relative in (
+            "commands/speckit.delivery.sync.md",
+            "templates/project-sync.md",
+        ):
+            with self.subTest(relative=relative):
+                root = self.fixture()
+                path = root / "extensions/delivery" / relative
+                text = path.read_text(encoding="utf-8")
+                self.assertIn("hook_check.py --json", text)
+                path.write_text(
+                    text.replace("hook_check.py --json", "REMOVED"), encoding="utf-8"
+                )
+                errors = validator.validate(root)
+                self.assertTrue(
+                    any(
+                        "project sync contract missing 'hook_check.py --json'" in error
+                        for error in errors
+                    ),
+                    errors,
+                )
+
     def test_sd_help_preserves_native_discovery_and_explicit_utilities(self) -> None:
         for marker in (
             "stop without invoking it or changing project files",
@@ -442,6 +646,71 @@ class DistributionContractTest(unittest.TestCase):
                 path.write_text(edited, encoding="utf-8")
                 errors = validator.validate(root)
                 self.assertTrue(any("help contract" in error and marker in error for error in errors), errors)
+
+    def test_native_stage_routing_template_must_ship_with_contract_markers(self) -> None:
+        root = self.fixture()
+        path = root / "extensions/delivery/templates/native-stage-routing.md"
+        original = path.read_text(encoding="utf-8")
+        path.unlink()
+        errors = validator.validate(root)
+        self.assertTrue(
+            any(
+                "missing native stage routing contract" in error
+                and "native-stage-routing.md" in error
+                for error in errors
+            ),
+            errors,
+        )
+        path.parent.mkdir(parents=True, exist_ok=True)
+        normalized = " ".join(original.split())
+        for marker in validator.NATIVE_STAGE_ROUTING_MARKERS:
+            with self.subTest(marker=marker):
+                self.assertIn(marker, normalized)
+                path.write_text(normalized.replace(marker, "REMOVED"), encoding="utf-8")
+                errors = validator.validate(root)
+                self.assertTrue(
+                    any(
+                        "native stage routing contract missing" in error
+                        and marker in error
+                        for error in errors
+                    ),
+                    errors,
+                )
+        path.write_text(original, encoding="utf-8")
+
+    def test_explicit_route_contract_covers_start_continue_and_resume(self) -> None:
+        root = self.fixture()
+        path = root / "extensions/delivery/commands/speckit.delivery.route.md"
+        original = path.read_text(encoding="utf-8")
+        normalized = " ".join(original.split())
+        route_markers = (
+            *validator.NATIVE_STAGE_ROUTE_MARKERS,
+            "stop without invoking it or changing project files",
+            "specify workflow resume",
+            "Stop without resuming the retired run",
+        )
+        for marker in route_markers:
+            with self.subTest(marker=marker):
+                self.assertIn(marker, normalized)
+                path.write_text(normalized.replace(marker, "REMOVED"), encoding="utf-8")
+                errors = validator.validate(root)
+                self.assertTrue(
+                    any(
+                        ("native stage routing contract missing" in error or "help contract" in error)
+                        and marker in error
+                        for error in errors
+                    ),
+                    errors,
+                )
+        for marker in validator.NATIVE_STAGE_ROUTE_FORBIDDEN:
+            with self.subTest(forbidden=marker):
+                path.write_text(normalized + f" {marker}.", encoding="utf-8")
+                errors = validator.validate(root)
+                self.assertTrue(
+                    any("advice must not claim" in error and marker in error for error in errors),
+                    errors,
+                )
+        path.write_text(original, encoding="utf-8")
 
     def test_decision_commands_keep_closeout_and_lifecycle_contract(self) -> None:
         for relative, marker in (
@@ -598,26 +867,39 @@ class DistributionContractTest(unittest.TestCase):
                 "after_plan": "speckit.decision.suggest",
             },
             "delivery": {
+                "after_specify": "speckit.delivery.clarify-check",
+                "after_clarify": "speckit.delivery.clarify-check",
                 "after_tasks": "speckit.delivery.tasks-check",
+                "before_implement": "speckit.delivery.implement-check",
+                "after_implement": "speckit.delivery.review-ready",
             },
         }
-        self.assertEqual(validator.REQUIRED_HOOKS, expected_hooks)
+        self.assertEqual(
+            {extension: validator.REQUIRED_HOOKS[extension] for extension in expected_hooks},
+            expected_hooks,
+        )
 
-        def validate_mutation(extension_id: str, mutate) -> list[str]:
-            root = self.fixture()
-            path = root / "extensions" / extension_id / "extension.yml"
-            manifest = yaml.safe_load(path.read_text(encoding="utf-8"))
-            mutate(manifest)
-            path.write_text(yaml.safe_dump(manifest), encoding="utf-8")
-            return validator.validate(root)
-
+        root = self.fixture()
         for extension_id, hooks in expected_hooks.items():
             label = f"{extension_id} hook"
             first_event = next(iter(hooks))
+            path = root / "extensions" / extension_id / "extension.yml"
+            original = path.read_text(encoding="utf-8")
+            manifest = yaml.safe_load(original)
+
+            def validate_mutation(mutate) -> list[str]:
+                changed = deepcopy(manifest)
+                mutate(changed)
+                errors: list[str] = []
+                validator._check_required_hooks(path, changed, extension_id, errors)
+                return errors
+
             with self.subTest(extension=extension_id, case="removed"):
-                errors = validate_mutation(
-                    extension_id, lambda manifest: manifest.pop("hooks", None)
-                )
+                without_hooks = deepcopy(manifest)
+                without_hooks.pop("hooks")
+                path.write_text(yaml.safe_dump(without_hooks), encoding="utf-8")
+                errors = validator.validate(root)
+                path.write_text(original, encoding="utf-8")
                 self.assertTrue(
                     any(f"{label}: must declare" in error for error in errors),
                     errors,
@@ -628,7 +910,7 @@ class DistributionContractTest(unittest.TestCase):
                         manifest["hooks"][first_event]
                     )
 
-                errors = validate_mutation(extension_id, add_extra_event)
+                errors = validate_mutation(add_extra_event)
                 self.assertTrue(
                     any(f"{label}: must declare only" in error for error in errors),
                     errors,
@@ -639,7 +921,7 @@ class DistributionContractTest(unittest.TestCase):
                         first_event
                     )
 
-                errors = validate_mutation(extension_id, move_event)
+                errors = validate_mutation(move_event)
                 self.assertTrue(
                     any(f"{label}: must declare only" in error for error in errors),
                     errors,
@@ -702,7 +984,7 @@ class DistributionContractTest(unittest.TestCase):
                     with self.subTest(
                         extension=extension_id, event=event, case=name
                     ):
-                        errors = validate_mutation(extension_id, mutate)
+                        errors = validate_mutation(mutate)
                         self.assertTrue(
                             any(expected in error for error in errors),
                             (errors,),

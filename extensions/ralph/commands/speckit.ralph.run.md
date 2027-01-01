@@ -29,6 +29,12 @@ standalone in the active host and does not need a Delivery Workflow or run ID.
   Keep ignored native files local. A partially implemented current Story can
   be resumed when its changes are attributable to that Story. Stop before
   committing if pre-existing staged changes cannot be safely kept out.
+- With Delivery installed, use `speckit.delivery.implement-check owner=ralph`
+  for this exact Feature and worktree before any source, test, or task write.
+  Follow the installed `.specify/extensions/delivery/commands/speckit.delivery.implement-check.md`
+  when command dispatch is unavailable. Require `IMPLEMENTATION_CHECK: ready`.
+  Standalone Ralph verifies the same bound scope, explicit Ralph selection, and
+  its local-commit authorization through its own preparation.
 - Use the project's configured checks and normal Git hooks. Do not execute a
   placeholder, bypass hooks with `--no-verify`, or claim unrun checks passed.
 
@@ -38,11 +44,14 @@ standalone in the active host and does not need a Delivery Workflow or run ID.
    Prefer a complete Story when the queue provides a coherent Story block.
    Respect prerequisites, including shared setup and polish tasks without a
    Story ID. Preserve the queue, Task IDs, dependencies, and approved scope.
-   If `.specify/skill-config.yml` and Delivery's handoff command are available,
-   apply `speckit.delivery.handoff` with `node=development-start` for the selected
-   work, its acceptance scope and planned paths. Surface any handoff to the user.
-2. Implement the selected work. Use the builtin implementation approach unless
-   a verified project `skill_routes` configuration selects an optional provider.
+2. Implement the selected work through the native owner. Invoke
+   `speckit.delivery.skill mode=delegate purpose=implement` only when the project
+   has selected the implementation delegate and the current work explicitly
+   authorizes it. Supply exact allowed paths, work, and required checks. Apply
+   the Skill result within this Story. Builtin and explicit fallback continue
+   within Ralph. A blocked delegate leaves affected tasks open. When direct
+   dispatch is unavailable, follow the installed Delivery Skill command in this
+   same context.
    If implementation exposes a material requirement or design change, pause
    only the affected work and return to the relevant native document and its
    owner. Continue from the reconciled queue after the decision.
@@ -65,10 +74,13 @@ standalone in the active host and does not need a Delivery Workflow or run ID.
 ## Handoff
 
 Report completed and open Task IDs, actual checks and results, authorized local
-commits, and any remaining gaps. When `.specify/skill-config.yml` and Delivery's
-handoff command are available, apply `speckit.delivery.handoff` with
-`node=ready-for-review` to the completed candidate being reported. Pass its
-actual paths and checks, and append any handoff to the report for the user.
-The project's existing PR/MR review and CI
-own final verification and integration. Ralph does not push, open or merge a
-PR, change ADR status, or run a second implementation queue.
+commits, and remaining gaps. With Delivery installed, run
+`speckit.delivery.review-ready` on the completed scope with its actual base,
+paths, and check evidence. When dispatch is unavailable, follow the installed
+`.specify/extensions/delivery/commands/speckit.delivery.review-ready.md`.
+Let that command complete adopted documentation checks before identifying the
+review candidate and offering any Skill. Report its result, including any
+post-commit documentation changes and their verification, without assuming
+additional commit authorization. Standalone Ralph returns its native check results.
+The project's PR/MR review and CI own final integration. Ralph does not push,
+open or merge a PR, change ADR status, or run a second implementation queue.

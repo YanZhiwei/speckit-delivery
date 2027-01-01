@@ -246,6 +246,19 @@ Do not hand-edit installer-owned commands or pinned third-party Skill bytes;
 stale installations require the normal controlled update with configuration
 preservation.
 
+For the Harness scope, run the installed
+`.specify/extensions/delivery/scripts/hook_check.py --json` with a verified
+Python 3.11+ environment that already has PyYAML, or use
+`uv run --offline --no-project --script .specify/extensions/delivery/scripts/hook_check.py --json`.
+Use the report for the installed hosts, rendered SD entries, required native
+Hook registrations, and the native prompts that declare dispatch. Carry exact
+hosts, events, configuration paths and reasons into `FINDINGS` and
+`VERIFICATION`. Preserve disabled settings and report required wiring gaps;
+consult the project and installer owners before any repair. An unavailable
+checker is `unverified`; do not install dependencies in check mode. A verified
+wiring report leaves actual Hook execution `unverified` until observed in the
+host. Project Git hooks and CI retain their own checks and evidence.
+
 When the project explicitly adopts Delivery's host hooks, read the installed
 `.specify/extensions/delivery/harness/README.md` for the active host. Include
 only the approved project-local hook entries in the existing setup or Sync
@@ -410,4 +423,6 @@ controlled upgrade or when governance, manifests, CI/native tools, host
 configuration, or implementation boundaries materially change. In normal
 delivery, use it only for evidenced relevant drift before the owning review;
 ordinary document updates use the project's documentation process, including
-Docs Sync where adopted. Sync stays a maintenance operation outside task execution.
+the post-implementation Docs Sync checkpoint in
+`.specify/extensions/delivery/templates/delivery-checkpoints.md` when adopted.
+Sync stays a maintenance operation outside task execution.

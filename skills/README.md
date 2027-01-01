@@ -23,9 +23,13 @@ Where both entries render, they share the same prompt and Delivery owns both in
 the installation registry. An extension upgrade or removal applies to both.
 
 Invoke native commands directly for delivery. A free-form request sent to
-compatibility help returns the next native command or project guidance and
-stops before execution or writes. See [Delivery Route compatibility](../extensions/delivery/README.md#delivery-route-compatibility)
-for the explicit operations.
+compatibility help stays read-only and returns the next native command or
+project guidance and stops before execution or writes. Explicit `start` and
+`continue` stage entry invoke only their allowed single native entry and never
+fall through or grant commit authority; `resume <run>` remains native Workflow
+recovery. See [Delivery Route compatibility](../extensions/delivery/README.md#delivery-route-compatibility)
+and the [single-stage routing contract](../extensions/delivery/templates/native-stage-routing.md)
+for the explicit operations and stop rules.
 
 Delivery added the alias in `0.4.0`. Versions through `0.3.2` omit it. Follow the
 [Bundle upgrade steps](../QUICK-CONFIGURATION.md#upgrade-the-bundle-from-catalogs)
@@ -79,15 +83,18 @@ before claiming end-to-end support for a host.
 
 ## Mature Skills used by Delivery owners
 
-Delivery can use mature Skills inside existing owners through `skill_routes`
-in the project-local `delivery-config.yml`. Defaults use native owners with
-`provider: builtin`. If a project opts in, project configuration validation verifies
-the selected local resources and their recorded digests; it does not install or
-fetch them.
+Delivery profiles in `.specify/skill-config.yml` can select mature Skills for
+explicit `mode=delegate` purposes. A delegate profile pins the local entrypoint,
+`origin`, exact `revision`, and `resources` with SHA-256 digests; without a
+matching profile the owner uses the native builtin. An owning implementation or
+verification owner must invoke `speckit.delivery.skill mode=delegate
+purpose=<purpose>` explicitly with its authorized scope; Core Implement does
+not invoke delegates automatically. Validation verifies selected local resources
+and digests and does not install or fetch them.
 
-The optional pinned routes are:
+The optional packaged delegate examples are:
 
-| Route | Reference Skill | Delivery owner |
+| Purpose | Reference Skill | Explicit owner |
 | --- | --- | --- |
 | `implement` | [Matt Pocock `tdd`](https://github.com/mattpocock/skills/tree/4ae2317ddb22b046e26455e4f9c9b3aaaf62212d/skills/engineering/tdd) `4ae2317d` | Ralph Story or explicit implementation owner |
 | `test` | [Superpowers writing-good-tests](https://github.com/obra/superpowers/tree/2ce8aa15d05bd57213e6f746f953aafb7ded7a8b/skills/test-driven-development) `2ce8aa15` | Named regression or acceptance owner |
@@ -97,10 +104,12 @@ The optional pinned routes are:
 These fixed resources supply execution guidance. Spec Kit retains requirement,
 planning, task, and acceptance ownership. Delivery retains path scope, owner
 boundaries, and explicit routes; project checks and Git flow own completion.
-Review, Quality, Standards, and Simplify remain opt-in capabilities. Read the
-[direct Skill contract](../extensions/delivery/templates/skill-execution.md)
-and [optional pinned bindings](../extensions/delivery/skill-routes.opt-in.yml)
-before enabling a route.
+Review, Quality, Standards, and Simplify remain opt-in capabilities. Optional
+standalone Review keeps its own independent contract and read-only reviewer;
+method profiles return read-only analysis to their owner; handoff profiles are
+invoked by the user. Read the [direct Skill contract](../extensions/delivery/templates/skill-execution.md)
+and [optional pinned bindings](../extensions/delivery/skill-routes.opt-in.yml),
+which is inert until profiles are copied into `.specify/skill-config.yml`.
 
 ## Optional exact `$sd` facade
 

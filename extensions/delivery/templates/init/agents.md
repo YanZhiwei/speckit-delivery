@@ -4,7 +4,7 @@
 不要把模板中的目录、命令或规则当成项目已存在的事实。
 -->
 
-<!-- sd-governance: agents@8 -->
+<!-- sd-governance: agents@9 -->
 # [PROJECT_NAME] 项目协作与工程规则
 
 本文件是 Agent 在 [PROJECT_NAME] 仓库的工作入口。`.specify/memory/constitution.md`
@@ -50,7 +50,7 @@ Constitution 和适用的安全规则，不在本文件另建一套定义。
 | --- | --- |
 | 文档、机械或行为保持的窄改动 | 明确影响路径和可观察结果，直接修改并验证。 |
 | 需要诊断的缺陷 | 按需运行官方 `speckit.bug.assess`、`speckit.bug.fix` 和 `speckit.bug.test`。 |
-| 新增行为或需要设计的变更 | 按需使用原生 `speckit.specify`、`speckit.plan`、`speckit.tasks` 和 `speckit.implement`。材料有歧义时使用 `speckit.clarify`。 |
+| 新增行为或需要设计的变更 | 按阶段使用原生 `speckit.specify`、`speckit.plan`、`speckit.tasks`，完成澄清与实现入口交接后选择 `speckit.implement` 或 `speckit.ralph.run`。 |
 
 首次建立项目治理使用 `speckit.delivery.init`，已有治理校准使用 `speckit.delivery.sync`。
 项目工作由已安装的原生入口和项目自己的 PR/MR 流程承接。入口用法见
@@ -70,6 +70,9 @@ Constitution 和适用的安全规则，不在本文件另建一套定义。
   前先核对 Git 与已验证的任务进度。普通任务用 `speckit.implement`。有独立验收检查点的
   Story 可以交给 `speckit.ralph.run`，前提是实际宿主入口、Feature 工作分支与本地提交
   授权齐备。缺少前提时说明缺口，按已有授权决定是否使用 Implement。
+- 阶段完成不等于授权下一阶段。按 `.specify/extensions/delivery/templates/delivery-checkpoints.md`
+  执行 Specify 后的 `CLARIFY_CHECK`、Tasks 后的 `IMPLEMENTATION_HANDOFF`，以及已采用
+  Docs Sync 时的实现后文档检查；明确未获确认前不进入下一实现阶段。
 - 在写入实现文件或测试前，确认所选入口的前置检查有实际通过结果。
 - 并行 Agent 工作仅在用户或适用规则明确要求时使用；先解决路径重叠和共享契约。
   项目实际支持的隔离和恢复方式见 `[PROJECT_HARNESS_DOC]`。

@@ -1,15 +1,17 @@
 <div align="center">
 
 # Spec Kit Delivery
-**Add project governance, lifecycle hooks, and third-party Skill handoffs on top of official Spec Kit so SDD works in real repositories.**
 
-[![Latest release](https://img.shields.io/github/v/release/YanZhiwei/speckit-delivery)](https://github.com/YanZhiwei/speckit-delivery/releases/latest) [![License](https://img.shields.io/github/license/YanZhiwei/speckit-delivery)](LICENSE) [![Spec Kit](https://img.shields.io/badge/Spec%20Kit-%E2%89%A51.2.3-blue)](https://github.com/github/spec-kit)
+**Connect Spec Kit specs and tasks to your repository’s architecture decisions, implementation tools, and quality checks.**
+
+[![Latest release](https://img.shields.io/github/v/release/YanZhiwei/speckit-delivery)](https://github.com/YanZhiwei/speckit-delivery/releases/latest) [![Validate distribution](https://github.com/YanZhiwei/speckit-delivery/actions/workflows/validate.yml/badge.svg)](https://github.com/YanZhiwei/speckit-delivery/actions/workflows/validate.yml) [![License](https://img.shields.io/github/license/YanZhiwei/speckit-delivery)](LICENSE)
 
 [简体中文](README.md) · [English](README.en.md)
 
 </div>
 
 ## Contents
+
 - [Introduction](#introduction)
 - [Background and problem](#background-and-problem)
 - [Quick start](#quick-start)
@@ -22,191 +24,150 @@
 - [License](#license)
 
 ## Introduction
-**SD is an enhancement layer over official Spec Kit, not another SDD process.**
 
-Spec Kit provides `Specify → Plan → Tasks → Implement`, `Bug Assess → Fix → Test`, native artifacts, and host integrations. SD adds what a real repository needs through extensions, hooks, and project configuration: synchronized governance, path-matched checks, ADR decisions, and third-party Skill handoffs at delivery nodes. Existing tests, Git hooks, CI, and PR/MR remain responsible for verification and integration.
+Spec Kit Delivery (SD) is a delivery harness for existing repositories. It uses official Spec Kit extensions and lifecycle hooks to bring architecture decision records (ADRs), implementation choices, and repository checks into the native Spec, Plan, and Tasks. Teams can use native Implement or opt into Ralph to execute and verify the same `tasks.md` one Story at a time.
+
+SD brings applicable ADRs and configured third-party design Skills into planning, checks scope and task coverage before edits, and ties project verification and applicable Docs Sync to the review candidate. It can then offer a configured third-party review Skill. Git runs the repository's Git hooks on the relevant operations. CI and PR/MR follow the repository's own process. [Architecture and ownership](ARCHITECTURE.md)
+
+![Current-source delivery overview showing how Spec Kit Delivery connects Spec Kit hooks, ADRs, Implement and Ralph, Git hooks, CI, and third-party Skills](assets/diagrams/delivery-flow.en.svg)
 
 ## Background and problem
-Generic Spec Kit commands can start work immediately, but an existing codebase still has gaps:
 
-| Problem | How SD addresses it |
-| --- | --- |
-| Rules are scattered across docs, tool config, and CI; new agents rediscover them and docs drift from code. | **SD extensions**: Init/Sync creates or calibrates governance from repository evidence; Quality Profiles match paths to native tool configuration and commands. |
-| Generic stages do not know the repository's durable decisions, authorization boundaries, or check gaps. | **Hooks**: inject read-only context or prompts before and after native stages without changing the process. |
-| Architecture design, code review, TDD, and similar specialist capabilities should not live in SD core or be hard-coded to one node. | **Skill handoff**: bind a local third-party Skill to a delivery node, offer it when the node is reached, and return results to existing artifacts. |
-| Teams already have a delivery system and do not want another state model or mandatory approval gate. | Reuse existing tests, hooks, CI, PR/MR, and Git history; SD creates no Delivery Runtime or mandatory Review Gate. |
+One login feature moves through feature work, a bug fix, and follow-up maintenance. The example repository has a session-security ADR, and its Git hooks and CI run checks.
+
+| Stage | Spec Kit only | Spec Kit Delivery | Benefit |
+| --- | --- | --- | --- |
+| Setup · Repository harness | The team defines where agents read rules and which checks run on commit and in CI. | `Init` fills missing governance links from `AGENTS.md` to architecture, ADRs, and test policy under `docs/`, and records check commands used by existing Git hooks and CI. `Sync` can check for drift read-only. | Agents and maintainers can find the rules and executable checks from the same entry point. |
+| Feature · Entry and clarification | `Specify` captures login acceptance. `Clarify` resolves open questions. | `/sd` previews the next step. Explicit `start` or `continue … stage=` runs one stage. Hooks report `CLARIFY_CHECK`. | Resolve ambiguity before choosing the next stage. |
+| Feature · Plan and ADRs | `Plan` designs the change. The team brings in the session ADR. | `before_plan` reads applicable ADRs. `after_plan` flags durable decisions that may need a record. | Carry the same constraints into Plan, Tasks, and implementation. |
+| Feature · Architecture design Skill | Invoke a design method separately and bring back the result. | With a configured handoff, the user invokes a Skill such as Lauren Tan's pstack and returns its result to Plan. | Use the team's chosen design method within Plan. |
+| Feature · Tasks and implementation choice | `Tasks` breaks down work; the team checks coverage, then starts Implement. | `after_tasks` reports `TASK_COVERAGE` and waits for the user to choose Implement or Ralph. | Coverage is visible before edits; the user picks the entry. |
+| Feature · Preflight and Ralph | Implement runs tasks; custom loops enforce scope, checks, and commits. | Shared `implement-check`; Ralph runs the same `tasks.md` by Story and commits through Git hooks when authorized. | Same tasks and preflight; Ralph authority stays explicit. |
+| Feature · Verification, Docs Sync, and closeout | Team runs checks and syncs docs before review; Git hooks and CI run as usual. | `review-ready` completes adopted Docs Sync, checks the final candidate, and reports `REVIEW_READY`. | Results and docs bind to one candidate. |
+| Feature · Third-party review Skill | Invoke a review tool separately and bring its report. | A ready candidate can offer a review Skill (e.g. Alibaba Open Code Review); report returns to review/PR. | External evidence helps; review ownership stays. |
+| Bug fix · signed out after session refresh | `Bug Assess → Bug Fix → Bug Test`; repository tests, Git hooks, CI verify. | Same official flow; `before_bug_fix` brings ADR context; optional diagnosis/test Skills. | Fixes keep decision context; verification stays with the repo. |
+| Maintenance · session audit logs and ops docs | Follow-up Feature flow; narrow edits change and verify directly; team syncs docs. | Reuse ADR, coverage, preflight, Docs Sync, and review Skill; narrow edits unchanged. | Maintenance keeps the same constraints; narrow edits stay light. |
+
+**Make rules executable.** For example, limit cyclomatic complexity in the login module to 10 and forbid explicit `any`. Record the rules and check command in `docs/development/quality-gates.md`, then enable `complexity` and `@typescript-eslint/no-explicit-any` in ESLint. `pre-commit` checks staged files and Git rejects commits that violate the rules. CI uses the same configuration on the committed code. [TypeScript configuration example](QUICK-CONFIGURATION.md#node--husky-example)
+
+Projects configure the illustrated Skills and users invoke them. The runnable downstream example shows Git Hook rejection, recovery, and verification from a clean checkout. [Downstream example](examples/downstream-ci/README.md)
 
 ## Quick start
-> [!NOTE]
-> Run these commands in the **target project**. You need Python 3.11+, Git, uv, and the project's own tools; Spec Kit CLI requires `>=1.2.3`.
 
-### Hand off to a coding agent
-```text
-Install Spec Kit Delivery (SD) from https://github.com/YanZhiwei/speckit-delivery/releases/tag/v0.14.0 for the active host; reuse existing Spec Kit or SD components. Inspect repository languages, layout, rules, test/check commands, Git hooks, CI, and PR flow, then use SD templates to initialize and calibrate AGENTS.md, the Constitution, ADR index, architecture and development docs, shared Git rules, and host entries, and connect existing checks and hooks/CI to project configuration. Preserve existing conventions and paths, report gaps honestly, and do not invent commands. Ask before replacing an existing PR template; otherwise use the SD packaged template. After initialization, review Harness and SDD document boundaries, redundancy, and remaining gaps, and report unmet requirements.
-```
+### 1. Install the pinned core components
 
-### 1. Prepare and install core components
+Run these commands in the target repository with Bash and OpenCode. You need Git, uv, Python 3.11+, and Spec Kit CLI `>=1.2.3`. Skip `specify init` for an existing Spec Kit project. The full Bundle includes components such as Ralph and Docs Sync. For existing SD installations, follow the upgrade steps. [Full Bundle](QUICK-CONFIGURATION.md#install-the-full-bundle) · [PowerShell bootstrap](QUICK-CONFIGURATION.md#guided-bootstrap) · [Upgrade](QUICK-CONFIGURATION.md#upgrade-the-bundle-from-catalogs)
+
+The catalog below is available once its release tag is published. To try this branch before release, use the [local install](#development). If you already configured third-party Skills, read the [migration notes](CHANGELOG.md#0141---2027-01-01) before upgrading.
+
 ```bash
 uv tool install "specify-cli>=1.2.3"
-specify self check
-cd /path/to/my-project
 specify init . --integration opencode --script sh --ignore-agent-tools
 
-repo=/path/to/speckit-delivery
-specify extension add --dev "$repo/extensions/delivery"
-specify extension add --dev "$repo/extensions/decision"
-```
-
-Add `specify extension add --dev "$repo/extensions/ralph"` for Story checkpoints and local commits; add `specify extension add bug` for the official Bug flow. Or install the release-pinned full Bundle:
-
-```bash
-base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.14.0/catalogs
+base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.14.1/catalogs
+release="${base%/catalogs}"
+version="${release##*/v}"
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
-specify workflow catalog add "$base/workflows.json" --name speckit-delivery
-specify bundle catalog add "$base/bundles.json" --id speckit-delivery --policy install-allowed
-specify bundle install speckit-delivery
+specify extension add delivery --version "$version"
+specify extension add decision --version "$version"
+specify extension list
 ```
 
-Replace `opencode` with your host; see [Compatibility and limits](#compatibility-and-limits) for all entry points and [quick configuration](QUICK-CONFIGURATION.md#1-install-extensions-and-workflows) for local-source testing and other optional extensions.
+The list should show `delivery` and `decision` at the same version. Use `specify extension add bug` for the official defect flow. [Release notes](https://github.com/YanZhiwei/speckit-delivery/releases/tag/v0.14.1)
 
-### 2. Initialize the project and start delivery
-Run `speckit.delivery.init` in the active host (`$speckit-delivery-init` in Codex Skills mode), review and write governance docs, shared Git rules, and project configuration. For existing governance or upgrades, use `speckit.delivery.sync mode=check` for a read-only check and `mode=apply` to review incremental changes. Default `ephemeral` keeps `specs/` and `.specify/bugs/` local while durable knowledge stays tracked in Git; see [artifact lifecycle](LIFECYCLE.md).
+### 2. Make project rules available to SD
+
+Run `speckit.delivery.init` in your host and review the governance proposal. For established governance or an upgrade, start with `speckit.delivery.sync mode=check`. Use the default `ephemeral` policy for work that stays in one checkout. When contributors or worktrees need to share native Spec or Bug files, choose `artifact_policy=tracked` and commit the intended files. [Artifact policies](LIFECYCLE.md)
+
+### 3. Try one request
+
+In OpenCode, enter:
 
 ```text
-/speckit.specify Add an audit trail for privileged configuration changes.
+/sd Add an optional timeout to the export command
 ```
 
-Then invoke Plan, Tasks, and Implement as needed, using Clarify first when ambiguity matters.
+Expect `speckit.specify` and a copy-ready next command. An ordinary `/sd` request is read-only. For first acceptance, also run a project check and verify that host entries and shared artifacts can be restored in a clean checkout. [Runnable downstream example](examples/downstream-ci/README.md)
 
 ## Usage
-### What SD extensions solve
-- **Delivery**: `init`/`sync` establish and calibrate the project Harness; `tasks-check` reports task coverage gaps; `handoff` offers Skill hints and returns results at delivery nodes.
-- **Decision**: manages ADR context, suggestions, proposals, finalization, and consistency checks so durable decisions are traceable and confirmed only by the authorized owner.
-- **Quality**: matches Profiles by path in `.specify/extensions/quality/quality-config.yml` and invokes native project configuration and commands. `docs/development/quality-gates.md` keeps only concise entry points and limits; language-convention templates are no longer generated by default. The helper discovers pre-commit, Husky, `.githooks`, and effective Git hook paths without installing or enabling hooks.
-- **Ralph / Review / Docs Sync / Simplify / Diagram**: optional Story execution, independent review, docs guards, simplification, and diagrams; absent capabilities do not participate or block core delivery.
 
-### What hooks solve
-Hooks provide the right context or timing at the right stage. They are not background subprocesses, do not approve, and do not write state; returned results are written by the original artifact owner under its existing rules. The earliest lifecycle hooks remain, and new project Skill hooks are opt-in:
+This flow describes the **current source tree**. See the corresponding release notes for a pinned installation. Use [local source checks](#development) to try the current implementation in a scratch repository.
 
-| Hook | Registered by | What it solves |
-| --- | --- | --- |
-| `before_plan` | Decision (default) | `speckit.decision.context` returns applicable tracked ADRs and constraints to native Plan so designs do not ignore existing decisions |
-| `after_plan` | Decision (default) | `speckit.decision.suggest` flags durable decisions that may need recording without creating or editing ADRs |
-| `before_bug_fix` | Decision (default) | For defects touching architecture, data, auth, persistence, or public contracts, reuses Context with the caller's exact Assessment |
-| `after_tasks` | Delivery (default) | `speckit.delivery.tasks-check` reports critical acceptance, contract, or ADR coverage gaps |
-| `before_plan` | Project Skill hook template (opt-in) | When the Spec involves architecture design decisions, triggers `architecture-design` and offers the configured Skill |
-| `before_implement` | Project Skill hook template (opt-in) | Entering implementation triggers `development-start` and offers the configured Skill |
-| `after_implement` | Project Skill hook template (opt-in) | After the candidate and required checks qualify, triggers `ready-for-review` and offers the configured Skill |
+### Start or continue one stage
 
-Native hooks provide timing and instructions to the Agent; project Skill hooks are installed with `specify extension add --dev`. SD Ralph invokes the same handoff command at development start and after verification; all six nodes can be triggered explicitly with `speckit.delivery.handoff node=<node>` or `/sd handoff node=<node>`.
-
-### What Skill handoff solves
-Third-party Skills (such as Matt Pocock's architecture Skill, Alibaba Open Code Review, or TDD Skills) need not be built into SD core. Projects bind one local Skill per delivery node in `.specify/skill-config.yml`; `match` can limit it by directory:
-
-```yaml
-profiles:
-  - id: matt-architecture
-    node: architecture-design
-    skill: .agents/skills/improve-codebase-architecture/SKILL.md
-  - id: backend-ocr
-    node: ready-for-review
-    match: ["services/orders/**", "services/ai-worker/**"]
-    skill: .agents/skills/open-code-review/SKILL.md
-```
-
-When node criteria are met, SD returns `SKILL_HANDOFF` (Skill path, work scope, existing artifacts and verification, copy-ready invocation and return requests). After the user invokes the Skill, `speckit.delivery.handoff return node=<node> work=<reference>` sends results back to existing artifacts without a new workflow or state. `refinement` returns to `spec.md`/`assessment.md`; `architecture-design` returns to Plan research/design and `plan.md` (durable decisions use ADR); `development-start` returns to `tasks.md` or `fix.md`; `ready-for-review` returns to project PR/MR or SD Review; `ready-for-acceptance` returns to acceptance records or `test.md`; `done` returns to PR/MR, change records, or release notes.
-
-![Delivery nodes and bidirectional Skill handoff](assets/diagrams/skill-handoff.en.svg)
-
-[Flow source](assets/diagrams/skill-handoff.en.json) · [Configuration guide](extensions/delivery/templates/stage-hooks/README.md) · [Rendering notes](assets/diagrams/README.md)
-
-### How a delivery runs
-| Request | Default path |
+| Command | What happens |
 | --- | --- |
-| New behavior, material contract, or architectural change | Official Specify → Clarify when needed → Plan → Tasks → Implement; optional Ralph executes the same `tasks.md` for complex work |
-| Defect | Official Bug Assess → Fix → Test; reports stay local under `.specify/bugs/<slug>/` |
-| Documentation, mechanical, or behavior-preserving edit | Direct edit + affected checks + normal Git flow |
-| Durable decision | Decision context, proposal, finalization, and consistency checks; ADR changes run `speckit.decision.check` before PR/MR |
+| `/sd start <request>` | Runs native Specify for a clear new feature or official Bug Assess for a clear defect. Stops after that first stage. |
+| `/sd continue feature=<dir>` or `assessment=<path>` | Previews the next stage read-only. Add the matching `stage=` to run that stage, for example `/sd continue feature=specs/001-export stage=plan`. |
+| `/sd resume <run>` | Resumes an existing native Workflow Run. |
 
-### ADR lifecycle and directories
-Project ADRs default to `docs/decisions/`; `docs/decisions/README.md` owns directory rules and the index, and `.specify/extensions/decision/decision-config.yml` configures ADR roots, context files, and status recognition:
-```text
-docs/decisions/
-├── README.md          # index plus numbering, status, approval, supersession rules
-└── NNNN-<slug>.md     # one ADR: Proposed → Accepted; historical decisions preserved
-```
-1. **Retrieve and suggest**: `before_plan` / `before_bug_fix` return applicable ADRs read-only; `after_plan` flags durable decisions that may be unrecorded or replaced. Ordinary features or local fixes do not need an ADR.
-2. **Propose**: explicit `speckit.decision.propose` creates a new `NNNN-<slug>.md` as `Proposed` and updates the `docs/decisions/README.md` index; it does not approve automatically.
-3. **Implement and confirm**: records stay `Proposed` during implementation and review. After the authorized decision owner confirms and records approver, date, and evidence, `speckit.decision.finalize` changes the record to `Accepted`. Superseding a decision creates a new ADR, records `Supersedes` / `Superseded by`, and updates the old record and index; `Rejected`, `Deprecated`, and `Withdrawn` require owner confirmation.
-4. **Check before PR/MR**: when ADR records are added or changed, run `speckit.decision.check` to detect broken links, status issues, stale citations, conflicts, and implementation drift, and record actual results plus owner confirmation in the PR/MR. Only Git-tracked ADRs govern; final records must not depend on ignored Spec/Bug files or conversation history.
+You can also run native Spec Kit commands directly. The hook after Tasks reports coverage and waits for the user to choose Implement or optional Ralph. Both share a preflight check and review closeout. Ralph needs separate authority for local commits.
 
-![ADR decision and lifecycle](assets/diagrams/adr-flow.en.svg)
+[Single-stage entry](extensions/delivery/templates/native-stage-routing.md) · [Stage handoffs and checks](extensions/delivery/templates/delivery-checkpoints.md) · [Ralph](extensions/ralph/README.md)
 
-[ADR source](assets/diagrams/adr-flow.en.json) · [Rendering notes](assets/diagrams/README.md)
+### Work with the project's existing tools
 
-### Third-party and artifact ownership
-The core is official Spec Kit + SD Delivery/Decision; Ralph, Review, Quality, Docs Sync, Simplify, Diagram, Performance Audit, and third-party Skills participate only when adopted. Method adapters and direct Skill routes can pin local resources and digests; node Skill handoffs reference a local `SKILL.md` and are never downloaded, installed, or invoked on the user's behalf, and browser screenshots default to off.
-
-Under default `ephemeral`, `specs/`, `.specify/bugs/`, and `.specify/delivery/` stay local; nothing is deleted automatically and no Bug report is required in the PR/MR. Durable facts stay tracked: ADRs for decisions, the Constitution for cross-feature rules, `docs/` for public behavior and maintenance rules, tests for regression protection, and actual check results in the same PR/MR. Only Git-tracked ADRs govern; before local Bug reports are cleaned up, any affected ADR explanation or decision goes through the existing Decision lifecycle and project authority.
+- **Spec Kit lifecycle hooks** attach SD checks and handoffs to native commands. Bundle bootstrap checks the command and hook wiring after installation or upgrade. In an existing project, run `speckit.delivery.sync mode=check target=harness`. Wiring and live execution evidence are reported separately. [Hook self-check](extensions/delivery/README.md#critical-hook-self-check)
+- **Repository Git hooks and CI** run project-owned checks. For example, Git runs a configured `pre-commit` hook on commit, and CI verifies PRs or MRs according to repository policy. Optional Quality Profiles organize checks by changed path and record applicable verification results. [Quality checks](QUALITY-GATE.md) · [Runnable Git hook example](examples/downstream-ci/README.md)
+- **Third-party Skills** are configured in `.specify/skill-config.yml`. With `handoff`, the user invokes a local Skill and returns its results to Plan or review. With `method`, the current stage uses pinned Skill guidance for read-only analysis. With `delegate`, the owning command invokes a Skill for an explicitly authorized operation within the current scope. [Skill profiles](extensions/delivery/templates/skill-profiles.md) · [Handoff diagram](assets/diagrams/skill-handoff.en.svg)
+- **Architecture decision records** carry context across sessions. Teams explicitly record and confirm durable decisions. Plan cites applicable records and carries their constraints into Tasks and implementation. [ADR lifecycle](LIFECYCLE.md#adr-approval-in-a-prmr) · [ADR diagram](assets/diagrams/adr-flow.en.svg)
 
 ## Compatibility and limits
-During the transition, `speckit.delivery.route` and its alias `sd` provide command discovery and explicit operations; a delivery request returns the applicable native command and stops. See [Delivery Route compatibility](extensions/delivery/README.md#delivery-route-compatibility).
 
-| Host | Init integration | Compatibility entry |
+| Host | Spec Kit integration | SD entry |
 | --- | --- | --- |
-| Claude Code | `claude` | `/speckit-sd`, full `/speckit-delivery-route` |
-| Codex | `codex` (Skills mode) | `$speckit-sd`, full `$speckit-delivery-route` |
-| OpenCode | `opencode` | `/sd`, full `/speckit.delivery.route` |
+| OpenCode | `opencode` | `/sd` |
+| Claude Code | `claude` | `/speckit-sd` |
+| Codex | `codex` (Skills mode) | `$speckit-sd` |
 | GitHub Copilot | `copilot` | `/speckit-delivery-route` |
-| Gemini CLI | `gemini` | `/sd`, full `/speckit.delivery.route` |
-| Cursor | `cursor-agent` | `/speckit-sd`, full `/speckit-delivery-route` |
-| Generic adapter | `generic` | Run the rendered `speckit.delivery.route` file |
+| Gemini CLI | `gemini` | `/sd` |
+| Cursor | `cursor-agent` | `/speckit-sd` |
 
-On Windows, replace `--script sh` with `--script ps`; Codex Skills init requires `--integration-options="--skills"`. The six-host clean-install matrix verifies packaging, installation, prompt rendering, hook registration, upgrade, and removal without invoking models. Live model trials are recorded per host; see [host support](skills/README.md#installation-and-execution-coverage) and the [live-host smoke protocol](evals/README.md#live-host-smoke-protocol). This distribution has no Delivery Runtime; old custom Workflow runs do not migrate and leftover Workflows can be disabled manually with artifacts intact. Local working files do not automatically resume across worktrees; cross-worktree work needs the files or an approved transfer.
+On Windows, initialize with `--script ps`. Codex Skills mode uses `--integration-options="--skills"`. The `generic` integration supports custom command directories. Stage checks run through host prompts and Spec Kit hooks. Use project CI and branch rules for enforced merge conditions. [Host support and verification](skills/README.md#installation-and-execution-coverage)
 
 ## Development
-```text
-extensions/
-  delivery/          Harness Init/Sync, governance templates, lifecycle hooks, Skill handoff/return and routing scripts
-  decision/          ADR context, suggestions, proposals, finalization, and consistency checks
-  ralph/             Story execution, checks, and local commits over native tasks.md
-  review/ quality/   Review and path-matched Quality Profiles
-  docs-sync/ diagram/ simplify/  Optional docs, diagram, and simplification capabilities
-workflows/           Standalone native workflows (Performance Audit)
-catalogs/            Version-pinned extension, workflow, and Bundle catalogs
-bundle/              The full speckit-delivery composition
-skills/              Entry notes and optional Skill resources
-scripts/             Distribution validation, tests, packaging, release, and migration helpers
-assets/diagrams/     README diagram JSON sources, SVG outputs, and render reports
-evals/               Behavioral evaluation cases
-examples/            Quality gate and configuration examples
+
+From the SD source root, run the distribution checks, regressions, and local link validation:
+
+```bash
+uv run --with pyyaml python scripts/validate_distribution.py
+uv run --with pyyaml python scripts/test_validate_distribution.py
+python scripts/check_links.py
 ```
 
-Run distribution contract tests, the README structure guard, local link validation, and clean-project installation checks as described in [Distribution](DISTRIBUTION.md). Release is two steps: run **Prepare release PR** to stamp versions and catalog URLs and merge it, then run **Release distribution** to create the tag and publish assets; the pipeline never writes back to `main` or moves an existing tag.
+Try the source in a separate scratch Spec Kit project. Replace the path with your SD checkout:
+
+```bash
+sd_repo=/path/to/speckit-delivery
+specify extension add --dev "$sd_repo/extensions/delivery"
+specify extension add --dev "$sd_repo/extensions/decision"
+```
+
+`extensions/` contains components and governance templates. `catalogs/` and `bundle/` describe the pinned distribution. `scripts/` and `evals/` contain regressions and acceptance scenarios. After changing an extension, run its clean-project installation checks. [Distribution verification](DISTRIBUTION.md#local-verification)
 
 ## Contributing
-- Keep new commands narrowly scoped with explicit completion criteria and at least one behavioral eval; run the checks in [Distribution](DISTRIBUTION.md) and never mix component versions across tags.
-- Read [SECURITY.md](SECURITY.md) for credential, execution, and publishing boundaries.
+
+- In an issue, include SD and Spec Kit versions, the host, a minimal redacted reproduction, and the expected and observed results. For adoption feedback, describe the repository's existing hooks, CI, and artifact-sharing policy. [GitHub Issues](https://github.com/YanZhiwei/speckit-delivery/issues)
+- In a PR, explain the capability, compatibility impact, and actual verification. For user-facing changes, update the owning contract, documentation, and behavioral cases. [Contributing guide](CONTRIBUTING.md)
+- Follow the [security policy](SECURITY.md) for credential, permission, or publication issues.
 
 ## Documentation map
-| Document | Contents |
+
+| Task | Start here |
 | --- | --- |
-| [Architecture](ARCHITECTURE.md) | Component boundaries, control planes, hooks, and ownership |
-| [Artifact lifecycle](LIFECYCLE.md) | Durable records, local working files, `ephemeral`, and PR/MR ownership |
-| [Delivery contract](extensions/delivery/README.md) | Harness setup/sync, task check, methods, and Skill routes |
-| [Skill handoff](extensions/delivery/templates/stage-hooks/README.md) | Delivery nodes, path matching, bidirectional handoff, and result return |
-| [Decision contract](extensions/decision/README.md) | ADR context, suggestions, proposals, finalization, and checks |
-| [Ralph](extensions/ralph/README.md) | Native task execution, Story verification, and local commits |
-| [Quality Gate](QUALITY-GATE.md) | Quality Profiles, commands, and blocking semantics |
-| [Reviewer contract](extensions/review/templates/reviewer.md) | Independent review across architecture, boundaries, implementation, and tests |
-| [Quick configuration](QUICK-CONFIGURATION.md) | Installation, upgrade, governance, and quality checklist |
-| [Distribution](DISTRIBUTION.md) | Catalogs, packaging, release, and clean-install checks |
-| [Changelog](CHANGELOG.md) | Version changes and upgrade notes |
-| [Security](SECURITY.md) | Credential, execution, and publishing boundaries |
+| Install, upgrade, or adopt SD in an existing project | [Quick configuration](QUICK-CONFIGURATION.md) |
+| Rehearse clean checkout, Git hooks, and worktree recovery | [Runnable downstream example](examples/downstream-ci/README.md) |
+| Check routing, stage handoffs, Skill profiles, and Hook wiring | [Delivery extension](extensions/delivery/README.md) |
+| Understand components and artifact ownership | [Architecture](ARCHITECTURE.md) · [Lifecycle](LIFECYCLE.md) |
+| Adopt optional capabilities | [Decision](extensions/decision/README.md) · [Docs Sync](extensions/docs-sync/README.md) · [Review](extensions/review/README.md) |
+| Reproduce verification or build a release | [Behavioral verification](evals/README.md) · [Distribution](DISTRIBUTION.md) |
 
 ## Release and versioning
-- The downstream GitHub Actions template verifies publication candidates; local read-only checks do not replace real CI.
-- The `1.0.0` milestone requires recorded per-host live-model delivery, repair, and recovery evidence. The six-host installation matrix proves distribution and local runtime contracts only. See the [changelog](CHANGELOG.md) for per-release changes.
+
+- **Distribution checks**. The six-host clean-install matrix covers packaging, installation, command rendering, Hook registration, upgrades, and removal. CI covers Linux and Windows. [Installation matrix](.github/workflows/host-install.yml)
+- **Live host verification**. The current source was exercised locally on Windows with OpenCode 2.7.0 and Spec Kit 1.5.1 for stage handoffs, Implement and Ralph, Docs Sync, worktree recovery, and single-stage entry. Local Git Hook rejection and recovery were also exercised. Downstream repositories verify their own remote CI and merge outcomes. [Verification scope](evals/README.md#live-host-smoke-protocol)
+- **Open-source quality goal**. Maintainers should be able to adopt a pinned version, reproduce checks from a clean checkout, and evaluate host support from observed results. The `1.0.0` milestone calls for recorded delivery, repair, and recovery runs per host. [Release process](DISTRIBUTION.md) · [Changelog](CHANGELOG.md)
 
 ## License
+
 [MIT](LICENSE)

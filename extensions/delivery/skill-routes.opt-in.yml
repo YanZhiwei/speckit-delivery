@@ -1,8 +1,10 @@
-# Optional pinned routes. Copy only the desired route into the project-owned
-# delivery-config.yml. This file is not loaded or installed as active config.
-skill_routes:
-  implement:
-    provider: skill
+# Optional pinned delegates. Copy chosen profiles into the project-owned
+# .specify/skill-config.yml. This example is never an active configuration.
+schema_version: "1.0"
+profiles:
+  - id: implement
+    mode: delegate
+    purpose: implement
     entrypoint: .specify/extensions/delivery/templates/skill-resources/tdd/SKILL.md
     origin: mattpocock/skills
     revision: 4ae2317ddb22b046e26455e4f9c9b3aaaf62212d
@@ -16,8 +18,9 @@ skill_routes:
       - path: .specify/extensions/delivery/templates/skill-resources/tdd/LICENSE
         sha256: 0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     fallback: block
-  test:
-    provider: skill
+  - id: test
+    mode: delegate
+    purpose: test
     entrypoint: .specify/extensions/delivery/templates/skill-resources/writing-good-tests/writing-good-tests.md
     origin: obra/superpowers
     revision: 2ce8aa15d05bd57213e6f746f953aafb7ded7a8b
@@ -27,8 +30,9 @@ skill_routes:
       - path: .specify/extensions/delivery/templates/skill-resources/writing-good-tests/LICENSE
         sha256: a37e0e9697144819e1d965176ac4ae5bc3fa02d11e7812036bbcadf6dafe2400
     fallback: block
-  simplify:
-    provider: skill
+  - id: simplify
+    mode: delegate
+    purpose: simplify
     entrypoint: .specify/extensions/delivery/templates/skill-resources/code-simplifier/SKILL.md
     origin: getsentry/skills
     revision: a582c51ee29d0f35e6ac321340796f77d43da733
@@ -38,8 +42,9 @@ skill_routes:
       - path: .specify/extensions/delivery/templates/skill-resources/code-simplifier/LICENSE
         sha256: 96e78a9ce85795b117c8929887bdb78f88bf23f7b85a31f0872cde4dff7e92cd
     fallback: block
-  observe:
-    provider: skill
+  - id: observe
+    mode: delegate
+    purpose: observe
     entrypoint: .specify/extensions/delivery/templates/skill-resources/playwright-cli/SKILL.md
     origin: microsoft/playwright
     revision: 2bd93655b4dbc01b2688bad2ade512482234f3f3

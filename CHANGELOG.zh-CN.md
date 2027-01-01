@@ -5,7 +5,48 @@
 
 ## [Unreleased]
 
-下一版本的变化将在这里记录。
+## [0.14.1] - 2027-01-01
+
+### 新增
+
+- 新增随包提供的只读关键 Hook 自检 `scripts/hook_check.py`（`status: verified|blocked`，且始终报告 `execution: unverified`）。它按宿主将渲染的已知 SD 命令与关键 Hook 处理命令和已安装源码比对，核对上游原生命令的 Hook 声明与分发，并检查 `.specify/extensions.yml` 中所需的 Hook 注册、启用与强制状态以及可执行条件；范围覆盖 Delivery 以及已安装且启用的 Decision，官方 Bug 被禁用或未安装时其 Hook 不适用。无关或自定义 Git Hook、CI、宿主适配器和可选 Skill Hook 保持不变。引导脚本在安装、更新和多宿主刷新后自动运行；缺少该助手的旧版固定版本包会将接线报告为 `unverified` 并保留原有行为。`speckit.delivery.sync mode=check target=harness` 读取同一报告并关联发现项，不写入文件。它不运行模型、不要求采纳可选项，也不自动修复。
+- 在 `speckit.delivery.route` 兼容提示词中新增显式 `/sd start <请求>`、`/sd continue feature=<目录>` 与 `/sd continue assessment=<路径> [stage=...]` 阶段入口，单阶段契约见 [native-stage-routing.md](extensions/delivery/templates/native-stage-routing.md)。自由请求保持只读命令发现；`start` 只为无歧义新 Feature 调用原生 Specify 或为明确缺陷调用官方 Bug Assess，随后停止，不会自动开始小改动。`continue` 只读发现确切绑定的工作，带显式 `stage=`（Feature 为 `clarify|plan|tasks|implement|ralph`，Bug 为 `fix|test`）时仅在核对范围、最早适用阶段与前提后执行该单个原生入口；阶段不匹配或输入缺失时无副作用地停止，不自动流转或跳过阶段。`stage=implement` 或 `stage=ralph` 不授予提交权限，Ralph 仍需单独的显式本地提交授权，可以是既有授权或该次范围化 Ralph 命令的精确 `allow-local-commits=true`。`resume <run>` 仍是原生 Workflow 恢复。直接调用原生命令、上游模板与脚本、既有阶段检查、批准和已安装别名均保持不变，不新增 Workflow、Run、文件或配置结构。
+
+### 变更
+
+- 将交付 Skill 入口合并为单一 `speckit.delivery.skill`，显式支持 `mode=handoff`（`node=architecture-design|ready-for-review`，以及 `return mode=handoff node=<节点> work=<引用> [result=...]`）、`mode=method`（`phase=design|diagnose|review`）与 `mode=delegate`（`purpose=implement|test|simplify|observe`）。交接仍由用户显式调用 Skill，方法向原 owner 返回只读分析，委托仅在显式授权时运行且 Core Implement 不会自动调用。可选独立 Review 保持自身显式契约。
+- Skill 配置只使用 `.specify/skill-config.yml`，根字段为 `schema_version: "1.0"` 与 `profiles` 列表。每个 profile 包含 `id`、`mode`、恰好一个选择器（`node`、`phase` 或 `purpose`）、`entrypoint`，以及可选的 `match` 原生仓库相对 glob。方法和委托 profile 必须记录 `origin`、精确 `revision` 和包含 `entrypoint` 的 `resources`（`{path, sha256}`），可选 `fallback: block|builtin` 默认 `block`；交接 profile 只接受项目本地 `SKILL.md`，无需固定项。没有匹配 profile 时，方法和委托使用原生 builtin，交接不发出提示。打包示例 [skill-config.example.yml](extensions/delivery/templates/stage-hooks/skill-config.example.yml) 与 [skill-routes.opt-in.yml](extensions/delivery/skill-routes.opt-in.yml) 保持惰性并采用新格式；共享只读助手为 `scripts/skill_profiles.py`。
+- 新增 Delivery 原生生命周期 Hook：只读 `after_specify`、`after_clarify`（`speckit.delivery.clarify-check`），只读 `after_tasks`（`speckit.delivery.tasks-check`），只读 `before_implement`（`speckit.delivery.implement-check`），以及 `after_implement` 共享收口（`speckit.delivery.review-ready`）。`tasks-check` 将 `unverified` 覆盖与 `blocked` 一同报告，并准备 Implement 或 Ralph 的明确选择；`implement-check` 在首次编辑前要求实际同范围用户选择、当前覆盖与前提。Ralph 在已安装 Delivery 时使用同一 `implement-check` 与 `review-ready`，缺失时保持独立。
+- 项目 Skill Hook 仅保留可选的 `before_plan`（`architecture-design`）；移除 `development-start`、`before_implement` 和项目 `after_implement` Hook。仍保留 `ready-for-review` profile，由共享 `review-ready` 收口针对配置项目和精确匹配的最终候选调用。
+- 新增明确的[阶段交接规则](extensions/delivery/templates/delivery-checkpoints.md)：Specify／Clarify 后输出 `CLARIFY_CHECK`；Tasks 后报告 `TASK_COVERAGE` 与 `IMPLEMENTATION_HANDOFF`；首次编辑前重新核对实现入口；共享 `review-ready` 收口处理已授权且已采用的 Docs Sync、在最终候选上运行受影响检查、向配置项目提供匹配的 `ready-for-review` Skill，并报告 `REVIEW_READY: ready|blocked` 与 `DOCS_SYNC_CHECKPOINT: complete|not-applicable|blocked`。缺失已采用 Docs Sync 的必需输入会阻断就绪，未安装或未采用保持 `not-applicable`，不派发也不另行安装。规则通过提示词及已启用的 Hook 生效，不是 Workflow Runtime、Sandbox 或 Git 发布动作。`agents` 治理基线更新为 `agents@9`；Delivery 配置模板移除了未生效的 `docs_sync` 字段。
+
+### 文档
+
+- 重整中英文根 README，新增双语交付总览图。登录示例展示 Harness 如何关联 Agent 指令、项目文档与现有 Git Hooks 和 CI，以及交付时如何接入原生阶段、ADR、Ralph 和可选第三方 Skill。TypeScript 示例展示如何在提交和 CI 中用 ESLint 执行项目选定的复杂度和显式 `any` 规则。
+- 新增[可运行的下游项目](examples/downstream-ci/README.md)，演练项目检查、Git Hook 拒绝与恢复，以及已跟踪或仅本地工件的跨 worktree 续做。
+
+### 移除
+
+- 移除 `speckit.delivery.method`、`speckit.delivery.handoff` 和 `/sd handoff`。退役 `refinement`、`ready-for-acceptance`、`done` 和 `development-start` 交接节点。
+
+### 升级说明
+
+**已有 Skill 集成需要手动迁移。** 把旧命令引用改成带相应 `mode` 的 `speckit.delivery.skill`。
+
+将三个 Spec Kit Delivery Catalog 切换到 `v0.14.1`，运行 `specify bundle update speckit-delivery`，也可使用对应版本的[引导安装](快速配置.md#引导安装)完成升级和 Hook 自检。手动升级多宿主项目时，用 `specify integration use <host>` 依次刷新各宿主，最后恢复原默认宿主。
+
+已有 Skill 配置的项目，可按下表手工迁入 `.specify/skill-config.yml` 的 `profiles`，根字段使用
+`schema_version: "1.0"`，每个 profile 用唯一 `id`。省略旧 `provider: builtin` 条目即可沿用
+原生默认。迁移外部 Skill 时，去掉旧 `provider` 字段，保留已验证的来源、版本、资源和回退策略。
+
+| 旧字段 | 新 profile |
+| --- | --- |
+| 交接的 `node` 和 `skill` | `architecture-design` 或 `ready-for-review` 使用 `mode: handoff`，保留节点和可选 `match`，把 `skill` 改为 `entrypoint`。 |
+| `method_adapters.<phase>` | 使用 `mode: method` 和 `phase: <phase>`。 |
+| `skill_routes.<purpose>` | 使用 `mode: delegate` 和 `purpose: <purpose>`。 |
+
+如果项目已复制并注册包含 `development-start` 或 `after_implement` 的项目 Skill 扩展，从项目自有源文件中移除对应 Hook 并重新安装扩展；在 `.specify/skill-config.yml` 中保留 `ready-for-review` profile，由基础 `review-ready` 收口调用。
+仍需要实现委托时，可在显式授权下调用 `mode=delegate purpose=implement`。[Skill 配置](extensions/delivery/templates/skill-profiles.md)
 
 ## [0.14.0] - 2027-01-01
 

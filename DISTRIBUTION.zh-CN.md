@@ -83,14 +83,17 @@ Spec Kit `>=1.2.3`，也是 Bundle 和原生 Workflow 的最低版本；单独 E
 发布前还要在第二个干净项目中验证已发布 Catalog 安装。只有 Manifest、Catalog、
 Workflow requirements、压缩包根布局、README 命令和版本完全一致时，才能认为可发布。
 
-本地 Bundle 测试还检查 Review／Plan 模板、method-adapter、delivery-check 与原生 Workflow 资源是否完整打包／安装、
-宿主是否渲染命令，以及已安装 Workflow 是否与源码一致。测试核对标准命令
-`speckit.delivery.route` 的提示词是否要求对普通交付请求给出原生命令指引，随后结束，
-不运行命令或写入文件。在可生成别名的宿主上，还核对 `sd` 是否与标准命令共用帮助正文、
+本地 Bundle 测试检查 Review／Plan 模板、Skill profiles、delivery-check 和原生 Workflow 资源是否完整打包及安装，
+宿主是否生成统一的 Skill 命令与 Delivery 阶段检查命令，以及已安装 Workflow 是否与源码一致。OpenCode 用例还在不调用模型的情况下，
+核对实际安装后的 Skill profile 选择、本地资源摘要和可选项目 `before_plan` Hook。测试核对标准命令
+`speckit.delivery.route` 的提示词是否保持自由请求只读，并要求显式 `start` 与 `continue`
+阶段入口仅在核对范围、最早适用阶段与前提后执行单个原生入口；输入无效或阶段不匹配时，
+在执行命令或写入文件前无副作用地停止或返回。在可生成别名的宿主上，还核对 `sd` 是否与标准命令共用帮助正文、
 原生参数输入和登记归属。干净安装会核对 Decision 注册自动
-`before_plan`、`before_bug_fix`、`after_plan` hook，Delivery 注册自动 `after_tasks` hook，
+`before_plan`、`before_bug_fix`、`after_plan` hook，Delivery 注册自动 `after_specify`、
+`after_clarify`、`after_tasks`、`before_implement` 与 `after_implement` hook，
 并验证原生 Plan、Tasks、Bug 命令以及 Decision Context、Decision Suggest 和 Delivery
-tasks-check 入口。所有宿主均验证入口的重装、卸载和项目配置保留。默认验证
+clarify-check、tasks-check、implement-check、review-ready 入口。所有宿主均验证入口的重装、卸载和项目配置保留。默认验证
 OpenCode，`--integration all` 验证六个原生宿主，包括 Skills 布局与 Gemini TOML 的解析及
 原生输入占位符。各变体均执行已安装的只读 ADR 盘点助手与包含的原生 Workflow 资源；五个支持别名的宿主验证旧别名升级，
 Copilot 的固定版本安装器不生成别名，因此验证标准帮助入口的更新。结构检查不能证明调研质量或用户实际批准；
@@ -116,6 +119,17 @@ Spec Kit `>=1.2.3`。它不是实际模型调用、语义评估、性能验证�
 版本以及 Git；它仅保留项目级 ADR 盘点与同步报告（`sync-adr`），不写状态、ticket、批准或
 缓存，也不做语义判断。`scripts/test_delivery_check.py` 使用临时 Git 项目检查该只读 ADR
 盘点契约。这些确定性契约探针不是实际模型或语义质量验证。
+
+随包提供的只读 `hook_check.py` 助手在目标项目根目录运行时需要 Python 3.11 或更高
+版本与 PyYAML（或 `uv run --no-project --script`）。它按宿主将渲染的已知 SD 命令
+和关键 Hook 处理命令与已安装源码比对，核对上游原生命令的 Hook 声明与分发，并检查
+`.specify/extensions.yml` 中必需的 Hook 注册、启用与强制状态以及可执行条件。检查
+Delivery 以及已安装且启用的 Decision；官方 Bug 被禁用或未安装时其 Hook 不适用。
+结果为 `status: verified|blocked`，并始终报告 `execution: unverified`；不编辑文件，
+也不运行模型，无关或自定义 Git Hook、CI、宿主适配器和可选 Skill Hook 保持不变。
+引导脚本在安装、更新和多宿主刷新后自动调用；缺少该助手的旧版固定版本包会将
+Hook 检查接线报告为 `unverified`，同时保留原有行为。`speckit.delivery.sync
+mode=check target=harness` 读取同一报告并关联发现项，不写入文件。
 
 `scripts/validate_smoke_record.py` 负责真实宿主 Smoke 记录格式。
 `not-executed` 是尚未运行某个宿主／场景时的有效明确状态，不能被报告为通过。

@@ -5,10 +5,8 @@ Use the shared method adapter contract. This profile returns investigation and
 regression guidance; it does not write official reports, repair code, or run a
 second Bug workflow.
 
-Ownership note: this adapter may support the diagnosis/time-boxed reproduction
-that informs an official Bug assessment without writing it. It must not be used
-as the Bugfix-Feature workflow's required assessment path; official
-`speckit.bug.assess` remains mandatory there.
+Use this profile to inform the official Bug assessment or the existing task
+owner. The official Bug assessor owns the assessment and reproduction verdict.
 
 1. State the observed symptom, expected behavior, environment/configuration,
    available reproduction, and missing evidence. A plausible explanation without

@@ -1,0 +1,381 @@
+{
+  "canvas": {
+    "height": 640.0,
+    "width": 1110.0
+  },
+  "composition": {
+    "limits": {
+      "max_bends_per_edge": 2,
+      "max_bridged_crossings": 0,
+      "max_route_stretch": 1.35,
+      "max_total_bends": 8,
+      "min_container_gutter": 20.0,
+      "min_label_clearance": 4.0,
+      "min_node_gap": 40.0,
+      "min_segment_length": 16.0,
+      "profile": "showcase"
+    },
+    "metrics": {
+      "bridged_crossings": 0,
+      "max_route_stretch": 1.0,
+      "minimum_container_gutter": 20.0,
+      "minimum_node_gap": 40.0,
+      "shortest_segment": 40.0,
+      "total_bends": 2
+    },
+    "ok": true,
+    "profile": "showcase",
+    "score": 100,
+    "violations": []
+  },
+  "edges": [
+    {
+      "bends": 0,
+      "bridges": [],
+      "crossings": [],
+      "id": "plan-tasks",
+      "length": 40.0,
+      "route": [
+        [
+          266.0,
+          181.0
+        ],
+        [
+          306.0,
+          181.0
+        ]
+      ],
+      "route_stretch": 1.0,
+      "source": "planning",
+      "source_port": [
+        266.0,
+        181.0
+      ],
+      "target": "tasks",
+      "target_port": [
+        306.0,
+        181.0
+      ],
+      "waypoints": []
+    },
+    {
+      "bends": 0,
+      "bridges": [],
+      "crossings": [],
+      "id": "tasks-execution",
+      "length": 40.0,
+      "route": [
+        [
+          528.0,
+          181.0
+        ],
+        [
+          568.0,
+          181.0
+        ]
+      ],
+      "route_stretch": 1.0,
+      "source": "tasks",
+      "source_port": [
+        528.0,
+        181.0
+      ],
+      "target": "execution",
+      "target_port": [
+        568.0,
+        181.0
+      ],
+      "waypoints": []
+    },
+    {
+      "bends": 0,
+      "bridges": [],
+      "crossings": [],
+      "id": "execution-review",
+      "length": 40.0,
+      "route": [
+        [
+          790.0,
+          181.0
+        ],
+        [
+          830.0,
+          181.0
+        ]
+      ],
+      "route_stretch": 1.0,
+      "source": "execution",
+      "source_port": [
+        790.0,
+        181.0
+      ],
+      "target": "review",
+      "target_port": [
+        830.0,
+        181.0
+      ],
+      "waypoints": []
+    },
+    {
+      "bends": 0,
+      "bridges": [],
+      "crossings": [],
+      "id": "planning-integration",
+      "length": 102.0,
+      "route": [
+        [
+          155.0,
+          316.0
+        ],
+        [
+          155.0,
+          214.0
+        ]
+      ],
+      "route_stretch": 1.0,
+      "source": "planning-hooks",
+      "source_port": [
+        155.0,
+        316.0
+      ],
+      "target": "planning",
+      "target_port": [
+        155.0,
+        214.0
+      ],
+      "waypoints": []
+    },
+    {
+      "bends": 0,
+      "bridges": [],
+      "crossings": [],
+      "id": "tasks-integration",
+      "length": 102.0,
+      "route": [
+        [
+          417.0,
+          316.0
+        ],
+        [
+          417.0,
+          214.0
+        ]
+      ],
+      "route_stretch": 1.0,
+      "source": "task-hook",
+      "source_port": [
+        417.0,
+        316.0
+      ],
+      "target": "tasks",
+      "target_port": [
+        417.0,
+        214.0
+      ],
+      "waypoints": []
+    },
+    {
+      "bends": 0,
+      "bridges": [],
+      "crossings": [],
+      "id": "implementation-integration",
+      "length": 102.0,
+      "route": [
+        [
+          679.0,
+          316.0
+        ],
+        [
+          679.0,
+          214.0
+        ]
+      ],
+      "route_stretch": 1.0,
+      "source": "preflight",
+      "source_port": [
+        679.0,
+        316.0
+      ],
+      "target": "execution",
+      "target_port": [
+        679.0,
+        214.0
+      ],
+      "waypoints": []
+    },
+    {
+      "bends": 0,
+      "bridges": [],
+      "crossings": [],
+      "id": "review-integration",
+      "length": 102.0,
+      "route": [
+        [
+          941.0,
+          316.0
+        ],
+        [
+          941.0,
+          214.0
+        ]
+      ],
+      "route_stretch": 1.0,
+      "source": "closeout",
+      "source_port": [
+        941.0,
+        316.0
+      ],
+      "target": "review",
+      "target_port": [
+        941.0,
+        214.0
+      ],
+      "waypoints": []
+    },
+    {
+      "bends": 0,
+      "bridges": [],
+      "crossings": [],
+      "id": "design-handoff",
+      "length": 104.0,
+      "route": [
+        [
+          155.0,
+          382.0
+        ],
+        [
+          155.0,
+          486.0
+        ]
+      ],
+      "route_stretch": 1.0,
+      "source": "planning-hooks",
+      "source_port": [
+        155.0,
+        382.0
+      ],
+      "target": "design-skill",
+      "target_port": [
+        155.0,
+        486.0
+      ],
+      "waypoints": []
+    },
+    {
+      "bends": 2,
+      "bridges": [],
+      "crossings": [],
+      "id": "checks-evidence",
+      "length": 357.0,
+      "route": [
+        [
+          679.0,
+          486.0
+        ],
+        [
+          679.0,
+          424.0
+        ],
+        [
+          932.0,
+          424.0
+        ],
+        [
+          932.0,
+          382.0
+        ]
+      ],
+      "route_stretch": 1.0,
+      "source": "project-checks",
+      "source_port": [
+        679.0,
+        486.0
+      ],
+      "target": "closeout",
+      "target_port": [
+        932.0,
+        382.0
+      ],
+      "waypoints": [
+        [
+          679.0,
+          424.0
+        ],
+        [
+          932.0,
+          424.0
+        ]
+      ]
+    },
+    {
+      "bends": 0,
+      "bridges": [],
+      "crossings": [],
+      "id": "review-handoff",
+      "length": 104.0,
+      "route": [
+        [
+          950.0,
+          382.0
+        ],
+        [
+          950.0,
+          486.0
+        ]
+      ],
+      "route_stretch": 1.0,
+      "source": "closeout",
+      "source_port": [
+        950.0,
+        382.0
+      ],
+      "target": "review-skill",
+      "target_port": [
+        950.0,
+        486.0
+      ],
+      "waypoints": []
+    }
+  ],
+  "input_schema": "v1",
+  "issues": [],
+  "mode": "flowchart",
+  "ok": true,
+  "placements": {
+    "legend": {
+      "actual": [
+        44.0,
+        596.0
+      ],
+      "bounds": [
+        34.0,
+        582.0,
+        765.36,
+        628.0
+      ],
+      "moved": false,
+      "requested": [
+        44.0,
+        596.0
+      ]
+    }
+  },
+  "schema_version": 1,
+  "semantics": {
+    "details": {},
+    "ok": true,
+    "profile": "generic",
+    "style": 1,
+    "visual_theme": "Flat Icon"
+  },
+  "style": {
+    "id": 1,
+    "name": "Flat Icon"
+  },
+  "summary": {
+    "bridged_crossings": 0,
+    "edges": 10,
+    "nodes": 11
+  },
+  "text_metrics": "heuristic-v1"
+}

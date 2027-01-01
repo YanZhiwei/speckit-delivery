@@ -1,0 +1,294 @@
+{
+  "schema_version": 1,
+  "mode": "flowchart",
+  "style": 1,
+  "quality_profile": "showcase",
+  "width": 1110,
+  "height": 640,
+  "title": "How Spec Kit Delivery connects your tools",
+  "subtitle": "Current source · /sd previews or runs one explicitly selected stage · users decide when to continue",
+  "containers": [
+    {
+      "id": "feature",
+      "x": 20,
+      "y": 108,
+      "width": 1070,
+      "height": 126,
+      "label": "Feature delivery · Spec Kit native artifacts",
+      "preserve_case": true
+    },
+    {
+      "id": "delivery",
+      "x": 20,
+      "y": 276,
+      "width": 1070,
+      "height": 126,
+      "label": "Hooks",
+      "preserve_case": true
+    },
+    {
+      "id": "project",
+      "x": 20,
+      "y": 446,
+      "width": 1070,
+      "height": 126,
+      "label": "Project tools",
+      "preserve_case": true
+    }
+  ],
+  "nodes": [
+    {
+      "id": "planning",
+      "kind": "rect",
+      "x": 44,
+      "y": 148,
+      "width": 222,
+      "height": 66,
+      "label": "Specify / Plan",
+      "sublabel": "Clarify when needed",
+      "fill": "#eff6ff",
+      "stroke": "#60a5fa",
+      "flat": true
+    },
+    {
+      "id": "tasks",
+      "kind": "rect",
+      "x": 306,
+      "y": 148,
+      "width": 222,
+      "height": 66,
+      "label": "Tasks",
+      "sublabel": "Native tasks.md",
+      "fill": "#eff6ff",
+      "stroke": "#60a5fa",
+      "flat": true
+    },
+    {
+      "id": "execution",
+      "kind": "rect",
+      "x": 568,
+      "y": 148,
+      "width": 222,
+      "height": 66,
+      "label": "Implement or Ralph",
+      "sublabel": "Ralph commits · auth + Git hooks",
+      "fill": "#f5f3ff",
+      "stroke": "#a78bfa",
+      "flat": true
+    },
+    {
+      "id": "review",
+      "kind": "rect",
+      "x": 830,
+      "y": 148,
+      "width": 222,
+      "height": 66,
+      "label": "Review candidate",
+      "sublabel": "Repository review and PR/MR",
+      "fill": "#eff6ff",
+      "stroke": "#60a5fa",
+      "flat": true
+    },
+    {
+      "id": "planning-hooks",
+      "kind": "rect",
+      "x": 44,
+      "y": 316,
+      "width": 222,
+      "height": 66,
+      "label": "Clarify check and Decision",
+      "sublabel": "Applicable ADRs feed Plan",
+      "fill": "#ede9fe",
+      "stroke": "#8b5cf6",
+      "flat": true
+    },
+    {
+      "id": "task-hook",
+      "kind": "rect",
+      "x": 306,
+      "y": 316,
+      "width": 222,
+      "height": 66,
+      "label": "Task coverage check",
+      "sublabel": "After Tasks · wait for user choice",
+      "fill": "#ede9fe",
+      "stroke": "#8b5cf6",
+      "flat": true
+    },
+    {
+      "id": "preflight",
+      "kind": "rect",
+      "x": 568,
+      "y": 316,
+      "width": 222,
+      "height": 66,
+      "label": "Shared preflight",
+      "sublabel": "Verify scope, choice, prerequisites",
+      "fill": "#ede9fe",
+      "stroke": "#8b5cf6",
+      "flat": true
+    },
+    {
+      "id": "closeout",
+      "kind": "rect",
+      "x": 830,
+      "y": 316,
+      "width": 222,
+      "height": 66,
+      "label": "Shared closeout",
+      "sublabel": "Checks · Docs Sync if adopted",
+      "fill": "#ede9fe",
+      "stroke": "#8b5cf6",
+      "flat": true
+    },
+    {
+      "id": "design-skill",
+      "kind": "rect",
+      "x": 44,
+      "y": 486,
+      "width": 222,
+      "height": 66,
+      "label": "Optional design Skill",
+      "sublabel": "e.g. Lauren Tan (pstack)",
+      "fill": "#ecfdf5",
+      "stroke": "#10b981",
+      "flat": true
+    },
+    {
+      "id": "project-checks",
+      "kind": "rect",
+      "x": 568,
+      "y": 486,
+      "width": 222,
+      "height": 66,
+      "label": "Tests · Git hooks · CI",
+      "sublabel": "Repository-owned verification",
+      "fill": "#fffbeb",
+      "stroke": "#d97706",
+      "flat": true
+    },
+    {
+      "id": "review-skill",
+      "kind": "rect",
+      "x": 839,
+      "y": 486,
+      "width": 222,
+      "height": 66,
+      "label": "Optional review Skill",
+      "sublabel": "e.g. Alibaba Open Code Review",
+      "fill": "#ecfdf5",
+      "stroke": "#10b981",
+      "flat": true
+    }
+  ],
+  "arrows": [
+    {
+      "id": "plan-tasks",
+      "source": "planning",
+      "target": "tasks",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "control"
+    },
+    {
+      "id": "tasks-execution",
+      "source": "tasks",
+      "target": "execution",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "control"
+    },
+    {
+      "id": "execution-review",
+      "source": "execution",
+      "target": "review",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "control"
+    },
+    {
+      "id": "planning-integration",
+      "source": "planning-hooks",
+      "target": "planning",
+      "source_port": "top",
+      "target_port": "bottom",
+      "flow": "read"
+    },
+    {
+      "id": "tasks-integration",
+      "source": "task-hook",
+      "target": "tasks",
+      "source_port": "top",
+      "target_port": "bottom",
+      "flow": "read"
+    },
+    {
+      "id": "implementation-integration",
+      "source": "preflight",
+      "target": "execution",
+      "source_port": "top",
+      "target_port": "bottom",
+      "flow": "read"
+    },
+    {
+      "id": "review-integration",
+      "source": "closeout",
+      "target": "review",
+      "source_port": "top",
+      "target_port": "bottom",
+      "flow": "read"
+    },
+    {
+      "id": "design-handoff",
+      "source": "planning-hooks",
+      "target": "design-skill",
+      "source_port": "bottom",
+      "target_port": "top",
+      "flow": "write"
+    },
+    {
+      "id": "checks-evidence",
+      "source": "project-checks",
+      "target": "closeout",
+      "source_port": "top",
+      "target_port": "bottom",
+      "flow": "write",
+      "route_points": [
+        [
+          679,
+          424
+        ],
+        [
+          932,
+          424
+        ]
+      ]
+    },
+    {
+      "id": "review-handoff",
+      "source": "closeout",
+      "target": "review-skill",
+      "source_port": "bottom",
+      "target_port": "top",
+      "flow": "write"
+    }
+  ],
+  "legend_orientation": "horizontal",
+  "legend_x": 44,
+  "legend_y": 596,
+  "legend_locked": true,
+  "legend": [
+    {
+      "flow": "control",
+      "label": "Delivery order · user selects each stage"
+    },
+    {
+      "flow": "read",
+      "label": "Spec Kit Delivery lifecycle integration"
+    },
+    {
+      "flow": "write",
+      "label": "Skill handoff or repository evidence"
+    }
+  ]
+}

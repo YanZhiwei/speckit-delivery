@@ -1,15 +1,17 @@
 <div align="center">
 
 # Spec Kit Delivery
-**在官方 Spec Kit 上补齐项目治理、阶段 Hook 和第三方 Skill 交接，让 SDD 在真实仓库里可落地。**
 
-[![Latest release](https://img.shields.io/github/v/release/YanZhiwei/speckit-delivery)](https://github.com/YanZhiwei/speckit-delivery/releases/latest) [![License](https://img.shields.io/github/license/YanZhiwei/speckit-delivery)](LICENSE) [![Spec Kit](https://img.shields.io/badge/Spec%20Kit-%E2%89%A51.2.3-blue)](https://github.com/github/spec-kit)
+**把 Spec Kit 的规范与任务接入已有仓库的架构决策、实现工具和质量检查。**
+
+[![Latest release](https://img.shields.io/github/v/release/YanZhiwei/speckit-delivery)](https://github.com/YanZhiwei/speckit-delivery/releases/latest) [![Validate distribution](https://github.com/YanZhiwei/speckit-delivery/actions/workflows/validate.yml/badge.svg)](https://github.com/YanZhiwei/speckit-delivery/actions/workflows/validate.yml) [![License](https://img.shields.io/github/license/YanZhiwei/speckit-delivery)](LICENSE)
 
 [简体中文](README.md) · [English](README.en.md)
 
 </div>
 
 ## 目录
+
 - [项目介绍](#项目介绍)
 - [背景与问题](#背景与问题)
 - [快速开始](#快速开始)
@@ -22,191 +24,150 @@
 - [许可证](#许可证)
 
 ## 项目介绍
-**SD 是官方 Spec Kit 的增强层，不是另一套 SDD 流程。**
 
-Spec Kit 提供 `Specify → Plan → Tasks → Implement`、`Bug Assess → Fix → Test`、阶段产物和宿主接入。SD 通过扩展、Hook 和项目配置补齐真实仓库需要的能力：项目规则同步、按路径匹配的检查、ADR 决策、交付节点上的第三方 Skill 交接。项目已有的测试、Git hooks、CI 和 PR/MR 继续负责验证与集成。
+Spec Kit Delivery（SD）是面向已有仓库的交付 Harness。它通过官方 Spec Kit 的扩展与阶段 Hook，把仓库的架构决策记录（ADR）、实现方式和质量检查接入同一份原生 Spec、Plan 和 Tasks。团队可以用原生 Implement，也可以选用 Ralph 按 Story 执行和验证同一份 `tasks.md`。
+
+SD 在规划阶段接入适用的 ADR 和已配置的第三方设计 Skill，在实现前核对范围与任务覆盖，在交付评审前核对项目检查和适用的文档同步，再按配置提供第三方评审 Skill 交接。Git Hooks 由 Git 在对应操作时触发，CI 和 PR/MR 沿用仓库流程。 [架构与职责](ARCHITECTURE.zh-CN.md)
+
+![当前源码交付总览：Spec Kit Delivery 通过 Spec Kit 阶段 Hook 串联 ADR、Implement/Ralph、Git Hooks、CI 与第三方 Skill](assets/diagrams/delivery-flow.zh-CN.svg)
 
 ## 背景与问题
-通用 Spec Kit 命令可以立即开始工作，但进入已有代码库后，常见缺口是：
 
-| 问题 | 解决方式 |
-| --- | --- |
-| 项目规则散落在文档、工具配置和 CI 中，新 Agent 需要反复发现，文档容易与代码漂移。 | **SD 扩展**：Init/Sync 从仓库证据生成或校准治理文档；Quality Profile 按路径匹配原生工具配置和命令。 |
-| 通用阶段不知道本仓库的长期决策、授权边界和检查缺口。 | **Hook**：在原生阶段前后注入只读上下文或提示，不改变原流程。 |
-| 架构设计、代码评审、TDD 等专业能力不应写进 SD 核心，也不想写死到某个节点。 | **Skill 交接**：按交付节点配置本地第三方 Skill，命中后提示调用，结果回到原产物。 |
-| 团队已有交付系统，不想再维护一套状态或强制审批。 | 复用项目现有测试、hooks、CI、PR/MR 和 Git 历史；SD 不创建 Delivery Runtime 或强制 Review Gate。 |
+同一个登录功能，依次经历开发、缺陷修复和后续维护。示例仓库已有会话安全 ADR，由 Git Hooks 和 CI 运行检查。
+
+| 阶段 | 只用 Spec Kit | Spec Kit Delivery | 优势 |
+| --- | --- | --- | --- |
+| 接入 · 仓库 Harness | 团队自行约定 Agent 从哪里读规则，以及提交和 CI 跑哪些检查。 | `Init` 补齐治理入口，让 `AGENTS.md` 指向 `docs/` 中的架构、ADR 和测试要求，记录现有 Git Hooks／CI 使用的检查命令。`Sync` 可只读核对漂移。 | Agent 和维护者能从同一入口找到规则及可运行的检查。 |
+| 开发 · 进入与澄清 | `Specify` 写登录验收，必要时 `Clarify`。 | `/sd` 只读查看下一步，显式 `start` 或 `continue … stage=` 执行单个阶段。Hook 报告 `CLARIFY_CHECK`。 | 用户先处理歧义，再决定下一步。 |
+| 开发 · Plan 与 ADR | `Plan` 设计方案，团队带入会话 ADR。 | `before_plan` 读取适用 ADR，`after_plan` 提示可能需要记录的长期决策。 | Plan、Tasks 和实现可沿用同一约束。 |
+| 开发 · 架构设计 Skill | 另行调用设计方法，手动带回结果。 | 配置交接后，用户可调用架构 Skill（如土豆姐 pstack）并将结果交回 Plan。 | 团队可在原有 Plan 中采用自己的设计方法。 |
+| 开发 · Tasks 与实现选择 | `Tasks` 拆任务，团队核对覆盖后开始 Implement。 | `after_tasks` 报 `TASK_COVERAGE`，等待用户选 Implement 或 Ralph。 | 编码前看清覆盖，明确选择实现方式。 |
+| 开发 · 实现预检与 Ralph | Implement 执行任务；自建循环需自管范围、检查和提交。 | 共用 `implement-check`；Ralph 按 Story 用同一 `tasks.md`，授权提交经 Git Hook。 | 同一任务和预检，Ralph 权限清楚。 |
+| 开发 · 验证、Docs Sync 与收口 | 团队跑检查、同步文档后交评审；Git Hooks 和 CI 照常运行。 | `review-ready` 完成已采用的 Docs Sync，核对最终候选检查，报告 `REVIEW_READY`。 | 结果和文档绑定到同一候选。 |
+| 开发 · 第三方评审 Skill | 另行调用评审工具并带回报告。 | 候选就绪后提供评审 Skill（如阿里 Open Code Review），报告交回评审／PR。 | 外部报告可参考，评审责任不变。 |
+| 修复 · 刷新会话后立即被登出 | `Bug Assess → Bug Fix → Bug Test`；仓库测试、Git Hooks、CI 验证。 | 沿用官方流程；`before_bug_fix` 带入 ADR，可配诊断／测试 Skill。 | 修复有决策上下文，验证仍归仓库。 |
+| 维护 · 登录会话审计日志与运维文档 | 继续原生 Feature 流程；窄改动直接修改验证，团队同步文档。 | 沿用 ADR、任务覆盖、预检、Docs Sync 和评审 Skill；窄改动不变。 | 维护沿用同一约束，窄改动保持轻量。 |
+
+**把规则变成可执行检查。** 例如登录模块约定圈复杂度不超过 10、禁止显式 `any`。在 `docs/development/quality-gates.md` 记录规则和检查入口，在 ESLint 配置启用 `complexity` 与 `@typescript-eslint/no-explicit-any`。`pre-commit` 用这些规则检查暂存文件，违规时 Git 拒绝提交；CI 对提交后的代码使用同一份配置。 [TypeScript 配置示例](快速配置.md#node--husky-示例)
+
+表中的 Skill 由项目配置、用户调用。可运行的下游示例演示 Git Hook 拒绝提交、修复和干净检出验证。 [下游示例](examples/downstream-ci/README.md)
 
 ## 快速开始
-> [!NOTE]
-> 以下命令在**目标项目**中执行。需要 Python 3.11+、Git、uv 和项目自身工具链；Spec Kit CLI 要求 `>=1.2.3`。
 
-### 交给编码 Agent
-```text
-请为当前仓库接入 Spec Kit Delivery（SD）：从 https://github.com/YanZhiwei/speckit-delivery/releases/tag/v0.14.0 安装 SD，并按当前宿主完成接入；已有 Spec Kit 或 SD 组件时复用现状。先检查仓库语言、目录、规则、测试/检查命令、Git hooks、CI 和 PR 流程，再用 SD 模板初始化并校准 AGENTS.md、宪法、ADR 索引、架构与开发文档、共享 Git 规则和宿主入口，并把现有检查与 hooks/CI 对接到项目配置。保留已有约定和路径，缺失项如实标明，不要编造命令；PR 模板先确认是否替换，没有时使用 SD 打包模板。初始化后复核 Harness 与 SDD 文档边界、冗余和剩余缺口，报告未达标项。
-```
+### 1. 安装固定版本的核心组件
 
-### 1. 准备并安装核心组件
+在目标仓库执行以下命令，示例使用 Bash 和 OpenCode。需要 Git、uv、Python 3.11+ 和 Spec Kit CLI `>=1.2.3`。已有 Spec Kit 项目可跳过 `specify init`。需要 Ralph、Docs Sync 等组件时可安装完整 Bundle，已有安装按升级流程操作。 [完整 Bundle](快速配置.md#安装完整-bundle) · [PowerShell 引导](快速配置.md#引导安装) · [升级](快速配置.md#从-catalog-升级-bundle)
+
+以下 Catalog 在对应标签发布后可用。发布前试用本分支时，按[本地安装](#开发指南)操作。已有第三方 Skill 配置的项目升级前请先看[迁移说明](CHANGELOG.zh-CN.md#0141---2027-01-01)。
+
 ```bash
 uv tool install "specify-cli>=1.2.3"
-specify self check
-cd /path/to/my-project
 specify init . --integration opencode --script sh --ignore-agent-tools
 
-repo=/path/to/speckit-delivery
-specify extension add --dev "$repo/extensions/delivery"
-specify extension add --dev "$repo/extensions/decision"
-```
-
-需要 Story 检查与本地提交时加 `specify extension add --dev "$repo/extensions/ralph"`；需要官方 Bug 流程时加 `specify extension add bug`。也可以安装固定版本的完整 Bundle：
-
-```bash
-base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.14.0/catalogs
+base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.14.1/catalogs
+release="${base%/catalogs}"
+version="${release##*/v}"
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
-specify workflow catalog add "$base/workflows.json" --name speckit-delivery
-specify bundle catalog add "$base/bundles.json" --id speckit-delivery --policy install-allowed
-specify bundle install speckit-delivery
+specify extension add delivery --version "$version"
+specify extension add decision --version "$version"
+specify extension list
 ```
 
-把 `opencode` 换成实际宿主；完整入口见[兼容性与限制](#兼容性与限制)，本地源码和其他可选扩展见[快速配置](快速配置.md#1-安装扩展与-workflow)。
+扩展列表应显示同版本的 `delivery` 和 `decision`。缺陷修复可用 `specify extension add bug` 安装官方 Bug 扩展。 [版本说明](https://github.com/YanZhiwei/speckit-delivery/releases/tag/v0.14.1)
 
-### 2. 初始化项目并开始交付
-在当前宿主运行 `speckit.delivery.init`（Codex Skills 模式为 `$speckit-delivery-init`），审核并写入治理文档、共享 Git 规则和项目配置。已有治理或升级后用 `speckit.delivery.sync mode=check` 只读检查，`mode=apply` 审核增量修改。默认 `ephemeral` 把 `specs/`、`.specify/bugs/` 留在本地，长期记录保留在 Git；详见[产物生命周期](LIFECYCLE.zh-CN.md)。
+### 2. 让 SD 读到项目规则
+
+在宿主运行 `speckit.delivery.init` 并审核治理提案。已有治理或升级时先运行 `speckit.delivery.sync mode=check`。同一 worktree 内继续工作可用默认 `ephemeral`。多人或跨 worktree 需要共享 Spec／Bug 工件时，选择 `artifact_policy=tracked` 并提交要共享的工件。 [工件策略](LIFECYCLE.zh-CN.md#spec-与-bug-临时模式)
+
+### 3. 试跑一项需求
+
+在 OpenCode 输入：
 
 ```text
-/speckit.specify 为特权配置变更增加审计轨迹。
+/sd 给导出命令增加可选的超时参数
 ```
 
-随后按需调用 Plan、Tasks、Implement，有歧义时先 Clarify。
+预期返回 `speckit.specify` 及可复制的下一条命令。普通 `/sd` 请求保持只读。首次接入再跑一次项目检查，并在干净检出中确认命令入口和共享工件可恢复。 [可运行的下游示例](examples/downstream-ci/README.md)
 
 ## 使用指南
-### SD 扩展解决了什么
-- **Delivery**：`init`/`sync` 建立并校准项目 Harness；`tasks-check` 检查任务覆盖缺口；`handoff` 负责交付节点的 Skill 提示与结果回传。
-- **Decision**：管理 ADR 检索、建议、提案、定稿与一致性检查，让长期决策可追踪且只由授权负责人确认。
-- **Quality**：在 `.specify/extensions/quality/quality-config.yml` 中按路径匹配 Profile，调用项目原生配置和命令；`docs/development/quality-gates.md` 只保留精简入口和限制，不再默认生成语言约定模板。Helper 会发现 pre-commit、Husky、`.githooks` 和 Git 实际 Hook 路径，但不会自动安装或启用。
-- **Ralph / Review / Docs Sync / Simplify / Diagram**：按需提供 Story 执行、独立评审、文档守卫、简化建议和图示；项目不采用时不参与，也不阻断核心流程。
 
-### Hook 解决了什么
-Hook 解决“在正确的阶段注入正确的上下文或时机”，本身不执行后台命令、不批准、不写状态；回传结果由原生产物 owner 按原有规则更新。最早的生命周期 Hook 仍然保留，新的项目 Skill Hook 按需安装：
+以下流程描述**当前源码**。固定版本的行为以对应的发布说明为准。可在临时项目中按[本地源码验证](#开发指南)试用当前实现。
 
-| Hook | 注册方 | 解决什么 |
-| --- | --- | --- |
-| `before_plan` | Decision（默认） | `speckit.decision.context` 把适用的已跟踪 ADR 和约束返回给原生 Plan，避免方案脱离既有决策 |
-| `after_plan` | Decision（默认） | `speckit.decision.suggest` 提示可能需要记录的长期决定，不创建或修改 ADR |
-| `before_bug_fix` | Decision（默认） | 缺陷触及架构、数据、认证、持久化或公开契约时，复用 Context 并读取调用方确切的 Assessment |
-| `after_tasks` | Delivery（默认） | `speckit.delivery.tasks-check` 报告关键验收、契约或 ADR 覆盖缺口 |
-| `before_plan` | 项目 Skill Hook 模板（按需） | Spec 涉及架构设计决策时触发 `architecture-design` 节点，提示配置的 Skill |
-| `before_implement` | 项目 Skill Hook 模板（按需） | 进入开发实现时触发 `development-start` 节点，提示配置的 Skill |
-| `after_implement` | 项目 Skill Hook 模板（按需） | 候选和必需检查满足条件后触发 `ready-for-review` 节点，提示配置的 Skill |
+### 启动或继续单个阶段
 
-原生 Hook 只提供时机和给 Agent 的指令；项目 Skill Hook 通过 `specify extension add --dev` 安装。SD Ralph 在开发开始和验证完成后直接调用同一交接命令；六个节点都可用 `speckit.delivery.handoff node=<节点>` 或 `/sd handoff node=<节点>` 显式触发。
-
-### Skill 交接解决了什么
-第三方 Skill（如 Matt Pocock 的架构 Skill、阿里 Open Code Review、TDD Skill）不必写进 SD 核心。项目在 `.specify/skill-config.yml` 中按交付节点绑定一个本地 Skill，`match` 可按目录限定范围：
-
-```yaml
-profiles:
-  - id: matt-architecture
-    node: architecture-design
-    skill: .agents/skills/improve-codebase-architecture/SKILL.md
-  - id: backend-ocr
-    node: ready-for-review
-    match: ["services/orders/**", "services/ai-worker/**"]
-    skill: .agents/skills/open-code-review/SKILL.md
-```
-
-节点条件满足后返回 `SKILL_HANDOFF`（Skill 路径、工作范围、已有产物和验证、可复制调用与回传请求）；用户显式调用 Skill 后，用 `speckit.delivery.handoff return node=<节点> work=<引用>` 把结果交回原产物，不新建流程或状态。`refinement` 需求澄清回到 `spec.md`/`assessment.md`；`architecture-design` 方案设计回到 Plan 的 research/design 与 `plan.md`，长期决策走 ADR；`development-start` 开发实现回到 `tasks.md` 或 `fix.md`；`ready-for-review` 代码评审回到项目 PR/MR 或 SD Review；`ready-for-acceptance` 验收回到验收记录或 `test.md`；`done` 完成回到 PR/MR、变更记录或发布说明。
-
-![交付节点与 Skill 双向交接](assets/diagrams/skill-handoff.zh-CN.svg)
-
-[流程源文件](assets/diagrams/skill-handoff.zh-CN.json) · [配置说明](extensions/delivery/templates/stage-hooks/README.md) · [渲染说明](assets/diagrams/README.md)
-
-### 一次交付怎么走
-| 请求 | 默认路径 |
+| 命令 | 行为 |
 | --- | --- |
-| 新行为、重要契约或架构变化 | 官方 Specify → Clarify（按需）→ Plan → Tasks → Implement；复杂任务可用 Ralph 执行同一份 `tasks.md` |
-| 缺陷 | 官方 Bug Assess → Fix → Test；报告在 `.specify/bugs/<slug>/` 本地保留 |
-| 文档、机械或行为不变的小改动 | 直接修改 + 受影响检查 + 正常 Git 流程 |
-| 长期决策 | Decision 检索、提案、定稿与一致性检查；ADR 变更在 PR/MR 前运行 `speckit.decision.check` |
+| `/sd start <请求>` | 新功能只运行原生 Specify，明确缺陷只运行官方 Bug Assess，完成首个阶段后停止。 |
+| `/sd continue feature=<目录>` 或 `assessment=<路径>` | 只读预览下一步。添加匹配的 `stage=` 才执行该阶段，例如 `/sd continue feature=specs/001-export stage=plan`。 |
+| `/sd resume <run>` | 恢复已有的原生 Workflow Run。 |
 
-### ADR 生命周期与目录
-项目 ADR 默认放在 `docs/decisions/`，目录规则和索引由 `docs/decisions/README.md` 管理，配置在 `.specify/extensions/decision/decision-config.yml`（ADR 根目录、上下文文件、状态识别）：
-```text
-docs/decisions/
-├── README.md          # 索引与编号、状态、批准、替代规则
-└── NNNN-<slug>.md     # 单条 ADR：Proposed → Accepted；历史决定保留
-```
-1. **检索与提示**：`before_plan` / `before_bug_fix` 只读返回适用 ADR；`after_plan` 提示可能未记录或被替代的长期决定。普通功能或局部修复不写 ADR。
-2. **提议**：显式调用 `speckit.decision.propose` 创建新的 `NNNN-<slug>.md`（`Proposed`）并更新 `docs/decisions/README.md` 索引；不会自动批准。
-3. **实施与确认**：实现和评审期间保持 `Proposed`；授权决策负责人确认并记录批准人、日期和证据后，`speckit.decision.finalize` 将记录改为 `Accepted`。替代旧决定时创建新 ADR，记录 `Supersedes` / `Superseded by` 并更新旧记录和索引；`Rejected`、`Deprecated`、`Withdrawn` 只在负责人确认后使用。
-4. **PR/MR 前检查**：新增或修改 ADR 记录时运行 `speckit.decision.check`，检查链接、状态、引用、冲突和实现漂移，并把实际结果和负责人确认记入 PR/MR。只有 Git 跟踪的 ADR 具有治理效力，最终记录不依赖被忽略的 Spec/Bug 或会话记录。
+也可以直接运行原生 Spec Kit 命令。Tasks 后的 Hook 报告覆盖并等待用户选择 Implement 或可选的 Ralph。两者共用实现预检与评审收口。Ralph 的本地提交需要单独授权。
 
-![ADR 决策与生命周期](assets/diagrams/adr-flow.zh-CN.svg)
+[单阶段入口契约](extensions/delivery/templates/native-stage-routing.md) · [阶段交接与检查](extensions/delivery/templates/delivery-checkpoints.md) · [Ralph](extensions/ralph/README.md)
 
-[ADR 源文件](assets/diagrams/adr-flow.zh-CN.json) · [渲染说明](assets/diagrams/README.md)
+### 接入项目已有的工程能力
 
-### 第三方与产物归属
-核心是官方 Spec Kit + SD Delivery/Decision；Ralph、Review、Quality、Docs Sync、Simplify、Diagram、Performance Audit 和第三方 Skill 仅在项目采用时参与。方法适配和直接 Skill 路由可固定本地资源和摘要；节点 Skill 交接引用本地 `SKILL.md`，不会自动下载、安装或代替用户调用；浏览器截图默认关闭。
-
-默认 `ephemeral` 下，`specs/`、`.specify/bugs/` 和 `.specify/delivery/` 留在本地，不自动删除，也不要求进入 PR/MR。长期事实持续跟踪：ADR 记录长期决定，宪法保存跨功能规则，`docs/` 描述公开行为与维护约定，测试保留回归保护，实际检查结果写入同一 PR/MR。只有 Git 跟踪的 ADR 具有治理效力；清理本地 Bug 报告前若实际影响 ADR 的解释或决定，通过现有 Decision 生命周期和项目权限处理。
+- **Spec Kit 阶段 Hook** 在命令的生命周期节点接入 SD 检查与交接。Bundle 引导安装及升级后会核对命令和 Hook 接线，已有项目也可运行 `speckit.delivery.sync mode=check target=harness`。自检单独报告接线状态与实际运行证据。 [Hook 自检](extensions/delivery/README.md#critical-hook-self-check)
+- **仓库 Git Hooks 和 CI** 执行项目自己的检查。例如 Git 在提交时运行已配置的 `pre-commit`，CI 按仓库规则验证 PR/MR。可选 Quality Profile 按变更路径组织项目检查并记录适用的验证结果。 [质量检查](QUALITY-GATE.zh-CN.md) · [Git Hook 实例](examples/downstream-ci/README.md)
+- **第三方 Skill** 通过 `.specify/skill-config.yml` 按需接入。`handoff` 将本地 Skill 交给用户手动调用，并把结果交回 Plan 或评审。`method` 在当前阶段使用固定版本的 Skill 做只读分析。`delegate` 仅执行当前工作已明确授权的操作，结果交回原阶段。 [Skill 配置](extensions/delivery/templates/skill-profiles.md) · [交接示意](assets/diagrams/skill-handoff.zh-CN.svg)
+- **架构决策记录** 可以在后续工作中跨会话复用。团队显式记录和确认长期决定，Plan 引用适用的记录并将约束传入 Tasks 和实现。 [ADR 生命周期](LIFECYCLE.zh-CN.md#adr-评审与状态确认) · [ADR 示意](assets/diagrams/adr-flow.zh-CN.svg)
 
 ## 兼容性与限制
-过渡期内，`speckit.delivery.route` 和别名 `sd` 用于查找命令和显式操作；输入交付需求会得到适用的原生命令提示，随后结束。详见 [Delivery Route 兼容入口](extensions/delivery/README.md#delivery-route-compatibility)。
 
-| 宿主 | 初始化集成 | 兼容入口 |
+| 宿主 | Spec Kit integration | SD 入口 |
 | --- | --- | --- |
-| Claude Code | `claude` | `/speckit-sd`，完整 `/speckit-delivery-route` |
-| Codex | `codex`（Skills 模式） | `$speckit-sd`，完整 `$speckit-delivery-route` |
-| OpenCode | `opencode` | `/sd`，完整 `/speckit.delivery.route` |
+| OpenCode | `opencode` | `/sd` |
+| Claude Code | `claude` | `/speckit-sd` |
+| Codex | `codex`（Skills 模式） | `$speckit-sd` |
 | GitHub Copilot | `copilot` | `/speckit-delivery-route` |
-| Gemini CLI | `gemini` | `/sd`，完整 `/speckit.delivery.route` |
-| Cursor | `cursor-agent` | `/speckit-sd`，完整 `/speckit-delivery-route` |
-| 通用适配器 | `generic` | 执行渲染出的 `speckit.delivery.route` 命令文件 |
+| Gemini CLI | `gemini` | `/sd` |
+| Cursor | `cursor-agent` | `/speckit-sd` |
 
-Windows 将 `--script sh` 换成 `--script ps`；Codex Skills 初始化需加 `--integration-options="--skills"`。六宿主干净安装矩阵验证打包、安装、命令渲染、Hook 注册、升级与移除，不运行模型；真实模型试用按宿主单独记录，见[宿主支持说明](skills/README.md#installation-and-execution-coverage)与[真实宿主冒烟协议](evals/README.md#live-host-smoke-protocol)。本发行版不包含 Delivery Runtime，旧自定义 Workflow Run 不迁移；遗留 Workflow 可手动停用并保留已有产物。默认本地工作文件不能跨 worktree 自动恢复，跨工作区需要同一份文件或经批准的传输。
+Windows 的初始化参数使用 `--script ps`，Codex Skills 模式使用 `--integration-options="--skills"`。`generic` 可使用自定义命令目录。阶段检查通过宿主提示和 Spec Kit Hook 执行，必须强制执行的合并条件由项目 CI 与分支规则负责。 [宿主支持与验证范围](skills/README.md#installation-and-execution-coverage)
 
 ## 开发指南
-```text
-extensions/
-  delivery/          Harness Init/Sync、治理模板、生命周期 Hook、Skill 交接/回传与路由脚本
-  decision/          ADR 检索、建议、提案、定稿与一致性检查
-  ralph/             原生 tasks.md 的 Story 执行、检查与本地提交
-  review/ quality/   Review 与按路径匹配的 Quality Profile
-  docs-sync/ diagram/ simplify/  可选文档、图示与简化能力
-workflows/           独立原生 Workflow（Performance Audit）
-catalogs/            版本固定的扩展、工作流与 Bundle 清单
-bundle/              speckit-delivery 完整安装组合
-skills/              入口说明与可选 Skill 资源
-scripts/             分发校验、测试、打包、发布与迁移脚本
-assets/diagrams/     README 图示的 JSON 源文件、SVG 与生成报告
-evals/               行为评估案例
-examples/            质量门与配置示例
+
+在 SD 源码根目录运行分发校验、回归和文档链接检查：
+
+```bash
+uv run --with pyyaml python scripts/validate_distribution.py
+uv run --with pyyaml python scripts/test_validate_distribution.py
+python scripts/check_links.py
 ```
 
-修改后按[分发说明](DISTRIBUTION.zh-CN.md)运行分发契约测试、README 结构守卫、链接检查和干净项目安装验证。发布分两步：先运行 **Prepare release PR** 写入版本与 Catalog URL 并合并，再运行 **Release distribution** 创建 Tag 并发布资产；流程不回写 `main`，也不移动已有 Tag。
+在独立的临时 Spec Kit 项目中试用源码。把路径替换成当前 SD checkout：
+
+```bash
+sd_repo=/path/to/speckit-delivery
+specify extension add --dev "$sd_repo/extensions/delivery"
+specify extension add --dev "$sd_repo/extensions/decision"
+```
+
+组件和治理模板在 `extensions/`，固定版本的安装清单在 `catalogs/` 和 `bundle/`，回归和验收用例在 `scripts/`、`evals/`。修改扩展后，按[分发说明](DISTRIBUTION.zh-CN.md#本地验证)在干净项目运行安装验证。
 
 ## 参与贡献
-- 新命令保持窄边界、明确完成条件，并至少附带一条行为评估；提交前运行[分发说明](DISTRIBUTION.zh-CN.md)中的检查，不要混用不同 Tag 的组件版本。
-- 安全相关问题请先阅读 [SECURITY.md](SECURITY.md)。
+
+- 提交 Issue 时附上 SD／Spec Kit 版本、实际宿主、脱敏后的最小复现，以及预期与观察到的结果。接入反馈可说明仓库已有的 Hook、CI 和工件共享策略。 [GitHub Issues](https://github.com/YanZhiwei/speckit-delivery/issues)
+- 提交 PR 时说明改动的能力、兼容影响和实际验证证据。涉及用户行为的变更，更新相应契约、文档和行为用例。 [贡献指南](CONTRIBUTING.md)
+- 凭据、权限或发布相关问题按[安全说明](SECURITY.md)报告。
 
 ## 文档地图
-| 文档 | 内容 |
+
+| 想做什么 | 查看 |
 | --- | --- |
-| [架构说明](ARCHITECTURE.zh-CN.md) | 组件边界、控制面、Hook 与职责归属 |
-| [产物生命周期](LIFECYCLE.zh-CN.md) | 持久记录、本地工作文件、`ephemeral` 与 PR/MR 归属 |
-| [交付契约](extensions/delivery/README.md) | Harness 初始化/同步、任务检查、方法契约与 Skill 路由 |
-| [Skill 交接](extensions/delivery/templates/stage-hooks/README.md) | 交付节点、目录匹配、双向交接与结果回传 |
-| [决策契约](extensions/decision/README.md) | ADR 检索、建议、提案、定稿与一致性检查 |
-| [Ralph](extensions/ralph/README.md) | 原生任务执行、Story 验证与本地提交 |
-| [质量闸门](QUALITY-GATE.zh-CN.md) | Quality Profile、命令与阻断语义 |
-| [评审契约](extensions/review/templates/reviewer.md) | 独立评审与架构、边界、实现和测试检查 |
-| [SD 快速配置](快速配置.md) | 安装、升级、治理初始化与质量验收清单 |
-| [分发说明](DISTRIBUTION.zh-CN.md) | Catalog、打包、发布与干净安装验证 |
-| [变更日志](CHANGELOG.zh-CN.md) | 版本变化与升级说明 |
-| [安全说明](SECURITY.md) | 凭据、执行与发布边界 |
+| 安装、升级、接入已有仓库 | [快速配置](快速配置.md) |
+| 练习干净检出、Git Hook 和跨 worktree 恢复 | [可运行的下游示例](examples/downstream-ci/README.md) |
+| 核对入口、阶段、Skill 和 Hook 自检 | [Delivery 扩展](extensions/delivery/README.md) |
+| 理解组件与工件归属 | [架构](ARCHITECTURE.zh-CN.md) · [生命周期](LIFECYCLE.zh-CN.md) |
+| 配置可选能力 | [Decision](extensions/decision/README.md) · [Docs Sync](extensions/docs-sync/README.md) · [Review](extensions/review/README.md) |
+| 复现验证与构建发布 | [行为验证](evals/README.md) · [分发说明](DISTRIBUTION.zh-CN.md) |
 
 ## 发布与版本
-- 下游 GitHub Actions 模板可核验发布候选；本地只读检查不替代实际 CI。
-- `1.0.0` 里程碑需要按宿主记录真实模型交付、修复与恢复验证；六宿主安装矩阵只证明分发与本地运行时契约。逐版本变化见[变更日志](CHANGELOG.zh-CN.md)。
+
+- **分发验证**：六宿主干净安装矩阵覆盖打包、命令渲染、Hook 注册、升级和移除。CI 同时覆盖 Linux 与 Windows。 [安装矩阵](.github/workflows/host-install.yml)
+- **真实宿主验证**：当前源码在 Windows 上以 OpenCode 2.7.0 和 Spec Kit 1.5.1 实测了阶段交接、Implement／Ralph、Docs Sync、跨 worktree 恢复及单阶段入口。项目 Git Hook 的本地拒绝与恢复也已实测。远端 CI 和合并结果按下游仓库单独验证。 [验证范围](evals/README.md#live-host-smoke-protocol)
+- **开源质量目标**：让维护者能从固定版本接入，在干净检出里复现检查，并依据实际证据判断宿主支持范围。`1.0.0` 里程碑要求按宿主记录真实交付、修复和恢复。 [发布流程](DISTRIBUTION.zh-CN.md) · [更新日志](CHANGELOG.zh-CN.md)
 
 ## 许可证
+
 [MIT](LICENSE)

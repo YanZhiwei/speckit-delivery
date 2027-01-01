@@ -97,7 +97,14 @@ REQUIRED_HOOKS = {
         "after_plan": "speckit.decision.suggest",
     },
     "delivery": {
+        "after_specify": "speckit.delivery.clarify-check",
+        "after_clarify": "speckit.delivery.clarify-check",
         "after_tasks": "speckit.delivery.tasks-check",
+        "before_implement": "speckit.delivery.implement-check",
+        "after_implement": "speckit.delivery.review-ready",
+    },
+    "project-stage-skills": {
+        "before_plan": "speckit.project-stage-skills.architecture-design",
     },
 }
 
@@ -108,7 +115,7 @@ def _check_required_hooks(
     extension_id: str,
     errors: list[str],
 ) -> None:
-    """Keep each extension's read-only lifecycle hooks exactly aligned with its owner."""
+    """Require each lifecycle hook to execute automatically under its owner."""
     expected = REQUIRED_HOOKS[extension_id]
     label = f"{manifest_path}: {extension_id} hook"
     hooks = manifest.get("hooks")
@@ -192,6 +199,10 @@ def _check_project_sync_contract(delivery: Path, errors: list[str]) -> None:
             "existing required check",
             "Use Delivery's packaged",
             "templates/project-docs/development/testing-policy.md",
+            "hook_check.py --json",
+            "uv run --offline --no-project --script .specify/extensions/delivery/scripts/hook_check.py --json",
+            "Preserve disabled settings",
+            "actual Hook execution `unverified`",
         )),
         ("commands/speckit.delivery.sync.md", (
             "mode=check|apply",
@@ -209,6 +220,9 @@ def _check_project_sync_contract(delivery: Path, errors: list[str]) -> None:
             "GATE_COVERAGE:",
             "Missing new",
             "uses optional extensions only where adopted",
+            "hook_check.py --json",
+            "per-host wiring findings",
+            "observed Hook execution",
         )),
         ("commands/speckit.delivery.init.md", (
             ".specify/extensions/delivery/templates/project-sync.md",
@@ -252,6 +266,245 @@ def _check_project_sync_contract(delivery: Path, errors: list[str]) -> None:
                            "[VERIFIED_IMPLEMENTED_SCOPE]", "[VERIFIED_DATA_AND_EXTERNAL_DEPENDENCIES]"):
             if duplicated in text:
                 errors.append(f"{agent}: agent entry duplicates a detailed rule/fact owner ({duplicated})")
+
+
+def _check_hook_check_contract(delivery: Path, errors: list[str]) -> None:
+    """Keep the packaged read-only Hook checker self-contained and honest."""
+    helper = delivery / "scripts" / "hook_check.py"
+    if not helper.is_file():
+        return
+    text = helper.read_text(encoding="utf-8")
+    for marker in (
+        'requires-python = ">=3.11"',
+        'dependencies = ["PyYAML',
+        "without executing or enabling anything",
+        '"execution": "unverified"',
+        "--json",
+    ):
+        if marker not in text:
+            errors.append(f"{helper}: hook checker contract missing {marker!r}")
+
+
+def _check_delivery_checkpoints_contract(delivery: Path, errors: list[str]) -> None:
+    """Keep stage confirmation rules explicit and connected to their consumers."""
+    contract = delivery / "templates" / "delivery-checkpoints.md"
+    if not contract.is_file():
+        errors.append(f"{contract}: missing delivery stage handoff contract")
+    else:
+        text = " ".join(contract.read_text(encoding="utf-8").split())
+        for marker in (
+            "A completed stage is not permission to execute the next stage.",
+            "not a hard sandbox or workflow gate",
+            "CLARIFY_CHECK: needed | not-needed | blocked",
+            "A completed Specify or Clarify run",
+            "IMPLEMENTATION_HANDOFF: awaiting-user | blocked",
+            "Stop after that report.",
+            "`speckit.ralph.run` is optional",
+            "authorizes that entry only",
+            "configured Skill delegate still requires authorization",
+            "Confirm the actual user selected this implementation owner",
+            "An agent's invocation cannot stand in for that choice",
+            "tasks-check mode=coverage-only",
+            "registers no automatic hook",
+            "Installation alone is not adoption",
+            "If an adopted required check is unavailable, report its blocker",
+            "`speckit.docs-sync.run`",
+            "`speckit.docs-sync.package-readme` with `scope=outgoing-diff`",
+            "`off` or no applicable scope is `not-applicable`",
+        ):
+            if marker not in text:
+                errors.append(
+                    f"{contract}: delivery stage handoff contract missing {marker!r}"
+                )
+
+    for relative, markers in (
+        ("templates/init/agents.md", (
+            "sd-governance: agents@9",
+            ".specify/extensions/delivery/templates/delivery-checkpoints.md",
+            "CLARIFY_CHECK",
+            "IMPLEMENTATION_HANDOFF",
+        )),
+        ("commands/speckit.delivery.route.md", (
+            ".specify/extensions/delivery/templates/delivery-checkpoints.md",
+            "does not authorize",
+        )),
+        ("commands/speckit.delivery.clarify-check.md", (
+            ".specify/extensions/delivery/templates/delivery-checkpoints.md",
+            "speckit.specify",
+            "speckit.clarify",
+            "CLARIFY_CHECK: needed | not-needed | blocked",
+            "Missing or ambiguous Spec input is `blocked`",
+            "read-only",
+        )),
+        ("commands/speckit.delivery.tasks-check.md", (
+            ".specify/extensions/delivery/templates/delivery-checkpoints.md",
+            "`mode=coverage-only`",
+            "In default mode also report `IMPLEMENTATION_HANDOFF: blocked` in the same response",
+            "For missing or ambiguous inputs, report `TASK_COVERAGE: unverified`",
+            "IMPLEMENTATION_HANDOFF: awaiting-user",
+            "speckit.ralph.run",
+            "Do not start either",
+        )),
+        ("commands/speckit.delivery.implement-check.md", (
+            ".specify/extensions/delivery/templates/delivery-checkpoints.md",
+            "IMPLEMENTATION_CHECK: ready | blocked",
+            "owner=implement|ralph",
+            "before_implement",
+            "bound Spec, Plan and Tasks",
+            "actual user selection",
+            "stale or absent authorization",
+            "commands/speckit.delivery.tasks-check.md",
+            "`mode=coverage-only`",
+            "A blocked result stops implementation",
+        )),
+        ("commands/speckit.delivery.review-ready.md", (
+            ".specify/extensions/delivery/templates/delivery-checkpoints.md",
+            "REVIEW_READY: ready | blocked",
+            "DOCS_SYNC_CHECKPOINT: not-applicable",
+            "DOCS_SYNC_CHECKPOINT: complete",
+            "A blocked checkpoint cannot offer review",
+            "staged, unstaged, and untracked content",
+        )),
+        ("templates/stage-hooks/routing.md", (
+            "`ready-for-review`",
+            "`speckit.delivery.review-ready` reports `REVIEW_READY: ready`",
+            "exact current candidate after applicable checks, including adopted Docs Sync",
+            "missing or stale candidate and Docs Sync evidence back to `speckit.delivery.review-ready`",
+            "A direct handoff request does not start that checkpoint or edit docs",
+        )),
+    ):
+        consumer = delivery / relative
+        if not consumer.is_file():
+            errors.append(f"{consumer}: missing delivery stage handoff consumer")
+            continue
+        text = " ".join(consumer.read_text(encoding="utf-8").split())
+        for marker in markers:
+            if marker not in text:
+                errors.append(
+                    f"{consumer}: delivery stage handoff consumer missing {marker!r}"
+                )
+        if relative.endswith("tasks-check.md"):
+            _check_checkpoint_order(consumer, text, (
+                "For missing or ambiguous inputs",
+                "TASK_COVERAGE: unverified",
+                "IMPLEMENTATION_HANDOFF: blocked",
+                "Stop without choosing",
+                "TASK_COVERAGE: clear",
+            ), errors)
+        if relative.endswith("review-ready.md"):
+            _check_checkpoint_order(consumer, text, (
+                "`speckit.docs-sync.run`",
+                "`speckit.docs-sync.package-readme scope=outgoing-diff`",
+                "verify affected content again",
+                "Bind the final candidate",
+                "`speckit.delivery.skill mode=handoff node=ready-for-review`",
+            ), errors)
+
+
+def _check_checkpoint_order(
+    path: Path, text: str, markers: tuple[str, ...], errors: list[str]
+) -> None:
+    for marker in markers:
+        _, found, text = text.partition(marker)
+        if not found:
+            errors.append(f"{path}: delivery checkpoint order missing {marker!r} after prior steps")
+            break
+
+
+NATIVE_STAGE_ROUTING_MARKERS = (
+    "# Native stage routing",
+    "The Delivery entry accepts explicit `start` and `continue` forms.",
+    "This contract adds no Workflow run, queue, or approval record.",
+    "For `start <request>`, classify the concrete request",
+    "Select `speckit.specify` for an unambiguous new Feature or `speckit.bug.assess` for an unambiguous defect",
+    "Treat `start` as authorization for that first stage",
+    "belongs to read-only analysis or a bounded direct edit, explain the applicable entry and stop without edits",
+    "Accept exactly one of `continue feature=<dir>` and `continue assessment=<path>`.",
+    "Resolve the supplied path to the current Git worktree",
+    "A pointer, file recency, or the presence of artifacts alone does not establish that a stage ran.",
+    "Keep the current worktree and its binding intact.",
+    "| `feature=<dir>` | `clarify`, `plan`, `tasks`, `implement`, `ralph` |",
+    "| `assessment=<path>` | `fix`, `test` |",
+    "Without `stage=`, report the verified work, earliest applicable next entry or blocker, and the exact invocation. This is a read-only preview.",
+    "invoke only the named stage if it is applicable now",
+    "If an earlier required stage or decision is unresolved, the requested stage is inapplicable, or its inputs are missing or stale, report the exact gap and stop without writes.",
+    "Offer the applicable next entry without dispatching it in the same request.",
+    "Before Implement or Ralph, check the actual Tasks handoff, coverage and current inputs.",
+    "`stage=implement` and `stage=ralph` are the user selecting the implementation entry",
+    "The native preflight still applies.",
+    "Ralph additionally requires explicit scoped local commit authorization",
+    "`allow-local-commits=true`",
+    "The flag authorizes only that Ralph scope's local Story commits. Reject it in other forms.",
+    "do not start a second native stage",
+    "A read-only hook's suggestion does not authorize a follow-up write.",
+    "Do not run `speckit.decision.propose` or write an ADR or index from `stage=plan`.",
+    "Workflow runs use `resume <run>` in the Delivery entry; Feature and Bug continuation use the native work references above.",
+)
+
+NATIVE_STAGE_ROUTE_MARKERS = (
+    "# Spec Kit Delivery Entry",
+    "For a free-form request, show the applicable native entry with the request or known artifact path. Then stop without invoking it or changing project files.",
+    "| `start <request>` | Run only native Specify for an unambiguous new Feature, or official Bug Assess for an unambiguous defect. |",
+    "| `continue feature=<dir> [stage=<stage>]` | Find the next entry for the exact Feature. Run it only with its explicit, matching stage. |",
+    "| `continue assessment=<path> [stage=<stage>]` | Find the next entry for the exact official Bug report. Run it only with its explicit, matching stage. |",
+    ".specify/extensions/delivery/templates/native-stage-routing.md",
+    "stop before any second native stage",
+    "`resume <run>` is for a named native Workflow run. Use `continue` with an exact Feature or Bug artifact for ordinary delivery.",
+    "specify workflow resume <run>",
+)
+
+NATIVE_STAGE_ROUTE_FORBIDDEN = ("SD no longer starts delivery",)
+
+
+def _check_native_stage_routing_contract(delivery: Path, errors: list[str]) -> None:
+    """Keep explicit /sd routing in its packaged template and native entry."""
+    template = delivery / "templates" / "native-stage-routing.md"
+    if not template.is_file():
+        errors.append(f"{template}: missing native stage routing contract")
+    else:
+        text = " ".join(template.read_text(encoding="utf-8").split())
+        for marker in NATIVE_STAGE_ROUTING_MARKERS:
+            if marker not in text:
+                errors.append(
+                    f"{template}: native stage routing contract missing {marker!r}"
+                )
+
+    route = delivery / "commands" / "speckit.delivery.route.md"
+    if not route.is_file():
+        return
+    text = " ".join(route.read_text(encoding="utf-8").split())
+    for marker in NATIVE_STAGE_ROUTE_MARKERS:
+        if marker not in text:
+            errors.append(
+                f"{route}: native stage routing contract missing {marker!r}"
+            )
+    for forbidden in NATIVE_STAGE_ROUTE_FORBIDDEN:
+        if forbidden in text:
+            errors.append(
+                f"{route}: advice must not claim {forbidden!r} globally"
+            )
+
+
+def _check_ralph_checkpoints(ralph: Path, errors: list[str]) -> None:
+    path = ralph / "commands/speckit.ralph.run.md"
+    if not path.is_file():
+        errors.append(f"{path}: missing Ralph checkpoint consumer")
+        return
+    text = " ".join(path.read_text(encoding="utf-8").split())
+    _check_checkpoint_order(path, text, (
+        "`speckit.delivery.implement-check owner=ralph`",
+        ".specify/extensions/delivery/commands/speckit.delivery.implement-check.md",
+        "Require `IMPLEMENTATION_CHECK: ready`",
+        "Standalone Ralph verifies",
+        "## Execute",
+        "## Handoff",
+        "`speckit.delivery.review-ready`",
+        ".specify/extensions/delivery/commands/speckit.delivery.review-ready.md",
+        "Standalone Ralph returns its native check results",
+    ), errors)
+    for retired in ("development-start", "node=ready-for-review"):
+        if retired in text:
+            errors.append(f"{path}: Ralph must use the shared closeout instead of {retired!r}")
 
 
 def _check_docs_readme_contract(docs: Path, errors: list[str]) -> None:
@@ -302,6 +555,8 @@ def _check_docs_readme_contract(docs: Path, errors: list[str]) -> None:
         ("templates/project-readme.md", ("readme-contract.md", "readme.md", "readme.zh-CN.md")),
         ("commands/speckit.docs-sync.package-readme.md", (
             ".specify/extensions/docs-sync/templates/readme-contract.md",
+            ".specify/extensions/delivery/templates/delivery-checkpoints.md",
+            "post-implementation checkpoint",
             "templates/readme.md", "templates/readme.zh-CN.md",
             "scope=outgoing-diff", "scope=inventory", "Reject unknown scope",
             "Do not infer inventory",
@@ -315,6 +570,8 @@ def _check_docs_readme_contract(docs: Path, errors: list[str]) -> None:
         ("commands/speckit.docs-sync.run.md", (
             ".specify/extensions/docs-sync/templates/readme-contract.md",
             "independent README policies",
+            ".specify/extensions/delivery/templates/delivery-checkpoints.md",
+            "post-implementation Docs Sync checkpoint",
         )),
     ):
         path = docs / relative
@@ -327,46 +584,85 @@ def _check_docs_readme_contract(docs: Path, errors: list[str]) -> None:
                 errors.append(f"{path}: unified README contract missing {marker!r}")
 
 
-def _check_pinned_skill_routes(
-    config_path: Path, config: dict[str, Any], errors: list[str]
+def _check_skill_profiles_document(
+    config_path: Path,
+    config: dict[str, Any],
+    expected_profiles: dict[str, dict[str, Any]],
+    errors: list[str],
+    *,
+    check_bundled: bool = False,
 ) -> None:
-    routes = _mapping(config.get("skill_routes"), f"{config_path}:skill_routes", errors)
-    if set(routes) != set(PINNED_SKILL_ROUTES):
+    label = config_path.as_posix()
+    if set(config) != {"schema_version", "profiles"}:
         errors.append(
-            f"{config_path}: skill_routes must contain exactly "
-            f"{sorted(PINNED_SKILL_ROUTES)}"
+            f"{label}: must contain only schema_version and profiles "
+            f"(got {sorted(config)})"
         )
-        return
+    if config.get("schema_version") != "1.0":
+        errors.append(f"{label}: schema_version must be '1.0'")
+    profiles = _list(config.get("profiles"), f"{label}:profiles", errors)
+    by_id: dict[str, dict[str, Any]] = {}
+    for index, raw in enumerate(profiles):
+        profile = _mapping(raw, f"{label}:profiles[{index}]", errors)
+        profile_id = profile.get("id")
+        if not isinstance(profile_id, str):
+            errors.append(f"{label}:profiles[{index}].id must be a string")
+            continue
+        if profile_id in by_id:
+            errors.append(f"{label}: duplicate profile id {profile_id!r}")
+            continue
+        by_id[profile_id] = profile
+    if set(by_id) != set(expected_profiles):
+        errors.append(
+            f"{label}: profiles must contain exactly {sorted(expected_profiles)} "
+            f"(got {sorted(by_id)})"
+        )
 
     digest_pattern = re.compile(r"^[0-9a-f]{64}$")
-    for purpose, expected in PINNED_SKILL_ROUTES.items():
-        label = f"{config_path}:skill_routes.{purpose}"
-        route = _mapping(routes.get(purpose), label, errors)
-        for key in ("provider", "entrypoint", "origin", "revision", "fallback"):
-            if route.get(key) != expected[key]:
+    for profile_id, expected in expected_profiles.items():
+        profile = by_id.get(profile_id)
+        if profile is None:
+            continue
+        profile_label = f"{label}: profile {profile_id}"
+        unknown = sorted(set(profile) - set(expected))
+        if unknown:
+            errors.append(f"{profile_label}: unexpected fields {unknown}")
+        for key, value in expected.items():
+            if key == "resources":
+                continue
+            if profile.get(key) != value:
                 errors.append(
-                    f"{label}: {key} must be pinned to {expected[key]!r}"
+                    f"{profile_label}: {key} must be {value!r} "
+                    f"(got {profile.get(key)!r})"
                 )
-        resources = _list(route.get("resources"), f"{label}.resources", errors)
+        if "resources" not in expected:
+            continue
+        resources = _list(
+            profile.get("resources"), f"{profile_label}.resources", errors
+        )
         if resources != expected["resources"]:
             errors.append(
-                f"{label}: resources must match the fixed local resource and digest"
+                f"{profile_label}: resources must match the fixed local resource and digest"
             )
         paths: list[str] = []
-        for index, resource in enumerate(resources):
-            resource_label = f"{label}.resources[{index}]"
-            resource_map = _mapping(resource, resource_label, errors)
-            path = resource_map.get("path")
-            digest = resource_map.get("sha256")
+        for index, raw in enumerate(resources):
+            resource_label = f"{profile_label}.resources[{index}]"
+            resource = _mapping(raw, resource_label, errors)
+            path = resource.get("path")
+            digest = resource.get("sha256")
             if isinstance(path, str):
                 paths.append(path)
             if not isinstance(digest, str) or not digest_pattern.fullmatch(digest):
-                errors.append(f"{resource_label}: sha256 must be 64 lowercase hex characters")
-            if isinstance(path, str):
+                errors.append(
+                    f"{resource_label}: sha256 must be 64 lowercase hex characters"
+                )
+            if check_bundled and isinstance(path, str):
                 bundled = _bundled_skill_path(config_path, path)
                 if bundled is not None:
                     if not bundled.is_file():
-                        errors.append(f"{resource_label}: bundled resource is missing at {bundled}")
+                        errors.append(
+                            f"{resource_label}: bundled resource is missing at {bundled}"
+                        )
                     elif isinstance(digest, str) and digest_pattern.fullmatch(digest):
                         actual = hashlib.sha256(bundled.read_bytes()).hexdigest()
                         if actual != digest:
@@ -374,8 +670,24 @@ def _check_pinned_skill_routes(
                                 f"{resource_label}: bundled resource digest for {bundled} "
                                 f"{actual!r} != {digest!r}"
                             )
-        if route.get("entrypoint") not in paths:
-            errors.append(f"{label}: entrypoint must appear in resources")
+        if profile.get("entrypoint") not in paths:
+            errors.append(f"{profile_label}: entrypoint must appear in resources")
+
+
+def _check_pinned_skill_routes(
+    config_path: Path, config: dict[str, Any], errors: list[str]
+) -> None:
+    _check_skill_profiles_document(
+        config_path, config, PINNED_SKILL_ROUTES, errors, check_bundled=True
+    )
+
+
+def _check_stage_skill_example(
+    config_path: Path, config: dict[str, Any], errors: list[str]
+) -> None:
+    _check_skill_profiles_document(
+        config_path, config, STAGE_HANDOFF_PROFILES, errors, check_bundled=False
+    )
 
 
 def _bundled_skill_path(config_path: Path, resource_path: str) -> Path | None:
@@ -426,7 +738,9 @@ TOC_ENTRY = re.compile(r"^- \[[^\]]+\]\(#[^)]+\)\r?$", re.MULTILINE)
 
 PINNED_SKILL_ROUTES = {
     "implement": {
-        "provider": "skill",
+        "id": "implement",
+        "mode": "delegate",
+        "purpose": "implement",
         "entrypoint": ".specify/extensions/delivery/templates/skill-resources/tdd/SKILL.md",
         "origin": "mattpocock/skills",
         "revision": "4ae2317ddb22b046e26455e4f9c9b3aaaf62212d",
@@ -451,7 +765,9 @@ PINNED_SKILL_ROUTES = {
         "fallback": "block",
     },
     "test": {
-        "provider": "skill",
+        "id": "test",
+        "mode": "delegate",
+        "purpose": "test",
         "entrypoint": ".specify/extensions/delivery/templates/skill-resources/writing-good-tests/writing-good-tests.md",
         "origin": "obra/superpowers",
         "revision": "2ce8aa15d05bd57213e6f746f953aafb7ded7a8b",
@@ -468,7 +784,9 @@ PINNED_SKILL_ROUTES = {
         "fallback": "block",
     },
     "simplify": {
-        "provider": "skill",
+        "id": "simplify",
+        "mode": "delegate",
+        "purpose": "simplify",
         "entrypoint": ".specify/extensions/delivery/templates/skill-resources/code-simplifier/SKILL.md",
         "origin": "getsentry/skills",
         "revision": "a582c51ee29d0f35e6ac321340796f77d43da733",
@@ -485,7 +803,9 @@ PINNED_SKILL_ROUTES = {
         "fallback": "block",
     },
     "observe": {
-        "provider": "skill",
+        "id": "observe",
+        "mode": "delegate",
+        "purpose": "observe",
         "entrypoint": ".specify/extensions/delivery/templates/skill-resources/playwright-cli/SKILL.md",
         "origin": "microsoft/playwright",
         "revision": "2bd93655b4dbc01b2688bad2ade512482234f3f3",
@@ -544,6 +864,23 @@ PINNED_SKILL_ROUTES = {
             },
         ],
         "fallback": "block",
+    },
+}
+
+
+STAGE_HANDOFF_PROFILES = {
+    "matt-architecture": {
+        "id": "matt-architecture",
+        "mode": "handoff",
+        "node": "architecture-design",
+        "entrypoint": ".agents/skills/improve-codebase-architecture/SKILL.md",
+    },
+    "backend-ocr": {
+        "id": "backend-ocr",
+        "mode": "handoff",
+        "node": "ready-for-review",
+        "match": ["services/orders/**", "services/ai-worker/**"],
+        "entrypoint": ".agents/skills/open-code-review/SKILL.md",
     },
 }
 
@@ -797,6 +1134,9 @@ def validate(root: Path, expected_version: str | None = None) -> list[str]:
                         errors.append(f"{path}: decision contract missing {needle!r}")
         if extension_id == "delivery":
             _check_project_sync_contract(manifest_path.parent, errors)
+            _check_hook_check_contract(manifest_path.parent, errors)
+            _check_delivery_checkpoints_contract(manifest_path.parent, errors)
+            _check_native_stage_routing_contract(manifest_path.parent, errors)
             route = next(
                 (command for command in commands if command.get("name") == "speckit.delivery.route"),
                 {},
@@ -805,7 +1145,37 @@ def validate(root: Path, expected_version: str | None = None) -> list[str]:
                 errors.append(f"{manifest_path}: speckit.delivery.route must declare the sd alias")
             if "speckit.delivery.sync" not in command_names:
                 errors.append(f"{manifest_path}: missing speckit.delivery.sync command")
-            for required_resource in ("templates/language.md", "scripts/delivery_check.py"):
+            for removed_command in ("speckit.delivery.method", "speckit.delivery.handoff"):
+                if removed_command in command_names:
+                    errors.append(
+                        f"{manifest_path}: retired command {removed_command} must not be provided"
+                    )
+            if "speckit.delivery.skill" not in command_names:
+                errors.append(f"{manifest_path}: missing speckit.delivery.skill command")
+            if len(commands) != 11:
+                errors.append(f"{manifest_path}: Delivery must provide 11 commands")
+            for removed_resource in (
+                "commands/speckit.delivery.method.md",
+                "commands/speckit.delivery.handoff.md",
+                "scripts/stage_skill_routes.py",
+                "templates/stage-hooks/commands/development-start.md",
+                "templates/stage-hooks/commands/ready-for-review.md",
+            ):
+                removed_path = manifest_path.parent / removed_resource
+                if removed_path.exists():
+                    errors.append(f"{removed_path}: retired Delivery resource must be removed")
+            for required_resource in (
+                "templates/language.md",
+                "templates/delivery-checkpoints.md",
+                "templates/native-stage-routing.md",
+                "scripts/delivery_check.py",
+                "scripts/skill_profiles.py",
+                "scripts/hook_check.py",
+                "templates/skill-profiles.md",
+                "templates/method-adapter.md",
+                "templates/skill-execution.md",
+                "templates/stage-hooks/routing.md",
+            ):
                 resource = manifest_path.parent / required_resource
                 if not resource.is_file():
                     errors.append(f"{manifest_path}: missing {required_resource}")
@@ -825,7 +1195,6 @@ def validate(root: Path, expected_version: str | None = None) -> list[str]:
             if route_command.is_file():
                 route_text = " ".join(route_command.read_text(encoding="utf-8").split())
                 for needle in (
-                    "SD no longer starts delivery",
                     "stop without invoking it or changing project files",
                     "current Feature pointer is only a lookup aid",
                     "speckit.specify",
@@ -850,27 +1219,58 @@ def validate(root: Path, expected_version: str | None = None) -> list[str]:
                     if needle not in route_text:
                         errors.append(f"{route_command}: missing {needle!r} help contract")
             method_config = manifest_path.parent / "config-template.yml"
-            if (
-                method_config.is_file()
-                and "method_adapters:" not in method_config.read_text(encoding="utf-8")
-            ):
-                errors.append(f"{method_config}: missing method_adapters settings")
-            if (
-                method_config.is_file()
-                and "skill_routes:" not in method_config.read_text(encoding="utf-8")
-            ):
-                errors.append(f"{method_config}: missing skill_routes settings")
             if method_config.is_file():
-                method_config_data = _load_yaml(method_config)
-                builtin_routes = {purpose: {"provider": "builtin"} for purpose in PINNED_SKILL_ROUTES}
-                if method_config_data.get("skill_routes") != builtin_routes:
-                    errors.append(f"{method_config}: default skill_routes must select builtin for every purpose")
+                method_config_text = method_config.read_text(encoding="utf-8")
+                for legacy_key in ("method_adapters", "skill_routes", "docs_sync"):
+                    if re.search(rf"(?m)^{legacy_key}:", method_config_text):
+                        errors.append(
+                            f"{method_config}: legacy {legacy_key} belongs only in "
+                            ".specify/skill-config.yml"
+                        )
 
             opt_in_config = manifest_path.parent / "skill-routes.opt-in.yml"
             if opt_in_config.is_file():
                 _check_pinned_skill_routes(opt_in_config, _load_yaml(opt_in_config), errors)
             else:
                 errors.append(f"{manifest_path}: missing skill-routes.opt-in.yml for optional pinned resources")
+
+            stage_example = (
+                manifest_path.parent
+                / "templates"
+                / "stage-hooks"
+                / "skill-config.example.yml"
+            )
+            if stage_example.is_file():
+                _check_stage_skill_example(stage_example, _load_yaml(stage_example), errors)
+            else:
+                errors.append(f"{manifest_path}: missing stage-hooks/skill-config.example.yml")
+
+            stage_manifest_path = (
+                manifest_path.parent / "templates" / "stage-hooks" / "extension.yml"
+            )
+            if stage_manifest_path.is_file():
+                stage_manifest = _load_yaml(stage_manifest_path)
+                _check_required_hooks(
+                    stage_manifest_path, stage_manifest, "project-stage-skills", errors
+                )
+                stage_provides = _mapping(
+                    stage_manifest.get("provides"), f"{stage_manifest_path}:provides", errors
+                )
+                stage_commands = _list(
+                    stage_provides.get("commands"), f"{stage_manifest_path}:commands", errors
+                )
+                architecture_command = "speckit.project-stage-skills.architecture-design"
+                architecture_file = "commands/architecture-design.md"
+                if len(stage_commands) != 1 or not isinstance(stage_commands[0], dict) or (
+                    stage_commands[0].get("name"), stage_commands[0].get("file")
+                ) != (architecture_command, architecture_file):
+                    errors.append(
+                        f"{stage_manifest_path}: stage commands must provide only {architecture_command}"
+                    )
+                if not (stage_manifest_path.parent / architecture_file).is_file():
+                    errors.append(f"{stage_manifest_path}: missing stage command file {architecture_file}")
+            else:
+                errors.append(f"{manifest_path}: missing templates/stage-hooks/extension.yml")
             init_command = manifest_path.parent / "commands" / "speckit.delivery.init.md"
             if init_command.is_file():
                 init_text = init_command.read_text(encoding="utf-8")
@@ -1050,6 +1450,8 @@ def validate(root: Path, expected_version: str | None = None) -> list[str]:
                 _check_project_governance_template(
                     manifest_path.parent / relative, markers, errors
                 )
+        if extension_id == "ralph":
+            _check_ralph_checkpoints(manifest_path.parent, errors)
         if extension_id == "quality":
             helper = manifest_path.parent / "scripts" / "quality_profile.py"
             if not helper.is_file():
@@ -1066,6 +1468,17 @@ def validate(root: Path, expected_version: str | None = None) -> list[str]:
                         f"{command_path}: must use the deterministic Quality Profile selector"
                     )
         if extension_id == "docs-sync":
+            if hooks:
+                errors.append(f"{manifest_path}: Docs Sync must not register native hooks")
+            config_path = manifest_path.parent / "config-template.yml"
+            if not config_path.is_file():
+                errors.append(f"{manifest_path}: missing Docs Sync config-template.yml")
+            else:
+                config = _load_yaml(config_path)
+                if config.get("enabled") is not False or any(
+                    config.get(policy) == "required" for policy in ("package_readme", "project_readme")
+                ):
+                    errors.append(f"{config_path}: Docs Sync defaults must remain opt-in")
             _check_docs_readme_contract(manifest_path.parent, errors)
             if "speckit.docs-sync.package-readme" not in command_names:
                 errors.append(

@@ -19,6 +19,14 @@ checking Git and the native queue to avoid duplicating a completed commit.
 Tracked planning artifacts may be included when they belong to the authorized
 change. Ignored native artifacts remain local.
 
+When Delivery is installed, invoke `speckit.delivery.implement-check` before
+any edit and use the shared `speckit.delivery.review-ready` closeout after
+verification. The closeout handles optional authorized Docs Sync, affected
+checks on the final candidate, and any configured `ready-for-review` Skill
+offer, finishing with `REVIEW_READY` and `DOCS_SYNC_CHECKPOINT`. Without
+Delivery, Ralph remains standalone and applies its own prerequisites and
+handoff; the closeout creates no workflow, sandbox, or Git publication.
+
 The project owns final review, CI and PR/MR integration. Ralph reports checks,
 commits and unresolved work. For the exact input, execution and handoff rules,
 see the [installed command](commands/speckit.ralph.run.md).

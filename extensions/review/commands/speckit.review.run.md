@@ -90,13 +90,15 @@ an implementer's self-review or a checklist of test successes.
    and actual verification. Include any disposition that needs confirmation in
    the report. When the caller supplies an explicit `adr_review` input, verify
    every listed ADR.
-   An absent `method_adapters.review` or builtin selection uses this native
-   contract directly, with no additional review/model round or Delivery
-   dependency. For an explicitly configured external method, read the installed
-   `.specify/extensions/delivery/templates/method-adapter.md` when present to
-   validate selection, local resources, and fallback/block policy before
-   dispatch. A missing helper uses only the explicit fallback/block policy; never
-   install it automatically.
+   Without an applicable `mode: method`, `phase: review` profile in
+   `.specify/skill-config.yml`, use this native contract directly. For a configured
+   method, resolve `speckit.delivery.skill mode=method phase=review` before
+   dispatch, using the installed `scripts/skill_profiles.py` and
+   `templates/method-adapter.md` under `.specify/extensions/delivery/`. Supply the
+   actual candidate paths. Keep native review coverage across the full candidate
+   even when method guidance matches only some paths. A missing Delivery helper
+   uses the configured fallback/block policy for an explicit provider. Standalone
+   Review with no selected provider uses its native method.
 3. Prefer a fresh reviewer context independent of the implementer. Pass the
    packet and source paths, not the entire implementation conversation or
    instructions to suppress particular defects. A task needs one scoped reviewer,
