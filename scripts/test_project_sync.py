@@ -317,10 +317,7 @@ class GovernanceTemplateTest(unittest.TestCase):
                       lambda match: facts[" ".join(match[1].split())], source)
 
     def fixture_facts(self, template: str) -> dict[str, str]:
-        return {slot: {"GATE_OBLIGATION": "required",
-                       "GATE_EXECUTION_AND_EVIDENCE": "configured: isolated test fixture"}.get(
-                           slot, "Verified fixture fact")
-                for slot in self.templates[template]["slots"]}
+        return {slot: "Verified fixture fact" for slot in self.templates[template]["slots"]}
 
     def check_text(self, template: str, text: str, *options: str, expected: int = 0):
         owner = self.root / "policy/custom owner.md"
@@ -383,22 +380,12 @@ class GovernanceTemplateTest(unittest.TestCase):
         legacy = "# Old rules\n\nVerified from sample repository evidence: PROJECT_TESTING_POLICY\n"
         self.assertEqual(self.check_text("agents", legacy, expected=1)["status"], "blocked")
 
-    def test_gate_rows_require_actual_values_and_execution_evidence(self) -> None:
-        for replacement in (
-            "| required / advisory / not-applicable / proposed | configured: fixture |",
-            "| required | executed / configured / unavailable / not-configured |",
-            "| required | executed |",
-        ):
-            with self.subTest(replacement=replacement):
-                draft = self.draft("quality-gates").replace(
-                    "| required | configured: isolated test fixture |", replacement,
-                )
-                report = self.check_text("quality-gates", draft, expected=1)
-                self.assertTrue(any(item.startswith("Gate ") for item in report["findings"]))
-        valid = self.draft("quality-gates").replace(
-            "configured: isolated test fixture", "executed: tests/report.xml, exit 0",
+    def test_language_convention_baselines_are_removed_and_quality_gates_is_slim(self) -> None:
+        self.assertFalse([name for name in self.templates if name.endswith("-conventions")])
+        self.assertEqual(
+            list(self.templates["quality-gates"]["sections"]),
+            ["local-checks", "ci-and-limitations"],
         )
-        self.assertEqual(self.check_text("quality-gates", valid)["status"], "pass")
 
     def test_legacy_owner_is_compatible_but_cannot_pass_as_a_managed_draft(self) -> None:
         legacy = "# Our collaboration rules\n\n## Deployments\n\nRetain release records.\n"

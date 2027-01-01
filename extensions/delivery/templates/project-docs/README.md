@@ -4,7 +4,7 @@
 规则应删除，不要创建空页面或假命令。
 -->
 
-<!-- sd-governance: documentation@5 -->
+<!-- sd-governance: documentation@6 -->
 # [PROJECT_NAME] 文档规则
 
 本文件拥有项目的文档布局、入口、维护与索引规则；`AGENTS.md` 和
@@ -25,7 +25,7 @@
 | `docs/README.md` | 文档规则、入口说明与阅读路径 | 与权威文档重复的第二份说明 |
 | `docs/architecture/` 和已存在的架构文档 | 组件边界、依赖方向、设计取舍和实现地图，按主题明确唯一拥有者 | 第二份冲突的架构定义、单次任务流水账、未决推测 |
 | `docs/architecture/boundaries.md` 或已有等价文档 | 当前生效的架构规则及其来源、范围与验证 | 重复保存 ADR 的决策背景和取舍 |
-| `docs/development/` | 质量命令、CI 与门禁、语言或框架约定、环境与迁移说明 | 仅写在 Markdown 的机械规则、未经验证的假命令 |
+| `docs/development/` | 质量命令、CI 与门禁、项目特有的语言或模块语义、环境与迁移说明 | 仅写在 Markdown 的机械规则、重复的原生配置阈值、未经验证的假命令 |
 | `docs/development/code-governance.md` 或已有等价文档 | 跨语言设计、重构与长期代码维护规则 | 重复的宪法原则、语言和分析器配置 |
 | `docs/development/technical-debt.md` 或已有等价文档 | 已采纳的基线比较、例外与退出策略 | 问题跟踪器中的逐项状态或已复制的基线数据 |
 | `docs/development/testing-policy.md` 或已有等价文档 | 测试分层、发现与选择、夹具隔离和回归验收 | 重复的宪法原则、命令表或逐 Run 结果 |
@@ -53,13 +53,7 @@ docs/
 │   ├── quality-gates.md
 │   ├── testing-policy.md
 │   ├── harness.md
-│   ├── verification-map.md   # 有可核实用户场景时按需创建
-│   ├── python-conventions.md
-│   ├── typescript-conventions.md
-│   ├── csharp-conventions.md
-│   ├── go-conventions.md
-│   ├── java-conventions.md
-│   └── rust-conventions.md
+│   └── verification-map.md   # 有可核实用户场景时按需创建
 ├── decisions/
 │   ├── README.md
 │   └── NNNN-<slug>.md
@@ -70,11 +64,11 @@ docs/
   `docs/operations/` 仅在项目有真实运维内容时创建。不要创建没有内容的目录或占位页。
 - 文件名使用小写 kebab-case，一页拥有一个主题。架构地图默认
   `architecture/repository-map.md`，质量入口默认 `development/quality-gates.md`。
-- 语言约定固定在 `docs/development/`，命名为 `<language>-conventions.md`：
-  `python-conventions.md`、`typescript-conventions.md`（TypeScript/JavaScript）、
-  `csharp-conventions.md`（C#/.NET）、`go-conventions.md`、
-  `java-conventions.md`、`rust-conventions.md`。只创建项目实际使用语言的文档；
-  多语言项目按语言分文件，不把互不相关的语言规则堆在一个文件里。
+- 不默认创建独立的 `<language>-conventions.md`。格式、lint、类型、复杂度等机械
+  规则与阈值放在原生工具配置中，由 `quality-config.yml` 的 Profile 按路径匹配并
+  调用对应命令。只有项目特有的语言或模块语义且没有既有模块文档或架构文档时，
+  才在已有模块文档或 `docs/development/` 中用项目自己的文件名记录；已有项目中
+  保留的语言约定文档继续有效，不因模板调整自动删除。
 - 测试策略默认 `development/testing-policy.md`，Harness 契约默认
   `development/harness.md`。只根据实际测试/代码或已确认语言、已安装 integration
   建立事实与限制；已有等价文档保留原路径，不因默认文件名不同重复创建。
@@ -85,8 +79,8 @@ docs/
   Map 记录用户路径与可观察结果，每次交付的 PR/MR、CI 与验收记录承载实际运行结果。
 - ADR 使用四位递增编号和描述性 slug：`NNNN-<slug>.md`，编号不复用，历史不改写。
 - `docs/README.md` 与 `docs/decisions/README.md` 是必需的规则和索引入口；
-  `repository-map.md`、`quality-gates.md` 与语言约定仅在有可核实项目事实或对应
-  语言时创建。需要其他主题页时沿用同一 kebab-case 命名并放在对应目录，例如
+  `repository-map.md`、`quality-gates.md` 与项目特有的模块约定仅在有可核实项目
+  事实或需要独立语义拥有者时创建。需要其他主题页时沿用同一 kebab-case 命名并放在对应目录，例如
   `architecture/boundaries.md`、`development/code-governance.md`、
   `development/technical-debt.md`，只在适用且没有等价拥有者时创建。文件或目录改名时，同时更新
   README 文档地图、Delivery 和 Decision 的适用引用，以及已采用的 Quality 或 Docs Sync

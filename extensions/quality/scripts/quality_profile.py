@@ -168,16 +168,41 @@ def _excluded(config: dict[str, Any]) -> list[str]:
     return _strings(config.get("excluded_paths", []), "excluded_paths")
 
 
+def _effective_hook_paths(root: Path, events: Sequence[str]) -> list[Path]:
+    arguments = ["git", "rev-parse", "--path-format=absolute", "--show-toplevel"]
+    for event in events:
+        arguments.extend(["--git-path", f"hooks/{event}"])
+    try:
+        result = subprocess.run(
+            arguments, cwd=root, capture_output=True, encoding="utf-8", timeout=5
+        )
+    except (OSError, UnicodeError, subprocess.TimeoutExpired):
+        return []
+    if result.returncode != 0:
+        return []
+    lines = result.stdout.splitlines()
+    if len(lines) != len(events) + 1 or Path(lines[0]).resolve() != root:
+        return []
+    return [Path(path) for path in lines[1:]]
+
+
 def _hook_candidates(root: Path) -> list[dict[str, str]]:
-    candidates: list[dict[str, str]] = []
-    for relative, kind in (
-        (".pre-commit-config.yaml", "pre-commit"),
-        (".pre-commit-config.yml", "pre-commit"),
-        (".githooks/pre-commit", "git-hook"),
-    ):
-        path = root / relative
+    root = root.resolve()
+    events = ("pre-commit", "pre-push")
+    definitions = {
+        root / ".pre-commit-config.yaml": "pre-commit",
+        root / ".pre-commit-config.yml": "pre-commit",
+    }
+    for event in events:
+        definitions[root / ".githooks" / event] = "git-hook"
+        definitions[root / ".husky" / event] = "husky"
+    for path in _effective_hook_paths(root, events):
+        definitions.setdefault(path, "git-hook")
+    candidates = []
+    for path, kind in definitions.items():
         if path.is_file():
-            candidates.append({"kind": kind, "path": relative})
+            display_path = path.relative_to(root) if path.is_relative_to(root) else path
+            candidates.append({"kind": kind, "path": display_path.as_posix()})
     return candidates
 
 

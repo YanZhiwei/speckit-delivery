@@ -22,8 +22,8 @@ Tasks 和 Analyze 遵守宪法和适用的项目规则。
 2. `[PROJECT_ARCHITECTURE_DOCS]`：当前实现地图、边界与设计取舍。
 3. `[PROJECT_QUALITY_DOC]`：实际质量入口、前提、CI 覆盖与已知限制。
 4. `[PROJECT_TESTING_POLICY]` 与 `[PROJECT_HARNESS_DOC]`：测试策略、宿主入口和能力限制。
-5. `[LANGUAGE_STYLE_DOCS]`：按本项目实际模块或路径关联适用语言规范。跨语言改动分别
-   查阅受影响路径的约定，按项目优先级核对更深层的指令。
+5. `[LANGUAGE_STYLE_DOCS]`：按本项目实际模块或路径关联适用语言／模块约定、Quality
+   Profile 与原生配置。跨模块改动分别查阅受影响路径的规则，按项目优先级核对更深层指令。
 6. `docs/README.md` 与 `docs/decisions/README.md`：文档与 ADR 规则。
 7. [PROJECT_CODE_GOVERNANCE_REFERENCE_OR_REASON]：跨语言代码设计、重构与维护规则。
 
@@ -117,9 +117,9 @@ Constitution 和适用的安全规则，不在本文件另建一套定义。
 <!-- sd-section: code-and-types -->
 ### 4.1 代码与类型
 
-阅读 `[LANGUAGE_STYLE_DOCS]`，按 `[PROJECT_QUALITY_DOC]` 选择适用的项目检查和评审。
-类型、测试与替身原则由 Constitution 拥有。阈值与排除范围采用项目原生配置；采用
-Quality 时同时读取适用的 Profile。
+阅读 `[LANGUAGE_STYLE_DOCS]` 中的项目特定模块约定与原生配置，按
+`[PROJECT_QUALITY_DOC]` 选择适用的项目检查和评审。类型、测试与替身原则由 Constitution
+拥有。阈值与排除范围采用项目原生配置；采用 Quality 时同时读取适用的 Profile。
 
 <!-- sd-section: data-and-authorization -->
 ### 4.2 数据、授权与外部服务

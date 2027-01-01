@@ -42,6 +42,11 @@ Execute only the named operation when the input matches one of these forms.
   Report counts and each issue with its path and reason. Apply only confirmed
   corrections through the Decision owner and recheck before reporting them fixed.
 - `audit <request>` invokes the read-only `speckit.delivery.audit`.
+- `handoff node=<delivery-node> <work context>` invokes `speckit.delivery.handoff`
+  to offer the configured Skill for that scope.
+- `handoff return node=<delivery-node> work=<work-reference> [result=<local-report-path>]`
+  invokes `speckit.delivery.handoff` to return the result to the existing owner.
+  Forward the supplied handoff context and any pasted result.
 - `status [run]` uses `specify workflow status <run>` or, without a run ID,
   `specify workflow list`.
 - `resume <run>` inspects the named run first. For supported runs, use

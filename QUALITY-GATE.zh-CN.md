@@ -43,6 +43,12 @@ reuse_passing_hooks: true
 
 `match` 匹配变更文件；`discovery_files` 证明工具链；命令从项目根目录执行；
 `rules` 只有在某条已配置命令真正执行时才是门禁。未知占位符不能直接执行。
+任何语言或模块都可通过项目原生配置和命令接入。即使使用同一种语言，不同模块的检查要求
+也可以通过不同的路径 Profile 表达。
+
+助手会列出已有的 pre-commit 配置、Husky 和 `.githooks` 入口，以及 Git 实际查询到的
+`pre-commit`／`pre-push` 路径。执行证据来自实际运行的项目命令，或符合
+[Quality Check 契约](extensions/quality/commands/speckit.quality.check.md)的 Hook／CI 结果。
 
 `standards` 用来显式登记语义规则。每条规则都必须有 owner 和可产出证据的 mechanism；
 否则显式调用的 Review／Standards 能力会把该缺口记录为阻断项。它不是伪装成 linter 的配置。

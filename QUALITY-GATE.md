@@ -45,7 +45,15 @@ reuse_passing_hooks: true
 
 `match` selects changed files; `discovery_files` proves the toolchain; commands
 run from repository root; `rules` is metadata unless a configured command
-actually enforces it. Do not execute unknown literal placeholders.
+actually enforces it. Do not execute unknown literal placeholders. Profiles
+work for any language or module with project-owned configuration and commands.
+Use separate path-based profiles when modules need different checks, even if
+they use the same language.
+
+The helper reports existing pre-commit configuration, Husky and `.githooks`
+entries, and Git's effective `pre-commit`/`pre-push` paths as hook candidates.
+Execution evidence comes from a configured project command or a qualifying hook
+or CI result under the [Quality Check contract](extensions/quality/commands/speckit.quality.check.md).
 
 `standards` makes semantic rules explicit. Every stated rule needs an owner and
 an evidence-producing mechanism, or an explicitly invoked Review/Standards

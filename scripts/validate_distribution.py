@@ -942,12 +942,6 @@ def validate(root: Path, expected_version: str | None = None) -> list[str]:
                         "docs/development/",
                         "docs/decisions/README.md",
                         "docs/operations/",
-                        "python-conventions.md",
-                        "typescript-conventions.md",
-                        "csharp-conventions.md",
-                        "go-conventions.md",
-                        "java-conventions.md",
-                        "rust-conventions.md",
                         "testing-policy.md",
                         "harness.md",
                         "verification-map.md",
@@ -1002,13 +996,12 @@ def validate(root: Path, expected_version: str | None = None) -> list[str]:
                     "templates/project-docs/development/quality-gates.md",
                     (
                         "# [PROJECT_NAME] 质量门",
-                        "## 1. 本地验收入口",
-                        "## 4. CI 与已知限制",
+                        "## 1. 路径匹配与检查入口",
+                        "quality-config.yml",
+                        "discovery_files",
+                        "## 2. CI、Hook 与已知限制",
                         "未执行",
                         "docs/development/quality-gates.md",
-                        "## 5. 门禁覆盖与采纳状态",
-                        "required / advisory / not-applicable / proposed",
-                        "executed / configured / unavailable / not-configured",
                     ),
                 ),
                 (
@@ -1051,61 +1044,6 @@ def validate(root: Path, expected_version: str | None = None) -> list[str]:
                         "只读核对（适用时）",
                         "副作用核对",
                         "不创建第二套任务队列",
-                    ),
-                ),
-                (
-                    "templates/project-docs/development/python-conventions.md",
-                    (
-                        "# Python 约定",
-                        "## 类型与接口",
-                        "Protocol",
-                        "docs/development/quality-gates.md",
-                        "[PROJECT_SPECIFIC_PYTHON_RULES_OR_NONE]",
-                    ),
-                ),
-                (
-                    "templates/project-docs/development/typescript-conventions.md",
-                    (
-                        "# TypeScript 与 JavaScript 约定",
-                        "tsconfig",
-                        "docs/development/quality-gates.md",
-                        "[PROJECT_SPECIFIC_TS_RULES_OR_NONE]",
-                    ),
-                ),
-                (
-                    "templates/project-docs/development/csharp-conventions.md",
-                    (
-                        "# C# 与 .NET 约定",
-                        "CancellationToken",
-                        "docs/development/quality-gates.md",
-                        "[PROJECT_SPECIFIC_CSHARP_RULES_OR_NONE]",
-                    ),
-                ),
-                (
-                    "templates/project-docs/development/go-conventions.md",
-                    (
-                        "# Go 约定",
-                        "context.Context",
-                        "docs/development/quality-gates.md",
-                        "[PROJECT_SPECIFIC_GO_RULES_OR_NONE]",
-                    ),
-                ),
-                (
-                    "templates/project-docs/development/java-conventions.md",
-                    (
-                        "# Java 约定",
-                        "try-with-resources",
-                        "docs/development/quality-gates.md",
-                        "[PROJECT_SPECIFIC_JAVA_RULES_OR_NONE]",
-                    ),
-                ),
-                (
-                    "templates/project-docs/development/rust-conventions.md",
-                    (
-                        "# Rust 约定",
-                        "Result",
-                        "docs/development/quality-gates.md",
-                        "[PROJECT_SPECIFIC_RUST_RULES_OR_NONE]",
                     ),
                 ),
             ):

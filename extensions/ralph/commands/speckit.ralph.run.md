@@ -38,6 +38,9 @@ standalone in the active host and does not need a Delivery Workflow or run ID.
    Prefer a complete Story when the queue provides a coherent Story block.
    Respect prerequisites, including shared setup and polish tasks without a
    Story ID. Preserve the queue, Task IDs, dependencies, and approved scope.
+   If `.specify/skill-config.yml` and Delivery's handoff command are available,
+   apply `speckit.delivery.handoff` with `node=development-start` for the selected
+   work, its acceptance scope and planned paths. Surface any handoff to the user.
 2. Implement the selected work. Use the builtin implementation approach unless
    a verified project `skill_routes` configuration selects an optional provider.
    If implementation exposes a material requirement or design change, pause
@@ -62,6 +65,10 @@ standalone in the active host and does not need a Delivery Workflow or run ID.
 ## Handoff
 
 Report completed and open Task IDs, actual checks and results, authorized local
-commits, and any remaining gaps. The project's existing PR/MR review and CI
+commits, and any remaining gaps. When `.specify/skill-config.yml` and Delivery's
+handoff command are available, apply `speckit.delivery.handoff` with
+`node=ready-for-review` to the completed candidate being reported. Pass its
+actual paths and checks, and append any handoff to the report for the user.
+The project's existing PR/MR review and CI
 own final verification and integration. Ralph does not push, open or merge a
 PR, change ADR status, or run a second implementation queue.

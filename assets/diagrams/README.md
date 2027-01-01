@@ -28,14 +28,32 @@ and direct bounded edits. This depicts the period after the custom Feature,
 Bugfix, and Lightweight workflows and the Delivery Runtime were retired, when
 `$sd` still started work.
 
+## Delivery nodes and Skill handoff
+
+These flowcharts summarize the current delivery-node Skill handoff in the root
+READMEs. `.specify/skill-config.yml` binds one local Skill to each node
+(optionally limited by path). A node emits `SKILL_HANDOFF` when its criteria are
+met; the user explicitly invokes the Skill, then returns the result with
+`SKILL_RETURN` to the existing Plan, PR/MR Review, acceptance, or delivery record.
+No new workflow or state is created.
+
+- [skill-handoff.zh-CN.json](skill-handoff.zh-CN.json) → [skill-handoff.zh-CN.svg](skill-handoff.zh-CN.svg) ([report](skill-handoff.zh-CN.report.json))
+- [skill-handoff.en.json](skill-handoff.en.json) → [skill-handoff.en.svg](skill-handoff.en.svg) ([report](skill-handoff.en.report.json))
+
+Both sources share node IDs, coordinates, containers, arrows, and flows; only
+labels and the subtitle are localized.
+
 ## ADR decision flow
 
-These flowcharts summarize the ADR lifecycle in the root READMEs: an ordinary
-feature or local fix needs no ADR; read-only hooks suggest candidates, explicit
+These flowcharts summarize the ADR lifecycle and its default directory in the
+root READMEs. `docs/decisions/README.md` owns the index and numbering, status,
+approval, and supersession rules; `NNNN-<slug>.md` records decisions; and
+`decision-config.yml` configures roots, context files, and status recognition.
+Read-only hooks retrieve and suggest candidates, explicit
 `speckit.decision.propose` records `Proposed`, the named decision owner confirms
-before `speckit.decision.finalize` changes lifecycle status, and
+before `speckit.decision.finalize` changes lifecycle status to `Accepted`, and
 `speckit.decision.check` runs before creating or updating a PR/MR that changes
-ADR records.
+ADR records. Ordinary features or local fixes need no ADR.
 
 - [adr-flow.zh-CN.json](adr-flow.zh-CN.json) → [adr-flow.zh-CN.svg](adr-flow.zh-CN.svg) ([report](adr-flow.zh-CN.report.json))
 - [adr-flow.en.json](adr-flow.en.json) → [adr-flow.en.svg](adr-flow.en.svg) ([report](adr-flow.en.report.json))
@@ -64,6 +82,15 @@ python skills/fireworks-tech-graph/scripts/fireworks.py render flowchart assets/
 python skills/fireworks-tech-graph/scripts/fireworks.py render flowchart assets/diagrams/delivery-loop.en.json assets/diagrams/delivery-loop.en.svg --report assets/diagrams/delivery-loop.en.report.json
 python skills/fireworks-tech-graph/scripts/fireworks.py check assets/diagrams/delivery-loop.zh-CN.svg --check xml --check markers --check collisions --check geometry --check composition
 python skills/fireworks-tech-graph/scripts/fireworks.py check assets/diagrams/delivery-loop.en.svg --check xml --check markers --check collisions --check geometry --check composition
+```
+
+```bash
+python skills/fireworks-tech-graph/scripts/fireworks.py validate flowchart assets/diagrams/skill-handoff.zh-CN.json
+python skills/fireworks-tech-graph/scripts/fireworks.py validate flowchart assets/diagrams/skill-handoff.en.json
+python skills/fireworks-tech-graph/scripts/fireworks.py render flowchart assets/diagrams/skill-handoff.zh-CN.json assets/diagrams/skill-handoff.zh-CN.svg --report assets/diagrams/skill-handoff.zh-CN.report.json
+python skills/fireworks-tech-graph/scripts/fireworks.py render flowchart assets/diagrams/skill-handoff.en.json assets/diagrams/skill-handoff.en.svg --report assets/diagrams/skill-handoff.en.report.json
+python skills/fireworks-tech-graph/scripts/fireworks.py check assets/diagrams/skill-handoff.zh-CN.svg --check xml --check markers --check collisions --check geometry --check composition
+python skills/fireworks-tech-graph/scripts/fireworks.py check assets/diagrams/skill-handoff.en.svg --check xml --check markers --check collisions --check geometry --check composition
 ```
 
 ```bash

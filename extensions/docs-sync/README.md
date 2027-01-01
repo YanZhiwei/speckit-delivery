@@ -98,15 +98,14 @@ README.
 
 The canonical new-project layout is `docs/README.md` for the documentation rules
 and index; `docs/architecture/repository-map.md` for verified structure and
-boundaries; `docs/development/quality-gates.md` and
-`docs/development/<language>-conventions.md` for quality and language rules;
-`docs/decisions/README.md` plus `NNNN-<slug>.md` for ADRs; and optional
-`docs/operations/` only for real operational content. Packaged language
-baselines cover Python (`python-conventions.md`), TypeScript/JavaScript
-(`typescript-conventions.md`), C#/.NET (`csharp-conventions.md`), Go
-(`go-conventions.md`), Java (`java-conventions.md`), and Rust
-(`rust-conventions.md`). `speckit.delivery.init` includes only languages detected
-from verified project facts or explicitly confirmed by the user.
+boundaries; and `docs/development/quality-gates.md` for the concise path, Quality
+Profile, native configuration and check-command index. Mechanical language rules
+and thresholds live in native tool configuration and are matched by path through
+`quality-config.yml`; separate language-convention templates are not shipped by
+default. Project-specific language or module semantics belong in existing module
+or architecture docs, or a concise project-owned page when no owner exists.
+`docs/decisions/README.md` plus `NNNN-<slug>.md` own ADRs, and
+`docs/operations/` is optional for real operational content.
 
 For maintained products, the [architecture boundaries](../delivery/templates/project-docs/architecture/boundaries.md)
 template indexes binding rules, their ADR sources and verification. The

@@ -19,10 +19,10 @@ or in the requested analysis.
   unverified explanations provisional. Resolve material ambiguity with the
   user or project owner and continue unaffected work.
 
-### Applicable language conventions
+### Applicable module conventions
 
-Map affected paths to their applicable language and project rules, including
-nested instructions. Reader-facing prose follows the shared
+Map affected paths to their applicable Quality Profile, native configuration,
+project-specific module rules, and nested instructions. Reader-facing prose follows the shared
 [language contract](language.md). Preserve required commands, identifiers and
 machine-readable fields in native artifacts.
 
