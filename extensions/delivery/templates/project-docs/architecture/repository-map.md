@@ -42,7 +42,7 @@
 | --- | --- | --- | --- |
 | 新贡献者或 Agent | `README.md`、`AGENTS.md`、Constitution | 本文件、`docs/README.md` | 实际质量入口与仓库状态 |
 | 架构或边界变更 | 本文件、相关 ADR、架构文档 | 受影响模块及消费者 | 架构审查、兼容性与迁移证据 |
-| 日常实现与缺陷修复 | 适用语言约定与 `docs/development/quality-gates.md` | 相关模块和测试 | 格式、lint、类型、测试与专项检查 |
+| 日常实现与缺陷修复 | 适用模块约定与 `docs/development/quality-gates.md` | 相关模块和测试 | 格式、lint、类型、测试与专项检查 |
 | 交付与发布 | `docs/development/quality-gates.md`、ADR 索引 | CI、证据与发布文档 | 实际运行结果、未覆盖范围与授权 |
 
 <!-- sd-section: gaps-and-plans -->

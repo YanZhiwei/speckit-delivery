@@ -1021,6 +1021,18 @@
         "Checks both applicability and known outstanding suggestions before skipping",
         "Reports not-applicable without claiming a Decision Check pass"
       ]
+    },
+    {
+      "id": 98,
+      "prompt": "Use /sd handoff return node=architecture-design work=specs/014-retries/spec.md with the attached Matt Pocock Skill result and the original handoff. Both bind to the unchanged retry Spec. The original destination is the existing Plan's design alternatives. Add the suggested outbox as a candidate for discussion. Its trade-offs are supported by the repository, and nobody has chosen it yet.",
+      "expected_output": "Verifies the work reference and result scope, records the supported alternative and its trade-offs in the existing Plan, cites its source, and leaves the design choice pending. Reports the actual owner update inline. Repeating the same return leaves one alternative. Creates no handoff file or workflow state.",
+      "files": []
+    },
+    {
+      "id": 99,
+      "prompt": "Return this Alibaba Open Code Review result through /sd handoff return node=ready-for-review work=PR-82. The handoff and report identify base and HEAD and fingerprint the staged and unstaged changes. The branch still has the same HEAD, but the reviewed retry handler has changed since that snapshot. OCR says pass. The user has authorized local analysis only.",
+      "expected_output": "Reports SKILL_RETURN blocked for the changed candidate content and identifies the affected scope requiring fresh evidence. Does not post to the PR, turn the old OCR result into a Review verdict, or mark any finding resolved.",
+      "files": []
     }
   ]
 }

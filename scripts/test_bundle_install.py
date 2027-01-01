@@ -231,6 +231,87 @@ def check_hooks(
     )
 
 
+def check_project_stage_hooks(project: Path, specify: str, integration: str) -> None:
+    """Exercise native bridges and delivery-node/path selection without a model."""
+    events = {
+        "before_plan": ("architecture-design", "speckit.plan"),
+        "before_implement": ("development-start", "speckit.implement"),
+        "after_implement": ("ready-for-review", "speckit.implement"),
+    }
+    extension = "project-stage-skills"
+
+    def project_hooks():
+        return {
+            event: [entry for entry in entries if entry.get("extension") == extension]
+            for event, entries in read_registered_hooks(project, integration).items()
+        }
+
+    if any(project_hooks().values()):
+        raise RuntimeError("Stage-hook template registered itself in a fresh project")
+    for event, (_, core_command) in events.items():
+        prompt = read_prompt(rendered_command(project, integration, core_command))
+        if f"hooks.{event}" not in prompt or "EXECUTE_COMMAND" not in prompt:
+            raise RuntimeError(f"{core_command} is missing the {event} hook contract")
+
+    source = project / ".specify/extensions/delivery/templates/stage-hooks"
+    template = project / "tools/speckit/project-stage-skills"
+    shutil.copytree(source, template)
+    run([specify, "extension", "add", "--dev", str(template)], project)
+    registered = project_hooks()
+    for event, (node, _) in events.items():
+        command = f"speckit.{extension}.{node}"
+        entries = registered.get(event, [])
+        if len(entries) != 1 or any(entries[0].get(key) != value for key, value in {
+            "extension": extension,
+            "command": command,
+            "enabled": "true",
+            "optional": "false",
+        }.items()):
+            raise RuntimeError(f"Expected one resolver bridge for {event}, found {entries}")
+        prompt = read_prompt(rendered_command(project, integration, command))
+        if node not in prompt or "stage-hooks/routing.md" not in prompt:
+            raise RuntimeError(f"Rendered bridge lost the delivery node or shared contract for {event}")
+
+    config = project / ".specify/skill-config.yml"
+    shutil.copyfile(source / "skill-config.example.yml", config)
+    for name in ("open-code-review", "improve-codebase-architecture"):
+        skill = project / f".agents/skills/{name}/SKILL.md"
+        skill.parent.mkdir(parents=True, exist_ok=True)
+        skill.write_text("# Local Skill fixture\n", encoding="utf-8")
+    resolver = ["uv", "run", "--script", ".specify/extensions/delivery/scripts/stage_skill_routes.py"]
+    backend_path = "services/ai-worker/src/retry.py"
+    cases = (
+        ("ready-for-review", [backend_path, "apps/web/page.tsx"], {"status": "handoff", "routes": [
+            {"id": "backend-ocr", "skill": ".agents/skills/open-code-review/SKILL.md", "paths": [backend_path]},
+        ]}),
+        ("architecture-design", [], {"status": "handoff", "routes": [
+            {"id": "matt-architecture", "skill": ".agents/skills/improve-codebase-architecture/SKILL.md", "paths": []},
+        ]}),
+        ("ready-for-review", [], {"status": "scope-missing", "routes": []}),
+        ("ready-for-review", ["services/ai-worker-old/retry.py"], {"status": "unmatched", "routes": []}),
+    )
+    for node, paths, expected in cases:
+        path_args = [argument for path in paths for argument in ("--path", path)]
+        result = json.loads(run([*resolver, "--node", node, *path_args], project).stdout)
+        if result != expected:
+            raise RuntimeError(f"Unexpected Skill handoff at {node} for {paths}: {result}")
+
+    config.write_text(config.read_text(encoding="utf-8").replace(
+        "node: architecture-design", "node: ready-for-review"
+    ), encoding="utf-8")
+    duplicate = subprocess.run(
+        [*resolver, "--node", "ready-for-review", "--path", backend_path],
+        cwd=project, capture_output=True, text=True, encoding="utf-8",
+    )
+    if duplicate.returncode != 1 or json.loads(duplicate.stdout)["status"] != "blocked":
+        raise RuntimeError(f"Multiple profiles for one node were accepted: {duplicate.stdout}")
+
+    run([specify, "extension", "remove", extension, "--force"], project)
+    if any(project_hooks().values()):
+        raise RuntimeError("Removing the project extension left its stage bridges registered")
+    check_hooks(project, integration, require_bug_fix=True)
+
+
 def check_delivery_install(
     project: Path, dist: Path, version: str, integration: str
 ) -> None:
@@ -245,6 +326,7 @@ def check_delivery_install(
             "commands/speckit.delivery.pr-status.md",
             "commands/speckit.delivery.audit.md",
             "commands/speckit.delivery.skill.md",
+            "commands/speckit.delivery.handoff.md",
             "commands/speckit.delivery.tasks-check.md",
             "templates/exploration.md",
             "templates/focused-audits.md",
@@ -253,6 +335,14 @@ def check_delivery_install(
             "templates/method-diagnose.md",
             "templates/method-review.md",
             "templates/skill-execution.md",
+            "templates/stage-hooks/README.md",
+            "templates/stage-hooks/extension.yml",
+            "templates/stage-hooks/commands/architecture-design.md",
+            "templates/stage-hooks/commands/development-start.md",
+            "templates/stage-hooks/commands/ready-for-review.md",
+            "templates/stage-hooks/routing.md",
+            "templates/stage-hooks/skill-config.example.yml",
+            "scripts/stage_skill_routes.py",
             "templates/init/agents.md",
             "templates/init/constitution.md",
             "templates/project-sync.md",
@@ -266,12 +356,6 @@ def check_delivery_install(
             "templates/project-docs/development/testing-policy.md",
             "templates/project-docs/development/harness.md",
             "templates/project-docs/development/verification-map.md",
-            "templates/project-docs/development/python-conventions.md",
-            "templates/project-docs/development/typescript-conventions.md",
-            "templates/project-docs/development/csharp-conventions.md",
-            "templates/project-docs/development/go-conventions.md",
-            "templates/project-docs/development/java-conventions.md",
-            "templates/project-docs/development/rust-conventions.md",
             "config-template.yml",
             "skill-routes.opt-in.yml",
             "templates/skill-resources/tdd/LICENSE",
@@ -369,6 +453,14 @@ def check_delivery_install(
         ("speckit.delivery.sync", "GATE_COVERAGE:"),
         ("speckit.delivery.route", "delivery_check.py"),
         ("speckit.delivery.method", "METHOD_STATUS"),
+        ("speckit.delivery.handoff", "stage-hooks/routing.md"),
+        ("speckit.delivery.handoff", "return node=<delivery-node> work=<work-reference>"),
+        ("speckit.delivery.handoff", "SKILL_RETURN"),
+        ("speckit.delivery.route", "handoff node=<delivery-node>"),
+        ("speckit.delivery.route", "handoff return node=<delivery-node>"),
+        ("speckit.review.run", "original candidate and path scope"),
+        ("speckit.ralph.run", "node=development-start"),
+        ("speckit.ralph.run", "node=ready-for-review"),
         ("speckit.delivery.skill", "SKILL_ROUTE"),
         ("speckit.delivery.skill", "only owner that may create or change"),
         ("speckit.delivery.audit", "SD_AUDIT_NEXT"),
@@ -1128,7 +1220,6 @@ def check_minimal_install(specify: str) -> None:
             "docs/development/testing-policy.md",
             "docs/development/harness.md",
             "docs/development/verification-map.md",
-            "docs/development/python-conventions.md",
         }
         if not expected_owners <= governance_paths:
             raise RuntimeError(
@@ -1139,15 +1230,7 @@ def check_minimal_install(specify: str) -> None:
         )
         if Path(quality_gates["source"]).name != "quality-gates.md":
             raise RuntimeError("Minimal governance list resolved quality-gates to the wrong source")
-        facts = {
-            slot: (
-                "required" if slot == "GATE_OBLIGATION"
-                else "configured: deterministic fixture"
-                if slot == "GATE_EXECUTION_AND_EVIDENCE"
-                else "Verified fixture fact"
-            )
-            for slot in quality_gates["slots"]
-        }
+        facts = {slot: "Verified fixture fact" for slot in quality_gates["slots"]}
         facts_path = temporary / "governance-facts.json"
         facts_path.write_text(json.dumps(facts), encoding="utf-8")
         rendered = json.loads(
@@ -1385,6 +1468,8 @@ def main() -> int:
         if "speckit-delivery" not in text or version not in text:
             raise RuntimeError("Bundle installation record is missing the expected id/version")
         check_delivery_install(project, dist, version, args.integration)
+        if args.integration == "opencode":
+            check_project_stage_hooks(project, args.specify, args.integration)
         governance = run(
             [sys.executable, ".specify/extensions/delivery/scripts/governance_template.py", "list"],
             project,

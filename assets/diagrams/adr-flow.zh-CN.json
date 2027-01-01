@@ -3,20 +3,82 @@
   "mode": "flowchart",
   "style": 1,
   "quality_profile": "showcase",
-  "width": 1240,
-  "height": 430,
-  "title": "ADR 决策与生命周期",
-  "subtitle": "普通功能或局部修复不写 ADR；只读 Hook 提示，显式 propose 写入 Proposed，负责人确认后 finalize，PR/MR 前运行 decision.check",
+  "width": 1480,
+  "height": 590,
+  "title": "ADR 生命周期与目录",
+  "subtitle": "普通功能/局部修复不写 ADR；Hook 只读；显式 propose 写入 Proposed，负责人确认后 finalize；PR/MR 前 decision.check",
+  "containers": [
+    {
+      "id": "decision-dir",
+      "x": 40,
+      "y": 90,
+      "width": 1400,
+      "height": 150,
+      "label": "docs/decisions/ · ADR 目录与配置（仅 Git 跟踪记录有效）"
+    }
+  ],
   "nodes": [
+    {
+      "id": "index",
+      "kind": "rect",
+      "x": 90,
+      "y": 122,
+      "width": 380,
+      "height": 82,
+      "label": "README.md",
+      "sublabel": "索引 · 编号/状态/批准/替代规则",
+      "fill": "#ecfdf5",
+      "stroke": "#10b981",
+      "flat": true
+    },
+    {
+      "id": "record",
+      "kind": "rect",
+      "x": 510,
+      "y": 122,
+      "width": 420,
+      "height": 82,
+      "label": "NNNN-<slug>.md",
+      "sublabel": "ADR 记录 · 背景/方案/决定/验证",
+      "fill": "#f5f3ff",
+      "stroke": "#8b5cf6",
+      "flat": true
+    },
+    {
+      "id": "config",
+      "kind": "rect",
+      "x": 970,
+      "y": 122,
+      "width": 420,
+      "height": 82,
+      "label": "decision-config.yml",
+      "sublabel": "ADR 根目录 · 上下文 · 状态识别",
+      "fill": "#eff6ff",
+      "stroke": "#3b82f6",
+      "flat": true
+    },
     {
       "id": "assess",
       "kind": "rect",
-      "x": 60,
-      "y": 170,
-      "width": 180,
+      "x": 40,
+      "y": 330,
+      "width": 200,
       "height": 84,
       "label": "判断任务",
-      "sublabel": "Plan / Bugfix Assessment",
+      "sublabel": "Plan / Bug Assessment",
+      "fill": "#eff6ff",
+      "stroke": "#3b82f6",
+      "flat": true
+    },
+    {
+      "id": "context",
+      "kind": "rect",
+      "x": 280,
+      "y": 330,
+      "width": 200,
+      "height": 84,
+      "label": "检索与提示",
+      "sublabel": "before_plan · before_bug_fix · after_plan",
       "fill": "#eff6ff",
       "stroke": "#3b82f6",
       "flat": true
@@ -24,9 +86,9 @@
     {
       "id": "propose",
       "kind": "rect",
-      "x": 300,
-      "y": 170,
-      "width": 180,
+      "x": 520,
+      "y": 330,
+      "width": 200,
       "height": 84,
       "label": "propose",
       "sublabel": "写入 Proposed · 更新索引",
@@ -37,9 +99,9 @@
     {
       "id": "review",
       "kind": "rect",
-      "x": 540,
-      "y": 170,
-      "width": 180,
+      "x": 760,
+      "y": 330,
+      "width": 200,
       "height": 84,
       "label": "实现与 Review",
       "sublabel": "保持 Proposed · 记录证据",
@@ -50,12 +112,12 @@
     {
       "id": "finalize",
       "kind": "rect",
-      "x": 780,
-      "y": 170,
-      "width": 180,
+      "x": 1000,
+      "y": 330,
+      "width": 200,
       "height": 84,
       "label": "finalize",
-      "sublabel": "负责人确认 → Accepted",
+      "sublabel": "负责人确认 → Accepted · 更新索引",
       "fill": "#ecfdf5",
       "stroke": "#10b981",
       "flat": true
@@ -63,9 +125,9 @@
     {
       "id": "check",
       "kind": "double_rect",
-      "x": 1020,
-      "y": 170,
-      "width": 180,
+      "x": 1240,
+      "y": 330,
+      "width": 200,
       "height": 84,
       "label": "decision.check",
       "sublabel": "PR/MR 前校验并记录",
@@ -76,8 +138,16 @@
   ],
   "arrows": [
     {
-      "id": "assess-propose",
+      "id": "assess-context",
       "source": "assess",
+      "target": "context",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "control"
+    },
+    {
+      "id": "context-propose",
+      "source": "context",
       "target": "propose",
       "source_port": "right",
       "target_port": "left",
@@ -109,8 +179,8 @@
     }
   ],
   "legend_orientation": "horizontal",
-  "legend_x": 60,
-  "legend_y": 340,
+  "legend_x": 48,
+  "legend_y": 500,
   "legend_locked": true,
   "legend": [
     {
@@ -120,5 +190,5 @@
   ],
   "footer": "fireworks-tech-graph · Style 1",
   "footer_position": "bottom-right",
-  "footer_y": 410
+  "footer_y": 568
 }

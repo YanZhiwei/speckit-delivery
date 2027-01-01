@@ -6,6 +6,26 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 Changes for the next release will be recorded here.
 
+## [0.14.0] - 2027-01-01
+
+### Added
+
+- Delivery-node third-party Skill handoff: `.specify/skill-config.yml` binds one local `SKILL.md` per node (optional path `match`); `speckit.delivery.handoff` emits `SKILL_HANDOFF` and a return request; `return` sends results back to the original Plan, Review, acceptance, or delivery artifacts without a new workflow or state.
+- Project Skill Hook template triggers `architecture-design`, `development-start`, and `ready-for-review` through native `before_plan`, `before_implement`, and `after_implement`; SD Ralph invokes the same handoff command at development start and after verification.
+- `quality_profile.py` discovers existing pre-commit, Husky, `.githooks`, and effective Git hook paths, reporting configuration without installing or enabling hooks.
+- README and diagrams rewritten to cover SD extensions, the earliest Decision/Delivery hooks, and bidirectional Skill handoff, with a new `skill-handoff` flow diagram and ADR directory lifecycle explanation.
+
+### Changed
+
+- Removed six language-convention templates; projects no longer generate `<language>-conventions.md` by default. Mechanical rules remain in native tool configuration and are path-matched through `quality-config.yml`. `quality-gates.md` is slimmed to path/Profile/command entry points and limits, with template revision bumped to `quality-gates@6`.
+- Governance baselines, Init/Sync, Review, and related tests follow the new templates and Skill handoff contract; the documentation-rules template revision is bumped to `documentation@6`.
+
+### Upgrade notes
+
+- Update the pinned Catalog URLs to `v0.14.0` and run `specify bundle update speckit-delivery`. In multi-host projects, refresh each installed host with `specify integration use <host>`, leaving the original default host until last.
+- Projects can optionally copy `extensions/delivery/templates/stage-hooks/`, install it as a project extension, and configure `.specify/skill-config.yml`; upgrading does not create or enable project Skill hooks automatically.
+- Existing language-convention documents remain valid and need not be deleted. Run `speckit.delivery.sync mode=check` to review governance template changes before applying them.
+
 ## [0.13.6] - 2026-12-31
 
 ### Added

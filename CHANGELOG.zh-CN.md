@@ -7,6 +7,26 @@
 
 下一版本的变化将在这里记录。
 
+## [0.14.0] - 2027-01-01
+
+### 新增
+
+- 新增交付节点级第三方 Skill 交接：`.specify/skill-config.yml` 按节点绑定本地 `SKILL.md`（可选目录 `match`），`speckit.delivery.handoff` 输出 `SKILL_HANDOFF` 和回传请求；`return` 把结果交回原 Plan、Review、验收或交付产物，不新建流程或状态。
+- 新增项目 Skill Hook 模板，通过原生 `before_plan`、`before_implement`、`after_implement` 触发 `architecture-design`、`development-start`、`ready-for-review` 节点；SD Ralph 在开发开始和验证完成后调用同一交接命令。
+- `quality_profile.py` 发现既有 pre-commit、Husky、`.githooks` 和 Git 实际使用的 Hook 路径，仅报告配置，不安装或启用 Hook。
+- README 与图示重写：覆盖 SD 扩展、最早 Decision/Delivery Hook、Skill 双向交接，并新增 `skill-handoff` 流程图示和 ADR 目录生命周期说明。
+
+### 变更
+
+- 移除六份语言约定模板，项目文档不再默认生成 `<language>-conventions.md`；机械规则留在原生工具配置并由 `quality-config.yml` 按路径匹配。`quality-gates.md` 精简为路径/Profile/命令入口和限制，模板版本升至 `quality-gates@6`。
+- 治理文档基线、Init/Sync、Review 和相关测试同步新的模板与 Skill 交接约定；文档规则模板版本升至 `documentation@6`。
+
+### 升级说明
+
+- 将固定版本 Catalog URL 更新到 `v0.14.0`，运行 `specify bundle update speckit-delivery`。多宿主项目用 `specify integration use <host>` 依次刷新各入口，最后恢复原默认宿主。
+- 项目可按需复制 `extensions/delivery/templates/stage-hooks/` 并安装为项目扩展，配置 `.specify/skill-config.yml`；升级不会自动生成或启用项目 Skill Hook。
+- 已有项目中的语言约定文档继续有效，无需删除；先运行 `speckit.delivery.sync mode=check` 核对治理模板变更，再按需应用。
+
 ## [0.13.6] - 2026-12-31
 
 ### 新增

@@ -1,0 +1,276 @@
+{
+  "schema_version": 1,
+  "mode": "flowchart",
+  "style": 1,
+  "quality_profile": "showcase",
+  "width": 1408,
+  "height": 680,
+  "title": "Delivery nodes and bidirectional Skill handoff",
+  "subtitle": ".specify/skill-config.yml binds one local Skill per node (optional path match) · the user invokes it · results return to existing artifacts",
+  "containers": [
+    {
+      "id": "nodes",
+      "x": 28,
+      "y": 98,
+      "width": 1352,
+      "height": 124,
+      "label": "Delivery nodes · skill-config.yml"
+    },
+    {
+      "id": "handoff",
+      "x": 28,
+      "y": 288,
+      "width": 1352,
+      "height": 136,
+      "label": "Skill handoff and return"
+    },
+    {
+      "id": "artifacts",
+      "x": 28,
+      "y": 472,
+      "width": 1352,
+      "height": 134,
+      "label": "Existing artifacts own results"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "refinement",
+      "kind": "rect",
+      "x": 64,
+      "y": 128,
+      "width": 180,
+      "height": 74,
+      "label": "Requirements",
+      "sublabel": "refinement",
+      "fill": "#eff6ff",
+      "stroke": "#3b82f6",
+      "flat": true
+    },
+    {
+      "id": "design",
+      "kind": "rect",
+      "x": 284,
+      "y": 128,
+      "width": 180,
+      "height": 74,
+      "label": "Design",
+      "sublabel": "architecture-design",
+      "fill": "#eff6ff",
+      "stroke": "#3b82f6",
+      "flat": true
+    },
+    {
+      "id": "implementation",
+      "kind": "rect",
+      "x": 504,
+      "y": 128,
+      "width": 180,
+      "height": 74,
+      "label": "Implementation",
+      "sublabel": "development-start",
+      "fill": "#eff6ff",
+      "stroke": "#3b82f6",
+      "flat": true
+    },
+    {
+      "id": "review-node",
+      "kind": "rect",
+      "x": 724,
+      "y": 128,
+      "width": 180,
+      "height": 74,
+      "label": "Code review",
+      "sublabel": "ready-for-review",
+      "fill": "#eff6ff",
+      "stroke": "#3b82f6",
+      "flat": true
+    },
+    {
+      "id": "acceptance",
+      "kind": "rect",
+      "x": 944,
+      "y": 128,
+      "width": 180,
+      "height": 74,
+      "label": "Acceptance",
+      "sublabel": "ready-for-acceptance",
+      "fill": "#eff6ff",
+      "stroke": "#3b82f6",
+      "flat": true
+    },
+    {
+      "id": "done",
+      "kind": "rect",
+      "x": 1164,
+      "y": 128,
+      "width": 180,
+      "height": 74,
+      "label": "Done",
+      "sublabel": "done",
+      "fill": "#eff6ff",
+      "stroke": "#3b82f6",
+      "flat": true
+    },
+    {
+      "id": "arch-skill",
+      "kind": "rect",
+      "x": 224,
+      "y": 318,
+      "width": 300,
+      "height": 82,
+      "label": "Architecture Skill",
+      "sublabel": "local SKILL.md · Matt Pocock",
+      "fill": "#f5f3ff",
+      "stroke": "#8b5cf6",
+      "flat": true
+    },
+    {
+      "id": "review-skill",
+      "kind": "rect",
+      "x": 664,
+      "y": 318,
+      "width": 300,
+      "height": 82,
+      "label": "Code review Skill",
+      "sublabel": "local SKILL.md · Alibaba Open Code Review",
+      "fill": "#f5f3ff",
+      "stroke": "#8b5cf6",
+      "flat": true
+    },
+    {
+      "id": "plan-artifact",
+      "kind": "rect",
+      "x": 224,
+      "y": 500,
+      "width": 300,
+      "height": 80,
+      "label": "Existing Plan / research",
+      "sublabel": "design and trade-offs → plan.md",
+      "fill": "#ecfdf5",
+      "stroke": "#10b981",
+      "flat": true
+    },
+    {
+      "id": "review-artifact",
+      "kind": "rect",
+      "x": 644,
+      "y": 500,
+      "width": 340,
+      "height": 80,
+      "label": "Existing PR/MR or SD Review",
+      "sublabel": "verify findings and record disposition",
+      "fill": "#ecfdf5",
+      "stroke": "#10b981",
+      "flat": true
+    },
+    {
+      "id": "record-artifact",
+      "kind": "rect",
+      "x": 1024,
+      "y": 500,
+      "width": 320,
+      "height": 80,
+      "label": "Existing acceptance / delivery records",
+      "sublabel": "acceptance · PR/MR · change record",
+      "fill": "#ecfdf5",
+      "stroke": "#10b981",
+      "flat": true
+    }
+  ],
+  "arrows": [
+    {
+      "id": "node-refinement-design",
+      "source": "refinement",
+      "target": "design",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "control"
+    },
+    {
+      "id": "node-design-implementation",
+      "source": "design",
+      "target": "implementation",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "control"
+    },
+    {
+      "id": "node-implementation-review",
+      "source": "implementation",
+      "target": "review-node",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "control"
+    },
+    {
+      "id": "node-review-acceptance",
+      "source": "review-node",
+      "target": "acceptance",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "control"
+    },
+    {
+      "id": "node-acceptance-done",
+      "source": "acceptance",
+      "target": "done",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "control"
+    },
+    {
+      "id": "design-handoff",
+      "source": "design",
+      "target": "arch-skill",
+      "source_port": "bottom",
+      "target_port": "top",
+      "flow": "control",
+      "label": "SKILL_HANDOFF"
+    },
+    {
+      "id": "review-handoff",
+      "source": "review-node",
+      "target": "review-skill",
+      "source_port": "bottom",
+      "target_port": "top",
+      "flow": "control",
+      "label": "SKILL_HANDOFF"
+    },
+    {
+      "id": "arch-return",
+      "source": "arch-skill",
+      "target": "plan-artifact",
+      "source_port": "bottom",
+      "target_port": "top",
+      "flow": "read",
+      "label": "SKILL_RETURN"
+    },
+    {
+      "id": "review-return",
+      "source": "review-skill",
+      "target": "review-artifact",
+      "source_port": "bottom",
+      "target_port": "top",
+      "flow": "read",
+      "label": "SKILL_RETURN"
+    }
+  ],
+  "legend_orientation": "horizontal",
+  "legend_x": 48,
+  "legend_y": 620,
+  "legend_locked": true,
+  "legend": [
+    {
+      "flow": "control",
+      "label": "Delivery node · explicit user Skill invocation"
+    },
+    {
+      "flow": "read",
+      "label": "Skill result returns to existing artifacts"
+    }
+  ],
+  "footer": "fireworks-tech-graph · Style 1",
+  "footer_position": "bottom-right",
+  "footer_y": 658
+}

@@ -8,7 +8,7 @@
 # [PROJECT_NAME] 测试策略
 
 本文件拥有项目测试分层、发现与选择、夹具隔离和回归验收策略。工程原则及测试替身
-约束引用 `.specify/memory/constitution.md`；语言细则引用实际语言约定；runner、
+约束引用 `.specify/memory/constitution.md`；项目特有的语言语义引用既有模块或架构约定；runner、
 机械阈值与可执行检查由原生配置拥有，命令索引与 CI 覆盖见
 `docs/development/quality-gates.md`。这里不复制第二套原则或质量命令。
 

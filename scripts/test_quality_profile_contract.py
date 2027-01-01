@@ -167,6 +167,51 @@ reuse_passing_hooks: true
         self.assertEqual(config.read_bytes(), config_before)
         self.assertEqual(hook.read_bytes(), hook_before)
 
+    def test_hook_discovery_is_read_only_for_a_custom_code_family(self) -> None:
+        for arguments in (
+            ["init", "--quiet"],
+            ["config", "core.hooksPath", "tools/custom hooks"],
+        ):
+            subprocess.run(["git", *arguments], cwd=self.root, check=True, capture_output=True)
+        custom_hook = {"kind": "git-hook", "path": "tools/custom hooks/pre-push"}
+        husky_source = {"kind": "husky", "path": ".husky/pre-commit"}
+        husky_dispatch = {"kind": "git-hook", "path": ".husky/_/pre-commit"}
+        for candidate in (custom_hook, husky_source, husky_dispatch):
+            hook = self.root / candidate["path"]
+            hook.parent.mkdir(parents=True, exist_ok=True)
+            hook.write_text("#!/bin/sh\necho invoked > unexpected-hook-run\n", encoding="utf-8")
+            hook.chmod(0o755)
+
+        command = f"{self.python_command} terraform checker.log {{changed_files}}"
+        self.write_config(
+            f"""
+profiles:
+  - id: infrastructure
+    match: ["infra/**/*.tf"]
+    discovery_files: ["infra/main.tf"]
+    commands:
+      policy: '{command.replace("'", "''")}'
+""".lstrip()
+        )
+        terraform = self.root / "infra/main.tf"
+        terraform.parent.mkdir()
+        terraform.write_text("terraform {}\n", encoding="utf-8")
+
+        plan = self.run_helper("plan", "infra/main.tf")
+        self.assertEqual(plan.returncode, 0, plan.stderr + plan.stdout)
+        self.assertEqual(self.result(plan)["hook_candidates"], [husky_source, custom_hook])
+        self.assertFalse(self.log.exists())
+
+        subprocess.run(
+            ["git", "config", "core.hooksPath", ".husky/_"],
+            cwd=self.root, check=True, capture_output=True,
+        )
+        checked = self.run_helper("check", "infra/main.tf")
+        self.assertEqual(checked.returncode, 0, checked.stderr + checked.stdout)
+        self.assertEqual(self.result(checked)["hook_candidates"], [husky_source, husky_dispatch])
+        self.assertEqual(self.log.read_text(encoding="utf-8").splitlines(), ["terraform"])
+        self.assertFalse((self.root / "unexpected-hook-run").exists())
+
     def test_validate_rejects_unknown_command_placeholder(self) -> None:
         config = self.root / ".specify/extensions/quality/quality-config.yml"
         config.write_text(

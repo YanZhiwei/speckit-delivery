@@ -4,8 +4,9 @@
 SD commands do not dispatch it automatically. `scope=task task=<id>` reviews one
 explicit task; `scope=outgoing-diff` reviews integrated changes. It checks
 applicable semantic standards in the same Review without Quality or Standards
-receipt dependencies. Formal Review for a pull request remains owned by the
-project's Git/PR process unless a pre-PR Review is explicitly requested.
+receipt dependencies. Projects can opt into a native lifecycle binding with the
+[project stage hook template](../delivery/templates/stage-hooks/README.md).
+Formal Review for a pull request follows the project's Git/PR process.
 
 The full report records exactly one `REVIEW_VERDICT` and the full reviewed head
 SHA. `review=<path>` selects an exact report path; an explicit

@@ -34,7 +34,10 @@ mutable `latest` or install an external Skill while executing the route.
 
 The invoking owner supplies the native Spec/Plan/Task, Bug assessment, or bounded
 request, exact allowed paths, current HEAD and relevant working-tree changes,
-and required checks. Use `TEST_REUSE` and `ARCHITECTURE_ENTRY` when supplied.
+and required checks. For mixed-language work, supply the relevant manifests,
+project conventions and native checks for each affected scope. Delegate only
+scopes supported by the selected Skill. Use `TEST_REUSE` and
+`ARCHITECTURE_ENTRY` when supplied.
 
 - `implement` edits allowed source, test, and documentation paths.
 - `test` runs a named regression or acceptance check and may edit authorized

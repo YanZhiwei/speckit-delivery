@@ -30,10 +30,6 @@ DOCS_TARGETS = {
         for name in ("code-governance", "technical-debt", "quality-gates", "testing-policy",
                      "harness", "verification-map")
     },
-    **{
-        f"{language}-conventions": f"docs/development/{language}-conventions.md"
-        for language in ("csharp", "go", "java", "python", "rust", "typescript")
-    },
 }
 TEMPLATES = {
     **DELIVERY_TEMPLATES,
@@ -53,8 +49,6 @@ TABLE_DIVIDER = re.compile(r":?-{3,}:?")
 AUTHORING_NOTE = re.compile(r"\A\s*<!--(?! sd-governance:).*?-->\s*", re.DOTALL)
 FACT_SCAFFOLD = re.compile(r"\bVerified from [^\n:]+ repository evidence:", re.IGNORECASE)
 SLOT_IDENTIFIER = re.compile(r"[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+")
-GATE_OBLIGATIONS = {"required", "advisory", "not-applicable", "proposed"}
-GATE_EXECUTION = re.compile(r"^(executed|configured|unavailable|not-configured)\b(.*)$")
 
 
 @dataclass(frozen=True)
@@ -249,11 +243,7 @@ def check_instantiation(template: dict, placeholders: set[str], markdown: Markdo
                 for name in sorted(placeholder_names(markdown) & placeholders)]
     identifiers = {match[0] for name in placeholders
                    if (match := SLOT_IDENTIFIER.match(name))}
-    section_id = ""
     for index, line in enumerate(markdown.lines):
-        section = SECTION.fullmatch(line)
-        if section:
-            section_id = section[1]
         if line.startswith(MARKER_PREFIX) or LINK_REFERENCE.match(line):
             continue
         if FACT_SCAFFOLD.search(line):
@@ -262,24 +252,6 @@ def check_instantiation(template: dict, placeholders: set[str], markdown: Markdo
         for identifier in sorted(remaining):
             if f"[{identifier}]" not in line:
                 findings.append(f"Unfilled template identifier on line {index + 1}: {identifier}")
-        if template["template"] != "quality-gates" or section_id != "gate-coverage":
-            continue
-        cells = table_columns(line)
-        if len(cells) != 5 or index == 0:
-            continue
-        if all(TABLE_DIVIDER.fullmatch(cell) for cell in cells):
-            continue
-        if index + 1 < len(markdown.lines):
-            divider = table_columns(markdown.lines[index + 1])
-            if divider and all(TABLE_DIVIDER.fullmatch(cell) for cell in divider):
-                continue
-        if cells[3].strip("`") not in GATE_OBLIGATIONS:
-            findings.append(f"Gate obligation must select one value on line {index + 1}")
-        execution = GATE_EXECUTION.fullmatch(cells[4].strip("`"))
-        if (not execution or not execution[2].strip(" :：—-")
-                or re.match(r"^\s*/\s*(?:executed|configured|unavailable|not-configured)\b",
-                            execution[2])):
-            findings.append(f"Gate execution must select one state with evidence on line {index + 1}")
     return findings
 
 

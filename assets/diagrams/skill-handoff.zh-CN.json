@@ -1,0 +1,276 @@
+{
+  "schema_version": 1,
+  "mode": "flowchart",
+  "style": 1,
+  "quality_profile": "showcase",
+  "width": 1408,
+  "height": 680,
+  "title": "交付节点与 Skill 双向交接",
+  "subtitle": ".specify/skill-config.yml 为每个节点绑定一个本地 Skill（可选目录 match）· 用户显式调用 · 结果回到原有产物",
+  "containers": [
+    {
+      "id": "nodes",
+      "x": 28,
+      "y": 98,
+      "width": 1352,
+      "height": 124,
+      "label": "交付节点 · skill-config.yml"
+    },
+    {
+      "id": "handoff",
+      "x": 28,
+      "y": 288,
+      "width": 1352,
+      "height": 136,
+      "label": "Skill 交接与回传"
+    },
+    {
+      "id": "artifacts",
+      "x": 28,
+      "y": 472,
+      "width": 1352,
+      "height": 134,
+      "label": "结果回到原有产物 · 不新建流程"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "refinement",
+      "kind": "rect",
+      "x": 64,
+      "y": 128,
+      "width": 180,
+      "height": 74,
+      "label": "需求澄清",
+      "sublabel": "refinement",
+      "fill": "#eff6ff",
+      "stroke": "#3b82f6",
+      "flat": true
+    },
+    {
+      "id": "design",
+      "kind": "rect",
+      "x": 284,
+      "y": 128,
+      "width": 180,
+      "height": 74,
+      "label": "方案设计",
+      "sublabel": "architecture-design",
+      "fill": "#eff6ff",
+      "stroke": "#3b82f6",
+      "flat": true
+    },
+    {
+      "id": "implementation",
+      "kind": "rect",
+      "x": 504,
+      "y": 128,
+      "width": 180,
+      "height": 74,
+      "label": "开发实现",
+      "sublabel": "development-start",
+      "fill": "#eff6ff",
+      "stroke": "#3b82f6",
+      "flat": true
+    },
+    {
+      "id": "review-node",
+      "kind": "rect",
+      "x": 724,
+      "y": 128,
+      "width": 180,
+      "height": 74,
+      "label": "代码评审",
+      "sublabel": "ready-for-review",
+      "fill": "#eff6ff",
+      "stroke": "#3b82f6",
+      "flat": true
+    },
+    {
+      "id": "acceptance",
+      "kind": "rect",
+      "x": 944,
+      "y": 128,
+      "width": 180,
+      "height": 74,
+      "label": "验收",
+      "sublabel": "ready-for-acceptance",
+      "fill": "#eff6ff",
+      "stroke": "#3b82f6",
+      "flat": true
+    },
+    {
+      "id": "done",
+      "kind": "rect",
+      "x": 1164,
+      "y": 128,
+      "width": 180,
+      "height": 74,
+      "label": "完成",
+      "sublabel": "done",
+      "fill": "#eff6ff",
+      "stroke": "#3b82f6",
+      "flat": true
+    },
+    {
+      "id": "arch-skill",
+      "kind": "rect",
+      "x": 224,
+      "y": 318,
+      "width": 300,
+      "height": 82,
+      "label": "架构设计 Skill",
+      "sublabel": "本地 SKILL.md · Matt Pocock",
+      "fill": "#f5f3ff",
+      "stroke": "#8b5cf6",
+      "flat": true
+    },
+    {
+      "id": "review-skill",
+      "kind": "rect",
+      "x": 664,
+      "y": 318,
+      "width": 300,
+      "height": 82,
+      "label": "代码评审 Skill",
+      "sublabel": "本地 SKILL.md · 阿里 Open Code Review",
+      "fill": "#f5f3ff",
+      "stroke": "#8b5cf6",
+      "flat": true
+    },
+    {
+      "id": "plan-artifact",
+      "kind": "rect",
+      "x": 224,
+      "y": 500,
+      "width": 300,
+      "height": 80,
+      "label": "原 Plan / research",
+      "sublabel": "方案与取舍 → plan.md",
+      "fill": "#ecfdf5",
+      "stroke": "#10b981",
+      "flat": true
+    },
+    {
+      "id": "review-artifact",
+      "kind": "rect",
+      "x": 644,
+      "y": 500,
+      "width": 340,
+      "height": 80,
+      "label": "原 PR/MR 或 SD Review",
+      "sublabel": "核实发现并形成结论",
+      "fill": "#ecfdf5",
+      "stroke": "#10b981",
+      "flat": true
+    },
+    {
+      "id": "record-artifact",
+      "kind": "rect",
+      "x": 1024,
+      "y": 500,
+      "width": 320,
+      "height": 80,
+      "label": "原验收 / 交付记录",
+      "sublabel": "验收结果 · PR/MR · 变更记录",
+      "fill": "#ecfdf5",
+      "stroke": "#10b981",
+      "flat": true
+    }
+  ],
+  "arrows": [
+    {
+      "id": "node-refinement-design",
+      "source": "refinement",
+      "target": "design",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "control"
+    },
+    {
+      "id": "node-design-implementation",
+      "source": "design",
+      "target": "implementation",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "control"
+    },
+    {
+      "id": "node-implementation-review",
+      "source": "implementation",
+      "target": "review-node",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "control"
+    },
+    {
+      "id": "node-review-acceptance",
+      "source": "review-node",
+      "target": "acceptance",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "control"
+    },
+    {
+      "id": "node-acceptance-done",
+      "source": "acceptance",
+      "target": "done",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "control"
+    },
+    {
+      "id": "design-handoff",
+      "source": "design",
+      "target": "arch-skill",
+      "source_port": "bottom",
+      "target_port": "top",
+      "flow": "control",
+      "label": "SKILL_HANDOFF"
+    },
+    {
+      "id": "review-handoff",
+      "source": "review-node",
+      "target": "review-skill",
+      "source_port": "bottom",
+      "target_port": "top",
+      "flow": "control",
+      "label": "SKILL_HANDOFF"
+    },
+    {
+      "id": "arch-return",
+      "source": "arch-skill",
+      "target": "plan-artifact",
+      "source_port": "bottom",
+      "target_port": "top",
+      "flow": "read",
+      "label": "SKILL_RETURN"
+    },
+    {
+      "id": "review-return",
+      "source": "review-skill",
+      "target": "review-artifact",
+      "source_port": "bottom",
+      "target_port": "top",
+      "flow": "read",
+      "label": "SKILL_RETURN"
+    }
+  ],
+  "legend_orientation": "horizontal",
+  "legend_x": 48,
+  "legend_y": 620,
+  "legend_locked": true,
+  "legend": [
+    {
+      "flow": "control",
+      "label": "交付节点 · 用户显式调用 Skill"
+    },
+    {
+      "flow": "read",
+      "label": "Skill 结果回到原产物"
+    }
+  ],
+  "footer": "fireworks-tech-graph · Style 1",
+  "footer_position": "bottom-right",
+  "footer_y": 658
+}

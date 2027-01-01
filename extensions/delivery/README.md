@@ -125,6 +125,16 @@ Use a clean clone to verify restoration and the active host to verify execution.
 For projects that adopt host hooks, the [host Harness hook guide](harness/README.md)
 connects context recovery and pre-tool checks to the same project-owned evidence.
 
+## Project Skill hooks
+
+Use the [project Skill hook template](templates/stage-hooks/README.md) to assign
+one local Skill to a delivery node in `.specify/skill-config.yml`, optionally
+limited by path. Native Spec Kit hooks and SD Ralph can offer a handoff when the
+node's criteria are met. `speckit.delivery.handoff` offers the Skill and includes
+a return request. After invoking the Skill, return its result through the same
+command. The owning Spec Kit phase or project review incorporates applicable
+results into its existing artifacts.
+
 ## Optional method adapters
 
 `method_adapters` in `delivery-config.yml` configures external design, diagnosis,

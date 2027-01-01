@@ -152,9 +152,7 @@ docs/
 ├── development/
 │   ├── quality-gates.md               # commands, gates, and their owners
 │   ├── testing-policy.md              # discovery, selection, isolation, acceptance
-│   ├── harness.md                     # host entries, portability, verified capabilities
-│   ├── python-conventions.md          # language rules; only for present languages
-│   └── ...                            # typescript, csharp, go, java, rust conventions
+│   └── harness.md                     # host entries, portability, verified capabilities
 ├── decisions/
 │   ├── README.md                      # ADR rules and index
 │   └── 0001-<slug>.md                 # Proposed and Accepted decisions
@@ -171,19 +169,22 @@ pyproject.toml / ruff.toml              # executable Python rules
 | Format, lint, types, tests, complexity          | Native configuration and CI                 | Machines must run and fail it                             |
 | Quality commands and Hook/CI ownership          | `docs/development/quality-gates.md`         | Humans and SD need the evidence level                     |
 | DRY, responsibilities, comment intent           | `docs/development/code-style.md`            | Cross-language semantic rules                             |
-| Framework conventions                           | `docs/development/<language>-conventions.md` | Keeps language rules separate                             |
+| Project-specific language/module semantics      | Existing module README or architecture docs; optional `docs/development/` page | Only rules native tools cannot express                    |
 | Ownership, layers, dependency direction         | `docs/architecture/repository-map.md`       | System structure, not formatting                          |
 | Test layers, discovery, selection, isolation    | `docs/development/testing-policy.md`        | Reference principles and native runner configuration     |
 | Host entries, restoration, verification scope  | `docs/development/harness.md`               | Separate installed/discovered/executed capabilities      |
 | Trade-offs and historical context               | `docs/decisions/`                           | Later Spec / ADR retrieval and citation                   |
 | Documentation rules and entry index             | `docs/README.md`                            | One owner for layout, index, and maintenance rules        |
-| Language semantics                              | `docs/development/<language>-conventions.md`| Only create for languages the project actually uses       |
 
 Keep `AGENTS.md` concise and link to these authoritative documents.
 `docs/README.md` owns documentation rules and `docs/decisions/README.md` owns
-ADR rules. Do not leave mechanical rules only in Markdown: enable them in
-native tools too. Language convention files cover Python, TypeScript/JavaScript,
-C#/.NET, Go, Java, and Rust; initialization includes only matching languages.
+ADR rules. Keep executable rules and thresholds in native tool configuration
+and path matching in `quality-config.yml`; link to check entry points from
+`quality-gates.md`. Do not scaffold separate `<language>-conventions.md`
+templates by default. Keep only project-specific language or module semantics
+in existing module or architecture docs, or a concise project-owned page when
+no owner exists. Existing project language-convention docs remain valid and
+are not removed automatically.
 
 ## 1. Install extensions and workflows
 
@@ -235,7 +236,7 @@ SD repository root. The bootstrap confirms changes to the three pinned catalogs
 and updates the installed Bundle. To update manually from the target project root:
 
 ```powershell
-$base = 'https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.13.6/catalogs'
+$base = 'https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.14.0/catalogs'
 specify extension catalog remove speckit-delivery
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
 specify workflow catalog remove 0
@@ -327,9 +328,11 @@ Run `speckit.delivery.init` through the active host, for example
 `$speckit-delivery-init` in Codex Skills mode. Review the proposed changes to
 `AGENTS.md`, the project Constitution, documentation rules, shared Git rules,
 and Delivery, Decision, and Ralph configuration together. New projects start
-from the governance and docs baselines packaged with Delivery, including only
-the language conventions for detected or confirmed languages; existing project
-files and explicit configuration are preserved. Init uses project-owned native
+from the governance and docs baselines packaged with Delivery; existing project
+files and explicit configuration are preserved. Separate language-convention
+documents are not scaffolded by default; mechanical rules stay in native config
+and Quality Profiles, while project-specific module semantics use existing
+owners. Init uses project-owned native
 checks, hooks, and CI directly. Quality and Docs Sync are optional: their
 profiles, configuration, or README structure checks are inspected, proposed, or
 verified only when the extension is installed and explicitly adopted or

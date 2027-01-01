@@ -1,7 +1,7 @@
 {
   "canvas": {
-    "height": 430.0,
-    "width": 1240.0
+    "height": 590.0,
+    "width": 1480.0
   },
   "composition": {
     "limits": {
@@ -18,9 +18,9 @@
     "metrics": {
       "bridged_crossings": 0,
       "max_route_stretch": 1.0,
-      "minimum_container_gutter": null,
-      "minimum_node_gap": 60.0,
-      "shortest_segment": 60.0,
+      "minimum_container_gutter": 32.0,
+      "minimum_node_gap": 40.0,
+      "shortest_segment": 40.0,
       "total_bends": 0
     },
     "ok": true,
@@ -33,28 +33,57 @@
       "bends": 0,
       "bridges": [],
       "crossings": [],
-      "id": "assess-propose",
-      "length": 60.0,
+      "id": "assess-context",
+      "length": 40.0,
       "route": [
         [
           240.0,
-          212.0
+          372.0
         ],
         [
-          300.0,
-          212.0
+          280.0,
+          372.0
         ]
       ],
       "route_stretch": 1.0,
       "source": "assess",
       "source_port": [
         240.0,
-        212.0
+        372.0
+      ],
+      "target": "context",
+      "target_port": [
+        280.0,
+        372.0
+      ],
+      "waypoints": []
+    },
+    {
+      "bends": 0,
+      "bridges": [],
+      "crossings": [],
+      "id": "context-propose",
+      "length": 40.0,
+      "route": [
+        [
+          480.0,
+          372.0
+        ],
+        [
+          520.0,
+          372.0
+        ]
+      ],
+      "route_stretch": 1.0,
+      "source": "context",
+      "source_port": [
+        480.0,
+        372.0
       ],
       "target": "propose",
       "target_port": [
-        300.0,
-        212.0
+        520.0,
+        372.0
       ],
       "waypoints": []
     },
@@ -63,27 +92,27 @@
       "bridges": [],
       "crossings": [],
       "id": "propose-review",
-      "length": 60.0,
+      "length": 40.0,
       "route": [
         [
-          480.0,
-          212.0
+          720.0,
+          372.0
         ],
         [
-          540.0,
-          212.0
+          760.0,
+          372.0
         ]
       ],
       "route_stretch": 1.0,
       "source": "propose",
       "source_port": [
-        480.0,
-        212.0
+        720.0,
+        372.0
       ],
       "target": "review",
       "target_port": [
-        540.0,
-        212.0
+        760.0,
+        372.0
       ],
       "waypoints": []
     },
@@ -92,27 +121,27 @@
       "bridges": [],
       "crossings": [],
       "id": "review-finalize",
-      "length": 60.0,
+      "length": 40.0,
       "route": [
         [
-          720.0,
-          212.0
+          960.0,
+          372.0
         ],
         [
-          780.0,
-          212.0
+          1000.0,
+          372.0
         ]
       ],
       "route_stretch": 1.0,
       "source": "review",
       "source_port": [
-        720.0,
-        212.0
+        960.0,
+        372.0
       ],
       "target": "finalize",
       "target_port": [
-        780.0,
-        212.0
+        1000.0,
+        372.0
       ],
       "waypoints": []
     },
@@ -121,27 +150,27 @@
       "bridges": [],
       "crossings": [],
       "id": "finalize-check",
-      "length": 60.0,
+      "length": 40.0,
       "route": [
         [
-          960.0,
-          212.0
+          1200.0,
+          372.0
         ],
         [
-          1020.0,
-          212.0
+          1240.0,
+          372.0
         ]
       ],
       "route_stretch": 1.0,
       "source": "finalize",
       "source_port": [
-        960.0,
-        212.0
+        1200.0,
+        372.0
       ],
       "target": "check",
       "target_port": [
-        1020.0,
-        212.0
+        1240.0,
+        372.0
       ],
       "waypoints": []
     }
@@ -153,19 +182,19 @@
   "placements": {
     "legend": {
       "actual": [
-        60.0,
-        340.0
+        48.0,
+        500.0
       ],
       "bounds": [
-        50.0,
-        326.0,
-        414.24,
-        372.0
+        38.0,
+        486.0,
+        402.24,
+        532.0
       ],
       "moved": false,
       "requested": [
-        60.0,
-        340.0
+        48.0,
+        500.0
       ]
     }
   },
@@ -183,8 +212,8 @@
   },
   "summary": {
     "bridged_crossings": 0,
-    "edges": 4,
-    "nodes": 5
+    "edges": 5,
+    "nodes": 9
   },
   "text_metrics": "heuristic-v1"
 }

@@ -1,0 +1,10 @@
+profiles:
+  # Omit match to offer this Skill whenever architectural design is applicable.
+  - id: matt-architecture
+    node: architecture-design
+    skill: .agents/skills/improve-codebase-architecture/SKILL.md
+
+  - id: backend-ocr
+    node: ready-for-review
+    match: ["services/orders/**", "services/ai-worker/**"]
+    skill: .agents/skills/open-code-review/SKILL.md

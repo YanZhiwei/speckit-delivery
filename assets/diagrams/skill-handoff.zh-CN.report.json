@@ -1,0 +1,335 @@
+{
+  "canvas": {
+    "height": 680.0,
+    "width": 1408.0
+  },
+  "composition": {
+    "limits": {
+      "max_bends_per_edge": 2,
+      "max_bridged_crossings": 0,
+      "max_route_stretch": 1.35,
+      "max_total_bends": 8,
+      "min_container_gutter": 20.0,
+      "min_label_clearance": 4.0,
+      "min_node_gap": 40.0,
+      "min_segment_length": 16.0,
+      "profile": "showcase"
+    },
+    "metrics": {
+      "bridged_crossings": 0,
+      "max_route_stretch": 1.0,
+      "minimum_container_gutter": 20.0,
+      "minimum_node_gap": 40.0,
+      "shortest_segment": 40.0,
+      "total_bends": 0
+    },
+    "ok": true,
+    "profile": "showcase",
+    "score": 100,
+    "violations": []
+  },
+  "edges": [
+    {
+      "bends": 0,
+      "bridges": [],
+      "crossings": [],
+      "id": "node-refinement-design",
+      "length": 40.0,
+      "route": [
+        [
+          244.0,
+          165.0
+        ],
+        [
+          284.0,
+          165.0
+        ]
+      ],
+      "route_stretch": 1.0,
+      "source": "refinement",
+      "source_port": [
+        244.0,
+        165.0
+      ],
+      "target": "design",
+      "target_port": [
+        284.0,
+        165.0
+      ],
+      "waypoints": []
+    },
+    {
+      "bends": 0,
+      "bridges": [],
+      "crossings": [],
+      "id": "node-design-implementation",
+      "length": 40.0,
+      "route": [
+        [
+          464.0,
+          165.0
+        ],
+        [
+          504.0,
+          165.0
+        ]
+      ],
+      "route_stretch": 1.0,
+      "source": "design",
+      "source_port": [
+        464.0,
+        165.0
+      ],
+      "target": "implementation",
+      "target_port": [
+        504.0,
+        165.0
+      ],
+      "waypoints": []
+    },
+    {
+      "bends": 0,
+      "bridges": [],
+      "crossings": [],
+      "id": "node-implementation-review",
+      "length": 40.0,
+      "route": [
+        [
+          684.0,
+          165.0
+        ],
+        [
+          724.0,
+          165.0
+        ]
+      ],
+      "route_stretch": 1.0,
+      "source": "implementation",
+      "source_port": [
+        684.0,
+        165.0
+      ],
+      "target": "review-node",
+      "target_port": [
+        724.0,
+        165.0
+      ],
+      "waypoints": []
+    },
+    {
+      "bends": 0,
+      "bridges": [],
+      "crossings": [],
+      "id": "node-review-acceptance",
+      "length": 40.0,
+      "route": [
+        [
+          904.0,
+          165.0
+        ],
+        [
+          944.0,
+          165.0
+        ]
+      ],
+      "route_stretch": 1.0,
+      "source": "review-node",
+      "source_port": [
+        904.0,
+        165.0
+      ],
+      "target": "acceptance",
+      "target_port": [
+        944.0,
+        165.0
+      ],
+      "waypoints": []
+    },
+    {
+      "bends": 0,
+      "bridges": [],
+      "crossings": [],
+      "id": "node-acceptance-done",
+      "length": 40.0,
+      "route": [
+        [
+          1124.0,
+          165.0
+        ],
+        [
+          1164.0,
+          165.0
+        ]
+      ],
+      "route_stretch": 1.0,
+      "source": "acceptance",
+      "source_port": [
+        1124.0,
+        165.0
+      ],
+      "target": "done",
+      "target_port": [
+        1164.0,
+        165.0
+      ],
+      "waypoints": []
+    },
+    {
+      "bends": 0,
+      "bridges": [],
+      "crossings": [],
+      "id": "design-handoff",
+      "length": 116.0,
+      "route": [
+        [
+          374.0,
+          202.0
+        ],
+        [
+          374.0,
+          318.0
+        ]
+      ],
+      "route_stretch": 1.0,
+      "source": "design",
+      "source_port": [
+        374.0,
+        202.0
+      ],
+      "target": "arch-skill",
+      "target_port": [
+        374.0,
+        318.0
+      ],
+      "waypoints": []
+    },
+    {
+      "bends": 0,
+      "bridges": [],
+      "crossings": [],
+      "id": "review-handoff",
+      "length": 116.0,
+      "route": [
+        [
+          814.0,
+          202.0
+        ],
+        [
+          814.0,
+          318.0
+        ]
+      ],
+      "route_stretch": 1.0,
+      "source": "review-node",
+      "source_port": [
+        814.0,
+        202.0
+      ],
+      "target": "review-skill",
+      "target_port": [
+        814.0,
+        318.0
+      ],
+      "waypoints": []
+    },
+    {
+      "bends": 0,
+      "bridges": [],
+      "crossings": [],
+      "id": "arch-return",
+      "length": 100.0,
+      "route": [
+        [
+          374.0,
+          400.0
+        ],
+        [
+          374.0,
+          500.0
+        ]
+      ],
+      "route_stretch": 1.0,
+      "source": "arch-skill",
+      "source_port": [
+        374.0,
+        400.0
+      ],
+      "target": "plan-artifact",
+      "target_port": [
+        374.0,
+        500.0
+      ],
+      "waypoints": []
+    },
+    {
+      "bends": 0,
+      "bridges": [],
+      "crossings": [],
+      "id": "review-return",
+      "length": 100.0,
+      "route": [
+        [
+          814.0,
+          400.0
+        ],
+        [
+          814.0,
+          500.0
+        ]
+      ],
+      "route_stretch": 1.0,
+      "source": "review-skill",
+      "source_port": [
+        814.0,
+        400.0
+      ],
+      "target": "review-artifact",
+      "target_port": [
+        814.0,
+        500.0
+      ],
+      "waypoints": []
+    }
+  ],
+  "input_schema": "v1",
+  "issues": [],
+  "mode": "flowchart",
+  "ok": true,
+  "placements": {
+    "legend": {
+      "actual": [
+        48.0,
+        620.0
+      ],
+      "bounds": [
+        38.0,
+        606.0,
+        455.12,
+        652.0
+      ],
+      "moved": false,
+      "requested": [
+        48.0,
+        620.0
+      ]
+    }
+  },
+  "schema_version": 1,
+  "semantics": {
+    "details": {},
+    "ok": true,
+    "profile": "generic",
+    "style": 1,
+    "visual_theme": "Flat Icon"
+  },
+  "style": {
+    "id": 1,
+    "name": "Flat Icon"
+  },
+  "summary": {
+    "bridged_crossings": 0,
+    "edges": 9,
+    "nodes": 11
+  },
+  "text_metrics": "heuristic-v1"
+}

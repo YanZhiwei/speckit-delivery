@@ -70,7 +70,12 @@ an implementer's self-review or a checklist of test successes.
    sources/standards, relevant ADRs, and approved Plan `Architecture
    constraints`) plus the project's declared precedence and exception authority;
    real diff and caller context; verification evidence; and previous finding
-   state. A missing, unreadable, or stale required governance source is an
+   state. When a caller returns a third-party Skill result, carry the source
+   and original candidate and path scope in the evidence packet. The reviewer
+   checks each applicable claim against that candidate and reuses existing
+   finding IDs for the same issue. Stale or unsupported claims stay unverified.
+   Use current Review evidence to establish findings, coverage and verdict.
+   A missing, unreadable, or stale required governance source is an
    evidence gap to state explicitly, not a source to skip or replace with generic
    advice. Use official Bug assessment evidence when present, and the bounded
    request rather than a forced Spec for a Lightweight change.

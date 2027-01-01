@@ -46,12 +46,14 @@ when available:
   --file <changed-path> --json
 ```
 
-Use its matched profiles, excluded paths, unprofiled paths, required checks and
-Hook candidates as the selection input. The helper reads the project
-configuration and never installs or enables a Hook. Its `check` operation may
-execute the same project-owned commands for a mechanical probe, but native
-runner summaries, test counts, execution identities and receipts remain part
-of this Quality command's closure contract. If the helper reports a profile
+Use its matched profiles, excluded paths, unprofiled paths and required checks
+as the selection input. Treat reported Hook candidates as discovery leads. Follow
+project-owned definitions to the actual command and apply the reuse rules above
+before accepting any Hook result. The helper reads the project configuration and
+leaves Hook installation, enablement and execution to the project. Its `check`
+operation may run the same project-owned commands for a mechanical probe, but
+native runner summaries, test counts, execution identities and receipts remain
+part of this Quality command's closure contract. If the helper reports a profile
 gap or invalid command, block the Quality result; do not infer a language
 default or silently fall back to a different tool.
 

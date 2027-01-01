@@ -43,9 +43,14 @@ include it in the proposal for the actual project root.
   facts to select the applicable architecture and development baselines,
   including `development/testing-policy.md`, `development/harness.md`,
   `development/quality-gates.md`, and the conditional
-  `development/verification-map.md`. Add language conventions only for actual
-  or confirmed languages. Keep template IDs and sections in the published
-  draft, resolve placeholders from project evidence, and surface missing facts
+  `development/verification-map.md`. Do not scaffold a separate
+  `<language>-conventions.md` document by default. Keep mechanical rules and
+  thresholds in native tool configuration and route them by path through the
+  Quality Profile; keep only project-specific language or module semantics in an
+  existing module or architecture owner, or a concise project-owned page if no
+  owner exists. Link mechanical rules to the native configuration and check entry
+  points. For packaged baselines, keep template IDs and sections in the published
+  draft. Resolve placeholders from project evidence and surface missing facts
   without inventing commands or scaffolding empty pages. Use the declared
   artifact language. Link the owners from the project entry or documentation
   index. If a project README is needed, include its actual purpose, usage and
