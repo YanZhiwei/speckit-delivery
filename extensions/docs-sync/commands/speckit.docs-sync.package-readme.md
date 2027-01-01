@@ -12,7 +12,10 @@ scope and completion. Use its English `templates/readme.md` or Chinese
 Resolve actual project/request language; do not inherit this command's English.
 
 Run after `speckit.docs-sync.run` and before review, or directly when a package
-is created or its public surface changes. Inside an already reserved Review Fix
+is created or its public surface changes. In an adopted Delivery workflow this
+is the second part of the post-implementation checkpoint in
+`.specify/extensions/delivery/templates/delivery-checkpoints.md`; it does not
+replace Review or CI. Inside an already reserved Review Fix
 attempt, `repair=1 attempt=<n>` refreshes only affected surfaces before that
 attempt's re-review; it is not a new review round. This command owns the
 package-level README contract; `speckit.docs-sync.run` still owns manifests,

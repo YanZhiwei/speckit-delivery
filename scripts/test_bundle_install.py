@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
+import hashlib
 import http.server
 import json
 import os
@@ -30,7 +31,9 @@ TAG_URL = re.compile(
 ASSET_URL = re.compile(
     r"https://github\.com/YanZhiwei/speckit-delivery/releases/download/v[^/]+/"
 )
-CORE_COMMANDS = ("speckit.specify", "speckit.plan", "speckit.tasks", "speckit.implement")
+CORE_COMMANDS = (
+    "speckit.specify", "speckit.clarify", "speckit.plan", "speckit.tasks", "speckit.implement",
+)
 BUG_COMMANDS = ("speckit.bug.assess", "speckit.bug.fix", "speckit.bug.test")
 RETIRED_WORKFLOWS = {"feature-delivery", "bugfix-delivery", "lightweight-delivery"}
 EXPECTED_HOOKS = {
@@ -40,9 +43,52 @@ EXPECTED_HOOKS = {
         "after_plan": "speckit.decision.suggest",
     },
     "delivery": {
+        "after_specify": "speckit.delivery.clarify-check",
+        "after_clarify": "speckit.delivery.clarify-check",
         "after_tasks": "speckit.delivery.tasks-check",
+        "before_implement": "speckit.delivery.implement-check",
+        "after_implement": "speckit.delivery.review-ready",
     },
 }
+ROUTER_HEADING = "# Spec Kit Delivery Entry\n"
+ROUTE_EXPLICIT_MARKERS = (
+    "start <request>",
+    "continue feature=<dir> [stage=<stage>]",
+    "continue assessment=<path> [stage=<stage>]",
+    ".specify/extensions/delivery/templates/native-stage-routing.md",
+    "stop without invoking it or changing project files",
+    "specify workflow resume <run>",
+    "resume <run>",
+)
+ROUTE_FORBIDDEN = ("SD no longer starts delivery",)
+NATIVE_STAGE_ROUTING_MARKERS = (
+    "# Native stage routing",
+    "The Delivery entry accepts explicit `start` and `continue` forms.",
+    "This contract adds no Workflow run, queue, or approval record.",
+    "For `start <request>`",
+    "Select `speckit.specify` for an unambiguous new Feature or `speckit.bug.assess`",
+    "Treat `start` as authorization for that first stage",
+    "belongs to read-only analysis or a bounded direct edit",
+    "Accept exactly one of `continue feature=<dir>` and `continue assessment=<path>`.",
+    "Resolve the supplied path to the current Git worktree",
+    "A pointer, file recency, or the presence of artifacts alone does not establish that a stage ran.",
+    "Keep the current worktree and its binding intact.",
+    "| `feature=<dir>` | `clarify`, `plan`, `tasks`, `implement`, `ralph` |",
+    "| `assessment=<path>` | `fix`, `test` |",
+    "This is a read-only preview.",
+    "invoke only the named stage if it is applicable now",
+    "requested stage is inapplicable, or its inputs are missing or stale",
+    "stop without writes",
+    "Offer the applicable next entry without dispatching it in the same request.",
+    "Before Implement or Ralph, check the actual Tasks handoff",
+    "`stage=implement` and `stage=ralph` are the user selecting the implementation entry",
+    "The native preflight still applies.",
+    "Ralph additionally requires explicit scoped local commit authorization",
+    "`allow-local-commits=true`",
+    "The flag authorizes only that Ralph scope's local Story commits. Reject it in other forms.",
+    "do not start a second native stage",
+    "Workflow runs use `resume <run>` in the Delivery entry; Feature and Bug continuation use the native work references above.",
+)
 
 
 @dataclass(frozen=True)
@@ -149,8 +195,10 @@ def read_registered_hooks(
 
 
 def check_registered_hooks(project: Path, integration: str) -> None:
-    """Verify Spec Kit 1.2.3 registered each expected automatic read-only hook once."""
+    """Verify Spec Kit 1.2.3 registered each required automatic hook once."""
     events = read_registered_hooks(project, integration)
+    if any(entry.get("extension") == "docs-sync" for entries in events.values() for entry in entries):
+        raise RuntimeError(f"{integration}: Docs Sync unexpectedly registered a native hook")
     expected = {
         (extension_id, event): command
         for extension_id, hooks in EXPECTED_HOOKS.items()
@@ -200,25 +248,30 @@ def check_native_hook_support(
 ) -> None:
     """Verify rendered upstream commands still dispatch each registered hook event."""
     expected = (
-        (
-            "speckit.plan",
-            ("hooks.before_plan", "hooks.after_plan", "EXECUTE_COMMAND"),
-        ),
-        ("speckit.tasks", ("hooks.after_tasks", "EXECUTE_COMMAND")),
-        ("speckit.bug.fix", ("hooks.before_bug_fix", "EXECUTE_COMMAND")),
+        ("speckit.specify", ("after_specify",)),
+        ("speckit.clarify", ("after_clarify",)),
+        ("speckit.plan", ("before_plan", "after_plan")),
+        ("speckit.tasks", ("after_tasks",)),
+        ("speckit.implement", ("before_implement", "after_implement")),
+        ("speckit.bug.fix", ("before_bug_fix",)),
     )
-    for name, markers in expected:
+    for name, events in expected:
         path = rendered_command(project, integration, name)
         if name == "speckit.bug.fix" and not path.is_file() and not require_bug_fix:
             continue
         if not path.is_file():
             raise RuntimeError(f"{integration} native {name} command is missing")
         text = " ".join(read_prompt(path).split())
-        for marker in markers:
-            if marker not in text:
-                raise RuntimeError(
-                    f"{integration} native {name} prompt lost hook handling marker: {marker}"
-                )
+        dispatch = ("optional: false", "EXECUTE_COMMAND:", "actually invoke")
+        if name == "speckit.bug.fix":
+            dispatch = ("EXECUTE_COMMAND",)
+        for event in events:
+            for marker in (f"hooks.{event}", *dispatch):
+                _, found, text = text.partition(marker)
+                if not found:
+                    raise RuntimeError(
+                        f"{integration} native {name} prompt lost {event} handling marker: {marker}"
+                    )
 
 
 def check_hooks(
@@ -231,85 +284,560 @@ def check_hooks(
     )
 
 
-def check_project_stage_hooks(project: Path, specify: str, integration: str) -> None:
-    """Exercise native bridges and delivery-node/path selection without a model."""
-    events = {
-        "before_plan": ("architecture-design", "speckit.plan"),
-        "before_implement": ("development-start", "speckit.implement"),
-        "after_implement": ("ready-for-review", "speckit.implement"),
+HOOK_CHECK_HELPER = Path(".specify/extensions/delivery/scripts/hook_check.py")
+
+
+def snapshot_project_bytes(project: Path) -> dict[str, bytes]:
+    return {
+        path.relative_to(project).as_posix(): path.read_bytes()
+        for path in project.rglob("*")
+        if path.is_file()
     }
+
+
+def run_hook_check(
+    project: Path,
+    *,
+    expected_status: str = "verified",
+    expected_hosts: set[str] | None = None,
+    exact_hosts: bool = False,
+) -> dict:
+    """Run the packaged read-only checker via uv and validate its JSON report."""
+    helper = project / HOOK_CHECK_HELPER
+    if not helper.is_file():
+        raise RuntimeError(f"Installed critical Hook checker is missing: {helper}")
+    before = snapshot_project_bytes(project)
+    result = subprocess.run(
+        ["uv", "run", "--quiet", "--no-project", "--script", str(helper), "--json"],
+        cwd=project, capture_output=True, text=True, encoding="utf-8", errors="replace",
+    )
+    after = snapshot_project_bytes(project)
+    if after != before:
+        changed = sorted(set(before) ^ set(after)) or sorted(
+            key for key in before if after.get(key) != before[key]
+        )
+        raise RuntimeError(f"Hook checker changed project bytes: {changed[:10]}")
+    try:
+        payload = json.loads(result.stdout)
+    except json.JSONDecodeError as exc:
+        raise RuntimeError(
+            f"Hook checker returned invalid JSON ({result.returncode}): "
+            f"{result.stdout} {result.stderr}"
+        ) from exc
+    if not isinstance(payload, dict):
+        raise RuntimeError("Hook checker report must be a JSON object")
+    if payload.get("execution") != "unverified":
+        raise RuntimeError(
+            f"Hook checker must always report execution: unverified, got {payload.get('execution')!r}"
+        )
+    if payload.get("status") != expected_status:
+        raise RuntimeError(
+            f"Expected Hook checker status {expected_status!r}, got {payload.get('status')!r}: "
+            f"{payload.get('findings')}"
+        )
+    if (result.returncode == 0) != (expected_status == "verified"):
+        raise RuntimeError(
+            f"Hook checker exit code {result.returncode} disagrees with {expected_status}: {payload}"
+        )
+    findings = payload.get("findings")
+    if not isinstance(findings, list):
+        raise RuntimeError("Hook checker report lost its findings array")
+    if expected_status == "verified" and findings:
+        raise RuntimeError(f"Verified Hook checker reported findings: {findings}")
+    if expected_status == "blocked" and not findings:
+        raise RuntimeError("Blocked Hook checker reported no findings")
+    host_rows = payload.get("hosts")
+    if not isinstance(host_rows, list):
+        raise RuntimeError("Hook checker report lost its hosts array")
+    hosts: set[str] = set()
+    for row in host_rows:
+        if not isinstance(row, dict) or not isinstance(row.get("integration"), str):
+            raise RuntimeError(f"Hook checker host entry lost integration: {row!r}")
+        hosts.add(row["integration"])
+    if expected_hosts is not None:
+        if exact_hosts and hosts != expected_hosts:
+            raise RuntimeError(f"Hook checker hosts {sorted(hosts)} != {sorted(expected_hosts)}")
+        if not expected_hosts <= hosts:
+            raise RuntimeError(f"Hook checker report is missing hosts {sorted(expected_hosts - hosts)}")
+    return payload
+
+
+def expect_hook_finding(
+    payload: dict,
+    *,
+    integration: str | None = None,
+    event: str | None = None,
+    path: str | None = None,
+    reason_contains: str | None = None,
+) -> dict:
+    normalized_path = path.replace("\\", "/") if path is not None else None
+    matches = []
+    for finding in payload.get("findings", []):
+        if not isinstance(finding, dict):
+            continue
+        if integration is not None and finding.get("integration") != integration:
+            continue
+        if event is not None and finding.get("event") != event:
+            continue
+        if normalized_path is not None:
+            actual = str(finding.get("path", "")).replace("\\", "/")
+            if actual != normalized_path and not actual.endswith("/" + normalized_path):
+                continue
+        if reason_contains is not None and reason_contains.lower() not in str(
+            finding.get("reason", "")
+        ).lower():
+            continue
+        if not str(finding.get("reason", "")).strip():
+            continue
+        matches.append(finding)
+    if not matches:
+        raise RuntimeError(
+            f"Hook finding missing integration={integration} event={event} "
+            f"path={path}: {payload.get('findings')}"
+        )
+    return matches[0]
+
+
+def set_registered_hook_enabled(
+    project: Path, *, extension: str, event: str, enabled: bool
+) -> None:
+    path = project / ".specify/extensions.yml"
+    text = path.read_bytes().decode("utf-8")
+    lines = text.splitlines(keepends=True)
+    in_hooks = False
+    current_event: str | None = None
+    current_extension: str | None = None
+    changed = 0
+    for index, raw in enumerate(lines):
+        line = raw.rstrip("\r\n")
+        if not in_hooks:
+            if re.fullmatch(r"hooks:[ \t]*", line):
+                in_hooks = True
+            continue
+        if line and not line[0].isspace():
+            break
+        event_match = re.fullmatch(r"  ([A-Za-z0-9_]+):[ \t]*", line)
+        if event_match:
+            current_event = event_match.group(1)
+            current_extension = None
+            continue
+        entry_match = re.match(r"^  - ([A-Za-z0-9_]+):[ \t]*(.*)$", line)
+        if entry_match:
+            key, value = entry_match.groups()
+            current_extension = value.strip() if key == "extension" else None
+            continue
+        field = re.match(r"^    ([A-Za-z0-9_]+):[ \t]*(.*)$", line)
+        if field:
+            key, value = field.groups()
+            if key == "extension":
+                current_extension = value.strip()
+            elif (
+                key == "enabled"
+                and current_event == event
+                and current_extension == extension
+            ):
+                desired = "true" if enabled else "false"
+                if value.strip() == desired:
+                    raise RuntimeError(
+                        f"Registry already has enabled: {desired} for {extension} {event}"
+                    )
+                ending = raw[len(line):]
+                lines[index] = re.sub(r"(:[ \t]*).*$", rf"\g<1>{desired}", line) + ending
+                changed += 1
+    if changed != 1:
+        raise RuntimeError(
+            f"Expected one {extension} {event} hook entry in {path}, changed {changed}"
+        )
+    path.write_bytes("".join(lines).encode("utf-8"))
+
+
+def stale_command_bytes(path: Path) -> bytes:
+    if path.suffix == ".toml":
+        return b'prompt = "stale target"\n'
+    return b"# stale target\n"
+
+
+def check_hook_check_negatives(project: Path, integration: str) -> None:
+    """Prove the packaged checker blocks stale, missing and marker-less wiring."""
+    native = rendered_command(project, integration, "speckit.plan")
+    native_original = native.read_bytes()
+    native_text = native_original.decode("utf-8")
+    if "hooks.before_plan" not in native_text:
+        raise RuntimeError(f"{integration} native Plan prompt has no before_plan marker fixture")
+    native.write_bytes(
+        native_text.replace("hooks.before_plan", "hooks.removed_before_plan").encode("utf-8")
+    )
+    try:
+        payload = run_hook_check(project, expected_status="blocked")
+        expect_hook_finding(
+            payload,
+            integration=integration,
+            event="before_plan",
+            path=native.relative_to(project).as_posix(),
+        )
+    finally:
+        native.write_bytes(native_original)
+
+    target = rendered_command(project, integration, "speckit.delivery.sync")
+    original = target.read_bytes()
+    relative = target.relative_to(project).as_posix()
+    target.write_bytes(stale_command_bytes(target))
+    try:
+        payload = run_hook_check(project, expected_status="blocked")
+        expect_hook_finding(
+            payload, integration=integration, path=relative, reason_contains="differs"
+        )
+    finally:
+        target.write_bytes(original)
+    target.unlink()
+    try:
+        payload = run_hook_check(project, expected_status="blocked")
+        expect_hook_finding(
+            payload, integration=integration, path=relative, reason_contains="missing"
+        )
+    finally:
+        target.write_bytes(original)
+    print(f"{integration} critical Hook checker blocked stale, missing and marker-less fixtures.", flush=True)
+
+
+def check_project_stage_hooks(project: Path, specify: str, integration: str) -> None:
+    """Exercise the optional architecture bridge and Skill profiles without a model."""
     extension = "project-stage-skills"
+    command = f"speckit.{extension}.architecture-design"
+    config = project / ".specify/skill-config.yml"
 
-    def project_hooks():
-        return {
-            event: [entry for entry in entries if entry.get("extension") == extension]
+    def project_hooks() -> list[tuple[str, dict[str, str]]]:
+        return [
+            (event, entry)
             for event, entries in read_registered_hooks(project, integration).items()
-        }
+            for entry in entries
+            if entry.get("extension") == extension
+        ]
 
-    if any(project_hooks().values()):
+    if project_hooks():
         raise RuntimeError("Stage-hook template registered itself in a fresh project")
-    for event, (_, core_command) in events.items():
-        prompt = read_prompt(rendered_command(project, integration, core_command))
-        if f"hooks.{event}" not in prompt or "EXECUTE_COMMAND" not in prompt:
-            raise RuntimeError(f"{core_command} is missing the {event} hook contract")
 
     source = project / ".specify/extensions/delivery/templates/stage-hooks"
     template = project / "tools/speckit/project-stage-skills"
     shutil.copytree(source, template)
     run([specify, "extension", "add", "--dev", str(template)], project)
     registered = project_hooks()
-    for event, (node, _) in events.items():
-        command = f"speckit.{extension}.{node}"
-        entries = registered.get(event, [])
-        if len(entries) != 1 or any(entries[0].get(key) != value for key, value in {
-            "extension": extension,
+    if len(registered) != 1 or registered[0][0] != "before_plan" or any(
+        registered[0][1].get(key) != value for key, value in {
             "command": command,
             "enabled": "true",
             "optional": "false",
-        }.items()):
-            raise RuntimeError(f"Expected one resolver bridge for {event}, found {entries}")
-        prompt = read_prompt(rendered_command(project, integration, command))
-        if node not in prompt or "stage-hooks/routing.md" not in prompt:
-            raise RuntimeError(f"Rendered bridge lost the delivery node or shared contract for {event}")
+            "condition": "null",
+        }.items()
+    ):
+        raise RuntimeError(f"Expected one architecture-design before_plan bridge, found {registered}")
+    prompt = read_prompt(rendered_command(project, integration, command))
+    if "architecture-design" not in prompt or "stage-hooks/routing.md" not in prompt:
+        raise RuntimeError("Rendered architecture-design bridge lost its node or shared contract")
+    for retired in ("development-start", "ready-for-review"):
+        if rendered_command(project, integration, f"speckit.{extension}.{retired}").exists():
+            raise RuntimeError(f"Retired project stage command is still rendered: {retired}")
 
-    config = project / ".specify/skill-config.yml"
+    resolver = ["uv", "run", "--script", ".specify/extensions/delivery/scripts/skill_profiles.py"]
+    if (project / ".specify/extensions/delivery/scripts/stage_skill_routes.py").exists():
+        raise RuntimeError("Retired stage_skill_routes.py is still installed")
+
+    def resolver_run(arguments: list[str]) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [*resolver, *arguments], cwd=project, capture_output=True, text=True, encoding="utf-8"
+        )
+
+    def resolved(arguments: list[str]) -> dict:
+        result = resolver_run(arguments)
+        if result.returncode:
+            raise RuntimeError(
+                f"Skill profile resolver failed for {arguments}: {result.stdout} {result.stderr}"
+            )
+        return json.loads(result.stdout)
+
+    def blocked(arguments: list[str], needle: str | None = None) -> dict:
+        result = resolver_run(arguments)
+        try:
+            payload = json.loads(result.stdout)
+        except json.JSONDecodeError:
+            payload = {}
+        if result.returncode != 1 or payload.get("status") != "blocked":
+            raise RuntimeError(
+                f"Expected blocked Skill profile result for {arguments}: "
+                f"{result.returncode} {result.stdout} {result.stderr}"
+            )
+        detail = f"{payload.get('error', '')} {payload.get('reason', '')}"
+        if needle is not None and needle not in detail:
+            raise RuntimeError(
+                f"Blocked Skill profile result for {arguments} lost {needle!r}: {payload}"
+            )
+        return payload
+
+    def write_profiles(profiles: list[dict]) -> None:
+        config.write_text(
+            json.dumps({"schema_version": "1.0", "profiles": profiles}, indent=2) + "\n",
+            encoding="utf-8",
+        )
+
+    for phase in ("design", "diagnose", "review"):
+        if resolved(["--mode", "method", "--phase", phase]) != {"status": "builtin"}:
+            raise RuntimeError(f"Method without configuration must default to builtin for {phase}")
+    for purpose in ("implement", "test", "simplify", "observe"):
+        if resolved(["--mode", "delegate", "--purpose", purpose]) != {"status": "builtin"}:
+            raise RuntimeError(f"Delegate without configuration must default to builtin for {purpose}")
+    for node in ("architecture-design", "ready-for-review"):
+        if resolved(["--mode", "handoff", "--node", node]) != {"status": "not-configured"}:
+            raise RuntimeError(f"Handoff without configuration must be not-configured for {node}")
+    for retired in ("development-start", "refinement", "ready-for-acceptance", "done"):
+        retired_result = resolver_run(["--mode", "handoff", "--node", retired])
+        if retired_result.returncode == 0 or "invalid choice" not in retired_result.stderr.lower():
+            raise RuntimeError(
+                f"Retired delivery node was not rejected: {retired_result.stdout} {retired_result.stderr}"
+            )
+
     shutil.copyfile(source / "skill-config.example.yml", config)
+    example_text = config.read_text(encoding="utf-8")
+    if 'schema_version: "1.0"' not in example_text or re.search(
+        r"(?m)^\s+(?:skill|provider):", example_text
+    ):
+        raise RuntimeError("Stage Skill example still uses the retired configuration shape")
     for name in ("open-code-review", "improve-codebase-architecture"):
         skill = project / f".agents/skills/{name}/SKILL.md"
         skill.parent.mkdir(parents=True, exist_ok=True)
         skill.write_text("# Local Skill fixture\n", encoding="utf-8")
-    resolver = ["uv", "run", "--script", ".specify/extensions/delivery/scripts/stage_skill_routes.py"]
-    backend_path = "services/ai-worker/src/retry.py"
-    cases = (
-        ("ready-for-review", [backend_path, "apps/web/page.tsx"], {"status": "handoff", "routes": [
-            {"id": "backend-ocr", "skill": ".agents/skills/open-code-review/SKILL.md", "paths": [backend_path]},
-        ]}),
-        ("architecture-design", [], {"status": "handoff", "routes": [
-            {"id": "matt-architecture", "skill": ".agents/skills/improve-codebase-architecture/SKILL.md", "paths": []},
-        ]}),
-        ("ready-for-review", [], {"status": "scope-missing", "routes": []}),
-        ("ready-for-review", ["services/ai-worker-old/retry.py"], {"status": "unmatched", "routes": []}),
-    )
-    for node, paths, expected in cases:
-        path_args = [argument for path in paths for argument in ("--path", path)]
-        result = json.loads(run([*resolver, "--node", node, *path_args], project).stdout)
-        if result != expected:
-            raise RuntimeError(f"Unexpected Skill handoff at {node} for {paths}: {result}")
 
-    config.write_text(config.read_text(encoding="utf-8").replace(
-        "node: architecture-design", "node: ready-for-review"
-    ), encoding="utf-8")
-    duplicate = subprocess.run(
-        [*resolver, "--node", "ready-for-review", "--path", backend_path],
-        cwd=project, capture_output=True, text=True, encoding="utf-8",
+    backend_path = "services/ai-worker/src/retry.py"
+    orders_path = "services/orders/src/retry.py"
+
+    def handoff(node: str, profile_id: str, entrypoint: str, paths: list[str]) -> dict:
+        return {
+            "status": "handoff",
+            "profile": {
+                "id": profile_id, "mode": "handoff", "node": node,
+                "entrypoint": entrypoint, "paths": paths,
+            },
+        }
+
+    handoff_cases = (
+        (
+            ["--mode", "handoff", "--node", "ready-for-review", "--path", backend_path, "--path", "apps/web/page.tsx"],
+            handoff("ready-for-review", "backend-ocr", ".agents/skills/open-code-review/SKILL.md", [backend_path]),
+        ),
+        (
+            ["--mode", "handoff", "--node", "ready-for-review", "--path", orders_path],
+            handoff("ready-for-review", "backend-ocr", ".agents/skills/open-code-review/SKILL.md", [orders_path]),
+        ),
+        (
+            ["--mode", "handoff", "--node", "architecture-design"],
+            handoff("architecture-design", "matt-architecture", ".agents/skills/improve-codebase-architecture/SKILL.md", []),
+        ),
+        (["--mode", "handoff", "--node", "ready-for-review"], {"status": "scope-missing", "profile_id": "backend-ocr"}),
+        (
+            ["--mode", "handoff", "--node", "ready-for-review", "--path", "services/ai-worker-old/retry.py"],
+            {"status": "unmatched"},
+        ),
     )
-    if duplicate.returncode != 1 or json.loads(duplicate.stdout)["status"] != "blocked":
-        raise RuntimeError(f"Multiple profiles for one node were accepted: {duplicate.stdout}")
+    before_config = config.read_bytes()
+    for arguments, expected in handoff_cases:
+        result = resolved(arguments)
+        if result != expected:
+            raise RuntimeError(f"Unexpected Skill handoff result for {arguments}: {result}")
+    if config.read_bytes() != before_config:
+        raise RuntimeError("Resolving Skill profiles modified the project Skill configuration")
+
+    def skill_resources(slug: str, *, reference: bool = False) -> list[dict[str, str]]:
+        resources = []
+        for relative in [f".agents/skills/{slug}/SKILL.md", *([f".agents/skills/{slug}/reference.md"] if reference else [])]:
+            path = project / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(f"# Fixture {relative}\n", encoding="utf-8")
+            resources.append({"path": relative, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()})
+        return resources
+
+    method_profiles = []
+    for phase in ("design", "diagnose", "review"):
+        resources = skill_resources(f"method-{phase}", reference=phase == "design")
+        method_profiles.append({
+            "id": f"method-{phase}", "mode": "method", "phase": phase,
+            "entrypoint": resources[0]["path"], "origin": "fixture/methods",
+            "revision": "a" * 40, "resources": resources,
+        })
+    delegate_profiles = []
+    for purpose in ("implement", "test", "simplify", "observe"):
+        resources = skill_resources(f"delegate-{purpose}")
+        profile = {
+            "id": f"delegate-{purpose}", "mode": "delegate", "purpose": purpose,
+            "entrypoint": resources[0]["path"], "origin": "fixture/delegates",
+            "revision": "b" * 40, "resources": resources,
+        }
+        if purpose == "simplify":
+            profile["match"] = ["services/ai-worker/**"]
+        delegate_profiles.append(profile)
+    write_profiles([*method_profiles, *delegate_profiles])
+
+    def expected_selected(profile: dict, paths: list[str]) -> dict:
+        selected = {key: value for key, value in profile.items() if key != "match"}
+        selected.update({
+            "resources": profile["resources"],
+            "fallback": profile.get("fallback", "block"),
+            "paths": paths,
+        })
+        return {"status": "selected", "profile": selected}
+
+    before_config = config.read_bytes()
+    for profile, paths in zip(method_profiles, ([backend_path], [], ["apps/web/page.tsx"]), strict=True):
+        selector = profile["phase"]
+        arguments = ["--mode", "method", "--phase", selector, *[arg for path in paths for arg in ("--path", path)]]
+        if resolved(arguments) != expected_selected(profile, paths):
+            raise RuntimeError(f"Unexpected method profile selection for {selector}")
+    for profile in delegate_profiles:
+        purpose = profile["purpose"]
+        paths = [backend_path] if purpose == "simplify" else []
+        arguments = ["--mode", "delegate", "--purpose", purpose, *[arg for path in paths for arg in ("--path", path)]]
+        if resolved(arguments) != expected_selected(profile, paths):
+            raise RuntimeError(f"Unexpected delegate profile selection for {purpose}")
+    if resolved(["--mode", "delegate", "--purpose", "simplify", "--path", "apps/web/page.tsx"]) != {"status": "builtin"}:
+        raise RuntimeError("Delegate path matching accepted an unrelated path")
+    if resolved(["--mode", "delegate", "--purpose", "simplify"]) != {"status": "scope-missing", "profile_id": "delegate-simplify"}:
+        raise RuntimeError("Delegate scope-missing result lost its profile id")
+    if config.read_bytes() != before_config:
+        raise RuntimeError("Selecting method or delegate profiles modified the project Skill configuration")
+    # Use the disposable install fixture; later native hooks may legitimately offer a handoff.
+    config.unlink()
+
+    bad_digest = {
+        "id": "bad-digest", "mode": "method", "phase": "design",
+        "entrypoint": method_profiles[0]["entrypoint"], "origin": "fixture/methods",
+        "revision": "c" * 40,
+        "resources": [{"path": method_profiles[0]["entrypoint"], "sha256": "0" * 64}],
+    }
+    write_profiles([bad_digest])
+    blocked(["--mode", "method", "--phase", "design"], "SHA-256 mismatch")
+
+    missing_skill = ".agents/skills/missing-provider/SKILL.md"
+    missing_profile = {
+        "id": "missing-fallback", "mode": "delegate", "purpose": "implement",
+        "entrypoint": missing_skill, "origin": "fixture/delegates", "revision": "d" * 40,
+        "resources": [{"path": missing_skill, "sha256": "e" * 64}],
+    }
+    write_profiles([missing_profile])
+    unavailable = blocked(["--mode", "delegate", "--purpose", "implement"], "Unavailable resources")
+    if unavailable.get("profile_id") != "missing-fallback":
+        raise RuntimeError(f"Unavailable provider result lost its profile id: {unavailable}")
+    missing_profile["fallback"] = "builtin"
+    write_profiles([missing_profile])
+    fallback = resolved(["--mode", "delegate", "--purpose", "implement"])
+    if fallback != {
+        "status": "fallback", "profile_id": "missing-fallback",
+        "reason": f"Unavailable resources: {missing_skill}",
+    }:
+        raise RuntimeError(f"Explicit builtin fallback was not honored: {fallback}")
+
+    fixture_digest = hashlib.sha256(
+        (project / ".agents/skills/open-code-review/SKILL.md").read_bytes()
+    ).hexdigest()
+    legacy_cases = (
+        (
+            "old root",
+            {"profiles": [{"id": "legacy", "node": "ready-for-review", "skill": ".agents/skills/open-code-review/SKILL.md"}]},
+            ["--mode", "handoff", "--node", "ready-for-review"],
+            "schema_version",
+        ),
+        (
+            "old node",
+            {"schema_version": "1.0", "profiles": [{
+                "id": "legacy", "mode": "handoff", "node": "development-start",
+                "entrypoint": ".agents/skills/open-code-review/SKILL.md",
+            }]},
+            ["--mode", "handoff", "--node", "ready-for-review"],
+            "node must be one of",
+        ),
+        (
+            "old provider",
+            {"schema_version": "1.0", "profiles": [{
+                "id": "legacy", "mode": "delegate", "purpose": "implement",
+                "entrypoint": ".agents/skills/open-code-review/SKILL.md",
+                "provider": "skill", "origin": "fixture/legacy", "revision": "f" * 40,
+                "resources": [{"path": ".agents/skills/open-code-review/SKILL.md", "sha256": fixture_digest}],
+            }]},
+            ["--mode", "delegate", "--purpose", "implement"],
+            "provider",
+        ),
+    )
+    for label, document, arguments, needle in legacy_cases:
+        config.write_text(json.dumps(document) + "\n", encoding="utf-8")
+        blocked(arguments, needle)
+
+    write_profiles([
+        {"id": "first", "mode": "handoff", "node": "ready-for-review", "entrypoint": ".agents/skills/open-code-review/SKILL.md"},
+        {"id": "second", "mode": "handoff", "node": "ready-for-review", "entrypoint": ".agents/skills/improve-codebase-architecture/SKILL.md"},
+    ])
+    blocked(["--mode", "handoff", "--node", "ready-for-review"], "Configure only one profile")
+    config.unlink()
 
     run([specify, "extension", "remove", extension, "--force"], project)
-    if any(project_hooks().values()):
-        raise RuntimeError("Removing the project extension left its stage bridges registered")
+    if project_hooks():
+        raise RuntimeError("Removing the project extension left its architecture bridge registered")
     check_hooks(project, integration, require_bug_fix=True)
+
+
+def check_checkpoint_prompts(project: Path, integration: str) -> None:
+    """Verify the rendered checkpoint entries, fallback paths and report order."""
+    expected = (
+        ("speckit.delivery.clarify-check", (
+            "CLARIFY_CHECK: needed | not-needed | blocked",
+        )),
+        ("speckit.delivery.tasks-check", (
+            "For missing or ambiguous inputs",
+            "TASK_COVERAGE: unverified",
+            "IMPLEMENTATION_HANDOFF: blocked",
+            "Stop without choosing",
+            "TASK_COVERAGE: clear",
+            "In `mode=coverage-only`, return the result",
+            "IMPLEMENTATION_HANDOFF: awaiting-user",
+        )),
+        ("speckit.delivery.implement-check", (
+            "actual user selection",
+            "commands/speckit.delivery.tasks-check.md",
+            "mode=coverage-only",
+            "IMPLEMENTATION_CHECK: ready | blocked",
+        )),
+        ("speckit.delivery.review-ready", (
+            "DOCS_SYNC_CHECKPOINT: not-applicable",
+            "speckit.docs-sync.run",
+            "speckit.docs-sync.package-readme scope=outgoing-diff",
+            "verify affected content again",
+            "Bind the final candidate",
+            "REVIEW_READY: ready | blocked",
+            "speckit.delivery.skill mode=handoff node=ready-for-review",
+        )),
+        ("speckit.ralph.run", (
+            "speckit.delivery.implement-check owner=ralph",
+            ".specify/extensions/delivery/commands/speckit.delivery.implement-check.md",
+            "IMPLEMENTATION_CHECK: ready",
+            "## Execute",
+            "speckit.delivery.skill mode=delegate purpose=implement",
+            "## Handoff",
+            "`speckit.delivery.review-ready`",
+            ".specify/extensions/delivery/commands/speckit.delivery.review-ready.md",
+            "Standalone Ralph returns its native check results",
+        )),
+    )
+    for name, markers in expected:
+        command = rendered_command(project, integration, name)
+        if not command.is_file():
+            raise RuntimeError(f"{integration} checkpoint entry missing: {name}")
+        prompt = " ".join(read_prompt(command).split())
+        if HOSTS[integration].arguments not in prompt:
+            raise RuntimeError(f"{integration} checkpoint entry {name} lost its native input")
+        if name == "speckit.ralph.run":
+            for forbidden in ("development-start", "node=ready-for-review"):
+                if forbidden in prompt:
+                    raise RuntimeError(f"{integration} {name} still owns {forbidden}")
+        for marker in markers:
+            _, found, prompt = prompt.partition(marker)
+            if not found:
+                raise RuntimeError(f"{integration} checkpoint {name} missing ordered marker {marker!r}")
 
 
 def check_delivery_install(
@@ -321,28 +849,31 @@ def check_delivery_install(
             "commands/speckit.delivery.init.md",
             "commands/speckit.delivery.sync.md",
             "commands/speckit.delivery.route.md",
-            "commands/speckit.delivery.method.md",
             "commands/speckit.delivery.pr-preflight.md",
             "commands/speckit.delivery.pr-status.md",
             "commands/speckit.delivery.audit.md",
             "commands/speckit.delivery.skill.md",
-            "commands/speckit.delivery.handoff.md",
+            "commands/speckit.delivery.clarify-check.md",
             "commands/speckit.delivery.tasks-check.md",
+            "commands/speckit.delivery.implement-check.md",
+            "commands/speckit.delivery.review-ready.md",
             "templates/exploration.md",
             "templates/focused-audits.md",
+            "templates/delivery-checkpoints.md",
+            "templates/native-stage-routing.md",
             "templates/method-adapter.md",
             "templates/method-design.md",
             "templates/method-diagnose.md",
             "templates/method-review.md",
             "templates/skill-execution.md",
+            "templates/skill-profiles.md",
             "templates/stage-hooks/README.md",
             "templates/stage-hooks/extension.yml",
             "templates/stage-hooks/commands/architecture-design.md",
-            "templates/stage-hooks/commands/development-start.md",
-            "templates/stage-hooks/commands/ready-for-review.md",
             "templates/stage-hooks/routing.md",
             "templates/stage-hooks/skill-config.example.yml",
-            "scripts/stage_skill_routes.py",
+            "scripts/skill_profiles.py",
+            "scripts/hook_check.py",
             "templates/init/agents.md",
             "templates/init/constitution.md",
             "templates/project-sync.md",
@@ -432,6 +963,19 @@ def check_delivery_install(
                 installed = project / ".specify" / "extensions" / extension_id / relative
                 if not installed.is_file() or installed.read_bytes() != expected:
                     raise RuntimeError(f"installed {extension_id} resource missing/stale: {relative}")
+    with zipfile.ZipFile(dist / f"delivery-{version}.zip") as archive:
+        packaged = set(archive.namelist())
+    for retired_relative in (
+        "commands/speckit.delivery.method.md",
+        "commands/speckit.delivery.handoff.md",
+        "scripts/stage_skill_routes.py",
+        "templates/stage-hooks/commands/development-start.md",
+        "templates/stage-hooks/commands/ready-for-review.md",
+    ):
+        if retired_relative in packaged or (
+            project / ".specify" / "extensions" / "delivery" / retired_relative
+        ).exists():
+            raise RuntimeError(f"Delivery still ships retired resource: {retired_relative}")
 
     for name in (
         *CORE_COMMANDS, *BUG_COMMANDS,
@@ -445,24 +989,32 @@ def check_delivery_install(
         ("speckit.decision.context", "DECISION_CONTEXT: inline"),
         ("speckit.decision.suggest", "ADR_SUGGESTION:"),
         ("speckit.decision.propose", ".specify/extensions/decision/templates/adr.md"),
-        ("speckit.delivery.tasks-check", "TASK_COVERAGE:"),
         ("speckit.delivery.sync", "PROJECT_SYNC:"),
         ("speckit.delivery.sync", "In `mode=check`, remain read-only"),
         ("speckit.delivery.sync", "user's actual approval before writing"),
         ("speckit.delivery.sync", "DOCUMENTATION_OWNERS:"),
         ("speckit.delivery.sync", "GATE_COVERAGE:"),
         ("speckit.delivery.route", "delivery_check.py"),
-        ("speckit.delivery.method", "METHOD_STATUS"),
-        ("speckit.delivery.handoff", "stage-hooks/routing.md"),
-        ("speckit.delivery.handoff", "return node=<delivery-node> work=<work-reference>"),
-        ("speckit.delivery.handoff", "SKILL_RETURN"),
-        ("speckit.delivery.route", "handoff node=<delivery-node>"),
-        ("speckit.delivery.route", "handoff return node=<delivery-node>"),
+        ("speckit.delivery.route", "delivery-checkpoints.md"),
+        ("speckit.delivery.route", "CLARIFY_CHECK"),
+        ("speckit.delivery.route", "IMPLEMENTATION_HANDOFF"),
+        ("speckit.delivery.route", ".specify/extensions/delivery/templates/native-stage-routing.md"),
+        ("speckit.delivery.route", "start <request>"),
+        ("speckit.delivery.route", "continue feature=<dir> [stage=<stage>]"),
+        ("speckit.delivery.route", "continue assessment=<path> [stage=<stage>]"),
+        ("speckit.delivery.route", "stop before any second native stage"),
+        ("speckit.delivery.skill", "skill-profiles.md"),
+        ("speckit.delivery.skill", "stage-hooks/routing.md"),
+        ("speckit.delivery.skill", "method-adapter.md"),
+        ("speckit.delivery.skill", "skill-execution.md"),
+        ("speckit.delivery.skill", "skill_profiles.py"),
+        ("speckit.delivery.skill", "return mode=handoff"),
+        ("speckit.delivery.skill", "mode=method"),
+        ("speckit.delivery.skill", "mode=delegate"),
         ("speckit.review.run", "original candidate and path scope"),
-        ("speckit.ralph.run", "node=development-start"),
-        ("speckit.ralph.run", "node=ready-for-review"),
-        ("speckit.delivery.skill", "SKILL_ROUTE"),
-        ("speckit.delivery.skill", "only owner that may create or change"),
+        ("speckit.review.run", "speckit.delivery.skill mode=method phase=review"),
+        ("speckit.review.run", "scripts/skill_profiles.py"),
+        ("speckit.review.run", "templates/method-adapter.md"),
         ("speckit.delivery.audit", "SD_AUDIT_NEXT"),
         ("speckit.delivery.pr-status", "PR_STATUS:"),
         ("speckit.delivery.pr-preflight", "PR_ADR_CHECK:"),
@@ -478,19 +1030,22 @@ def check_delivery_install(
         ("speckit.docs-sync.package-readme", "Do not infer inventory"),
         ("speckit.docs-sync.package-readme", ".specify/extensions/docs-sync/templates/readme-contract.md"),
         ("speckit.docs-sync.run", ".specify/extensions/docs-sync/templates/readme-contract.md"),
+        ("speckit.docs-sync.run", "post-implementation Docs Sync checkpoint"),
+        ("speckit.docs-sync.package-readme", "post-implementation checkpoint"),
         ("speckit.review.run", "REVIEW_VERDICT"),
         ("speckit.review.run", "architecture_maintainability"),
         ("speckit.review.run", "governance_traceability"),
         ("speckit.review.run", "root and path-scoped `AGENTS.md`"),
         ("speckit.review.run", "separate Quality"),
         ("speckit.ralph.run", "tasks.md"),
-        ("speckit.ralph.run", "skill_routes"),
         ("speckit.quality.brief", "QUALITY_BRIEF"),
         ("speckit.quality.brief", "TEST_REUSE:"),
         ("speckit.quality.brief", "ARCHITECTURE_ENTRY:"),
         ("speckit.quality.brief", "quality_profile.py plan"),
+        ("speckit.quality.brief", "speckit.delivery.skill mode=method phase=diagnose"),
         ("speckit.quality.check", "CHECK_RECEIPTS:"),
-        ("speckit.quality.check", "must not create, update, or reference"),
+        ("speckit.quality.check", "observations/result.md"),
+        ("speckit.quality.check", "speckit.delivery.skill mode=delegate purpose=observe"),
         ("speckit.quality.check", "quality_profile.py plan"),
         ("speckit.review.standards", "POLICY_FINGERPRINT:"),
         ("speckit.review.standards", "ARCHITECTURE_ENTRY"),
@@ -501,10 +1056,47 @@ def check_delivery_install(
         if not rendered.is_file() or marker not in read_prompt(rendered):
             raise RuntimeError(f"{integration} command missing/stale: {name}")
 
+    for removed_name in ("speckit.delivery.method", "speckit.delivery.handoff"):
+        if rendered_command(project, integration, removed_name).exists():
+            raise RuntimeError(f"{integration} still renders retired command {removed_name}")
+    for rendered_name, forbidden in (
+        ("speckit.delivery.route", "speckit.delivery.handoff"),
+        ("speckit.delivery.route", "speckit.delivery.method"),
+        ("speckit.delivery.route", "/sd handoff"),
+        ("speckit.delivery.route", "SD no longer starts delivery"),
+        ("speckit.review.run", "method_adapters"),
+        ("speckit.quality.brief", "method_adapters"),
+    ):
+        rendered = rendered_command(project, integration, rendered_name)
+        if rendered.is_file() and forbidden in read_prompt(rendered):
+            raise RuntimeError(f"{integration} {rendered_name} still references retired {forbidden}")
+
+    delivery_templates = project / ".specify/extensions/delivery/templates"
+    for relative, markers in (
+        ("skill-profiles.md", ("skill-config.yml", "skill_profiles.py")),
+        ("method-adapter.md", ("METHOD_STATUS",)),
+        ("skill-execution.md", ("SKILL_ROUTE",)),
+        ("stage-hooks/routing.md", ("SKILL_HANDOFF", "SKILL_RETURN")),
+        ("native-stage-routing.md", NATIVE_STAGE_ROUTING_MARKERS),
+    ):
+        template_path = delivery_templates / relative
+        if not template_path.is_file():
+            raise RuntimeError(f"{integration} installed template missing: {relative}")
+        template_text = " ".join(template_path.read_text(encoding="utf-8").split())
+        for marker in markers:
+            if " ".join(marker.split()) not in template_text:
+                raise RuntimeError(
+                    f"{integration} installed template {relative} lost owner contract {marker}"
+                )
+
     check_hooks(project, integration, require_bug_fix=True)
+    check_checkpoint_prompts(project, integration)
+    payload = run_hook_check(project, expected_hosts={integration})
+    if integration not in {row["integration"] for row in payload["hosts"]}:
+        raise RuntimeError(f"{integration} missing from critical Hook checker hosts")
     print(
-        f"{integration} Decision and Delivery hooks registered and upstream "
-        "Plan, Tasks, and Bug Fix hook dispatch verified.",
+        f"{integration} Decision and Delivery hook registration, upstream dispatch instructions, "
+        "shared checkpoint prompts, and critical Hook wiring verified.",
         flush=True,
     )
 
@@ -627,25 +1219,28 @@ def check_router_entry(project: Path, integration: str) -> tuple[Path, Path | No
         raise RuntimeError(f"{integration} delivery entry missing: route={router}, alias={alias}")
     router_text = read_prompt(router)
     alias_text = read_prompt(alias) if alias is not None else router_text
-    heading = "# Spec Kit Delivery Help\n"
-    if heading not in router_text or heading not in alias_text:
+    if ROUTER_HEADING not in router_text or ROUTER_HEADING not in alias_text:
         raise RuntimeError(f"{integration} entry does not contain the installed help")
-    if router_text.split(heading, 1)[1].strip() != alias_text.split(heading, 1)[1].strip():
+    if router_text.split(ROUTER_HEADING, 1)[1].strip() != alias_text.split(ROUTER_HEADING, 1)[1].strip():
         raise RuntimeError(f"{integration} sd alias differs from the installed help")
     if host.arguments not in alias_text:
         raise RuntimeError(f"{integration} entry lost its native request argument")
     markers = (
-        "SD no longer starts delivery", "stop without invoking it or changing project files",
-        *CORE_COMMANDS, *BUG_COMMANDS, "speckit.ralph.run",
+        *ROUTE_EXPLICIT_MARKERS,
+        "speckit.specify", "speckit.plan", "speckit.tasks", "speckit.implement",
+        *BUG_COMMANDS, "speckit.ralph.run",
         "speckit.delivery.init", "speckit.delivery.sync", "speckit.delivery.audit",
         ".specify/extensions/delivery/scripts/delivery_check.py sync-adr --json",
-        "specify workflow status", "specify workflow resume", "speckit.delivery.pr-status",
+        "specify workflow status", "speckit.delivery.pr-status",
         "speckit.delivery.pr-preflight",
     )
     prompt = " ".join(router_text.split())
     for marker in markers:
         if marker not in prompt:
             raise RuntimeError(f"{integration} compatibility entry lost the help contract: {marker}")
+    for forbidden in ROUTE_FORBIDDEN:
+        if forbidden in prompt:
+            raise RuntimeError(f"{integration} compatibility entry still claims {forbidden!r}")
     if host.skills:
         for entry in (router, alias):
             if entry is not None and not re.search(
@@ -665,6 +1260,87 @@ def check_router_entry(project: Path, integration: str) -> tuple[Path, Path | No
     entry_label = "route and sd alias" if alias is not None else "canonical route"
     print(f"{integration} {entry_label}, request input, and Delivery ownership verified.", flush=True)
     return router, alias
+
+
+def check_multi_host_refresh(project: Path, specify: str) -> None:
+    """Restore secondary SD entries through the bootstrap's native refresh."""
+    from bootstrap_sd import read_integration, refresh_integrations
+
+    secondary_hosts = ("claude", "gemini")
+    for host in secondary_hosts:
+        run([specify, "integration", "install", host], project)
+        if rendered_command(project, host, "speckit.delivery.skill").exists():
+            raise RuntimeError(f"Secondary {host} already has a Delivery entry before refresh")
+    default, installed = read_integration(project)
+    if default != "opencode" or set(installed) != {"opencode", *secondary_hosts}:
+        raise RuntimeError(f"Unexpected multi-host fixture state: {default}, {installed}")
+
+    refresh_integrations(specify, project, dict(os.environ), default, installed)
+    status = json.loads(run([specify, "integration", "status", "--json"], project).stdout)
+    if status["default_integration"] != default or set(status["installed_integrations"]) != set(installed):
+        raise RuntimeError("Bootstrap refresh did not preserve the default and installed hosts")
+    for host in installed:
+        check_router_entry(project, host)
+        if not rendered_command(project, host, "speckit.delivery.skill").is_file():
+            raise RuntimeError(f"Bootstrap refresh did not render {host} Skill")
+
+    installed_set = set(installed)
+    run_hook_check(project, expected_hosts=installed_set, exact_hosts=True)
+
+    stale_host = "gemini"
+    stale_target = rendered_command(project, stale_host, "speckit.delivery.sync")
+    stale_original = stale_target.read_bytes()
+    stale_relative = stale_target.relative_to(project).as_posix()
+    stale_target.write_bytes(stale_command_bytes(stale_target))
+    try:
+        payload = run_hook_check(project, expected_status="blocked")
+        expect_hook_finding(
+            payload,
+            integration=stale_host,
+            path=stale_relative,
+            reason_contains="differs",
+        )
+    finally:
+        stale_target.write_bytes(stale_original)
+
+    missing_host = "claude"
+    missing_target = rendered_command(project, missing_host, "speckit.delivery.sync")
+    missing_original = missing_target.read_bytes()
+    missing_relative = missing_target.relative_to(project).as_posix()
+    missing_target.unlink()
+    try:
+        payload = run_hook_check(project, expected_status="blocked")
+        expect_hook_finding(
+            payload,
+            integration=missing_host,
+            path=missing_relative,
+            reason_contains="missing",
+        )
+    finally:
+        missing_target.write_bytes(missing_original)
+
+    registry = project / ".specify/extensions.yml"
+    registry_original = registry.read_bytes()
+    set_registered_hook_enabled(
+        project, extension="delivery", event="after_tasks", enabled=False
+    )
+    try:
+        payload = run_hook_check(project, expected_status="blocked")
+        for host in installed:
+            expect_hook_finding(
+                payload,
+                integration=host,
+                event="after_tasks",
+                path=".specify/extensions.yml",
+                reason_contains="disabled",
+            )
+    finally:
+        registry.write_bytes(registry_original)
+    run_hook_check(project, expected_hosts=installed_set, exact_hosts=True)
+    print(
+        "Multi-host critical Hook checker blocked stale/missing targets and disabled registry entries.",
+        flush=True,
+    )
 
 
 def check_controlled_alias_upgrade(
@@ -1046,11 +1722,23 @@ def check_minimal_install(specify: str) -> None:
             "--ignore-agent-tools", "--non-interactive",
         ]
         run(initialize, project)
-        for extension in ("delivery", "decision", "ralph"):
+        for extension in ("ralph", "delivery", "decision"):
             run(
                 [specify, "extension", "add", str(ROOT / "extensions" / extension), "--dev"],
                 project,
             )
+            if extension == "ralph":
+                standalone = " ".join(read_prompt(
+                    rendered_command(project, "opencode", "speckit.ralph.run")
+                ).split())
+                for marker in (
+                    "Standalone Ralph verifies the same bound scope",
+                    "Standalone Ralph returns its native check results",
+                ):
+                    if marker not in standalone:
+                        raise RuntimeError(f"Ralph lost its standalone behavior: {marker}")
+                if (project / ".specify/extensions/delivery").exists():
+                    raise RuntimeError("Ralph installed Delivery as a dependency")
 
         registry = json.loads(
             (project / ".specify/extensions/.registry").read_text(encoding="utf-8")
@@ -1118,7 +1806,6 @@ def check_minimal_install(specify: str) -> None:
         for name, marker in (
             ("speckit.decision.context", "DECISION_CONTEXT: inline"),
             ("speckit.decision.suggest", "ADR_SUGGESTION:"),
-            ("speckit.delivery.tasks-check", "TASK_COVERAGE:"),
         ):
             command = rendered_command(project, "opencode", name)
             if not command.is_file() or marker not in read_prompt(command):
@@ -1156,6 +1843,7 @@ def check_minimal_install(specify: str) -> None:
             raise RuntimeError("Minimal rendered Ralph prompt lost its native task contract")
         check_router_entry(project, "opencode")
         check_hooks(project, "opencode", require_bug_fix=False)
+        check_checkpoint_prompts(project, "opencode")
         for relative in ("extension.yml", "commands/speckit.decision.context.md",
                          "commands/speckit.decision.suggest.md"):
             installed = (
@@ -1190,9 +1878,17 @@ def check_minimal_install(specify: str) -> None:
             raise RuntimeError(
                 "Minimal Decision reinstall overwrote its project configuration"
             )
+        payload = run_hook_check(project)
+        if "opencode" not in {row["integration"] for row in payload["hosts"]}:
+            raise RuntimeError("Minimal Hook checker omitted opencode")
+        run([specify, "extension", "remove", "decision", "--force"], project)
+        payload = run_hook_check(project)
+        if "opencode" not in {row["integration"] for row in payload["hosts"]}:
+            raise RuntimeError("Minimal Hook checker omitted opencode after Decision removal")
         print(
-            "Minimal Decision and Delivery hooks, reinstall, upstream Plan/Tasks hook "
-            "dispatch, and configuration preservation verified.",
+            "Minimal Decision and Delivery hook registration, upstream dispatch instructions, "
+            "shared checkpoint prompts, configuration preservation, optional absent Bug and "
+            "missing optional Decision wiring verified.",
             flush=True,
         )
 
@@ -1469,6 +2165,8 @@ def main() -> int:
             raise RuntimeError("Bundle installation record is missing the expected id/version")
         check_delivery_install(project, dist, version, args.integration)
         if args.integration == "opencode":
+            check_hook_check_negatives(project, args.integration)
+        if args.integration == "opencode":
             check_project_stage_hooks(project, args.specify, args.integration)
         governance = run(
             [sys.executable, ".specify/extensions/delivery/scripts/governance_template.py", "list"],
@@ -1514,12 +2212,13 @@ def main() -> int:
         config_path = project / ".specify/extensions/delivery/delivery-config.yml"
         ralph_config = project / ".specify/extensions/ralph/ralph-config.yml"
         delivery_config_text = config_path.read_text(encoding="utf-8")
-        route_block = re.search(r"(?m)^skill_routes:\n((?: [^\n]+\n)+)", delivery_config_text)
-        if route_block is None or "provider: skill" in route_block[1]:
-            raise RuntimeError("Fresh project must use builtin Skill routes")
-        for purpose in ("implement", "test", "simplify", "observe"):
-            if f"  {purpose}:\n    provider: builtin\n" not in route_block[1]:
-                raise RuntimeError(f"Fresh project lost the builtin {purpose} route")
+        for legacy_key in ("method_adapters", "skill_routes", "docs_sync"):
+            if re.search(rf"(?m)^{legacy_key}:", delivery_config_text):
+                raise RuntimeError(
+                    f"Fresh project delivery config still contains legacy {legacy_key} settings"
+                )
+        if (project / ".specify/skill-config.yml").exists():
+            raise RuntimeError("Fresh project must not create .specify/skill-config.yml automatically")
         for path in (config_path, ralph_config):
             config = path.read_text(encoding="utf-8")
             if not re.search(r"^artifact_policy: ephemeral$", config, re.MULTILINE):
@@ -1590,10 +2289,12 @@ def main() -> int:
             original_config,
             config_path,
         )
+        if args.integration == "opencode":
+            check_multi_host_refresh(project, args.specify)
         check_hooks(project, args.integration, require_bug_fix=True)
-        if decision_config.read_bytes() != preserved_decision_config:
+        if decision_config.read_bytes() != preserved_decision_config or config_path.read_bytes() != original_config:
             raise RuntimeError(
-                "Bundle update lost Decision hook registration or project configuration"
+                "Bundle update or host refresh lost Decision hooks or project configuration"
             )
         if (
             ralph_config.read_bytes() != original_ralph_config

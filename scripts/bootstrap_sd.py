@@ -26,7 +26,7 @@ import tempfile
 import tomllib
 from typing import Any
 
-DEFAULT_VERSION = "0.14.0"
+DEFAULT_VERSION = "0.14.1"
 MIN_SPECIFY = (1, 2, 3)
 REPOSITORY = "YanZhiwei/speckit-delivery"
 INTEGRATIONS = (
@@ -323,17 +323,29 @@ def ensure_specify(
     return specify, env
 
 
-def read_integration(root: Path) -> tuple[str | None, str | None]:
+def read_integration(root: Path) -> tuple[str | None, list[str]]:
     path = root / ".specify" / "integration.json"
-    if not path.is_file():
-        return None, None
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return None, None
-    integration = data.get("integration") or data.get("default_integration")
-    script = (data.get("integration_settings") or {}).get(integration, {}).get("script")
-    return integration, script
+    except FileNotFoundError:
+        return None, []
+    except (OSError, ValueError) as exc:
+        raise SystemExit(f"Stopped: cannot read {path}: {exc}") from exc
+    if not isinstance(data, dict):
+        raise SystemExit(f"Stopped: expected a JSON object in {path}.")
+
+    installed = data.get("installed_integrations", [])
+    default = data.get("default_integration") or data.get("integration")
+    if not isinstance(installed, list) or any(
+        not isinstance(key, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", key)
+        for key in [*installed, *([default] if default is not None else [])]
+    ):
+        raise SystemExit(f"Stopped: invalid integration keys in {path}.")
+    if default is None and installed:
+        default = installed[0]
+    if default is not None:
+        installed = list(dict.fromkeys([default, *installed]))
+    return default, installed
 
 
 def choose_integration(value: str | None, *, yes: bool = False) -> str:
@@ -359,16 +371,15 @@ def ensure_project(
     root: Path,
     env: dict[str, str],
     specify: str,
-) -> tuple[str, str]:
-    existing_integration, existing_script = read_integration(root)
-    script = args.script or existing_script or ("ps" if os.name == "nt" else "sh")
+) -> tuple[str, list[str]]:
+    existing_integration, installed = read_integration(root)
     if existing_integration is not None:
-        if args.integration and args.integration != existing_integration:
+        if args.integration and args.integration not in installed:
             raise SystemExit(
-                f"Stopped: this project is initialized for {existing_integration!r}, "
-                f"not {args.integration!r}."
+                f"Stopped: integration {args.integration!r} is not installed. "
+                f"Installed integrations: {', '.join(installed)}."
             )
-        return existing_integration, script
+        return existing_integration, installed
     if (root / ".specify").exists():
         raise SystemExit(
             "Stopped: .specify exists but .specify/integration.json is missing. "
@@ -383,6 +394,7 @@ def ensure_project(
             "Review the existing files and rerun with --init-existing to merge Spec Kit into it."
         )
     integration = args.integration or choose_integration(None, yes=args.yes)
+    script = args.script or ("ps" if os.name == "nt" else "sh")
     command = [
         specify,
         "init",
@@ -399,7 +411,7 @@ def ensure_project(
     if not ask(command, "Initialize this directory as a Spec Kit project?", yes=args.yes, dry_run=args.dry_run):
         raise SystemExit("Stopped: project initialization was declined.")
     run(command, root=root, env=env, dry_run=args.dry_run)
-    return integration, script
+    return integration, [integration]
 
 
 def catalog_present(path: Path, url: str) -> bool:
@@ -542,6 +554,98 @@ def verify_bundle(specify: str, root: Path, env: dict[str, str], version: str) -
             f"version is {installed or 'missing'}. Spec Kit initialization alone "
             "does not install SD. Inspect specify bundle list --json before retrying."
         )
+
+
+def command_body(path: Path) -> str:
+    text = path.read_text(encoding="utf-8")
+    if path.suffix == ".toml":
+        text = tomllib.loads(text).get("prompt")
+        if not isinstance(text, str):
+            raise ValueError("missing TOML prompt")
+    if text.startswith("---\n"):
+        text = text.partition("\n---\n")[2]
+    return " ".join(text.replace("{{args}}", "$ARGUMENTS").split())
+
+
+def verify_integration_entries(root: Path, integration: str, expected: dict[str, str]) -> None:
+    root = root.resolve()
+    # The native Plan path records the actual layout, including custom command directories.
+    manifest = root / ".specify" / "integrations" / f"{integration}.manifest.json"
+    try:
+        data = json.loads(manifest.read_text(encoding="utf-8"))
+        files = data.get("files") if isinstance(data, dict) else None
+        if not isinstance(files, dict):
+            raise ValueError("missing files map")
+        layouts = []
+        for name in files:
+            path = root / name
+            if not path.resolve().is_relative_to(root):
+                continue
+            if path.name == "SKILL.md" and path.parent.name == "speckit-plan":
+                layouts.append((path.parent.parent, "-", "/SKILL.md"))
+            elif match := re.fullmatch(r"speckit([.-])plan(\..+)", path.name):
+                layouts.append((path.parent, *match.groups()))
+        if not layouts:
+            raise ValueError("no native Plan layout found")
+    except (OSError, ValueError) as exc:
+        raise SystemExit(f"Stopped: cannot verify {integration} entries from {manifest}: {exc}") from exc
+
+    for directory, separator, suffix in layouts:
+        for name, body in expected.items():
+            path = directory / (name.replace(".", separator) + suffix)
+            try:
+                if not path.resolve().is_relative_to(root) or body not in command_body(path):
+                    raise ValueError("entry differs from the installed Delivery prompt")
+            except (OSError, ValueError) as exc:
+                raise SystemExit(f"Stopped: cannot verify {integration} entry {path}: {exc}") from exc
+
+
+def refresh_integrations(
+    specify: str, root: Path, env: dict[str, str], default: str, installed: list[str],
+) -> None:
+    try:
+        for integration in installed:
+            if integration != default:
+                run([specify, "integration", "use", integration], root=root, env=env, dry_run=False)
+    finally:
+        restore = [specify, "integration", "use", default]
+        try:
+            run(restore, root=root, env=env, dry_run=False)
+        except (OSError, subprocess.CalledProcessError) as exc:
+            raise SystemExit(
+                f"Stopped: could not restore default integration {default!r}. "
+                f"Resolve the reported error and run: {' '.join(restore)}"
+            ) from exc
+
+    actual_default, actual_installed = read_integration(root)
+    if actual_default != default or set(actual_installed) != set(installed):
+        raise SystemExit(f"Stopped: expected integrations {', '.join(installed)} with default {default!r}.")
+
+    commands = root / ".specify" / "extensions" / "delivery" / "commands"
+    expected = {}
+    for name in ("route", "init", "sync", "skill"):
+        command = f"speckit.delivery.{name}"
+        source = commands / f"{command}.md"
+        body = command_body(source)
+        if not body:
+            raise SystemExit(f"Stopped: installed Delivery prompt is empty: {source}.")
+        expected[command] = body
+
+    for integration in installed:
+        verify_integration_entries(root, integration, expected)
+        print(f"Verified SD entries for {integration}.")
+    print(f"Default integration restored: {default}.")
+
+
+def check_installed_hooks(uv: str, root: Path, env: dict[str, str]) -> None:
+    relative = Path(".specify/extensions/delivery/scripts/hook_check.py")
+    checker = (root / relative).resolve()
+    if not checker.is_relative_to(root):
+        raise SystemExit(f"Stopped: {relative} resolves outside the target project.")
+    if not checker.is_file():
+        print("SD Hook wiring: unverified. The installed Delivery does not ship a Hook checker.")
+        return
+    run([uv, "run", "--quiet", "--no-project", "--script", str(checker)], root=root, env=env, dry_run=False)
 
 
 def check_specify_python(
@@ -727,18 +831,30 @@ def main(argv: list[str] | None = None) -> int:
             raise SystemExit("version must be semantic X.Y.Z")
         uv, env = ensure_uv(args, root, env)
         specify, env = ensure_specify(args, root, env, uv)
-        integration, _ = ensure_project(args, root, env, specify)
+        integration, installed = ensure_project(args, root, env, specify)
         print(
             f"Spec Kit project ready ({integration}). "
             "SD requires the speckit-delivery Bundle; checking catalogs and installation.",
             flush=True,
         )
+        if len(installed) > 1:
+            refresh_order = [key for key in installed if key != integration] + [integration]
+            refresh_commands = "\n".join(f"  {specify} integration use {key}" for key in refresh_order)
+            if not confirm(
+                f"Refresh SD entries after Bundle setup and restore {integration!r} as the default?",
+                refresh_commands, yes=args.yes, dry_run=args.dry_run,
+            ):
+                print("Stopped before changing catalogs or Bundle installation.")
+                return 0
         if not ensure_catalogs(args, root, env, specify, version):
             return 0
         if not install_bundle(args, root, env, specify, integration, version):
             return 0
         if not args.dry_run:
             verify_bundle(specify, root, env, version)
+            if len(installed) > 1:
+                refresh_integrations(specify, root, env, integration, installed)
+            check_installed_hooks(uv, root, env)
     except subprocess.CalledProcessError as exc:
         print(f"Command failed with exit code {exc.returncode}: {' '.join(exc.cmd)}", file=sys.stderr)
         return exc.returncode or 1

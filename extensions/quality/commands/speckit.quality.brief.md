@@ -12,17 +12,15 @@ $ARGUMENTS
 
 ## Diagnosis methods
 
-When an explicitly identified Bugfix or bounded task needs a diagnosis/testing
-method, `method_adapters.diagnose` in Delivery configuration selects it. Builtin
-(or no configuration) uses the worker's normal method with no extra helper/model
-round. For an explicit external method, the coordinator and the same worker read
-the installed `.specify/extensions/delivery/templates/method-adapter.md`; the coordinator validates
-its local resources and gives the worker `speckit.delivery.method phase=diagnose`
-plus the actual lane/run/assessment-or-task scope. The helper returns evidence-bound analysis
-only, including proposed regression design. The worker remains the sole owner of
-any approved probe/test execution and its report. Diagnose does not replace
-official Bug Assess/Fix/Test, authorize a repair, add a queue, or close a task;
-missing helper support follows only its explicit fallback/block policy.
+When identified defect work or a bounded task needs an external diagnosis
+method, select the `mode: method`, `phase: diagnose` profile in
+`.specify/skill-config.yml` for the actual work paths. Use
+`speckit.delivery.skill mode=method phase=diagnose` in the existing worker's
+context, with the native assessment or task scope. The installed
+`.specify/extensions/delivery/templates/method-adapter.md` defines verification,
+fallback, and evidence-bound analysis. Without an applicable profile, the
+worker uses its native method. The worker or native Bug owner handles any
+approved probe, test execution, report, or repair.
 
 ## Brief
 

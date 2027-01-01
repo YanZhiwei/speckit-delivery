@@ -17,15 +17,17 @@ extension commands through the active host.
 
 | Command | Purpose |
 | --- | --- |
-| `speckit.delivery.route` (`sd`) | Find the next native command or request an explicit compatibility operation. |
+| `speckit.delivery.route` (`sd`) | Find the next native command read-only, invoke one verified native stage entry, or request an explicit compatibility operation. |
 | `speckit.delivery.init` | Set up missing project rules, Constitution, Harness, native project checks, and shared Git rules from verified project facts; optional extension settings only when adopted. |
 | `speckit.delivery.sync` | Reconcile existing governance, host entries, native checks, and adopted optional extension settings. |
 | `speckit.delivery.audit` | Measure CI and workflow bottlenecks without changing the project. |
 | `speckit.delivery.pr-preflight` | Check the outgoing candidate against Accepted ADRs, check ADR record changes, and report unresolved proposals for the PR/MR template. |
 | `speckit.delivery.pr-status` | Read the head, checks, review threads, merge status and blockers for an explicit GitHub PR. |
-| `speckit.delivery.method` | Apply an explicitly configured design, diagnosis, or review method inside its owning phase. |
-| `speckit.delivery.skill` | Run a pinned external Skill within a named implementation or verification scope. |
-| `speckit.delivery.tasks-check` | Read-only check for explicit critical acceptance, contract, or ADR gaps in native Plan, Spec, and Tasks. |
+| `speckit.delivery.skill` | Configured delivery Skills: explicit `mode=handoff` offers or returns at a delivery node, `mode=method` applies read-only analysis in an owning phase, and `mode=delegate` runs an explicitly authorized purpose. |
+| `speckit.delivery.clarify-check` | Read-only Specify/Clarify handoff that reports `CLARIFY_CHECK` and stops before Plan, Tasks, or implementation. |
+| `speckit.delivery.tasks-check` | Read-only check for explicit critical acceptance, contract, or ADR gaps in native Plan, Spec, and Tasks; reports `TASK_COVERAGE` with `unverified` and `blocked` together and prepares the explicit Implement or Ralph choice. |
+| `speckit.delivery.implement-check` | Read-only pre-implementation check of the actual same-scope user choice, current task coverage, and prerequisites before any edit. |
+| `speckit.delivery.review-ready` | Shared post-implementation closeout: optional authorized Docs Sync, affected checks on the final candidate, configured `ready-for-review` Skill offer, then `REVIEW_READY` and `DOCS_SYNC_CHECKPOINT`. |
 
 ## Delivery Route compatibility
 
@@ -35,9 +37,33 @@ spelling](../../README.en.md#compatibility-and-limits).
 
 The compatibility entry retains the explicit `help`, `init`, `sync`, `sync adr`,
 `audit`, `status`, `resume`, `pr-preflight`, and `pr` operations. Use `help` to find
-available commands. For a free-form `<request>`, the entry points to the applicable native
-command or project guidance and stops before running any command or writing
-project files.
+available commands. For a free-form `<request>`, the entry remains read-only
+command discovery: it points to the applicable native command or project
+guidance and stops before running any command or writing project files.
+
+The explicit stage-entry forms follow the
+[single-stage routing contract](templates/native-stage-routing.md):
+
+- `start <request>` invokes only native Specify for an unambiguous new Feature or
+  official Bug Assess for an unambiguous defect, then stops. It never starts a
+  light edit automatically.
+- `continue feature=<dir>` or `continue assessment=<path>` discovers that exact
+  bound Feature or Bug assessment read-only. An optional
+  `stage=clarify|plan|tasks|implement|ralph` (Feature) or `stage=fix|test` (Bug)
+  executes that one native entry only after verifying scope, the earliest
+  applicable stage, and prerequisites. A wrong stage or missing input stops
+  side-effect-free with no automatic fall-through or stage skipping.
+- Choosing `stage=implement` or `stage=ralph` is the user's explicit
+  implementation choice, not commit authorization. Ralph still needs separate
+  explicit local-commit authorization, either already granted or supplied as
+  the exact `allow-local-commits=true` argument for that scoped Ralph command.
+- `resume <run>` remains native Workflow recovery and is distinct from Feature or
+  Bug `continue`.
+
+Direct native commands, upstream templates, and scripts remain supported and
+unchanged; existing checkpoints and approvals still hold. Stage entry adds no
+workflow, run, file, or configuration schema, and `/sd` aliases remain as
+installed.
 
 ## Native delivery
 
@@ -61,17 +87,75 @@ extensions are available when the project needs them.
 Harness, ADR and verification context into the official artifacts. New prose
 follows the [language contract](templates/language.md).
 
-## Native task check
+[Delivery stage handoffs](templates/delivery-checkpoints.md) keep native stages
+explicit. Installing Delivery registers read-only `after_specify` and
+`after_clarify` checks (`speckit.delivery.clarify-check`), read-only
+`after_tasks` coverage and implementation-choice handoff
+(`speckit.delivery.tasks-check`), read-only `before_implement` entry
+verification (`speckit.delivery.implement-check`), and the `after_implement`
+shared closeout (`speckit.delivery.review-ready`). They do not add a workflow
+runtime, sandbox, or Git publication. An edit requires an actual same-scope
+user choice plus current coverage and prerequisites; completing a stage never
+authorizes the next. The closeout runs optional adopted Docs Sync only when
+already authorized, checks the final candidate, offers a configured
+`ready-for-review` Skill for exact matching paths, and closes with
+`REVIEW_READY: ready|blocked` and `DOCS_SYNC_CHECKPOINT: complete|not-applicable|blocked`.
+Ralph uses the same `implement-check` and `review-ready` when Delivery is
+available and remains standalone otherwise.
 
-Installing Delivery registers `speckit.delivery.tasks-check` as an automatic
-read-only `after_tasks` hook. After native Tasks generates `tasks.md`, it
+## Native lifecycle checks
+
+Installing Delivery registers the automatic read-only lifecycle hooks above.
+`after_specify` and `after_clarify` report `CLARIFY_CHECK` and stop before Plan
+or Tasks until the specification has no material ambiguity. `after_tasks`
 inspects the actual native Plan, Spec, and Tasks for explicit critical
-acceptance, contract, or ADR gaps and returns targeted findings inline. It does
-not rerun Core Analyze, write project files or state, grant approvals, or add a
-separate review, wrapper, or artifact. Set `enabled: false` on the Delivery
-entry under `hooks.after_tasks` in the project's `.specify/extensions.yml` to
-disable it for that installation; a command that omits native hook dispatch
-also skips it.
+acceptance, contract, or ADR gaps; `gaps` or `unverified` coverage is reported
+with `blocked`, and clear coverage prepares the explicit `speckit.implement` or
+eligible `speckit.ralph.run` choice. Before any source edit, `before_implement`
+re-verifies that actual choice for the same scope together with current coverage
+and prerequisites. `after_implement` runs the shared closeout: scope-specific
+Docs Sync only when a project adopted and already authorized it (a missing
+required adopted input blocks ready; absent or unadopted stays
+`not-applicable` and is not dispatched or installed), affected checks on the
+final candidate, then the configured `ready-for-review` Skill offer. It
+finishes with `REVIEW_READY` and `DOCS_SYNC_CHECKPOINT`. These checks do not
+rerun Core Analyze, write project state, grant approvals, publish Git changes,
+or create a separate review, wrapper, or artifact. Set `enabled: false` on the
+matching Delivery entry under `hooks` in the project's
+`.specify/extensions.yml` to disable a hook for that installation; a command
+that omits native hook dispatch also skips it.
+
+## Critical hook self-check
+
+The packaged read-only `scripts/hook_check.py` verifies installed critical Hook
+wiring without running a model or changing files. Run it from the project root
+with `uv`, or with Python 3.11+ and PyYAML:
+
+```bash
+uv run --no-project --script .specify/extensions/delivery/scripts/hook_check.py --json
+python .specify/extensions/delivery/scripts/hook_check.py --json
+```
+
+`--root <path>` selects another project root; `--json` is optional. The checker
+compares rendered per-host known SD commands and critical hook handlers against
+installed source, verifies that the rendered upstream native caller declares
+the relevant Hook and dispatch, and checks the required hook registration,
+enabled and mandatory status, and executable condition in
+`.specify/extensions.yml`. It checks Delivery and, when installed and enabled,
+Decision; the official Bug hook is not applicable when Bug is disabled or
+absent. Unrelated or custom Git Hooks, CI, host adapters, and opt-in Skill hooks
+are unchanged and outside this check.
+
+The report uses `status: verified|blocked` and always `execution: unverified`:
+it proves wiring, not an actual model run. It requires no optional adoption and
+performs no automatic repair or edits. Bootstrap invokes the packaged checker
+after install, update, and multi-host refresh; a legacy pinned package that
+lacks the helper reports hook-check wiring as `unverified` while retaining its
+previous behavior. `speckit.delivery.sync mode=check target=harness` reads the
+same report and links findings without writing files. During Sync, use verified
+Python or `uv run --offline --no-project --script .specify/extensions/delivery/scripts/hook_check.py --json`
+so check time installs no tools or network content, and report an unavailable
+check separately.
 
 ## Project governance and Harness maintenance
 
@@ -125,42 +209,45 @@ Use a clean clone to verify restoration and the active host to verify execution.
 For projects that adopt host hooks, the [host Harness hook guide](harness/README.md)
 connects context recovery and pre-tool checks to the same project-owned evidence.
 
-## Project Skill hooks
+## Skill profiles and modes
 
-Use the [project Skill hook template](templates/stage-hooks/README.md) to assign
-one local Skill to a delivery node in `.specify/skill-config.yml`, optionally
-limited by path. Native Spec Kit hooks and SD Ralph can offer a handoff when the
-node's criteria are met. `speckit.delivery.handoff` offers the Skill and includes
-a return request. After invoking the Skill, return its result through the same
-command. The owning Spec Kit phase or project review incorporates applicable
-results into its existing artifacts.
+Use `speckit.delivery.skill` with an explicit mode. Projects configure adopted
+Skills in `.specify/skill-config.yml`. The [Skill profiles contract](templates/skill-profiles.md)
+owns the schema, matching, resolver, and resource verification.
 
-## Optional method adapters
+| Invocation | Selector | Contract | Without a matching profile |
+| --- | --- | --- | --- |
+| `mode=handoff node=<node>` or `return mode=handoff node=<node> work=<ref> [result=...]` | `node`: `architecture-design` or `ready-for-review` | Human-invoked Skill: SD offers a project-local `SKILL.md`, the user invokes it, and a return sends results to the existing owner | No offer |
+| `mode=method phase=<phase>` | `phase`: `design`, `diagnose`, or `review` | Read-only analysis inside the owning Plan, Bug, or Review context; returns analysis and provenance only | Native builtin |
+| `mode=delegate purpose=<purpose>` | `purpose`: `implement`, `test`, `simplify`, or `observe` | Explicitly authorized delegated execution by an existing owner; `implement` and `test` may edit allowed paths, `simplify` is read-only, and `observe` writes only its evidence result | Native builtin |
 
-`method_adapters` in `delivery-config.yml` configures external design, diagnosis,
-and review guidance. The default `builtin` uses the existing owner. A configured
-`skill` provider supplies a reviewed local entry point, immutable revision,
-resource paths and verified SHA-256 digests. The
-[method contract](templates/method-adapter.md) defines selection, provenance and
-fallback, with profiles for [design](templates/method-design.md),
-[diagnosis](templates/method-diagnose.md), and [review](templates/method-review.md).
-An adapter returns analysis to its owner within the same scope and artifacts.
+Copy the selected entries from the [handoff example](templates/stage-hooks/skill-config.example.yml)
+or [pinned delegate examples](skill-routes.opt-in.yml) when adopting these
+capabilities.
 
-## Direct mature Skill routes
+### Project Skill hooks
 
-`skill_routes` lets an existing owner explicitly invoke a selected external
-Skill. Follow the [direct execution contract](templates/skill-execution.md).
-Builtin remains the default. To opt in, copy only the desired entry from the
-[pinned examples](skill-routes.opt-in.yml). Bundled resources remain available
-for existing explicit bindings. Existing project configuration is preserved
-on upgrade.
+Use the [project Skill hook template](templates/stage-hooks/README.md) to
+configure the optional `before_plan` (`architecture-design`) hook. The
+`ready-for-review` profile remains supported: Delivery's shared `review-ready`
+closeout invokes it for configured projects and an exact matching final
+candidate, and Ralph uses the same closeout when Delivery is available. Handoff
+nodes can also be triggered explicitly with
+`speckit.delivery.skill mode=handoff node=<node>`.
+The user invokes the configured Skill in the active host; return its result
+with `speckit.delivery.skill return mode=handoff node=<node>
+work=<work-reference> [result=<local-report-path>]`. The owning Spec Kit phase
+or project review incorporates applicable results into existing artifacts.
 
-| Purpose | Scope |
-| --- | --- |
-| `implement` | Owner-authorized source, test and documentation changes. |
-| `test` | A named regression or acceptance check. |
-| `simplify` | Read-only suggestions for the selected simplification owner. |
-| `observe` | Explicit browser verification using the agreed scenario and evidence location. Capture screenshots only when requested. |
+### Method and delegation contracts
+
+A method profile follows the [method contract](templates/method-adapter.md) and
+returns read-only analysis for [design](templates/method-design.md),
+[diagnosis](templates/method-diagnose.md), or [review](templates/method-review.md)
+inside the same scope and artifacts. A delegate profile follows the
+[direct execution contract](templates/skill-execution.md) and is invoked only
+when the owning implementation or verification owner explicitly authorizes it;
+Core Implement starts no delegation automatically.
 
 ## Delivery record lifecycle
 

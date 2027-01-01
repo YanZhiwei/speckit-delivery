@@ -4,12 +4,21 @@ description: "Synchronize authoritative documentation sources, manifests, inboun
 
 # Documentation Sync
 
+```text
+$ARGUMENTS
+```
+
 README content is owned by the unified
 `.specify/extensions/docs-sync/templates/readme-contract.md` and
 `speckit.docs-sync.package-readme`: preserve introduction/background, user and
 developer paths, and adopted language pairs. Projection being disabled does not
 disable those independent README policies; do not launch a repository-wide
 README inventory or create another editorial contract from this node.
+
+This is the first part of the post-implementation Docs Sync checkpoint in
+`.specify/extensions/delivery/templates/delivery-checkpoints.md` when the
+project adopted Docs Sync; it runs before an explicitly requested Review or
+PR/MR publication, after the implementation and its applicable checks.
 
 Read documentation configuration. When disabled or absent, or when the caller
 explicitly passes `with_docs_sync=false`, report `not configured` and make no

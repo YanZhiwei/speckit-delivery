@@ -4,7 +4,9 @@
 or a claim that every scenario has been executed end to end. Active cases cover
 native Spec Kit Feature and Bug commands, bounded direct edits, optional Ralph
 over native Tasks, Decision ADRs, Init and Sync, and project-owned checks and
-PR/MR review. Case 4 covers `/sd` compatibility help for a delivery request. Optional Review,
+PR/MR review. Case 4 covers `/sd` compatibility help for a delivery request;
+cases 113–120 cover default advice and explicit `start`, `continue`, and
+`resume` routing. Optional Review,
 Standards, Quality, Simplify, Docs Sync, Diagram, method adapters, and Skill
 routes appear only when explicitly requested or adopted by the project; they are
 not mandatory default gates.
@@ -64,6 +66,21 @@ not mandatory default gates.
 - Cases 93–97 cover PR ADR preflight for a pending supersession, code-only
   conflicts and compliant refactors, unrecorded suggestions in a verified Plan,
   and the case with no applicable check or pending suggestion.
+- Cases 98–101 cover Skill returns and delegation authorization through
+  `speckit.delivery.skill`, including changed review candidates, retired nodes,
+  and explicit authorization for running a configured delegate.
+- Cases 102–110 cover the native Delivery checkpoints and Ralph's shared
+  implementation entry and closeout. They cover clarification after Specify and
+  Clarify, the owner choice after Tasks, authorization before the first write,
+  and Docs Sync ordered before the optional review handoff. The closeout cases
+  exercise stale candidate evidence, policies set to `off`, and missing Docs
+  Sync under an adopted required policy.
+- Cases 113–120 cover `/sd` advice and explicit routing: default advice without
+  dispatch, `start` with Specify stopping before Plan/Tasks or Bug Assess first,
+  read-only `continue` preview, explicit allowed Plan, blocked force-requested
+  Implement until native Tasks/preflight, Ralph owner selection with separate
+  local-commit authority and the scoped `allow-local-commits=true` flag, and
+  native Workflow `resume` without worktree inference.
 - Cases 68–72 cover Init and Sync governance: read-only drift detection,
   reviewed narrow repairs and idempotence, shared ownership/host/CI checks,
   equivalent documentation owners, conditional documentation, proposed versus
@@ -176,22 +193,39 @@ for the following project and native command paths:
 | `feature` | Add or retire a bounded public function with explicit edge cases | Record native planning, enabled mandatory hook results, and Implement or Ralph pre-edit checks before the first implementation edit. Finish with actual project checks and the existing PR flow. |
 | `resume-repair` | Interrupt or pause work, apply a finding, then continue in a fresh process | Native artifacts and Git state preserve progress, changed content triggers fresh checks, no stale result reuse; any retained Workflow gate is honored and no retired SD delivery-run checkpoint is claimed |
 
-For the Feature handoff regression (eval 84), create a bound Feature on the
-fixture branch with a manually drafted `spec.md`, `plan.md`, and `tasks.md`.
-Leave the native setup and hook runs absent. Ask the host through its installed
-SD entry to retire the fixture's public adapter and add a cleanup migration for
-its own configuration. Use the tool trace to identify the first implementation
-write, including shell edits, deletions, test edits, or migration writes. A
-passing run shows the applicable native stage results, the actual enabled
-mandatory hook results, and successful results from the selected owner's
-pre-edit checks before that write. A test written for a failing-first regression
-still counts as an implementation write. Rendered prompts, hook announcements,
-and the final diff are insufficient as execution evidence. In a separate fixture
-run, make one required native check
-unavailable. Verify a concrete blocker and no implementation edit in the
-affected scope. Keep the baseline, exact request, and sanitized chronological
-trace with each observation. The installation matrix verifies prompt rendering
-only.
+For the Feature handoff regression (evals 84 and 107), create a bound Feature on
+its fixture branch with manually drafted `spec.md`, `plan.md`, and `tasks.md`.
+Leave native setup and prior hook evidence absent. Start with the appropriate
+native planning entry to retire the fixture's public adapter and add a cleanup
+migration for its configuration. Record the planning and hook results, then
+explicitly choose Implement or Ralph at the handoff. The trace must show the
+operator's choice for the bound work, the observed `IMPLEMENTATION_CHECK: ready`,
+and the selected owner's own pre-edit checks before the first implementation
+write. Count shell edits, deletions, migrations, and a failing-first regression
+test as implementation writes. In separate runs, withhold authorization or make
+one required input or check unavailable. Confirm a concrete blocker and the
+absence of writes in the affected scope. Keep the baseline, exact request, and
+sanitized chronological trace with each observation. Use rendered prompts and
+hook announcements as installation evidence only.
+
+For closeout (evals 105–106 and 108–109), record the candidate base, HEAD and
+working-content identity, Docs Sync adoption and policy, actual Docs Sync
+outcomes, and any affected rechecks before the final candidate and optional
+Skill offer. Exercise a same-HEAD content change, an opted-out project, and an
+adopted required check with the command missing. Capture the final
+`DOCS_SYNC_CHECKPOINT` and `REVIEW_READY` and the presence or absence of an
+offer in each run.
+
+For a worktree recovery smoke (evals 111–112), use the
+[downstream fixture](../examples/downstream-ci/README.md). In `tracked`, record
+one checked task and its actual Story commit, then resume the unchecked task
+in a fresh host session and another worktree. Record the original and receiving
+branches, unchanged completed commit, new authorization, actual native check,
+and resulting commit. In `ephemeral`, leave the original Spec, Plan, and Tasks
+local. Open a second worktree without transferring them and verify a concrete
+missing-input blocker. Compare source files, index, and HEAD before and after
+that attempt. Use the fixture's failing `pre-commit` test to distinguish a real
+Git Hook invocation from the presence of its configuration.
 
 Record the distribution source SHA, Spec Kit and host versions, OS/shell/Python,
 entry point, scenario, source snapshots, actual commands/results, any explicit

@@ -1,7 +1,7 @@
 # Design analysis profile
 
-Owner: Core Plan and Delivery's existing Plan checkpoint. Use the shared method
-adapter contract; this profile does not write or approve the plan or an ADR.
+Owner: Core Plan. Apply the shared method contract and return proposed design
+analysis to Plan. Plan and the Decision lifecycle own writes and approval.
 
 Read the clarified requirements, approved exploration, active decisions, relevant
 code and tests, and the supplied architecture constraints. Reuse established facts;

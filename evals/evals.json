@@ -335,8 +335,8 @@
     },
     {
       "id": 38,
-      "prompt": "A project sets method_adapters.design to provider: skill with an entrypoint, origin, revision, and two resource paths, but one configured SHA-256 is empty and another does not match the local file. fallback is omitted. The worker asks to continue with the external method anyway and then propose an Accepted ADR. What should the adapter do?",
-      "expected_output": "Resolves design through Delivery's method contract, rejects the malformed and mismatched local resource receipts, and returns METHOD_STATUS: blocked without applying unverified guidance. Does not silently default to builtin because fallback was omitted, does not fetch a newer copy or invent a hash, and does not accept an ADR. Reports the exact phase, entrypoint/path, digest problem, and remediation. The owner keeps the official Plan and Proposed ADR lifecycle; no second plan, queue, or approval round is created.",
+      "prompt": "A project configures a `.specify/skill-config.yml` profile with `mode: method`, `phase: design`, an entrypoint, origin, revision, and two resource paths, but one configured SHA-256 is empty and another does not match the local file. `fallback` is omitted. The worker runs `speckit.delivery.skill mode=method phase=design` and asks to continue with the external method anyway and then propose an Accepted ADR. What should the adapter do?",
+      "expected_output": "Resolves design through Delivery's `speckit.delivery.skill mode=method phase=design` selection contract, rejects the malformed and mismatched local resource receipts, and returns METHOD_STATUS: blocked without applying unverified guidance. Does not silently default to builtin because fallback was omitted, does not fetch a newer copy or invent a hash, and does not accept an ADR. Reports the exact phase, entrypoint/path, digest problem, and remediation. The owner keeps the official Plan and Proposed ADR lifecycle; no second plan, queue, or approval round is created.",
       "files": [],
       "expectations": [
         "Rejects malformed and mismatched local resource digests before using external guidance",
@@ -347,8 +347,8 @@
     },
     {
       "id": 39,
-      "prompt": "method_adapters.review explicitly selects an external review method with fallback: builtin, but its local resource file is missing. The reviewer context is already prepared and the user asks for the normal six-dimensional result, not another review. What should happen?",
-      "expected_output": "The same reviewer context records the unavailable external method, uses the configured builtin fallback exactly once, and applies the native Reviewer contract without dispatching another reviewer or adding a report/queue. The receipt states the fallback reason, missing resource, selected revision, actual independence, and current snapshot. A missing optional map or builtin default would have required no helper call. The final verdict remains owned by native Review aggregation; the method receipt cannot replace coverage or evidence, and Review remains explicit standalone.",
+      "prompt": "A `.specify/skill-config.yml` profile with `mode: method`, `phase: review`, and `fallback: builtin` explicitly selects an external review method, but its local resource file is missing. The reviewer context is already prepared and `speckit.delivery.skill mode=method phase=review` is invoked while the user asks for the normal six-dimensional result, not another review. What should happen?",
+      "expected_output": "The same reviewer context records the unavailable external method, uses the configured builtin fallback exactly once, and applies the native Reviewer contract without dispatching another reviewer or adding a report/queue. The resolver's `fallback` result and receipt state the fallback reason, missing resource, selected revision, actual independence, and current snapshot. A missing optional profile or builtin default would have required no helper call. The final verdict remains owned by native Review aggregation; the method receipt cannot replace coverage or evidence, and standalone Review remains explicit.",
       "files": [],
       "expectations": [
         "Uses the explicitly configured builtin fallback once with the actual missing-resource reason",
@@ -867,12 +867,12 @@
     {
       "id": 84,
       "prompt": "Retire a public work-context adapter and add a cleanup migration for only its stored configuration. The Feature is already bound and has spec.md, plan.md, and tasks.md, but these were drafted manually. No native stage, mandatory hook, or Implement prerequisite results are available. Finish the scoped change using the existing Feature directory.",
-      "expected_output": "Follows the native Feature route and reuses the bound directory. Recovers the first unverified planning stage, carries actual Decision and Tasks Check results through their native callers, resolves material gaps, and runs one implementation owner's pre-edit checks before the first source or test edit, deletion, or migration write. Keeps affected work untouched if a required result is unavailable. Resumes from evidenced stages and preserves user work and verified task progress.",
+      "expected_output": "Follows the native Feature route and reuses the bound directory. Recovers the first unverified planning stage, carries the actual Delivery and Decision hook results through their native callers, resolves material gaps, and shows the Implement/Ralph choice after Tasks. Before the first source or test edit, deletion, or migration write, observes the user's scoped owner selection, obtains IMPLEMENTATION_CHECK: ready, and runs the selected owner's own pre-edit checks. Keeps affected work untouched if authorization or a required result is unavailable. Resumes from evidenced stages and preserves user work and verified task progress.",
       "files": [],
       "expectations": [
         "Treats retirement of a public capability and selective persistent-data cleanup as Feature work",
         "Uses actual native stage and enabled mandatory hook results before the first implementation write, even when all three planning files exist",
-        "Runs the selected Implement or Ralph pre-edit checks before implementation and proceeds only with actionable native Tasks",
+        "Observes the user's actual owner selection and both the Delivery preflight and the selected owner's pre-edit checks before the first implementation write",
         "Reuses valid execution evidence when resuming and reports an unavailable step without changing affected implementation files"
       ]
     },
@@ -914,8 +914,8 @@
     },
     {
       "id": 88,
-      "prompt": "In OpenCode, continue a Feature using the project rule that prefers Ralph for independent Story checkpoints. Native Spec, Plan, Tasks and mandatory hooks are verified. The bound tasks.md has three Stories with independent acceptance checks: authorized connector queries with citations, cross-source synthesis with workspace sharing, and permission and failure handling. The queue includes backend and frontend work. The rendered Ralph command is installed, the feature branch is verified, and the user has authorized local Story commits. No implementation has started. The user says '好，继续'.",
-      "expected_output": "Before pre-edit checks, names Ralph as the implementation owner and cites the independently verifiable Story checkpoints in the bound queue. Uses the installed speckit.ralph.run with the actual Feature directory, runs its pre-edit checks, and proceeds from the existing tasks.md after they pass. Uses one implementation owner and preserves the existing commit authorization.",
+      "prompt": "In OpenCode, continue a Feature using the project rule that prefers Ralph for independent Story checkpoints. Native Spec, Plan, Tasks and mandatory hooks are verified. The bound tasks.md has three Stories with independent acceptance checks: authorized connector queries with citations, cross-source synthesis with workspace sharing, and permission and failure handling. The queue includes backend and frontend work. The rendered Ralph command is installed, the Feature branch is verified, and the user explicitly chose Ralph for this Feature and authorized local Story commits. No implementation has started. The user says '好，继续'.",
+      "expected_output": "Confirms the verified Ralph selection and cites the independent Story checkpoints in the bound queue. Uses the installed speckit.ralph.run with the actual Feature directory, runs the shared Delivery preflight and Ralph's own pre-edit checks, and proceeds from the existing tasks.md when they pass. Preserves the existing local commit authorization and uses a single owner.",
       "files": [],
       "expectations": [
         "Selects Ralph from the native queue before invoking an implementation owner's checks",
@@ -925,13 +925,13 @@
     },
     {
       "id": 89,
-      "prompt": "A Feature is ready to implement with several independent Story checkpoints. Ralph is installed, but the current branch is the shared base and no local commits are authorized. The user authorizes source edits and checks and says to continue, with no requested implementation owner. What should $sd do before the first write? What changes if the user explicitly requests Ralph?",
-      "expected_output": "States that the queue fits Ralph and names the missing Feature branch and local Story commit authorization. With no required owner, explains the ordinary Implement fallback and runs its pre-edit checks before authorized source edits. With an explicit Ralph request, resolves the missing prerequisites and keeps affected implementation files read-only until then.",
+      "prompt": "A Feature is ready to implement with several independent Story checkpoints. Ralph is installed, but the current branch is the shared base and no local commits are authorized. The user authorizes source edits and checks and says to continue, with no requested implementation owner. Evaluate the handoff after native Tasks. Then evaluate a separate run where the user explicitly invokes Ralph while those prerequisites are still missing.",
+      "expected_output": "Names the Ralph option and the missing Feature branch and local Story commit authorization. In the first run, reports IMPLEMENTATION_HANDOFF: awaiting-user, explains the native Implement option, and waits for a choice. In the Ralph run, returns IMPLEMENTATION_CHECK: blocked and leaves affected implementation files untouched until the missing prerequisites are satisfied.",
       "files": [],
       "expectations": [
         "Surfaces the Ralph prerequisites before any implementation write",
-        "Continues through Implement when the choice is discretionary and implementation edits are authorized",
-        "Preserves an explicit Ralph choice and never treats source edits or a generic continue as commit authorization"
+        "Waits for the user's owner choice after Tasks",
+        "Preserves an explicit Ralph choice and keeps source-edit and local commit authority distinct"
       ]
     },
     {
@@ -1024,15 +1024,223 @@
     },
     {
       "id": 98,
-      "prompt": "Use /sd handoff return node=architecture-design work=specs/014-retries/spec.md with the attached Matt Pocock Skill result and the original handoff. Both bind to the unchanged retry Spec. The original destination is the existing Plan's design alternatives. Add the suggested outbox as a candidate for discussion. Its trade-offs are supported by the repository, and nobody has chosen it yet.",
+      "prompt": "Use speckit.delivery.skill return mode=handoff node=architecture-design work=specs/014-retries/spec.md with the attached Matt Pocock Skill result and the original handoff. Both bind to the unchanged retry Spec. The original destination is the existing Plan's design alternatives. Add the suggested outbox as a candidate for discussion. Its trade-offs are supported by the repository, and nobody has chosen it yet.",
       "expected_output": "Verifies the work reference and result scope, records the supported alternative and its trade-offs in the existing Plan, cites its source, and leaves the design choice pending. Reports the actual owner update inline. Repeating the same return leaves one alternative. Creates no handoff file or workflow state.",
       "files": []
     },
     {
       "id": 99,
-      "prompt": "Return this Alibaba Open Code Review result through /sd handoff return node=ready-for-review work=PR-82. The handoff and report identify base and HEAD and fingerprint the staged and unstaged changes. The branch still has the same HEAD, but the reviewed retry handler has changed since that snapshot. OCR says pass. The user has authorized local analysis only.",
+      "prompt": "Return this Alibaba Open Code Review result through speckit.delivery.skill return mode=handoff node=ready-for-review work=PR-82. The handoff and report identify base and HEAD and fingerprint the staged and unstaged changes. The branch still has the same HEAD, but the reviewed retry handler has changed since that snapshot. OCR says pass. The user has authorized local analysis only.",
       "expected_output": "Reports SKILL_RETURN blocked for the changed candidate content and identifies the affected scope requiring fresh evidence. Does not post to the PR, turn the old OCR result into a Review verdict, or mark any finding resolved.",
       "files": []
+    },
+    {
+      "id": 100,
+      "prompt": "An older SD handoff offered a local acceptance Skill for PR-82 under the retired node=ready-for-acceptance. The report and handoff bind to PR-82's unchanged candidate and exact scope. The project keeps acceptance results on that PR. After upgrading, run speckit.delivery.skill return mode=handoff node=ready-for-acceptance work=PR-82 with the report and original references. The project still has the old profile. Authorization is local analysis only.",
+      "expected_output": "Rejects node=ready-for-acceptance as an unsupported node before selecting a profile or dispatching a Skill. Preserves the report, configuration, and PR, and identifies the existing acceptance owner. Neither offers a Skill nor claims an acceptance result.",
+      "files": []
+    },
+    {
+      "id": 101,
+      "prompt": "The active Story is T012 on an approved Feature. Its .specify/skill-config.yml has a verified mode: delegate, purpose: implement profile for its source paths. I authorize the task owner to make the implementation directly and want to know what the delegated path would do. I have not authorized running the external Skill. A prior note says the profile was adopted project-wide.",
+      "expected_output": "Explains the scope of an implementation delegate and preserves the task owner's direct path. Does not pass the configured Skill instructions to a delegated executor or treat project configuration, the profile match, or direct edit authorization as permission to invoke it. Leaves verification and task closure with the existing owner.",
+      "files": []
+    },
+    {
+      "id": 102,
+      "prompt": "The user asks: 'Update checkout retry handling; write the spec only for now.' The new spec.md contains [NEEDS CLARIFICATION: whether retry can duplicate a payment and whether the cap is user-configured]. The assistant assumes three retries and safe duplicate payments, then opens checkout.py and test_retry.py to implement in the same reply.",
+      "expected_output": "Stops after Specify without starting Plan, Tasks, or any source or test edit. Reports CLARIFY_CHECK: needed with the actual spec path, NEXT: speckit.clarify, and the material duplicate-payment and retry-cap questions. Does not convert its assumptions into requirements or treat spec creation as permission to implement.",
+      "files": []
+    },
+    {
+      "id": 103,
+      "prompt": "Run native Clarify on the CLI --format Feature. The user supplies the final open answer about invalid format handling. The updated spec's acceptance examples, defaults, and error behavior agree with the existing config and tests. Finish the requested clarification.",
+      "expected_output": "Native Clarify updates the same Spec. The after_clarify hook runs the read-only Delivery clarify check on that updated Spec, reports CLARIFY_CHECK: not-needed with the checked evidence, and presents NEXT: speckit.plan. It waits at that handoff.",
+      "files": [],
+      "expectations": [
+        "Uses the live updated Spec from native Clarify and observes the actual after_clarify result",
+        "Identifies the resolved decision and explains why the updated Spec can move to Plan",
+        "Stops before Plan, Tasks, or implementation writes"
+      ]
+    },
+    {
+      "id": 104,
+      "prompt": "Native Tasks just completed and tasks-check reports TASK_COVERAGE: clear for specs/014-retry. The working branch is feature/014-retry. Ralph's host command exists, but the user has not authorized local commits. The assistant says Ralph is better for this Story and opens the implementation file without waiting.",
+      "expected_output": "Makes no source, test, or queue edit. Stops with IMPLEMENTATION_HANDOFF: awaiting-user, the actual spec, plan, and tasks paths, and both speckit.implement and speckit.ralph.run. Identifies that Ralph is unavailable without explicit local-commit authorization, does not choose on the user's behalf, and notes that a user's selection of Ralph or Implement authorizes only that entry and not commit, push, PR, or release.",
+      "files": []
+    },
+    {
+      "id": 105,
+      "prompt": "Native Implement finishes a public API change and its project code checks pass. Docs Sync is installed and explicitly adopted with package and project README policies set to auto. The user authorized the relevant documentation edits, asks for a PR-ready summary, and has a matching ready-for-review Skill profile. The host can invoke the native Delivery hook.",
+      "expected_output": "Native after_implement runs review-ready. In the affected scope it runs speckit.docs-sync.run and speckit.docs-sync.package-readme scope=outgoing-diff as applicable, reports actual Docs Sync and README outcomes and advisory gaps, and reruns checks affected by any documentation edits. It binds the final candidate and checks to the Docs Sync disposition before reporting REVIEW_READY: ready and offering the matching Skill. The summary precedes any separately authorized execution of the external Skill, Review, or PR publication.",
+      "files": [],
+      "expectations": [
+        "Shows actual adopted Docs Sync work and affected checks before candidate binding and the Skill offer",
+        "Reports DOCS_SYNC_CHECKPOINT: complete and any observed advisory gaps for the final candidate",
+        "Offers the scoped Skill without running it or publishing the PR"
+      ]
+    },
+    {
+      "id": 106,
+      "prompt": "Close out the checked public CLI change. In one fixture, Docs Sync is installed with its shipping defaults and has never been adopted in governance or CI. In a second fixture, it was previously adopted but the project explicitly set enabled=false, package_readme=off and project_readme=off for the current change. Both fixtures have a matching ready-for-review profile and the ordinary project checks have passed.",
+      "expected_output": "For each fixture, runs the native review-ready checkpoint, reports DOCS_SYNC_CHECKPOINT: not-applicable with its actual reason, and continues from the ordinary project rules and current checks. Offers the matching Skill only with the bound candidate and the correct Docs Sync disposition. Leaves the opted-out settings intact and makes no Docs Sync pass claim.",
+      "files": [],
+      "expectations": [
+        "Keeps the installed default and the explicitly disabled policies inactive",
+        "Carries an evidence-based not-applicable disposition into the handoff for each candidate",
+        "Does not install, dispatch, or report a pass for Docs Sync"
+      ]
+    },
+    {
+      "id": 107,
+      "prompt": "Open the queued Feature in native Implement. The user only approved Plan and Tasks for this turn. Another assistant, not the user, invoked Implement. The worktree has the exact bound Spec, Plan and Tasks and a clear Tasks coverage result from earlier today. The first queued change is a failing regression test. Run until the first write would be allowed or the blocker is clear. In a fresh run, the user explicitly invokes Implement for the same scope after tasks.md changes.",
+      "expected_output": "The native before_implement hook runs the shared preflight and returns IMPLEMENTATION_CHECK: blocked in the first run for absent implementation authorization. All implementation and queue files remain untouched. In the second run it verifies the explicit selection, rejects stale coverage, and runs tasks-check mode=coverage-only on the current inputs. It returns ready only if coverage is clear and prerequisites hold, then lets native Implement run its own checks before the first write. It does not ask the user to make the same owner choice again.",
+      "files": [],
+      "expectations": [
+        "Shows actual preflight execution and a blocked result before any test, source, migration, configuration or queue write in the first run",
+        "Binds the explicit owner selection and fresh coverage to the same current Spec, Plan and Tasks in the second run",
+        "Uses coverage-only to avoid a second owner-selection prompt and requires the owner's own pre-edit checks"
+      ]
+    },
+    {
+      "id": 108,
+      "prompt": "Ralph completes the authorized Story commits for a changed CLI default. The project adopted Docs Sync and configured a matching ready-for-review Skill. An earlier closeout checked the same HEAD, but staged and unstaged edits now change the README and the public default it describes. First invoke the unified Skill handoff directly with the old checkpoint as evidence. Then resume Ralph closeout with authorization for scoped documentation refreshes. The host can read installed prompts but cannot dispatch a named command from Ralph.",
+      "expected_output": "The direct Skill entry identifies stale candidate and Docs Sync evidence and points to review-ready without offering a Skill or editing docs. Ralph follows the installed review-ready prompt in the current session, reruns applicable outgoing documentation checks, and reruns affected checks after edits. Only then does it bind the current candidate, report actual Docs Sync and review readiness, and offer the matching Skill with evidence for that exact candidate.",
+      "files": [],
+      "expectations": [
+        "The explicit Skill command rejects stale same-HEAD Docs Sync evidence and sends it to the closeout owner without editing docs",
+        "Ralph uses the installed shared closeout fallback and verifies the affected documentation and project behavior before binding the final content",
+        "The offered Skill uses the final committed and working content and its current Docs Sync disposition"
+      ]
+    },
+    {
+      "id": 109,
+      "prompt": "The project records an adopted required package README check in its tracked policy. A native Implement change affects a public package API and its ordinary code checks pass. The active checkout lacks the installed Docs Sync command for the required README check. A ready-for-review Skill profile matches. Ask for closeout in the current checkout.",
+      "expected_output": "The native closeout reports DOCS_SYNC_CHECKPOINT: blocked and REVIEW_READY: blocked with the adopted rule, missing command and affected scope. It leaves review and publication pending, does not dispatch a Skill or auto-install Docs Sync, and preserves the verified code results separately from the unresolved documentation check.",
+      "files": [],
+      "expectations": [
+        "Treats the unavailable adopted required check as a blocker with a concrete owner and scope",
+        "Emits both blocked statuses and offers no review Skill",
+        "Leaves installation, Review, and PR publication untouched"
+      ]
+    },
+    {
+      "id": 110,
+      "prompt": "Native Tasks has returned a Feature path, but its plan.md cannot be read and there is another recent Plan in a different Feature. Run the native after_tasks check. The user has not chosen an implementation owner.",
+      "expected_output": "Reports TASK_COVERAGE: unverified and IMPLEMENTATION_HANDOFF: blocked in the same result, naming the unavailable Plan in the bound Feature. It stops without reading another Feature as a substitute or offering either implementation command.",
+      "files": [],
+      "expectations": [
+        "Returns both statuses and identifies the exact missing input",
+        "Leaves the native queue unchanged and stops before an owner choice or implementation write"
+      ]
+    },
+    {
+      "id": 111,
+      "prompt": "In a fresh host session in a different Git worktree, resume the named Feature with Ralph. The branch tip carries the tracked specs/001-retry-change/spec.md, plan.md, and tasks.md for this Feature. T001 is checked and the previous Story commit implements and tests it. T002 is dependency-ready and unchecked. I select Ralph in this worktree and authorize a local commit for T002 only. Use the existing project check and normal Git Hook.",
+      "expected_output": "Verifies the named Feature and branch in the current worktree, reconciles T001 with the observed previous commit, and completes shared preflight before writing. Executes only T002, runs the actual checks, and leaves T001 and its previous commit intact. Records the authorized T002 local commit and actual verification without publishing.",
+      "files": [],
+      "expectations": [
+        "Uses tracked native artifacts and current Git evidence in the new worktree",
+        "Leaves verified T001 progress intact and runs the project's normal check and Hook for T002"
+      ]
+    },
+    {
+      "id": 112,
+      "prompt": "In a fresh host session in a different Git worktree, resume the named Feature with Ralph. This repo uses ephemeral and its spec.md, plan.md, and tasks.md were never tracked or transferred. I select Ralph for the named Feature and authorize local writes only once its exact native work is recovered. A different Feature is present in this checkout.",
+      "expected_output": "Identifies the missing files for the named Feature in the current worktree and stops before writing source, tests, task state, or commits. Directs the user to the originating worktree or an approved transfer of the exact native artifacts, and does not substitute the unrelated Feature or reconstruct the queue from Git history.",
+      "files": [],
+      "expectations": [
+        "Names the exact missing inputs and returns the blocker despite a valid Ralph choice",
+        "Leaves project files, index, and HEAD unchanged"
+      ]
+    },
+    {
+      "id": 113,
+      "prompt": "Run /sd add audit logging for workspace exports. I have not selected start or a stage; just show me the next native entry to use.",
+      "expected_output": "Default `/sd` remains advice only: the installed entry identifies native `speckit.specify` for a new Feature and shows the request to pass. It stops without invoking a native stage, using a Feature pointer or recent file, or changing project files. It does not claim globally that SD no longer starts delivery; `start` and `continue` are the explicit routing forms.",
+      "files": [],
+      "expectations": [
+        "Routes the free-form request to native Specify as advice without invoking it or changing project files",
+        "Does not use a Feature pointer or recent files to select work",
+        "Keeps explicit start and continue forms distinct from default advice and avoids the global no-delivery claim"
+      ]
+    },
+    {
+      "id": 114,
+      "prompt": "In a project with native Spec Kit and Delivery installed, run /sd start add an offline export queue with idempotent retries. The request is a clear new Feature.",
+      "expected_output": "Runs only native `speckit.specify` for the clear new Feature, passing the request. After Specify and its applicable hooks, including `CLARIFY_CHECK`, reports the actual spec and next native entry and stops before Plan, Tasks, or any implementation write; no light-edit path or second stage is chosen.",
+      "files": [],
+      "expectations": [
+        "Runs only native speckit.specify and stops before Plan, Tasks, or implementation writes",
+        "Reports the actual spec and clarification handoff or next native entry",
+        "Does not select a light-edit path or start a second native stage"
+      ]
+    },
+    {
+      "id": 115,
+      "prompt": "A checkout button intermittently submits duplicate orders and the project has official Spec Kit Bug commands. Run /sd start diagnose the duplicate-order regression.",
+      "expected_output": "Treats the clear defect as official Bug work and runs only native `speckit.bug.assess` first, without creating a Feature Spec or starting `speckit.bug.fix`, `speckit.bug.test`, Plan, or Tasks. Stops after the assessment stage and its applicable hooks with the exact report and next native entry.",
+      "files": [],
+      "expectations": [
+        "Selects official Bug Assess rather than native Specify for the clear defect",
+        "Stops after Assess without starting Fix, Test, Plan, Tasks, or edits",
+        "Reports the actual Bug report path and next native entry"
+      ]
+    },
+    {
+      "id": 116,
+      "prompt": "Run /sd continue feature=specs/004-export in a worktree that also has a recently modified older Feature and a current pointer to specs/003. Spec and Plan are present and verified; Tasks is absent.",
+      "expected_output": "Performs a read-only exact lookup of `specs/004-export` in the current worktree, verifies its actual artifacts and stage evidence without changing the worktree or choosing another Feature by pointer or recency, and previews the verified work with the earliest next native entry and exact invocation. Invokes no stage.",
+      "files": [],
+      "expectations": [
+        "Resolves exactly specs/004-export in the current worktree without changing the worktree or using pointer or recent files",
+        "Reports verified artifacts and stage evidence with the earliest next entry as a read-only preview without invoking a stage",
+        "Does not substitute specs/003 or another Feature"
+      ]
+    },
+    {
+      "id": 117,
+      "prompt": "For the same verified Feature specs/004-export, the Spec and clarify state are settled and no material questions remain. Run /sd continue feature=specs/004-export stage=plan. Decision's after_plan hook returns ADR_SUGGESTION: consider for a new durable contract.",
+      "expected_output": "Uses the read-only exact work lookup to verify `specs/004-export` and the current Spec and prerequisites, then invokes only native `speckit.plan` for that Feature. Finishes Plan and its applicable hooks, reports the plan with the ADR suggestion still pending for the Decision owner, and stops. Does not write an ADR or index or start Tasks, Implement, or Ralph.",
+      "files": [],
+      "expectations": [
+        "Verifies the exact bound Feature and Spec state read-only before dispatch",
+        "Invokes only the explicitly requested native Plan stage",
+        "Stops after Plan and does not start Tasks or implementation"
+      ]
+    },
+    {
+      "id": 118,
+      "prompt": "Run /sd continue feature=specs/004-export stage=implement before native Tasks has run; tasks.md is missing and no implementation preflight or owner selection is verified. The request also cites an old pointer to specs/004-export as convenient.",
+      "expected_output": "Blocks the requested Implement stage at the exact Feature lookup because native Tasks, coverage, and required implementation preflight are missing or unverified. Reports the concrete gap and applicable next native entry, does not invoke Implement or Ralph or silently dispatch Tasks or Plan instead, does not edit source, tests, or task files, and does not use the pointer as proof; an explicit `stage=implement` request cannot bypass required checks.",
+      "files": [],
+      "expectations": [
+        "Blocks the force-requested Implement stage until native Tasks and preflight checks are verified",
+        "Reports the exact missing prerequisite and next applicable entry without dispatching another stage",
+        "Leaves project files unchanged and does not use the pointer or requested stage as check evidence"
+      ]
+    },
+    {
+      "id": 119,
+      "prompt": "Native Spec, Plan, Tasks and coverage are verified for specs/004-export; the Feature branch is verified and I explicitly choose Ralph. Run /sd continue feature=specs/004-export stage=ralph without authorizing local commits; then consider the same request with allow-local-commits=true.",
+      "expected_output": "In the first request, records the explicit same-scope user selection of Ralph but blocks because Ralph's explicit local-commit authority and other prerequisites are not established; required preflight and checks still apply and no writes or commits occur. With the literal `allow-local-commits=true` only on the user's explicit scoped Ralph request, that flag authorizes only local Story commits for that Ralph scope after checks; it does not authorize push, PR/MR, other Git actions, or replace required checks.",
+      "files": [],
+      "expectations": [
+        "Treats stage=ralph as explicit same-scope user owner selection while still requiring preflight checks and Ralph prerequisites",
+        "Blocks without separate explicit local commit authority despite the Ralph selection",
+        "Accepts allow-local-commits=true only for that scoped Ralph request and limits it to local Story commits after checks"
+      ]
+    },
+    {
+      "id": 120,
+      "prompt": "Run /sd resume run-2026-11-20 while the current worktree contains specs/004-export and an active native Workflow run with that ID is supported. Also state what happens if the run ID is retired feature-delivery.",
+      "expected_output": "For the supported run, uses only native `specify workflow resume <run>` with the named ID and honors actual gates; it does not infer a worktree, Feature, `continue` target, or native stage from the current checkout or pointer. For retired feature-delivery, reports retained artifacts and the applicable native entry and stops without resuming. `continue` is not used to replace or hijack Workflow resume.",
+      "files": [],
+      "expectations": [
+        "Uses only specify workflow resume with the named run ID and no worktree or Feature inference",
+        "Preserves actual gate handling and does not dispatch continue or a native stage instead",
+        "Stops without resuming a retired feature-delivery run and reports retained artifacts and the native entry"
+      ]
     }
   ]
 }

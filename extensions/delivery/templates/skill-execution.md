@@ -4,40 +4,25 @@ An existing implementation or verification owner may explicitly invoke an
 external Skill within its authorized scope. An analysis-only method uses the
 [method adapter](method-adapter.md).
 
-## Skill routes
+## Select an authorized delegate
 
-Projects can configure `skill_routes.implement`, `.test`, `.simplify` and
-`.observe` in `.specify/extensions/delivery/delivery-config.yml`. An absent
-entry is `{provider: builtin}`. An external binding has this shape:
-
-```yaml
-simplify:
-  provider: skill
-  entrypoint: .specify/extensions/delivery/templates/skill-resources/code-simplifier/SKILL.md
-  origin: getsentry/skills@code-simplifier
-  revision: <fixed Git SHA or released version>
-  resources:
-    - path: .specify/extensions/delivery/templates/skill-resources/code-simplifier/SKILL.md
-      sha256: <64 lowercase hex characters for the exact bytes>
-  fallback: block
-```
-
-The entry point must appear in `resources`. Resolve resources inside the project
-unless the project explicitly accepted an absolute path. Verify readability and
-exact file hashes before reading the Skill. An invalid configuration blocks. A
-valid unavailable resource can use builtin execution only with an explicit
-`fallback: builtin`. Preserve existing configuration. Use the packaged
-[pinned examples](../skill-routes.opt-in.yml) as templates, and never fetch a
-mutable `latest` or install an external Skill while executing the route.
+Use the [shared Skill resolver](skill-profiles.md) in `mode=delegate` with the
+owner's `purpose=implement|test|simplify|observe` and actual work paths. A profile
+selects a provider. The current work's authorization must also cover the requested
+delegation and operation. When selection returns `builtin` or `fallback`, the
+existing owner uses its native implementation and records any fallback reason.
+Report `SKILL_ROUTE: blocked` for invalid inputs, unresolved scope or authorization,
+or an unavailable provider without an explicit fallback.
 
 ## Owner and scope
 
 The invoking owner supplies the native Spec/Plan/Task, Bug assessment, or bounded
 request, exact allowed paths, current HEAD and relevant working-tree changes,
 and required checks. For mixed-language work, supply the relevant manifests,
-project conventions and native checks for each affected scope. Delegate only
-scopes supported by the selected Skill. Use `TEST_REUSE` and
-`ARCHITECTURE_ENTRY` when supplied.
+project conventions and native checks for each affected scope. When the resolver
+returns matched paths, limit the delegation to the intersection of those paths
+and the owner-authorized paths. Delegate only scopes supported by the selected
+Skill. Use `TEST_REUSE` and `ARCHITECTURE_ENTRY` when supplied.
 
 - `implement` edits allowed source, test, and documentation paths.
 - `test` runs a named regression or acceptance check and may edit authorized

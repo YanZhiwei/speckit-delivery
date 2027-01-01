@@ -94,9 +94,11 @@ include it in the proposal for the actual project root.
   the shared obligation rules.
 - **Other explicit choices.** Preserve an existing GitHub PR template. Offer
   the packaged fallback only when none exists, and copy it only with explicit
-  approval and `install_pull_request_template: true`. Preserve configured
-  method adapters. Set up a new external method only when the project selects
-  it and its local resources, fixed revision and digests can be verified.
+  approval and `install_pull_request_template: true`. Preserve existing Skill
+  profiles. Set up a profile in `.specify/skill-config.yml` only when the
+  project explicitly adopts it. Use the installed
+  `.specify/extensions/delivery/templates/skill-profiles.md` contract to validate
+  the selected mode and its resources.
 
 ## 3. Review, apply, and verify
 

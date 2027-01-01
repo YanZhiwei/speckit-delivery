@@ -4,7 +4,54 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## [Unreleased]
 
-Changes for the next release will be recorded here.
+## [0.14.1] - 2027-01-01
+
+### Added
+
+- Added the packaged read-only critical Hook self-check `scripts/hook_check.py` (`status: verified|blocked`, always `execution: unverified`). It compares rendered per-host known SD commands and critical hook handlers with installed source, verifies upstream native Hook declaration and dispatch, and checks required hook registration, enabled and mandatory status, and executable condition in `.specify/extensions.yml` for Delivery and installed, enabled Decision; the official Bug hook is not applicable when Bug is disabled or absent. Unrelated or custom Git Hooks, CI, host adapters, and opt-in Skill hooks are unchanged. Bootstrap runs it automatically after install, update, and multi-host refresh; legacy pinned packages without the helper report wiring as `unverified` and retain previous behavior. `speckit.delivery.sync mode=check target=harness` reads the same report and links findings without writing files. It requires no model run or optional adoption and performs no automatic repair.
+- Added explicit `/sd start <request>`, `/sd continue feature=<dir>`, and `/sd continue assessment=<path> [stage=...]` stage entry to the `speckit.delivery.route` compatibility prompt, with the single-stage contract at [native-stage-routing.md](extensions/delivery/templates/native-stage-routing.md). Free-form requests remain read-only command discovery; `start` invokes only native Specify for an unambiguous new Feature or official Bug Assess for an unambiguous defect and stops, with no automatic light edit. `continue` discovers exact bound work read-only and, with an explicit stage (`clarify|plan|tasks|implement|ralph` for Feature or `fix|test` for Bug), runs only that one native entry after verifying scope, the earliest applicable stage, and prerequisites; wrong stages or missing inputs are side-effect-free with no automatic fall-through or skipping. `stage=implement` or `stage=ralph` does not grant commit authority, and Ralph still requires separate explicit local-commit authorization, already granted or exact `allow-local-commits=true` for that scoped Ralph command. `resume <run>` remains native Workflow recovery. Direct native commands, upstream templates and scripts, existing checkpoints, approvals, and installed aliases are unchanged; no new workflow, run, file, or configuration schema is added.
+
+### Changed
+
+- Consolidated Delivery Skill entry points into `speckit.delivery.skill` with explicit `mode=handoff` (`node=architecture-design|ready-for-review` and `return mode=handoff node=<node> work=<ref> [result=...]`), `mode=method` (`phase=design|diagnose|review`), and `mode=delegate` (`purpose=implement|test|simplify|observe`). Handoff remains a human-invoked Skill offer, methods return read-only analysis to their existing owners, and delegates run only when explicitly authorized and are never invoked automatically by Core Implement. Optional standalone Review keeps its own explicit contract.
+- Skill configuration now lives only in `.specify/skill-config.yml` with root `schema_version: "1.0"` and a `profiles` list. Each profile has `id`, `mode`, exactly one selector (`node`, `phase`, or `purpose`), `entrypoint`, and optional `match` native repository-relative globs. Method and delegate profiles require `origin`, exact `revision`, and `resources` entries `{path, sha256}` including `entrypoint`, with optional `fallback: block|builtin` defaulting to `block`; handoff profiles accept only a project-local `SKILL.md` and need no pins. Without a matching profile, method and delegate use the native builtin and handoff offers nothing. Packaged examples [skill-config.example.yml](extensions/delivery/templates/stage-hooks/skill-config.example.yml) and [skill-routes.opt-in.yml](extensions/delivery/skill-routes.opt-in.yml) are inert and use the new format; the shared read-only helper is `scripts/skill_profiles.py`.
+- Added native Delivery lifecycle hooks: read-only `after_specify` and `after_clarify` (`speckit.delivery.clarify-check`), read-only `after_tasks` (`speckit.delivery.tasks-check`), read-only `before_implement` (`speckit.delivery.implement-check`), and the `after_implement` shared closeout (`speckit.delivery.review-ready`). `tasks-check` reports `unverified` coverage together with `blocked` and prepares the explicit Implement or Ralph choice; `implement-check` requires an actual same-scope user choice plus current coverage and prerequisites before any edit. Ralph uses the same `implement-check` and `review-ready` when Delivery is available and stays standalone otherwise.
+- Project Skill hooks are optional only for `before_plan` (`architecture-design`); `development-start`, `before_implement`, and the project `after_implement` hook are removed. The `ready-for-review` profile remains supported and is invoked by the shared `review-ready` closeout for configured projects and an exact matching final candidate.
+- Added explicit stage handoff rules in [delivery-checkpoints.md](extensions/delivery/templates/delivery-checkpoints.md): Specify/Clarify end with `CLARIFY_CHECK`; Tasks reports `TASK_COVERAGE` and `IMPLEMENTATION_HANDOFF`; implementation entry is re-verified before any edit; the shared `review-ready` closeout applies optional adopted and already-authorized Docs Sync, runs affected checks on the final candidate, offers `ready-for-review` to configured projects with exact matching paths, and closes with `REVIEW_READY: ready|blocked` and `DOCS_SYNC_CHECKPOINT: complete|not-applicable|blocked`. A missing required adopted Docs Sync input blocks ready, while absent or unadopted Docs Sync stays `not-applicable` and is not dispatched or installed. The rules live in prompts and enabled Hooks, not a workflow runtime, sandbox, or Git publication. The agents governance baseline advances to `agents@9`; the unused `docs_sync` key is removed from the Delivery configuration template.
+
+### Documentation
+
+- Reworked both root READMEs and added bilingual delivery diagrams. The login example shows how Harness setup connects agent instructions and project docs to existing Git hooks and CI, then uses native Spec Kit stages, ADRs, Ralph, and optional third-party Skills. The TypeScript example shows how to enforce project-chosen complexity and explicit `any` rules with ESLint at commit time and in CI.
+- Added a [runnable downstream project](examples/downstream-ci/README.md) for project-owned checks, Git Hook rejection and recovery, and worktree continuation with tracked or local-only artifacts.
+
+### Removed
+
+- Removed `speckit.delivery.method`, `speckit.delivery.handoff`, and `/sd handoff`. The `refinement`, `ready-for-acceptance`, `done`, and `development-start` handoff nodes were retired.
+
+### Upgrade notes
+
+**Manual migration required for existing Skill integrations.** Update references to the removed commands to `speckit.delivery.skill` with the appropriate `mode`.
+
+Point all three Spec Kit Delivery catalogs at `v0.14.1` and run `specify bundle update speckit-delivery`, or use the tagged [guided bootstrap](QUICK-CONFIGURATION.md#guided-bootstrap) to update and check Hook wiring. For a manual multi-host upgrade, refresh each installed host with `specify integration use <host>` and restore the original default last.
+
+For projects that configured Skills on an earlier release, use the following
+manual mapping into `.specify/skill-config.yml` with `schema_version: "1.0"`
+and `profiles`. Give each profile a unique `id`. Omit old `provider: builtin`
+entries to keep native defaults. When moving an external profile, drop its old
+`provider` key and keep its verified source, revision, resources, and fallback.
+
+| Earlier setting | Unified profile |
+| --- | --- |
+| Handoff `node` and `skill` | For `architecture-design` or `ready-for-review`, use `mode: handoff`, keep the node and optional `match`, and rename `skill` to `entrypoint`. |
+| `method_adapters.<phase>` | Use `mode: method` and `phase: <phase>`. |
+| `skill_routes.<purpose>` | Use `mode: delegate` and `purpose: <purpose>`. |
+
+For a copied project Skill extension with a `development-start` or
+`after_implement` hook, remove those bindings from its project-owned source and
+reinstall the extension; keep the retained `ready-for-review` profile in
+`.specify/skill-config.yml` for the base `review-ready` closeout. Where needed,
+request `mode=delegate purpose=implement` with explicit authorization. See
+[Skill profiles](extensions/delivery/templates/skill-profiles.md).
 
 ## [0.14.0] - 2027-01-01
 

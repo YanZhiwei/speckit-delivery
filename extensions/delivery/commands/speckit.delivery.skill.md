@@ -1,37 +1,32 @@
 ---
-description: "Execute a verified external Skill inside a named implementation or verification scope"
+description: "Offer, apply, or delegate a configured Skill within its owning delivery scope"
 ---
 
-# Delivery Skill Route
+# Delivery Skill
 
 ```text
 $ARGUMENTS
 ```
 
-Accept `purpose=implement|test|simplify|observe`, the owning work and exact
-native inputs or excerpts. An explicit `delivery_run` is an optional scratch
-namespace. Observation needs an exact evidence location.
+Accept exactly one explicit mode and its matching selector:
 
-1. Read `.specify/extensions/delivery/templates/skill-execution.md`. Identify the
-   supplied owner, relevant native artifacts, current HEAD and working changes,
-   allowed paths, and required checks. Use the supplied `TEST_REUSE` and
-   `ARCHITECTURE_ENTRY` decisions when applicable.
-2. Resolve `skill_routes.<purpose>` from the project Delivery configuration.
-   An absent entry uses `provider: builtin`; return `SKILL_ROUTE: builtin` and
-   leave the existing owner responsible for the work. For `provider: skill`,
-   verify the recorded resource digests and revision before reading the Skill.
-   `skill-routes.opt-in.yml` provides examples and is never active configuration.
-3. Execute only the delegated purpose within the allowed paths. `implement`
-   and `test` may edit owner-authorized paths. `simplify` returns suggestions.
-   `observe` is the only owner that may create or change its final observation
-   result. Use `capture_screenshots` only from the current invocation and follow
-   the shared observation policy before using any upstream capture example.
-4. Return the `SKILL_*` result from the shared contract, including changed
-   paths, actual commands and results, observations, and blockers. The owner
-   decides which existing project checks or reviews are applicable.
+| Invocation | Owner contract |
+| --- | --- |
+| `mode=handoff node=architecture-design\|ready-for-review` | `.specify/extensions/delivery/templates/stage-hooks/routing.md` |
+| `return mode=handoff node=<node> work=<work-reference> [result=<local-report-path>]` | the same routing contract, return sequence |
+| `mode=method phase=design\|diagnose\|review` | `.specify/extensions/delivery/templates/method-adapter.md` and the matching `method-<phase>.md` in that directory |
+| `mode=delegate purpose=implement\|test\|simplify\|observe` | `.specify/extensions/delivery/templates/skill-execution.md` |
 
-A malformed route, an unsafe path, or a mismatch in inputs or digests returns
-`SKILL_ROUTE: blocked`. A valid but unavailable optional resource returns
-`SKILL_ROUTE: fallback` only when the project explicitly configured builtin
-fallback. Keep Spec/Plan/Tasks, ADR status, Git actions, and publication with
-their owners.
+1. Read `.specify/extensions/delivery/templates/skill-profiles.md` and the
+   selected installed contract. Bind the owning work, scope, and native evidence.
+   A delegate requires explicit authorization for this operation in the current
+   work. For `return`, use the original handoff and evidence directly; profile
+   selection would use today's inputs instead of the original ones.
+2. For an offer, method, or delegation, run the shared
+   `.specify/extensions/delivery/scripts/skill_profiles.py` resolver with the
+   matching selector and actual work paths. Follow the selected contract for the
+   reported status. Use only the selected profile and its scope.
+3. Follow the selected contract through its result. The current owner verifies
+   the result and records it in its existing artifact. The resolver only selects
+   and verifies resources. Approval, native verdicts, Git and publication stay
+   with their existing owners.
