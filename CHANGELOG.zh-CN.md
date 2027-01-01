@@ -3,6 +3,18 @@
 所有重要变更遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)
 和语义化版本规范。
 
+## [0.16.0] - 2027-01-02
+
+### 新增
+
+- 为 `speckit.delivery.sync mode=check target=all` 增加完整项目升级验收。它盘点并读取当前工作区所有 `docs/**/*.md` 以及根目录和各级 `AGENTS.md`，包括未修改、未跟踪和被忽略的候选文件，并核对实际生效的宿主指令和项目规则。未解决的当前工程或交付冲突会以 `governance-conflict` 报告双方规则来源、影响范围和拟修复项，并强制返回 `PROJECT_SYNC: blocked` 与 `configured: blocked`，即使 Bundle 安装和 Hook 接线已经验证。历史或归档说明、等价规则和已批准的范围差异保持有效。
+- 为引导、手工和单独扩展升级补充项目升级验收文档：使用新宿主会话，用 `mode=apply` 审核精确修复，对保存后的候选重跑完整 Sync，仅在报告 `PROJECT_SYNC: unchanged` 并具备必需就绪证据后接受升级。范围化 Sync 或 Hook 检查不能证明升级验收通过。
+
+### 变更
+
+- 当 Bundle 已存在或已是目标版本时，引导脚本现在报告 `Project upgrade acceptance is pending`，而非 `bootstrap complete`，并提示在新宿主会话运行 `speckit.delivery.sync mode=check target=all`。首次安装保留 Bootstrap 完成提示。
+- 扩充回归覆盖：Full Sync 文档和各级 Agent 指令清单、Bootstrap 升级提示、打包后的 Sync 契约标记，以及冲突、历史指引和部分修复场景的升级验收。
+
 ## [0.15.0] - 2027-01-01
 
 ### 变更

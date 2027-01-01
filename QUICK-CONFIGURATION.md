@@ -209,7 +209,7 @@ release-pinned Catalog. In PowerShell, run the following from an initialized
 Spec Kit project:
 
 ```powershell
-$base = 'https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.15.0/catalogs'
+$base = 'https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.16.0/catalogs'
 $version = $base.Split('/')[-2].Substring(1)
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
 specify extension add delivery --version $version
@@ -221,7 +221,8 @@ Reuse components already at the target version. To upgrade individually
 installed Catalog extensions, replace the project's previous SD extension
 Catalog entry with the target URL and run each applicable `extension add`
 command above with `--force`. Follow the manual host refresh sequence below
-for multiple integrations. Use the Bundle upgrade path for Bundle installations.
+for multiple integrations, then complete [project upgrade acceptance](#project-upgrade-acceptance).
+Use the Bundle upgrade path for Bundle installations.
 
 ### Local-source development
 
@@ -280,7 +281,7 @@ previews and verifies their entry refresh and restores the original default.
 To update manually from the target project root:
 
 ```powershell
-$base = 'https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.15.0/catalogs'
+$base = 'https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.16.0/catalogs'
 specify extension catalog remove speckit-delivery
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
 specify workflow catalog remove 0
@@ -305,10 +306,10 @@ A single-host project can verify the updated entry directly.
 
 Run `specify integration status` to check rendered host files. Verify the Bundle version, project
 configuration, core customizations, and the SD help entry in each host you use.
-Start a fresh host session to load the refreshed compatibility entry. To resume
-an existing Feature, use its bound Spec, Plan, and Tasks in the original
-worktree and start at the earliest unverified native stage. See [project governance](#2-initialize-project-governance)
-for reconciliation of existing rules.
+Complete [project upgrade acceptance](#project-upgrade-acceptance) after either
+an assisted or manual update. Resume existing Features in their original
+worktree at the earliest unverified native stage using the bound Spec, Plan,
+and Tasks.
 
 Updating the Bundle installs the optional Harness adapters under
 `.specify/extensions/delivery/harness/` but does not register them automatically.
@@ -320,6 +321,19 @@ If `specify workflow list` still shows `feature-delivery`, `bugfix-delivery`, or
 `lightweight-delivery` from an older install, use `specify workflow disable <id>`
 for each leftover you want to retire. Keep its existing run files and native
 artifacts if you need the history.
+
+#### Project upgrade acceptance
+
+In a fresh host session with the updated entries, run
+`speckit.delivery.sync mode=check target=all`. Full Sync reviews `docs/**/*.md`
+and root and nested `AGENTS.md` along with effective host instructions, project
+rules, and delivery entries. Conflicting current instructions yield
+`PROJECT_SYNC: blocked` with the rule sources, affected entry points, and
+proposed repairs. Historical guidance can remain as history. Review exact
+repairs with `mode=apply`, then repeat the full check on the saved candidate.
+Accept the upgrade once the check reports `PROJECT_SYNC: unchanged` with the
+required readiness evidence, and keep the result in the existing project review.
+[Project reconciliation contract](extensions/delivery/templates/project-sync.md#full-sync-governance-compatibility)
 
 ## 1.1 Native delivery, Performance Audit, and ADR inventory
 
@@ -421,9 +435,10 @@ missing.
 Setup applies approved changes and verifies Git, the governing documents, and
 the adopted native or extension checks before reporting `PROJECT_SETUP: ready`.
 Init uses the shared [project reconciliation contract](extensions/delivery/templates/project-sync.md)
-within its single review. For existing governance or after a controlled upgrade,
-invoke `speckit.delivery.sync mode=check target=all` (`/sd sync` in OpenCode).
-Use `mode=apply` for exact reviewed repairs; `target=sdd|harness` narrows scope.
+within its single review. For existing governance, invoke
+`speckit.delivery.sync mode=check target=all` (`/sd sync` in OpenCode). After a
+controlled upgrade, follow [project upgrade acceptance](#project-upgrade-acceptance).
+Use `mode=apply` for exact reviewed repairs. `target=sdd|harness` narrows scope.
 Sync preserves project choices, separates new tooling/CI/remote-policy proposals,
 and does not create a Run; previously installed managed documents reconcile
 idempotently against the preserved template IDs and owner paths. Shared host

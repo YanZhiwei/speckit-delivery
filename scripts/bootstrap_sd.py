@@ -26,7 +26,7 @@ import tempfile
 import tomllib
 from typing import Any
 
-DEFAULT_VERSION = "0.15.0"
+DEFAULT_VERSION = "0.16.0"
 MIN_SPECIFY = (1, 2, 3)
 REPOSITORY = "YanZhiwei/speckit-delivery"
 INTEGRATIONS = (
@@ -524,9 +524,9 @@ def install_bundle(
     env: dict[str, str],
     specify: str,
     integration: str,
+    current: str | None,
     version: str,
 ) -> bool:
-    current = None if args.dry_run else installed_bundle_version(specify, root, env)
     if current == version:
         print(f"speckit-delivery {version} is already installed.")
         return True
@@ -848,7 +848,8 @@ def main(argv: list[str] | None = None) -> int:
                 return 0
         if not ensure_catalogs(args, root, env, specify, version):
             return 0
-        if not install_bundle(args, root, env, specify, integration, version):
+        current = None if args.dry_run else installed_bundle_version(specify, root, env)
+        if not install_bundle(args, root, env, specify, integration, current, version):
             return 0
         if not args.dry_run:
             verify_bundle(specify, root, env, version)
@@ -871,6 +872,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.dry_run:
         print("\nDry run complete; no commands were executed.")
+    elif current is not None:
+        print(f"\nspeckit-delivery {version} Bundle verified. Project upgrade acceptance is pending.")
+        print("In a fresh host session, run speckit.delivery.sync mode=check target=all.")
     else:
         print(f"\nspeckit-delivery {version} bootstrap complete.")
         print("For first-time project setup, open the active host and run speckit.delivery.init.")

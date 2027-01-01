@@ -194,6 +194,10 @@ use `/sd sync`. Use `mode=apply` to review and approve specific repairs.
 `target=sdd|harness` narrows the owners that may change. Results include
 `PROJECT_SYNC: unchanged|drift|synced|blocked`, rule owners, evidence, exact paths,
 checks and deferred controls. A scoped sync describes only the inspected scope.
+Full Sync checks project Markdown under `docs/` and root and nested `AGENTS.md`
+against the current project rules and installed delivery entries. Unresolved
+current conflicts block upgrade acceptance. Follow the
+[upgrade acceptance steps](../../QUICK-CONFIGURATION.md#project-upgrade-acceptance).
 
 Init proposes evidence-backed testing policy and Harness documentation and
 preserves equivalent owners and custom paths. Compatibility, security and

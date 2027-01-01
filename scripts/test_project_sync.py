@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -90,6 +91,36 @@ class SharedProjectPathsTest(unittest.TestCase):
         first = self.check(self.entry, "docs/custom quality.md", self.entry)
         second = self.check(self.entry, "docs/custom quality.md")
         self.assertEqual(first.stdout, second.stdout)
+        self.assertEqual(self.snapshot(), before)
+
+    def test_upgrade_inventory_covers_unchanged_docs_and_nested_agent_rules(self) -> None:
+        tracked = ("AGENTS.md", "backend/api/AGENTS.md", "docs/development/old flow.md")
+        for path in tracked:
+            self.write(path, "# Current project guidance\n")
+        self.git("add", "--", *tracked)
+        self.git("commit", "-qm", "Existing governance")
+        self.write("docs/README.md", "# Documentation\n")
+        self.write(".agents/AGENTS.md", "# Agent-specific guidance\n")
+        self.write("backend/README.md", "# Unrelated Markdown\n")
+        self.write("docs/development/cache.txt", "Not Markdown\n")
+        ignore = self.root / ".gitignore"
+        ignore.write_bytes(ignore.read_bytes() + b"\n/docs/cache/\n")
+        self.write("docs/cache/generated.md", "# Ignored generated file\n")
+
+        contract = ROOT / "extensions/delivery/templates/project-sync.md"
+        inventories = [
+            line for line in contract.read_text(encoding="utf-8").splitlines()
+            if line.startswith("git ls-files -z ")
+        ]
+        self.assertEqual(len(inventories), 2)
+        before = self.snapshot()
+        paths: list[str] = []
+        for inventory in inventories:
+            result = self.command(shlex.split(inventory))
+            paths.extend(result.stdout.rstrip("\0").split("\0"))
+        self.assertCountEqual(paths, [
+            *tracked, "docs/README.md", ".agents/AGENTS.md", "docs/cache/generated.md",
+        ])
         self.assertEqual(self.snapshot(), before)
 
     def test_blanket_host_ignore_blocks_with_exact_path_and_preserves_files(self) -> None:

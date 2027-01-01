@@ -105,6 +105,51 @@ mismatch, record source evidence, affected consumers, one proposed owner, and th
 smallest exact repair. When paths/commands change, update approved consumers
 atomically. A selected target cannot silently repair another target's owners.
 
+### Full Sync governance compatibility
+
+For `speckit.delivery.sync` with `target=all`, inventory the current worktree
+from the Git root before choosing repairs or a verdict:
+
+```bash
+git ls-files -z --deduplicate --cached --others --exclude-standard -- ':(top,glob)docs/**/*.md' ':(top,glob)**/AGENTS.md'
+git ls-files -z --deduplicate --others --ignored --exclude-standard -- ':(top,glob)docs/**/*.md' ':(top,glob)**/AGENTS.md'
+```
+
+Read the current contents of every listed project Markdown file under `docs/`
+and every root or nested `AGENTS.md`, including files outside the outgoing diff.
+The `--ignored` result is intentional: inspect every existing candidate, then
+classify generated/cache material as non-governance only when its ownership and
+non-loading status are verified. Include verified host-specific instructions,
+configured documentation roots and custom rule owners. Treat Git results as an
+inventory, not as proof that a file is authoritative. Check removed paths against
+their consumers and keep nested repository boundaries explicit. In
+`VERIFICATION`, record the inventory command, reviewed scope and counts, and any
+exact paths that could not be inspected. An incomplete required inventory or
+unreadable required source blocks full Sync.
+
+For each current engineering or delivery instruction, verify its scope and
+owner against the project-declared precedence, Constitution, applicable
+accepted ADRs, installed Spec Kit/SD commands and Hooks, and required native
+checks. Check references by their actual consumers, including instructions
+under deeper `AGENTS.md` files. Examples of conflicts include a required step
+that invokes a retired command, a scoped rule that weakens a binding MUST
+without an approved exception, and incompatible directions for the same scope.
+Read the surrounding section before deciding. Historical notes, archived ADRs,
+illustrative examples, equivalent rules, and approved scoped differences can
+keep their wording when they give no conflicting current direction. A new
+shipped default remains a proposal until it is applicable and adopted as a
+project rule.
+
+Record each unresolved current conflict as `governance-conflict` in `FINDINGS`
+with both rule sources (path and section or line), affected scope/consumers,
+controlling rule or missing authority, and the smallest proposed repair and
+verification. A `governance-conflict` requires `PROJECT_SYNC: blocked` and
+`PROJECT_READINESS` with `configured: blocked`, even when the Bundle and Hook
+wiring are verified or the repair is known. Resolve conflicts via the existing
+`mode=apply` review, then recheck the saved rules, references and required
+checks before clearing the blocker. A proposed or deferred repair leaves it
+blocked.
+
 ### Governance template structure
 
 Use the packaged templates as the structure contract for newly created or
@@ -418,8 +463,16 @@ separate authorization.
 
 ## 5. Lifecycle triggers
 
-Init uses this contract before its setup verdict. Run explicit Sync after a
-controlled upgrade or when governance, manifests, CI/native tools, host
+Init uses this contract before its setup verdict. After a controlled upgrade,
+run `speckit.delivery.sync mode=check target=all` in a fresh session of an active
+host using the updated entries. Accept the upgrade only after that full check
+reports `PROJECT_SYNC: unchanged` with required readiness evidence. If repairs
+are necessary, use the existing `mode=apply` review and repeat the full check on
+the saved candidate. A narrow Sync, install result, or Hook wiring result alone
+cannot establish upgrade acceptance. Keep the result with the project's
+existing change review.
+
+Also run explicit Sync when governance, manifests, CI/native tools, host
 configuration, or implementation boundaries materially change. In normal
 delivery, use it only for evidenced relevant drift before the owning review;
 ordinary document updates use the project's documentation process, including
