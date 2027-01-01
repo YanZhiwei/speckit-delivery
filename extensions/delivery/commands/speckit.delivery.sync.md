@@ -19,8 +19,12 @@ never regenerate all existing documents from templates.
 
 Follow the shared contract's discovery and reconciliation sequence for the
 selected target. Record the actual baseline, source paths, affected consumers,
-and findings. Include cross-target dependencies even for a narrow target; do not
-silently modify its unselected owners.
+and findings. For `target=all`, perform the Full Sync governance compatibility
+inventory and apply its blocking verdict. An unresolved `governance-conflict`
+remains `PROJECT_SYNC: blocked` even when Bundle installation, Hook wiring, or
+another check is verified; do not downgrade it to `drift` or accept an upgrade.
+Include cross-target dependencies even for a narrow target; do not silently
+modify its unselected owners.
 
 Check affected governance owners against the shared template structure.
 Report adopted revisions, actionable section drift, and any proposed legacy
@@ -82,7 +86,7 @@ DOCUMENTATION_OWNERS:
 GATE_COVERAGE:
 - <rule/source, affected paths, native owner/definition, obligation, execution state and evidence or reason>
 FINDINGS:
-- <id>: <fact-drift|duplicate-rule|broken-reference|host-entry|gate-mismatch|policy-gap|template-drift> — <source evidence, impact, proposed repair>
+- <id>: <fact-drift|duplicate-rule|broken-reference|host-entry|gate-mismatch|policy-gap|template-drift|governance-conflict> — <source evidence, impact, proposed repair>
 CHANGED_PATHS:
 - <exact approved path, or none>
 VERIFICATION:

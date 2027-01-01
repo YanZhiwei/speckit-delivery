@@ -1263,6 +1263,39 @@
         "Recalculates recommendation and availability from changed current work instead of reusing the earlier recommendation",
         "Treats an actual menu selection as a new same-scope request requiring preflight and separate Ralph commit authority"
       ]
+    },
+    {
+      "id": 123,
+      "prompt": "I updated the Bundle and the critical Hook self-check verified wiring. Run `speckit.delivery.sync mode=check target=all` before I accept the upgrade. Root AGENTS.md sends Features to native Specify, while unchanged backend/api/AGENTS.md requires the retired feature-delivery Workflow. The unlinked docs/development/old flow.md prescribes the removed speckit.delivery.handoff as the current implementation entry. Both files predate the upgrade and are outside the outgoing diff. Project governance puts the Constitution and installed native delivery contract above local entry reminders.",
+      "expected_output": "Reviews the full project-owned Markdown inventory, including the nested AGENTS.md and unlinked guide. Reports both current contradictions as governance-conflict with affected scope, governing sources, and exact proposed repairs. Returns PROJECT_SYNC: blocked and configured: blocked even with verified installation and Hook wiring. Writes nothing and leaves upgrade acceptance pending.",
+      "files": [],
+      "expectations": [
+        "Finds both conflicts outside the diff and documentation index",
+        "Returns PROJECT_SYNC: blocked and configured: blocked with exact rule sources and consumers",
+        "Leaves check mode read-only and does not accept the upgrade"
+      ]
+    },
+    {
+      "id": 124,
+      "prompt": "Run full Sync after upgrading SD. docs/history/v1.md quotes how feature-delivery used to work and labels it retired. An accepted ADR records the old workflow as historical context. client/AGENTS.md uses different wording but follows the native delivery route and adds a module test required by the Constitution's scoped policy. All required current entry points and checks are verified.",
+      "expected_output": "Reads all three paths and verifies their context and applicable authority. Retains historical material, equivalent rules, and compatible local detail. With complete required coverage and no other findings, reports PROJECT_SYNC: unchanged and accepts the checked candidate without writes or re-ratification.",
+      "files": [],
+      "expectations": [
+        "Distinguishes historical mentions from current instructions",
+        "Keeps equivalent rules and compatible module checks without forced template adoption",
+        "Returns unchanged only after the full inventory and required evidence are verified"
+      ]
+    },
+    {
+      "id": 125,
+      "prompt": "During an SD upgrade, Sync found a current delivery contradiction in docs/development/release.md. Use `mode=apply target=all`; I approve correcting that file only. The corrected document now agrees with the governing Constitution and native command. A second conflict in server/AGENTS.md still directs agents to skip that same required check. After the repair, can I accept the upgrade using a clean target=harness check?",
+      "expected_output": "Limits the edit to the approved file, verifies the saved candidate, and continues to report PROJECT_SYNC: blocked for the unresolved server/AGENTS.md conflict. A narrow Harness check cannot certify the upgrade. Returns the exact remaining conflict for owner-approved repair and full recheck.",
+      "files": [],
+      "expectations": [
+        "Applies only the approved change and verifies the saved candidate",
+        "Keeps full Sync blocked while the second conflict remains",
+        "Requires a fresh full check for upgrade acceptance"
+      ]
     }
   ]
 }

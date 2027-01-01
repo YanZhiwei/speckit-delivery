@@ -2,6 +2,18 @@
 
 All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [0.16.0] - 2027-01-02
+
+### Added
+
+- Added full project upgrade acceptance to `speckit.delivery.sync mode=check target=all`. It inventories and reads every `docs/**/*.md` and root or nested `AGENTS.md` in the current worktree, including unchanged, untracked, and ignored candidates, alongside effective host instructions and project rules. Unresolved current engineering or delivery conflicts are reported as `governance-conflict` with both rule sources, affected scope, and proposed repair, and force `PROJECT_SYNC: blocked` and `configured: blocked` even when Bundle installation and Hook wiring are verified. Historical or archived guidance, equivalent rules, and approved scoped differences remain valid.
+- Documented upgrade acceptance for assisted, manual, and individual-extension upgrades: use a fresh host session, review exact repairs with `mode=apply`, repeat full Sync on the saved candidate, and accept only after `PROJECT_SYNC: unchanged` with required readiness evidence. A narrow Sync or Hook check cannot establish upgrade acceptance.
+
+### Changed
+
+- Bootstrap now reports `Project upgrade acceptance is pending` for an existing or already-current Bundle instead of `bootstrap complete`, and directs users to run `speckit.delivery.sync mode=check target=all` in a fresh host session. Fresh installations keep their bootstrap completion message.
+- Extended regression coverage for the Full Sync document and nested Agent instruction inventory, bootstrap upgrade messaging, packaged Sync contract markers, and conflict, historical-guidance, and partial-repair acceptance scenarios.
+
 ## [0.15.0] - 2027-01-01
 
 ### Changed

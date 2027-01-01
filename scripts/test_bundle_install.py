@@ -1160,7 +1160,8 @@ def check_delivery_install(
         (sync, (".specify/extensions/delivery/templates/project-sync.md",
                 "mode=check|apply", "target=all|sdd|harness",
                 "uses optional extensions only where adopted",
-                "template-drift",
+                "template-drift", "governance-conflict",
+                "Full Sync governance compatibility",
                 "PROJECT_SYNC: unchanged | drift | synced | blocked",
                 "DOCUMENTATION_OWNERS:",
                 "GATE_COVERAGE:",
@@ -1173,6 +1174,11 @@ def check_delivery_install(
     contract = project / ".specify/extensions/delivery/templates/project-sync.md"
     contract_text = contract.read_text(encoding="utf-8")
     for marker in (
+        "### Full Sync governance compatibility",
+        "--ignored --exclude-standard --",
+        "':(top,glob)docs/**/*.md' ':(top,glob)**/AGENTS.md'",
+        "`governance-conflict` requires `PROJECT_SYNC: blocked`",
+        "reports `PROJECT_SYNC: unchanged` with required readiness evidence",
         "### Governance template structure",
         "scripts/governance_template.py check",
         "scripts/governance_template.py render",

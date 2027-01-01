@@ -64,7 +64,7 @@ SD 在规划阶段接入适用的 ADR 和已配置的第三方设计 Skill，在
 uv tool install "specify-cli>=1.2.3"
 specify init . --integration opencode --script sh --ignore-agent-tools
 
-base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.15.0/catalogs
+base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.16.0/catalogs
 release="${base%/catalogs}"
 version="${release##*/v}"
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
@@ -73,11 +73,13 @@ specify extension add decision --version "$version"
 specify extension list
 ```
 
-扩展列表应显示同版本的 `delivery` 和 `decision`。缺陷修复可用 `specify extension add bug` 安装官方 Bug 扩展。 [版本说明](https://github.com/YanZhiwei/speckit-delivery/releases/tag/v0.15.0)
+扩展列表应显示同版本的 `delivery` 和 `decision`。缺陷修复可用 `specify extension add bug` 安装官方 Bug 扩展。 [版本说明](https://github.com/YanZhiwei/speckit-delivery/releases/tag/v0.16.0)
 
 ### 2. 让 SD 读到项目规则
 
-在宿主运行 `speckit.delivery.init` 并审核治理提案。已有治理或升级时先运行 `speckit.delivery.sync mode=check`。同一 worktree 内继续工作可用默认 `ephemeral`。多人或跨 worktree 需要共享 Spec／Bug 工件时，选择 `artifact_policy=tracked` 并提交要共享的工件。 [工件策略](LIFECYCLE.zh-CN.md#spec-与-bug-临时模式)
+在宿主运行 `speckit.delivery.init` 并审核治理提案。已有治理时运行 `speckit.delivery.sync mode=check`。升级后须通过完整 Sync 验收项目文档和各级 Agent 指令。 [项目升级验收](快速配置.md#项目升级验收)
+
+同一 worktree 内继续工作可用默认 `ephemeral`。多人或跨 worktree 需要共享 Spec／Bug 工件时，选择 `artifact_policy=tracked` 并提交要共享的工件。 [工件策略](LIFECYCLE.zh-CN.md#spec-与-bug-临时模式)
 
 ### 3. 试跑一项需求
 

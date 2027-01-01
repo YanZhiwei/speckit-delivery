@@ -412,6 +412,7 @@ class BootstrapTest(unittest.TestCase):
         self.assertEqual(sum("catalog" in call for call in calls), 3)
         self.assertIn("bootstrap complete", output)
         self.assertIn("run speckit.delivery.init", output)
+        self.assertNotIn("Project upgrade acceptance is pending", output)
         self.assertEqual((root / ".specify/integration.json").read_bytes(), original)
 
     def test_nonempty_project_initialization_requires_explicit_opt_in(self) -> None:
@@ -442,6 +443,10 @@ class BootstrapTest(unittest.TestCase):
         code, output, calls = self.execute(self.project(), current="0.1.0")
         self.assertEqual(code, 0, output)
         self.assertTrue(any(call[1:3] == ["bundle", "update"] for call in calls))
+        self.assertIn("Bundle verified. Project upgrade acceptance is pending.", output)
+        self.assertIn("speckit.delivery.sync mode=check target=all", output)
+        self.assertNotIn("bootstrap complete", output)
+        self.assertNotIn("run speckit.delivery.init", output)
         code, output, _ = self.execute(self.project(), current="0.1.0", persist=False)
         self.assertEqual(code, 1, output)
         self.assertIn("version is 0.1.0", output)
@@ -473,7 +478,8 @@ class BootstrapTest(unittest.TestCase):
                 else:
                     self.assertFalse(any(call[1:3] == ["bundle", "update"] for call in calls))
                 self.assertIn("Default integration restored: codex", output)
-                self.assertIn("bootstrap complete", output)
+                self.assertIn("Project upgrade acceptance is pending", output)
+                self.assertIn("speckit.delivery.sync mode=check target=all", output)
                 self.assertEqual(bootstrap.read_integration(root)[0], "codex")
 
     def test_multi_host_refresh_fails_for_a_stale_entry_and_restores_default(self) -> None:
@@ -520,7 +526,8 @@ class BootstrapTest(unittest.TestCase):
                     self.install_hook_helper(root)
                 code, output, calls = self.execute(root, current=current)
                 self.assertEqual(code, 0, output)
-                self.assertIn("bootstrap complete", output)
+                expected_message = "bootstrap complete" if current is None else "Project upgrade acceptance is pending"
+                self.assertIn(expected_message, output)
                 helper_indices = [
                     index for index, call in enumerate(calls)
                     if "hook_check.py" in " ".join(call)
@@ -575,7 +582,7 @@ class BootstrapTest(unittest.TestCase):
                 )
                 self.assertEqual(code, 0, output)
                 self.assertIn("unverified", output.lower())
-                self.assertIn("bootstrap complete", output)
+                self.assertIn("Project upgrade acceptance is pending", output)
                 self.assertFalse(any("hook_check.py" in " ".join(call) for call in calls))
                 if multi:
                     self.assertIn("Verified SD entries for codex", output)

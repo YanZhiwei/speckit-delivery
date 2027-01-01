@@ -64,7 +64,7 @@ The catalog below is available once its release tag is published. To try this br
 uv tool install "specify-cli>=1.2.3"
 specify init . --integration opencode --script sh --ignore-agent-tools
 
-base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.15.0/catalogs
+base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.16.0/catalogs
 release="${base%/catalogs}"
 version="${release##*/v}"
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
@@ -73,11 +73,13 @@ specify extension add decision --version "$version"
 specify extension list
 ```
 
-The list should show `delivery` and `decision` at the same version. Use `specify extension add bug` for the official defect flow. [Release notes](https://github.com/YanZhiwei/speckit-delivery/releases/tag/v0.15.0)
+The list should show `delivery` and `decision` at the same version. Use `specify extension add bug` for the official defect flow. [Release notes](https://github.com/YanZhiwei/speckit-delivery/releases/tag/v0.16.0)
 
 ### 2. Make project rules available to SD
 
-Run `speckit.delivery.init` in your host and review the governance proposal. For established governance or an upgrade, start with `speckit.delivery.sync mode=check`. Use the default `ephemeral` policy for work that stays in one checkout. When contributors or worktrees need to share native Spec or Bug files, choose `artifact_policy=tracked` and commit the intended files. [Artifact policies](LIFECYCLE.md)
+Run `speckit.delivery.init` in your host and review the governance proposal. For established governance, run `speckit.delivery.sync mode=check`. After an upgrade, use full Sync to verify project documentation and root and nested agent instructions. [Project upgrade acceptance](QUICK-CONFIGURATION.md#project-upgrade-acceptance)
+
+Use the default `ephemeral` policy for work that stays in one checkout. When contributors or worktrees need to share native Spec or Bug files, choose `artifact_policy=tracked` and commit the intended files. [Artifact policies](LIFECYCLE.md)
 
 ### 3. Try one request
 
