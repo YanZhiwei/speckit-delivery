@@ -33,11 +33,18 @@ dispatch. Keep the current worktree and its binding intact.
 | `assessment=<path>` | `fix`, `test` |
 
 Without `stage=`, report the verified work, earliest applicable next entry or
-blocker, and the exact invocation. This is a read-only preview. With `stage=`,
-invoke only the named stage if it is applicable now. If an earlier required
-stage or decision is unresolved, the requested stage is inapplicable, or its
-inputs are missing or stale, report the exact gap and stop without writes.
-Offer the applicable next entry without dispatching it in the same request.
+blocker, and the exact invocation. This is a read-only preview. For a Feature
+whose Tasks handoff has clear coverage and still awaits the implementation
+choice, also re-present the recommendation and choice menu or text options from
+the [implementation handoff](delivery-checkpoints.md#implementation-entry-after-tasks).
+Recompute them from the current artifacts, progress, and entry prerequisites;
+no prior menu, recommendation, or deferred choice is stored. A fresh session or
+a `Decide later` response can therefore use this preview to choose again. With
+`stage=`, invoke only the named stage if it is applicable now. If an earlier
+required stage or decision is unresolved, the requested stage is inapplicable,
+or its inputs are missing or stale, report the exact gap and stop without
+writes. Offer the applicable next entry without dispatching it in the same
+request.
 
 - For a Feature, check the [stage handoffs](delivery-checkpoints.md). Material
   ambiguity leads to Clarify; a settled Spec may go to Plan; a verified Plan
@@ -74,6 +81,11 @@ Decision owner's next action. Do not run `speckit.decision.propose` or write an
 ADR or index from `stage=plan`. Leave the decision and its follow-up with the
 existing owner.
 
-Give the next entry if known and do not start a second native stage. Workflow
-runs use `resume <run>` in the Delivery entry; Feature and Bug continuation
-use the native work references above.
+Give the next entry if known and stop the original request at the handoff. If
+the Tasks handoff or a `continue` preview presents an interactive choice under
+the [stage handoff contract](delivery-checkpoints.md), accept an actual
+Implement or Ralph selection as a new explicit request for the bound Feature
+and entry. Use the original user response as evidence and apply the same rules
+as the corresponding `continue feature=<dir> stage=<stage>`, including fresh
+preflight and separate commit authorization. Workflow runs use `resume <run>`;
+Feature and Bug continuation use the native work references above.

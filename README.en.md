@@ -41,7 +41,7 @@ One login feature moves through feature work, a bug fix, and follow-up maintenan
 | Feature · Entry and clarification | `Specify` captures login acceptance. `Clarify` resolves open questions. | `/sd` previews the next step. Explicit `start` or `continue … stage=` runs one stage. Hooks report `CLARIFY_CHECK`. | Resolve ambiguity before choosing the next stage. |
 | Feature · Plan and ADRs | `Plan` designs the change. The team brings in the session ADR. | `before_plan` reads applicable ADRs. `after_plan` flags durable decisions that may need a record. | Carry the same constraints into Plan, Tasks, and implementation. |
 | Feature · Architecture design Skill | Invoke a design method separately and bring back the result. | With a configured handoff, the user invokes a Skill such as Lauren Tan's pstack and returns its result to Plan. | Use the team's chosen design method within Plan. |
-| Feature · Tasks and implementation choice | `Tasks` breaks down work; the team checks coverage, then starts Implement. | `after_tasks` reports `TASK_COVERAGE` and waits for the user to choose Implement or Ralph. | Coverage is visible before edits; the user picks the entry. |
+| Feature · Tasks and implementation choice | `Tasks` breaks down work; the team checks coverage, then starts Implement. | `after_tasks` reports `TASK_COVERAGE`, recommends Implement or Ralph from independent Story checks, and waits through a menu or text options. | Coverage is visible before edits; the user picks the entry. |
 | Feature · Preflight and Ralph | Implement runs tasks; custom loops enforce scope, checks, and commits. | Shared `implement-check`; Ralph runs the same `tasks.md` by Story and commits through Git hooks when authorized. | Same tasks and preflight; Ralph authority stays explicit. |
 | Feature · Verification, Docs Sync, and closeout | Team runs checks and syncs docs before review; Git hooks and CI run as usual. | `review-ready` completes adopted Docs Sync, checks the final candidate, and reports `REVIEW_READY`. | Results and docs bind to one candidate. |
 | Feature · Third-party review Skill | Invoke a review tool separately and bring its report. | A ready candidate can offer a review Skill (e.g. Alibaba Open Code Review); report returns to review/PR. | External evidence helps; review ownership stays. |
@@ -64,7 +64,7 @@ The catalog below is available once its release tag is published. To try this br
 uv tool install "specify-cli>=1.2.3"
 specify init . --integration opencode --script sh --ignore-agent-tools
 
-base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.14.1/catalogs
+base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.15.0/catalogs
 release="${base%/catalogs}"
 version="${release##*/v}"
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
@@ -73,7 +73,7 @@ specify extension add decision --version "$version"
 specify extension list
 ```
 
-The list should show `delivery` and `decision` at the same version. Use `specify extension add bug` for the official defect flow. [Release notes](https://github.com/YanZhiwei/speckit-delivery/releases/tag/v0.14.1)
+The list should show `delivery` and `decision` at the same version. Use `specify extension add bug` for the official defect flow. [Release notes](https://github.com/YanZhiwei/speckit-delivery/releases/tag/v0.15.0)
 
 ### 2. Make project rules available to SD
 
@@ -98,10 +98,10 @@ This flow describes the **current source tree**. See the corresponding release n
 | Command | What happens |
 | --- | --- |
 | `/sd start <request>` | Runs native Specify for a clear new feature or official Bug Assess for a clear defect. Stops after that first stage. |
-| `/sd continue feature=<dir>` or `assessment=<path>` | Previews the next stage read-only. Add the matching `stage=` to run that stage, for example `/sd continue feature=specs/001-export stage=plan`. |
+| `/sd continue feature=<dir>` or `assessment=<path>` | Previews the next stage read-only; a pending implementation handoff re-presents its recommendation and menu from current work. Add the matching `stage=` to run that stage, for example `/sd continue feature=specs/001-export stage=plan`. |
 | `/sd resume <run>` | Resumes an existing native Workflow Run. |
 
-You can also run native Spec Kit commands directly. The hook after Tasks reports coverage and waits for the user to choose Implement or optional Ralph. Both share a preflight check and review closeout. Ralph needs separate authority for local commits.
+You can also run native Spec Kit commands directly. The hook after Tasks reports coverage, recommends an available Implement or Ralph entry with a reason, and waits for the user to choose through a host menu or text options. The selected entry runs its preflight before editing. Both share review closeout, and Ralph needs separate authority for local commits.
 
 [Single-stage entry](extensions/delivery/templates/native-stage-routing.md) · [Stage handoffs and checks](extensions/delivery/templates/delivery-checkpoints.md) · [Ralph](extensions/ralph/README.md)
 

@@ -48,7 +48,10 @@ The explicit stage-entry forms follow the
   official Bug Assess for an unambiguous defect, then stops. It never starts a
   light edit automatically.
 - `continue feature=<dir>` or `continue assessment=<path>` discovers that exact
-  bound Feature or Bug assessment read-only. An optional
+  bound Feature or Bug assessment read-only. When a Feature's Tasks handoff is
+  still awaiting the implementation choice, this preview re-presents the current
+  recommendation and choice menu or text options, recomputed from current work;
+  no deferred choice or prior menu is stored. An optional
   `stage=clarify|plan|tasks|implement|ralph` (Feature) or `stage=fix|test` (Bug)
   executes that one native entry only after verifying scope, the earliest
   applicable stage, and prerequisites. A wrong stage or missing input stops
@@ -110,10 +113,11 @@ Installing Delivery registers the automatic read-only lifecycle hooks above.
 or Tasks until the specification has no material ambiguity. `after_tasks`
 inspects the actual native Plan, Spec, and Tasks for explicit critical
 acceptance, contract, or ADR gaps; `gaps` or `unverified` coverage is reported
-with `blocked`, and clear coverage prepares the explicit `speckit.implement` or
-eligible `speckit.ralph.run` choice. Before any source edit, `before_implement`
-re-verifies that actual choice for the same scope together with current coverage
-and prerequisites. `after_implement` runs the shared closeout: scope-specific
+with `blocked`. With clear coverage, the [implementation handoff](templates/delivery-checkpoints.md#implementation-entry-after-tasks)
+recommends an available `speckit.implement` or `speckit.ralph.run` entry and
+lets the user choose through the host's interactive menu or equivalent text
+options. Before any source edit, `before_implement` re-verifies that actual
+choice for the same scope together with current coverage and prerequisites. `after_implement` runs the shared closeout: scope-specific
 Docs Sync only when a project adopted and already authorized it (a missing
 required adopted input blocks ready; absent or unadopted stays
 `not-applicable` and is not dispatched or installed), affected checks on the

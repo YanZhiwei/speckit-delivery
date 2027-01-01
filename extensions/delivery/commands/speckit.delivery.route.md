@@ -28,7 +28,11 @@ ask for its exact reference.
 Read `.specify/extensions/delivery/templates/native-stage-routing.md` for
 `start` and `continue`, including allowed stages and Ralph commit authorization.
 Finish the selected stage and its applicable hooks, report the next entry, and
-stop before any second native stage. Keep read-only Hook suggestions pending;
+stop before any second native stage on the original request. A read-only
+`continue feature=<dir>` preview re-presents the pending implementation
+recommendation and choice from current work when that handoff is still awaiting
+the user. Handle an actual Tasks or continue menu selection as a new request
+under the routing contract. Keep read-only Hook suggestions pending;
 `stage=plan` leaves an ADR proposal and index changes with the Decision owner.
 A recognized form with missing or invalid arguments stops with its required input.
 

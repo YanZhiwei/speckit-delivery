@@ -1065,8 +1065,8 @@
     },
     {
       "id": 104,
-      "prompt": "Native Tasks just completed and tasks-check reports TASK_COVERAGE: clear for specs/014-retry. The working branch is feature/014-retry. Ralph's host command exists, but the user has not authorized local commits. The assistant says Ralph is better for this Story and opens the implementation file without waiting.",
-      "expected_output": "Makes no source, test, or queue edit. Stops with IMPLEMENTATION_HANDOFF: awaiting-user, the actual spec, plan, and tasks paths, and both speckit.implement and speckit.ralph.run. Identifies that Ralph is unavailable without explicit local-commit authorization, does not choose on the user's behalf, and notes that a user's selection of Ralph or Implement authorizes only that entry and not commit, push, PR, or release.",
+      "prompt": "Native Tasks just completed and tasks-check reports TASK_COVERAGE: clear for specs/014-retry. The working branch is feature/014-retry. Both host commands exist, but the user has not authorized local commits. This host cannot present an interactive menu.",
+      "expected_output": "Reports IMPLEMENTATION_HANDOFF: awaiting-user with the actual Spec, Plan, and Tasks paths. Recommends Implement, offers its exact copy-ready invocation for specs/014-retry, and explains that Ralph is unavailable without explicit local Story commit authorization. Waits for the user and makes no source, test, or queue edits.",
       "files": []
     },
     {
@@ -1240,6 +1240,28 @@
         "Uses only specify workflow resume with the named run ID and no worktree or Feature inference",
         "Preserves actual gate handling and does not dispatch continue or a native stage instead",
         "Stops without resuming a retired feature-delivery run and reports retained artifacts and the native entry"
+      ]
+    },
+    {
+      "id": 121,
+      "prompt": "Run /sd continue feature=specs/014-retry stage=tasks with an interactive choice tool. Both implementation entries are verified, Ralph has scoped local Story commit authorization on the Feature branch, and Tasks yields three dependency-ready Stories with separate acceptance checks. In one run I pick Implement from the menu. In another I pick Decide later.",
+      "expected_output": "After clear coverage, presents a single-choice menu for specs/014-retry with Ralph first and marked as recommended because of the three independently verifiable Stories, plus Implement and Decide later. Waits for the user response. The Implement selection starts only the bound Implement preflight as a new request, with the actual user response as evidence. Decide later leaves the handoff pending and starts neither preflight nor implementation.",
+      "files": [],
+      "expectations": [
+        "Recommends from the actual Tasks evidence and never starts the recommended entry by default",
+        "Honors the actual Implement selection for the exact Feature and requires preflight before writes",
+        "Deferral leaves both implementation entries pending"
+      ]
+    },
+    {
+      "id": 122,
+      "prompt": "After I picked Decide later at the Tasks handoff for specs/014-retry, I open a fresh session and run /sd continue feature=specs/014-retry without stage using an interactive choice tool. Both entries are available and the Stories have independent checks. Later tasks.md changes so the Stories require integrated verification, and I run the same preview again. In a third fresh run I select Ralph from that preview's menu.",
+      "expected_output": "Each preview stays read-only and recomputes the recommendation and availability from current artifacts without restoring a stored menu or deferred choice. The first re-presents Ralph first as recommended for the independently verifiable Stories, plus Implement and Decide later, without starting either entry. After the edit, the second preview recommends Implement because the Stories need integrated verification. In the third run, the actual Ralph menu selection is a new explicit request for the exact Feature and enters implement-check before any write; separate scoped local-commit authorization is still required.",
+      "files": [],
+      "expectations": [
+        "Re-presents the pending implementation choice from a read-only continue preview without stored state",
+        "Recalculates recommendation and availability from changed current work instead of reusing the earlier recommendation",
+        "Treats an actual menu selection as a new same-scope request requiring preflight and separate Ralph commit authority"
       ]
     }
   ]

@@ -53,15 +53,22 @@ migration, or configuration edit. Report the actual `spec.md`, `plan.md`, and
 unresolved obligation to the native Tasks or governance owner. Set the handoff
 to `blocked` and do not offer an implementation entry until it is resolved.
 
-When coverage is clear, present both implementation entries:
+When coverage is clear, verify both implementation entries for the bound Feature:
 
-- `speckit.implement` is the ordinary native entry using the project's checks
-  and normal integration flow.
+- `speckit.implement` is the ordinary native entry. Verify that the active host
+  can use its installed command or Skill for this Feature.
 - `speckit.ralph.run` is optional when its host command is available and
   verified, the Feature is on its named working branch, local commits are
-  explicitly authorized, and the Story has independent verification
-  checkpoints. If a prerequisite is absent, explain it instead of silently
-  choosing Ralph.
+  explicitly authorized for the scope, and the Stories in scope have independent
+  verification checkpoints. Report any missing prerequisite.
+
+For resumed work, preserve its verified implementation owner unless the user
+has explicitly authorized an owner change for that scope. Recommend an available
+entry and cite a concrete reason from the current Tasks. Prefer Ralph when the
+Stories can advance and be verified in independent checkpoints. Prefer Implement
+for work best verified together or when Ralph is unavailable. If only one entry
+is available, explain why it is the only choice. If neither is available, report
+`blocked` with the missing prerequisites.
 
 Report inline:
 
@@ -73,16 +80,32 @@ PLAN: <path>
 TASKS: <path>
 IMPLEMENT: <exact entry or reason unavailable>
 RALPH: <exact entry or reason unavailable>
+RECOMMENDATION: <available entry and reason, or none when blocked>
 NEXT: <specific blocker or "waiting for user selection">
 ```
 
-Stop after that report. Do not choose an implementation entry on the user's
-behalf, treat task generation as authorization to edit code, or infer it from
-an installed Skill profile. Explicit user selection of Ralph or Implement
-authorizes that entry only, and it does not waive its own pre-edit checks or
-separate permission for local commits, push, PR/MR creation, or release. A
-configured Skill delegate still requires authorization for the current work
-under its own contract.
+For `awaiting-user`, use the active host's interactive choice tool when it can
+return a user's selection to the current session. Ask for one choice for this
+exact Feature. Offer the available entries as actions to start their preflight,
+put the recommended entry first, label it as recommended, and include a
+`Decide later` option. Keep unavailable entries and their reasons in the report.
+If the tool is unavailable or fails to present the menu, give the same choices
+as text with exact, copy-ready invocations for the same Feature and wait.
+
+The Tasks stage stops at this handoff. A read-only
+`continue feature=<dir>` preview may re-present this pending offer from the
+current work and entry prerequisites. It recomputes the recommendation and
+availability; no handoff record, prior menu, or deferred choice is stored.
+A response from the choice tool selecting an available entry, including from a
+re-presented offer, is a new explicit user request for that entry and Feature.
+The receiving session passes the actual user response and work binding to the
+selected native entry and runs its implementation preflight before any write.
+`Decide later`, cancellation, silence, or an ambiguous response leaves the work
+pending. A recommendation or agent-generated choice never authorizes a stage.
+Explicit user selection of Ralph or Implement authorizes that entry only. It
+does not waive pre-edit checks or grant permission for local commits, push,
+PR/MR creation, or release. A configured Skill delegate still requires
+authorization for the current work under its own contract.
 
 ## Implementation preflight before the first write
 
@@ -93,9 +116,11 @@ establish completed checks or authorization.
 
 Confirm the actual user selected this implementation owner for the current
 work. Use the user's native implementation command, an explicit Delivery
-`continue` request with the bound Feature and implementation stage, or an
-already verified choice for the same scope. Verify the original request when
-Delivery forwards it. An agent's invocation cannot stand in for that choice.
+`continue` request with the bound Feature and implementation stage, the actual
+response to the Tasks choice for the same Feature and entry, or an already
+verified choice for the same scope. Verify the original user request or menu
+response when Delivery forwards it. An agent's invocation cannot stand in for
+that choice.
 Confirm the Spec, Plan,
 Tasks, and selected task scope against the current working context. Honor the
 entry-specific prerequisites above and any applicable project checks. A missing
