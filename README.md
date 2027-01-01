@@ -41,7 +41,7 @@ SD 在规划阶段接入适用的 ADR 和已配置的第三方设计 Skill，在
 | 开发 · 进入与澄清 | `Specify` 写登录验收，必要时 `Clarify`。 | `/sd` 只读查看下一步，显式 `start` 或 `continue … stage=` 执行单个阶段。Hook 报告 `CLARIFY_CHECK`。 | 用户先处理歧义，再决定下一步。 |
 | 开发 · Plan 与 ADR | `Plan` 设计方案，团队带入会话 ADR。 | `before_plan` 读取适用 ADR，`after_plan` 提示可能需要记录的长期决策。 | Plan、Tasks 和实现可沿用同一约束。 |
 | 开发 · 架构设计 Skill | 另行调用设计方法，手动带回结果。 | 配置交接后，用户可调用架构 Skill（如土豆姐 pstack）并将结果交回 Plan。 | 团队可在原有 Plan 中采用自己的设计方法。 |
-| 开发 · Tasks 与实现选择 | `Tasks` 拆任务，团队核对覆盖后开始 Implement。 | `after_tasks` 报 `TASK_COVERAGE`，等待用户选 Implement 或 Ralph。 | 编码前看清覆盖，明确选择实现方式。 |
+| 开发 · Tasks 与实现选择 | `Tasks` 拆任务，团队核对覆盖后开始 Implement。 | `after_tasks` 报 `TASK_COVERAGE`，根据 Story 独立验收点推荐 Implement 或 Ralph，并通过选单或文本选项等待用户选择。 | 编码前看清覆盖，明确选择实现方式。 |
 | 开发 · 实现预检与 Ralph | Implement 执行任务；自建循环需自管范围、检查和提交。 | 共用 `implement-check`；Ralph 按 Story 用同一 `tasks.md`，授权提交经 Git Hook。 | 同一任务和预检，Ralph 权限清楚。 |
 | 开发 · 验证、Docs Sync 与收口 | 团队跑检查、同步文档后交评审；Git Hooks 和 CI 照常运行。 | `review-ready` 完成已采用的 Docs Sync，核对最终候选检查，报告 `REVIEW_READY`。 | 结果和文档绑定到同一候选。 |
 | 开发 · 第三方评审 Skill | 另行调用评审工具并带回报告。 | 候选就绪后提供评审 Skill（如阿里 Open Code Review），报告交回评审／PR。 | 外部报告可参考，评审责任不变。 |
@@ -64,7 +64,7 @@ SD 在规划阶段接入适用的 ADR 和已配置的第三方设计 Skill，在
 uv tool install "specify-cli>=1.2.3"
 specify init . --integration opencode --script sh --ignore-agent-tools
 
-base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.14.1/catalogs
+base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.15.0/catalogs
 release="${base%/catalogs}"
 version="${release##*/v}"
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
@@ -73,7 +73,7 @@ specify extension add decision --version "$version"
 specify extension list
 ```
 
-扩展列表应显示同版本的 `delivery` 和 `decision`。缺陷修复可用 `specify extension add bug` 安装官方 Bug 扩展。 [版本说明](https://github.com/YanZhiwei/speckit-delivery/releases/tag/v0.14.1)
+扩展列表应显示同版本的 `delivery` 和 `decision`。缺陷修复可用 `specify extension add bug` 安装官方 Bug 扩展。 [版本说明](https://github.com/YanZhiwei/speckit-delivery/releases/tag/v0.15.0)
 
 ### 2. 让 SD 读到项目规则
 
@@ -98,10 +98,10 @@ specify extension list
 | 命令 | 行为 |
 | --- | --- |
 | `/sd start <请求>` | 新功能只运行原生 Specify，明确缺陷只运行官方 Bug Assess，完成首个阶段后停止。 |
-| `/sd continue feature=<目录>` 或 `assessment=<路径>` | 只读预览下一步。添加匹配的 `stage=` 才执行该阶段，例如 `/sd continue feature=specs/001-export stage=plan`。 |
+| `/sd continue feature=<目录>` 或 `assessment=<路径>` | 只读预览下一步；实现交接等待选择时按当前任务和权限重新给出推荐和选单。添加匹配的 `stage=` 才执行该阶段，例如 `/sd continue feature=specs/001-export stage=plan`。 |
 | `/sd resume <run>` | 恢复已有的原生 Workflow Run。 |
 
-也可以直接运行原生 Spec Kit 命令。Tasks 后的 Hook 报告覆盖并等待用户选择 Implement 或可选的 Ralph。两者共用实现预检与评审收口。Ralph 的本地提交需要单独授权。
+也可以直接运行原生 Spec Kit 命令。Tasks 后的 Hook 报告覆盖，在可用的 Implement 和 Ralph 中给出有理由的推荐，并通过宿主选单或文本选项等待用户选择。选中后进入实现预检。两者共用评审收口，Ralph 的本地提交需要单独授权。
 
 [单阶段入口契约](extensions/delivery/templates/native-stage-routing.md) · [阶段交接与检查](extensions/delivery/templates/delivery-checkpoints.md) · [Ralph](extensions/ralph/README.md)
 

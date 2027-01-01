@@ -76,6 +76,9 @@ NATIVE_STAGE_ROUTING_MARKERS = (
     "| `feature=<dir>` | `clarify`, `plan`, `tasks`, `implement`, `ralph` |",
     "| `assessment=<path>` | `fix`, `test` |",
     "This is a read-only preview.",
+    "also re-present the recommendation and choice menu or text options",
+    "no prior menu, recommendation, or deferred choice is stored",
+    "A fresh session or a `Decide later` response can therefore use this preview to choose again.",
     "invoke only the named stage if it is applicable now",
     "requested stage is inapplicable, or its inputs are missing or stale",
     "stop without writes",
@@ -86,8 +89,10 @@ NATIVE_STAGE_ROUTING_MARKERS = (
     "Ralph additionally requires explicit scoped local commit authorization",
     "`allow-local-commits=true`",
     "The flag authorizes only that Ralph scope's local Story commits. Reject it in other forms.",
-    "do not start a second native stage",
-    "Workflow runs use `resume <run>` in the Delivery entry; Feature and Bug continuation use the native work references above.",
+    "stop the original request at the handoff",
+    "the Tasks handoff or a `continue` preview presents an interactive choice",
+    "as a new explicit request for the bound Feature and entry",
+    "Workflow runs use `resume <run>`; Feature and Bug continuation use the native work references above.",
 )
 
 
@@ -794,7 +799,10 @@ def check_checkpoint_prompts(project: Path, integration: str) -> None:
             "Stop without choosing",
             "TASK_COVERAGE: clear",
             "In `mode=coverage-only`, return the result",
+            "without presenting a choice",
             "IMPLEMENTATION_HANDOFF: awaiting-user",
+            "recommendation and interactive choice or text fallback",
+            "Do not start either entry from this hook",
         )),
         ("speckit.delivery.implement-check", (
             "actual user selection",

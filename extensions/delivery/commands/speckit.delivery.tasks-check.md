@@ -30,14 +30,16 @@ implementation preflight. The native `after_tasks` hook uses the default handoff
    the native Tasks owner. Distinguish uncovered work from evidence that the
    reviewer could not verify. Keep results inline for the calling command.
 4. In `mode=coverage-only`, return the result and the checked input identity to
-   the caller. In default mode, finish with the implementation-entry handoff in
+   the caller without presenting a choice. In default mode, finish with the
+   implementation-entry handoff in
    `.specify/extensions/delivery/templates/delivery-checkpoints.md`. Report the
    actual `spec.md`, `plan.md`, and `tasks.md` paths, then set
-   `IMPLEMENTATION_HANDOFF: blocked` for gaps or unverified coverage. When the
-   coverage is clear, report `IMPLEMENTATION_HANDOFF: awaiting-user`, present
-   `speckit.implement` and `speckit.ralph.run` with Ralph's prerequisites, and
-   wait for the user's selection. Do not start either entry or edit code, tests,
-   or the task queue from this hook.
+   `IMPLEMENTATION_HANDOFF: blocked` for gaps or unverified coverage. With clear
+   coverage, verify `speckit.implement` and `speckit.ralph.run`; when an entry is
+   available, report `IMPLEMENTATION_HANDOFF: awaiting-user` and present the
+   recommendation and interactive choice or text fallback per the contract. Do
+   not start either entry from this hook. Return any actual user selection and
+   its work binding to the calling session for the explicit follow-up.
 
 The hook reads the existing artifacts. The native Tasks owner retains any queue
 edits within the authorized scope. Use official Analyze explicitly for a broader

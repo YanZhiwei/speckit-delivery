@@ -2,7 +2,11 @@
 
 All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
-## [Unreleased]
+## [0.15.0] - 2027-01-01
+
+### Changed
+
+- The Tasks-to-implementation handoff now reports a recommendation based on the bound Tasks and Ralph prerequisites, offers the recommended `speckit.implement` or `speckit.ralph.run` entry first through a host interactive choice when available (with a text fallback and `Decide later` option), and treats the user's selection as a new same-scope request that still requires implementation preflight. A read-only `/sd continue feature=<dir>` preview re-presents the pending recommendation and choice from current work and prerequisites, so a deferred or fresh-session user can choose later without stored state. It never starts the recommended entry automatically.
 
 ## [0.14.1] - 2027-01-01
 

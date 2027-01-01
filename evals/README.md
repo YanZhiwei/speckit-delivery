@@ -75,12 +75,14 @@ not mandatory default gates.
   and Docs Sync ordered before the optional review handoff. The closeout cases
   exercise stale candidate evidence, policies set to `off`, and missing Docs
   Sync under an adopted required policy.
-- Cases 113–120 cover `/sd` advice and explicit routing: default advice without
+- Cases 113–122 cover `/sd` advice and explicit routing: default advice without
   dispatch, `start` with Specify stopping before Plan/Tasks or Bug Assess first,
   read-only `continue` preview, explicit allowed Plan, blocked force-requested
   Implement until native Tasks/preflight, Ralph owner selection with separate
-  local-commit authority and the scoped `allow-local-commits=true` flag, and
-  native Workflow `resume` without worktree inference.
+  local-commit authority and the scoped `allow-local-commits=true` flag, native
+  Workflow `resume` without worktree inference, the Tasks menu's recommendation,
+  deferral, and same-scope selection handoff, and re-presenting that choice from
+  a later read-only `continue` preview with recomputed current evidence.
 - Cases 68–72 cover Init and Sync governance: read-only drift detection,
   reviewed narrow repairs and idempotence, shared ownership/host/CI checks,
   equivalent documentation owners, conditional documentation, proposed versus
