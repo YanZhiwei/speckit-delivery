@@ -64,7 +64,7 @@ The catalog below is available once its release tag is published. To try this br
 uv tool install "specify-cli>=1.2.3"
 specify init . --integration opencode --script sh --ignore-agent-tools
 
-base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.16.0/catalogs
+base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.17.0/catalogs
 release="${base%/catalogs}"
 version="${release##*/v}"
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
@@ -73,7 +73,7 @@ specify extension add decision --version "$version"
 specify extension list
 ```
 
-The list should show `delivery` and `decision` at the same version. Use `specify extension add bug` for the official defect flow. [Release notes](https://github.com/YanZhiwei/speckit-delivery/releases/tag/v0.16.0)
+The list should show `delivery` and `decision` at the same version. Use `specify extension add bug` for the official defect flow. [Release notes](https://github.com/YanZhiwei/speckit-delivery/releases/tag/v0.17.0)
 
 ### 2. Make project rules available to SD
 

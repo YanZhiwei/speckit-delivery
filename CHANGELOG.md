@@ -2,6 +2,14 @@
 
 All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [0.17.0] - 2027-01-02
+
+### Changed
+
+- Third-party Skill handoffs at `architecture-design` and `ready-for-review` now provide a complete copy-ready `SKILL_HANDOFF` block with the task objective, actual scope, original input references and identities, expected output, result destination, host invocation, and return command. Architecture handoffs state one design question with the relevant Spec or assessment sections, ADRs, and constraints, and request alternatives, trade-offs, a recommendation, and open decisions. Review handoffs bind the base SHA, HEAD, scoped candidate content identity, a readable scoped diff or exact local reference, acceptance criteria, actual required checks, and Docs Sync disposition, and request reviewed scope, findings, evidence, and coverage gaps, including explicitly unreviewed uncommitted content.
+- The return flow now requires the original `SKILL_HANDOFF` references when available, rechecks changed design inputs or review candidate and covered scope, and carries coverage gaps into the owning disposition. `speckit.delivery.review-ready` now supplies a readable scoped diff or exact local reference for configured review handoffs.
+- Extended packaged regression markers for the copy-ready handoff template and review evidence requirements.
+
 ## [0.16.0] - 2027-01-02
 
 ### Added

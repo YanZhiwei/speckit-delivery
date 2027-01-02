@@ -31,9 +31,9 @@ paths are still unknown. This is useful early in design, when the Spec is known.
 The `ready-for-review` profile is resolved by Delivery's shared `review-ready`
 closeout for configured projects and an exact matching final candidate.
 
-A handoff gives the user the Skill path, applicable work, current evidence and
-copy-ready requests to invoke the Skill and return its result. The user invokes
-the Skill in the active host.
+Copy the [handoff block](routing.md#copy-ready-handoff-template) into the active
+host when invoking the Skill. It carries the task, scope, original input
+references, and result destination.
 Install Skills through the project's normal host setup and point the profiles at
 the real local files. Matt Pocock's `improve-codebase-architecture` suits design
 work on an existing codebase. Alibaba's Open Code Review requires the `ocr` CLI.
@@ -59,8 +59,9 @@ on the candidate.
 
 ## Return a Skill result
 
-Use the return request from `SKILL_HANDOFF` and keep its original work and input
-references. Attach the existing report or paste the result under the request.
+Use the `RETURN` command from `SKILL_HANDOFF` with the local report path or
+paste the result under the request. In a fresh session, include the complete
+original `SKILL_HANDOFF` block so the receiving owner can reopen the same inputs.
 
 ```text
 speckit.delivery.skill return mode=handoff node=architecture-design work=specs/014-order-retry/spec.md result=docs/research/order-retry.md
