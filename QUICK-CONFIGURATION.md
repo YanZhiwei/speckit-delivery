@@ -209,7 +209,7 @@ release-pinned Catalog. In PowerShell, run the following from an initialized
 Spec Kit project:
 
 ```powershell
-$base = 'https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.16.0/catalogs'
+$base = 'https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.17.0/catalogs'
 $version = $base.Split('/')[-2].Substring(1)
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
 specify extension add delivery --version $version
@@ -281,7 +281,7 @@ previews and verifies their entry refresh and restores the original default.
 To update manually from the target project root:
 
 ```powershell
-$base = 'https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.16.0/catalogs'
+$base = 'https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.17.0/catalogs'
 specify extension catalog remove speckit-delivery
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
 specify workflow catalog remove 0

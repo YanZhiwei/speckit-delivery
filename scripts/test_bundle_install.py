@@ -1084,7 +1084,11 @@ def check_delivery_install(
         ("skill-profiles.md", ("skill-config.yml", "skill_profiles.py")),
         ("method-adapter.md", ("METHOD_STATUS",)),
         ("skill-execution.md", ("SKILL_ROUTE",)),
-        ("stage-hooks/routing.md", ("SKILL_HANDOFF", "SKILL_RETURN")),
+        ("stage-hooks/routing.md", (
+            "SKILL_HANDOFF", "TASK:", "SCOPE:", "INPUTS:", "OUTPUT:",
+            "DESTINATION:", "RETURN: speckit.delivery.skill return mode=handoff",
+            "scoped candidate content identity", "SKILL_RETURN",
+        )),
         ("native-stage-routing.md", NATIVE_STAGE_ROUTING_MARKERS),
     ):
         template_path = delivery_templates / relative

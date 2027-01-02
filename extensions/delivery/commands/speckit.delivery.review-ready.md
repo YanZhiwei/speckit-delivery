@@ -28,6 +28,9 @@ checkpoint in `.specify/extensions/delivery/templates/delivery-checkpoints.md`.
    actual required checks to that same identity. Report
    `REVIEW_READY: ready | blocked` and the candidate or exact blocker. For a ready
    candidate with an applicable Skill profile, follow
-   `speckit.delivery.skill mode=handoff node=ready-for-review` with that evidence.
+   `speckit.delivery.skill mode=handoff node=ready-for-review` with that evidence
+   and a readable scoped diff or exact local reference for viewing it. Use the
+   copy-ready block in
+   `.specify/extensions/delivery/templates/stage-hooks/routing.md` under Delivery.
    Present the offer without invoking the external Skill. Keep Review, commit,
    publication, and their approvals with their existing owners.

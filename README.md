@@ -64,7 +64,7 @@ SD 在规划阶段接入适用的 ADR 和已配置的第三方设计 Skill，在
 uv tool install "specify-cli>=1.2.3"
 specify init . --integration opencode --script sh --ignore-agent-tools
 
-base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.16.0/catalogs
+base=https://raw.githubusercontent.com/YanZhiwei/speckit-delivery/v0.17.0/catalogs
 release="${base%/catalogs}"
 version="${release##*/v}"
 specify extension catalog add "$base/extensions.json" --name speckit-delivery --install-allowed
@@ -73,7 +73,7 @@ specify extension add decision --version "$version"
 specify extension list
 ```
 
-扩展列表应显示同版本的 `delivery` 和 `decision`。缺陷修复可用 `specify extension add bug` 安装官方 Bug 扩展。 [版本说明](https://github.com/YanZhiwei/speckit-delivery/releases/tag/v0.16.0)
+扩展列表应显示同版本的 `delivery` 和 `decision`。缺陷修复可用 `specify extension add bug` 安装官方 Bug 扩展。 [版本说明](https://github.com/YanZhiwei/speckit-delivery/releases/tag/v0.17.0)
 
 ### 2. 让 SD 读到项目规则
 
